@@ -18,6 +18,28 @@ payloads, result objects and research evidence stay in private durable
 storage. Use a distinct collection e.g. ai26__agent_tasks; provision indexes
 before use and configure timezone-aware Mongo datetimes.
 
+## Dispatch and fallback
+
+`agent_dispatch.dispatch()` is the entry point that ties the contract together: it asks the registry for a
+compatible live worker, makes the task durable in `TaskStore`, and only then publishes a reference-only
+notification. Callers pass `registry=None` to switch the optional pool off; that path is asserted in tests
+by making every collaborator raise on contact, because the baseline pipeline must run identically with and
+without agents.
+
+A missing worker is not an error. `fallback()` decides what the caller does next:
+
+| operation | no worker available | caller behaviour |
+| --- | --- | --- |
+| `rag.retrieve` | `direct_rag` | use the existing retrieval backend |
+| `collection.discover`, `collection.submit_urls`, anything with `scheduled=True` | `defer_one_hour` | leave it queued, try next cycle |
+| `analysis.summarize`, `research.answer` (interactive) | `unavailable` | report that no agent is free |
+
+Capacity is checked in `TaskStore.claim()` against **live leases**, not against the `in_flight` the worker
+last advertised: a heartbeat is up to 15 s stale and says nothing about what the worker holds right now.
+This bounds over-allocation in the normal case, where one claim loop runs per worker instance. It is *not*
+atomic against two concurrent claims from the same instance — that needs per-worker slot records, listed
+below.
+
 ## Integration still required
 
 These primitives are not a running agent daemon. A supervisor must provide Redis Streams
