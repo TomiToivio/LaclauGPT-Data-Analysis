@@ -15,6 +15,7 @@ from laclaugpt_data_analysis.author_day import (
     content_hash,
     document_id_for,
     parse_timestamp,
+    resolve_post_span,
     summarise,
 )
 
@@ -333,3 +334,53 @@ def test_the_handle_fallback_is_labelled_and_order_independent() -> None:
     assert forward.identity_basis == "handle"
     # The fallback is declared, so a document never claims a stability the record does not have.
     assert forward.to_document()["identity_basis"] == "handle"
+
+
+def test_evidence_offsets_resolve_to_untrimmed_unicode_source() -> None:
+    raw = "  Hyvää päivää 🌍  "
+    doc = build_author_days([_record(text=raw)])[0].to_document()
+    start = doc["text"].index("päivää")
+    evidence = resolve_post_span(doc, start, start + len("päivää"))
+    assert evidence["text"] == "päivää"
+    assert raw[evidence["text_start"]:evidence["text_end"]] == evidence["text"]
+    assert evidence["post_id"] == "p1"
+    assert evidence["source_url"] == doc["posts"][0]["source_url"]
+
+
+def test_chunks_have_hard_budget_and_exact_source_offsets() -> None:
+    raw = "  " + "ä🌍" * 300 + "  "
+    doc = build_author_days([_record(text=raw)], max_chars=120)[0].to_document(max_chars=120)
+    assert len(doc["chunks"]) > 1
+    recovered = []
+    for chunk in doc["chunks"]:
+        assert len(chunk["text"]) == chunk["characters"] <= 120
+        for span in chunk["spans"]:
+            evidence = resolve_post_span(chunk, span["text_start"], span["text_end"])
+            recovered.append(raw[evidence["text_start"]:evidence["text_end"]])
+            assert recovered[-1] == evidence["text"]
+    assert "".join(recovered) == raw.strip()
+    assert doc["post_count"] == 1
+
+
+def test_cross_post_and_marker_evidence_refused() -> None:
+    doc = build_author_days([_record(text="one"), _record(post_id="p2", text="two")])[0].to_document()
+    with pytest.raises(AggregationError):
+        resolve_post_span(doc, 0, 4)
+    with pytest.raises(AggregationError):
+        resolve_post_span(doc, doc["spans"][0]["text_start"], doc["spans"][1]["text_end"])
+
+
+def test_round_trip_preserves_amplification_attribution() -> None:
+    import json
+
+    doc = build_author_days([_record(text="RT @someone: claim")])[0].to_document()
+    doc = json.loads(json.dumps(doc))
+    span = doc["spans"][0]
+    evidence = resolve_post_span(doc, span["text_start"], span["text_end"])
+    assert evidence["kind"] == "repost"
+    assert evidence["author_claim"] is False
+
+
+def test_impossible_chunk_budget_fails_explicitly() -> None:
+    with pytest.raises(AggregationError, match="chunk budget"):
+        build_author_days([_record(text="long" * 50)], max_chars=5)

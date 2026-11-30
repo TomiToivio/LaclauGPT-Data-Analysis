@@ -27,7 +27,7 @@ from datetime import date, datetime, timezone
 from typing import Any, Iterable, Mapping, Sequence
 from zoneinfo import ZoneInfo
 
-BUILDER_VERSION = "1.1"
+BUILDER_VERSION = "1.2"
 
 #: Platforms whose records are short messages and therefore eligible. Long documents are untouched
 #: by this module, which is the point: the issue scopes the change to short-message services.
@@ -157,27 +157,44 @@ class AuthorDay:
         raise KeyError(f"no post {post_id!r} in {self.document_id}")
 
     def chunks_for(self, *, max_chars: int = 12_000) -> list[dict[str, Any]]:
-        if not max_chars or max_chars <= 0:
+        if max_chars <= 0:
+            return []
+        parts = self._parts()
+        if len(self._render(parts)[0]) <= max_chars:
             return []
         chunks: list[dict[str, Any]] = []
-        current: list[PostFragment] = []
+        current: list[tuple[PostFragment, int, int]] = []
         size = 0
-        for post in self.posts:
-            piece = len(post.text) + 64
-            if current and size + piece > max_chars:
+        for post, start, end in parts:
+            marker = POST_DELIMITER.format(post_id=post.post_id, url=post.source_url)
+            # Prefer whole posts; only split a post that cannot fit on its own.
+            if current and size + len(marker) + end - start > max_chars:
                 chunks.append(self._chunk(len(chunks), current))
                 current, size = [], 0
-            current.append(post)
-            size += piece
-        if current and (len(chunks) or size > max_chars):
+            while start < end:
+                overhead = len(marker if current else marker.lstrip())
+                available = max_chars - size - overhead
+                if available <= 0:
+                    raise AggregationError("chunk budget cannot fit a post boundary")
+                stop = min(end, start + available)
+                current.append((post, start, stop))
+                size += overhead + stop - start
+                start = stop
+                if start < end:
+                    chunks.append(self._chunk(len(chunks), current))
+                    current, size = [], 0
+        if current:
             chunks.append(self._chunk(len(chunks), current))
         return chunks
 
-    def _chunk(self, index: int, posts: Sequence[PostFragment]) -> dict[str, Any]:
+    def _chunk(self, index: int, parts: Sequence[tuple[PostFragment, int, int]]) -> dict[str, Any]:
+        text, spans = self._render(parts)
         return {
             "chunk_id": f"{self.document_id}#c{index}",
-            "post_ids": [post.post_id for post in posts],
-            "characters": sum(len(post.text) for post in posts),
+            "post_ids": list(dict.fromkeys(post.post_id for post, _, _ in parts)),
+            "characters": len(text),
+            "text": text,
+            "spans": spans,
         }
 
     def to_document(self, *, max_chars: int = 12_000) -> dict[str, Any]:
@@ -188,7 +205,7 @@ class AuthorDay:
         return {
             "id": self.document_id,
             "kind": "author_day",
-            "schema_version": "1.0.0",
+            "schema_version": "1.1.0",
             "builder_version": BUILDER_VERSION,
             "project_id": self.project_id,
             "platform": self.platform,
