@@ -19,6 +19,7 @@ from .canonical import CanonicalRecord
 
 RDF_PROFILE_VERSION = "1.0"
 LACLAUGPT = "https://w3id.org/laclaugpt/"
+DEFAULT_RESOURCE_BASE = LACLAUGPT + "resource"
 PROV = "http://www.w3.org/ns/prov#"
 DCTERMS = "http://purl.org/dc/terms/"
 SCHEMA = "https://schema.org/"
@@ -49,7 +50,7 @@ class RDFGraphRAGConfig(BaseModel):
 class RDFConfig(BaseModel):
     enabled: bool = False
     required: bool = False
-    base_uri: str = "https://data.example/laclaugpt"
+    base_uri: str = DEFAULT_RESOURCE_BASE
     formats: list[str] = Field(default_factory=lambda: ["json-ld", "turtle", "nquads"])
     store: RDFStoreConfig = Field(default_factory=RDFStoreConfig)
     validation: RDFValidationConfig = Field(default_factory=RDFValidationConfig)
@@ -94,6 +95,9 @@ def _token(value: str) -> str:
 
 
 def stable_uri(base_uri: str, project_id: str, kind: str, stable_id: str) -> str:
+    host = (urllib.parse.urlsplit(base_uri).hostname or "").lower().rstrip(".")
+    if host == "example" or host.endswith(".example"):
+        raise ValueError("RDF resource identity requires a non-placeholder base URI")
     return "/".join(
         [base_uri.rstrip("/"), urllib.parse.quote(project_id, safe="-_"), kind, _token(stable_id)]
     )
@@ -112,7 +116,7 @@ def materialize_record(
     record: CanonicalRecord,
     *,
     project_id: str,
-    base_uri: str = "https://data.example/laclaugpt",
+    base_uri: str = DEFAULT_RESOURCE_BASE,
     run_id: str | None = None,
 ):
     """Deterministically project a canonical record into one named RDF graph."""

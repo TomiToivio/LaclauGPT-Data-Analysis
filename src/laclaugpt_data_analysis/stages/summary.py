@@ -41,11 +41,14 @@ Outputs
 """
 from __future__ import annotations
 
+import json
+
 from ..canonical import CanonicalRecord
 from ..codebooks import CodebookEntry
 from ..llm.structured_output import chat_structured
 from ..prompt_library import load_prompt, prompt_provenance
 from ..social_semiotic import MultimodalSummaryProposal, assert_preanalysis_boundary
+from .ai26_visual import visual_observations
 from .prompt_map import phase1_preanalysis_prompt_ids
 from .proposals import SummaryResult
 from .shared import (
@@ -105,6 +108,12 @@ def summarize_record(
         codebook_entries=codebook_entries,
         prompt_version=prompt_version,
     )
+    observations = visual_observations(record)
+    if observations:
+        envelope.previous_analysis.text = (
+            "Provisional visual observations from sampled pixels:\n"
+            + json.dumps(observations, ensure_ascii=False) + "\n" + envelope.previous_analysis.text
+        )
     user_prompt, prompt_report = render_prompt(envelope, stage="social_semiotic_summary")
     proposal, response = chat_structured(
         provider,

@@ -10,12 +10,11 @@ This is the file to read first. It says, in order, what happens to one post:
       -> postprocess           (write the canonical analysis record)
       -> discourse graph       (project for export/dashboard)
 
-Every stage keeps its research logic in its own module.
+Everything here is sequencing, routing, and error handling. It deliberately
+contains no research logic: each step lives in its own module next to this one,
+so a researcher can read the science without reading the plumbing.
 
-AI26 media routing
------------------
-AI26 requires an explicit media opt-in before preprocessing, frame analysis or
-video analysis. Other profiles retain their existing capability-driven routing.
+AI26 frame and temporal video observations require separate explicit opt-ins.
 """
 from __future__ import annotations
 
@@ -50,7 +49,6 @@ from .shared import (
     validate_project_analysis_config,
 )
 from .summary import summarize_record
-from .video import analyze_video, media_enabled
 
 
 def run_canonical_pipeline(
@@ -103,22 +101,23 @@ def run_canonical_pipeline(
     record.analysis.started_at = record.analysis.started_at or datetime.now(UTC)
 
     # 1. Enrich: derived inputs (ASR, OCR, frames, translations).
-    media_active = project_profile.casefold() != "ai26" or media_enabled(ctx)
-    if project_profile.casefold() == "ai26":
-        # Remove current derived visual proposals from earlier attempts; keep raw
-        # source references and historical model-run provenance intact.
-        record.intermediate.frame_analysis.clear()
-        record.intermediate.stage_outputs.pop("video_analysis", None)
-    preprocess_record(record, preprocessor=preprocessor if media_active else None)
+    from .video import media_enabled
+
+    ai26 = project_profile.casefold() == "ai26"
+    preprocess_record(record, preprocessor=preprocessor if not ai26 or media_enabled(ctx) else None)
 
     # 2. Decide modality routing from what the record actually carries. Frames are
     #    materialised first so a video-only record can still reach the visual path.
-    if media_active:
+    if ai26:
+        from .ai26_visual import observe_ai26_media
+
+        observe_ai26_media(record, provider, model, ctx, entries)
+    else:
         ensure_still_image_frames(record)
     plan = build_modality_plan(record)
     append_stage(record, "modality_plan", {"created_at": now_iso(), **plan.audit()})
 
-    if media_active and plan.needs_frame_analysis:
+    if not ai26 and plan.needs_frame_analysis:
         # Import the image-capable adapter lazily. Text/audio-only records never
         # need multimodal dependencies or a vision-capable provider wrapper.
         from ..llm.multimodal import FrameAwareProvider
@@ -139,14 +138,14 @@ def run_canonical_pipeline(
             allow_cloud_fallback=allow_cloud_fallback,
         )
         append_stage(record, "multimodal_visibility", frame_provider.audit())
-    else:
+    elif not ai26:
         append_stage(
             record,
             "frame_analysis_skipped",
             {
                 "created_at": now_iso(),
                 "reason": "no_materialized_image_or_video_frames",
-                "status": "not_applicable" if media_active else "disabled",
+                "status": "not_applicable",
                 "applicability": (
                     "media_declared_but_unmaterialized"
                     if record.content.media_references
@@ -155,13 +154,6 @@ def run_canonical_pipeline(
                 "modality_plan": plan.audit(),
             },
         )
-
-    if project_profile.casefold() == "ai26":
-        if media_active:
-            analyze_video(record, provider=provider, context=ctx, model=model,
-                          allow_cloud_fallback=allow_cloud_fallback)
-        else:
-            append_stage(record, "video_analysis_skipped", {"status": "disabled"})
 
     # 3. Descriptive pass over the whole item, then 4. the theory stage.
     #    Evidence-first gate: an item with no materialised text, transcript, OCR or

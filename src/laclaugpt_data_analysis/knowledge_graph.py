@@ -22,7 +22,7 @@ from pydantic import Field
 from .canonical import CanonicalRecord
 from .interoperability import DiscourseStatement
 from .models import Model
-from .rdf import LACLAUGPT, PROV, stable_uri
+from .rdf import DEFAULT_RESOURCE_BASE, LACLAUGPT, PROV, stable_uri
 
 KG_SCHEMA_VERSION = "1.0.0"
 AssertionKind = Literal["empirical", "coded", "model-derived", "graph-statistical"]
@@ -182,7 +182,7 @@ def project_laclau_record(
     record: CanonicalRecord,
     *,
     project_id: str,
-    base_uri: str = "https://data.example/laclaugpt",
+    base_uri: str = DEFAULT_RESOURCE_BASE,
     run_id: str | None = None,
 ) -> AnalyticalGraph:
     """Project current canonical Laclau analysis into the common graph contract."""
@@ -455,7 +455,7 @@ def project_dna(
     statements: Sequence[DiscourseStatement],
     *,
     project_id: str,
-    base_uri: str = "https://data.example/laclaugpt",
+    base_uri: str = DEFAULT_RESOURCE_BASE,
     run_id: str | None = None,
 ) -> AnalyticalGraph:
     """Project DNA statements while reusing canonical actor identities."""
@@ -591,7 +591,7 @@ def project_sna(
     derived: Sequence[SNADerivedResult] = (),
     *,
     project_id: str,
-    base_uri: str = "https://data.example/laclaugpt",
+    base_uri: str = DEFAULT_RESOURCE_BASE,
     run_id: str | None = None,
 ) -> AnalyticalGraph:
     """Project empirical SNA relations plus snapshot-scoped derived results."""

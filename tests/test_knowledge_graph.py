@@ -133,7 +133,7 @@ def test_dna_and_sna_reuse_actor_identity_and_keep_temporal_semantics():
     dna_actor = next(node for node in dna.nodes if node.id == "actor:alice")
     sna_actor = next(node for node in sna.nodes if node.id == "actor:alice")
     assert dna_actor.uri == sna_actor.uri == canonical_actor_uri(
-        "https://data.example/laclaugpt", "AI26", "actor:alice"
+        "https://w3id.org/laclaugpt/resource", "AI26", "actor:alice"
     )
     derived = next(node for node in sna.nodes if node.id.startswith("derived:"))
     assert derived.assertion_kind == "graph-statistical"

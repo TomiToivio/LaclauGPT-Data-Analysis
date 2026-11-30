@@ -7,8 +7,9 @@ import subprocess
 import tempfile
 from dataclasses import replace
 from pathlib import Path
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from ..llm.base import ProviderError
 from ..llm.multimodal import OllamaProvider, _ollama_chat_with_images
@@ -19,26 +20,23 @@ from .shared import append_stage, model_run_metadata
 
 class VideoProposal(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    temporal_observations: list[str] = Field(min_length=1)
+    temporal_observations: list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]] = Field(min_length=1)
     limitations: list[str]
-
-    @field_validator("temporal_observations")
-    @classmethod
-    def nonblank_observations(cls, observations: list[str]) -> list[str]:
-        if any(not observation.strip() for observation in observations):
-            raise ValueError("temporal observations must not be blank")
-        return observations
 
 
 def media_enabled(context) -> bool:
     """Only a literal boolean opt-in enables expensive AI26 media processing."""
-    return context.project_config.get("media_analysis_enabled") is True
+    config = context.project_config
+    return config.get("media_analysis_enabled") is True and any(
+        config.get(key, True) is True for key in ("frame_analysis_enabled", "video_analysis_enabled")
+    )
 
 
 def sample_video(path: Path, directory: Path) -> list[tuple[float, str]]:
     """Sample across the entire clip; never apply EP24's feed-scroll trim."""
+    inputs = ["-protocol_whitelist", "file", "-format_whitelist", "mov,matroska,webm,avi"]
     probe = subprocess.run(
-        ["ffprobe", "-v", "error", "-show_entries", "format=duration",
+        ["ffprobe", "-v", "error", *inputs, "-show_entries", "format=duration",
          "-of", "json", str(path)], capture_output=True, text=True, check=True, timeout=30,
     )
     duration = float(json.loads(probe.stdout).get("format", {}).get("duration", 0))
@@ -49,7 +47,7 @@ def sample_video(path: Path, directory: Path) -> list[tuple[float, str]]:
         timestamp = duration * index / 6
         image = directory / f"sample-{index}.jpg"
         subprocess.run(
-            ["ffmpeg", "-v", "error", "-ss", str(timestamp), "-i", str(path),
+            ["ffmpeg", "-nostdin", "-v", "error", "-ss", str(timestamp), *inputs, "-i", str(path), "-map", "0:v:0",
              "-frames:v", "1", "-vf", "scale=768:-2", "-y", str(image)],
             capture_output=True, check=True, timeout=30,
         )

@@ -28,6 +28,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from ..canonical import CanonicalRecord
+from .ai26_visual import visual_observations
 from .shared import append_stage
 
 #: The reason string is part of the exported record, so it is stable prose a
@@ -45,6 +46,8 @@ def _text_items(record: CanonicalRecord) -> dict[str, list[str]]:
     content = record.content
     return {
         "text": [(content.text or "").strip()],
+        "sampled_visual_observations": [text for row in visual_observations(record)
+                                        for text in row["observation"].values()],
         "translated_text": [(content.translated_text or "").strip()],
         "transcripts": [item.text.strip() for item in content.transcripts if (item.text or "").strip()],
         "ocr": [item.text.strip() for item in content.ocr if (item.text or "").strip()],

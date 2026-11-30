@@ -23,7 +23,8 @@ from .critical_ai import run_optional_critical_ai
 from .llm.multimodal import FrameAwareProvider
 from .periodic_summary import PeriodicSummaryRepository
 from .rag import RetrievalBackend
-from .stages.video import analyze_video, media_enabled
+from .stages.ai26_visual import observe_ai26_media
+from .stages.video import media_enabled
 
 
 def _append_context_audit(
@@ -97,7 +98,9 @@ def run_contextual_canonical_pipeline(
         memory_items=memory_items,
     )
     frame_audit = frame_bundle.audit_snapshot()
-    if media_active:
+    if ai26:
+        observe_ai26_media(record, provider, model, _optional_stage_context(frame_context, caller_context), entries)
+    else:
         frame_provider = FrameAwareProvider(
             provider,
             record.content.frames,
@@ -114,13 +117,6 @@ def run_contextual_canonical_pipeline(
             allow_cloud_fallback=allow_cloud_fallback,
         )
         frame_audit["multimodal_visibility"] = frame_provider.audit()
-        if ai26:
-            analyze_video(record, provider=provider,
-                          context=_optional_stage_context(frame_context, caller_context),
-                          model=model, allow_cloud_fallback=allow_cloud_fallback)
-    else:
-        for stage in ("frame", "video"):
-            record.intermediate.stage_outputs[f"{stage}_analysis_skipped"] = [{"status": "disabled"}]
     _append_context_audit(record, "frame", frame_audit)
 
     summary_bundle, summary_context = assemble_analysis_context(

@@ -9,7 +9,7 @@ analysis:
   rdf:
     enabled: false
     required: false
-    base_uri: https://data.example/laclaugpt
+    base_uri: https://w3id.org/laclaugpt/resource
     formats: [json-ld, turtle, nquads]
     store:
       backend: file
