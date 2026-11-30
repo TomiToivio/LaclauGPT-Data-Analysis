@@ -10,6 +10,7 @@ from __future__ import annotations
 import pytest
 
 from laclaugpt_data_analysis.author_day import (
+    BUILDER_VERSION,
     AggregationError,
     AuthorDay,
     PostFragment,
