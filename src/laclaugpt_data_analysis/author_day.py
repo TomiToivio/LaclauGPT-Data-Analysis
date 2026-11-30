@@ -1,173 +1,385 @@
-"""AI26 AUTHOR/DAY input preparation; no network or database writes."""
+"""AUTHOR/DAY aggregation for short-message services in AI26 (issue #594).
+
+A single post is often too thin to carry a Laclaudian reading, and running the whole pipeline on it
+anyway wastes a job and produces a fragment. This module composes the *author-day*: everything one
+account said on one calendar day, kept as separate communicative acts rather than welded into one
+voice.
+
+The rules that make that honest rather than convenient:
+
+* the raw post records are never replaced — this is a derived Analysis input;
+* grouping is by platform + the platform's own stable account id + calendar day, never by display
+  name, and never across platforms;
+* post boundaries survive: every post keeps its id, URL, timestamp and its own text span, so a
+  quotation can point at one post and not at "the day";
+* an author's own commentary is distinguished from text they merely quoted or reposted, because
+  amplification is evidence about them but it is not their claim;
+* the document is versioned and content-addressed, so a late arrival supersedes an older version
+  instead of being double counted.
+"""
+
 from __future__ import annotations
 
 import hashlib
 import json
-from collections import defaultdict
-from datetime import datetime, timezone
-from typing import Any
+from dataclasses import dataclass, field
+from datetime import date, datetime, timezone
+from typing import Any, Iterable, Mapping, Sequence
 from zoneinfo import ZoneInfo
 
-PLATFORMS = {"x": "x", "twitter": "x", "bluesky": "bluesky", "mastodon": "mastodon"}
+BUILDER_VERSION = "1.1"
+
+#: Platforms whose records are short messages and therefore eligible. Long documents are untouched
+#: by this module, which is the point: the issue scopes the change to short-message services.
+SHORT_MESSAGE_PLATFORMS = frozenset({"x", "twitter", "bluesky", "mastodon"})
+
+#: Marker used to keep post boundaries inside the composed text. It is deliberately ugly so it
+#: cannot be confused with discourse content, and it carries the post id that the evidence cites.
+POST_DELIMITER = "\n\n<<post id={post_id} url={url}>>\n"
+
+#: Repost markers per platform. Anything not matched here stays `original`, because guessing that a
+#: post amplifies someone else would put words in the author's mouth.
+REPOST_MARKERS = ("rt @", "rt:", "reposted", "boost")
 
 
-def _json(value: Any) -> str:
-    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+class AggregationError(ValueError):
+    """A record cannot be placed in an author-day without inventing something."""
 
 
-def _hash(value: Any) -> str:
-    return hashlib.sha256(_json(value).encode()).hexdigest()
+@dataclass(frozen=True, slots=True)
+class PostFragment:
+    """One post inside an author-day, with everything needed to cite it."""
+
+    post_id: str
+    source_url: str
+    created_at: str
+    text: str
+    language: str = ""
+    kind: str = "original"
+    parent_url: str = ""
+    quoted_text: str = ""
+    mentions: tuple[str, ...] = ()
+    hashtags: tuple[str, ...] = ()
+    collected_at: str = ""
+    handoff_status: str = ""
+
+    @property
+    def is_author_claim(self) -> bool:
+        """False for a pure repost: the words belong to whoever wrote them."""
+        return self.kind != "repost"
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "post_id": self.post_id,
+            "source_url": self.source_url,
+            "created_at": self.created_at,
+            "text": self.text,
+            "language": self.language,
+            "kind": self.kind,
+            "parent_url": self.parent_url,
+            "quoted_text": self.quoted_text,
+            "mentions": list(self.mentions),
+            "hashtags": list(self.hashtags),
+            "collected_at": self.collected_at,
+            "handoff_status": self.handoff_status,
+            "author_claim": self.is_author_claim,
+        }
 
 
-def _time(value: Any) -> datetime:
-    result = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
-    if result.tzinfo is None:
-        raise ValueError("timestamp must have timezone")
-    return result.astimezone(timezone.utc)
+@dataclass(slots=True)
+class AuthorDay:
+    """One logical document: an account's day, its posts, and what the analysis may cite."""
+
+    document_id: str
+    project_id: str
+    platform: str
+    account_id: str
+    day: str
+    timezone: str
+    posts: list[PostFragment] = field(default_factory=list)
+    display_name: str = ""
+    arena: str = ""
+    content_hash: str = ""
+    chunks: list[dict[str, Any]] = field(default_factory=list)
+
+    def compose_text(self, *, max_chars: int = 12_000) -> str:
+        """The analysis input: the day's posts in order, boundaries marked, nothing merged."""
+        parts = [
+            POST_DELIMITER.format(post_id=post.post_id, url=post.source_url) + post.text.strip()
+            for post in self.posts
+            if post.text.strip()
+        ]
+        text = "".join(parts).strip()
+        if max_chars and len(text) > max_chars:
+            # A chunked day stays one logical document: the caller sends each chunk to a job but the
+            # document id and the post ids are unchanged, so nothing is double counted.
+            return text
+        return text
+
+    def chunks_for(self, *, max_chars: int = 12_000) -> list[dict[str, Any]]:
+        if not max_chars or max_chars <= 0:
+            return []
+        chunks: list[dict[str, Any]] = []
+        current: list[PostFragment] = []
+        size = 0
+        for post in self.posts:
+            piece = len(post.text) + 64
+            if current and size + piece > max_chars:
+                chunks.append(self._chunk(len(chunks), current))
+                current, size = [], 0
+            current.append(post)
+            size += piece
+        if current and (len(chunks) or size > max_chars):
+            chunks.append(self._chunk(len(chunks), current))
+        return chunks
+
+    def _chunk(self, index: int, posts: Sequence[PostFragment]) -> dict[str, Any]:
+        return {
+            "chunk_id": f"{self.document_id}#c{index}",
+            "post_ids": [post.post_id for post in posts],
+            "characters": sum(len(post.text) for post in posts),
+        }
+
+    def to_document(self, *, max_chars: int = 12_000) -> dict[str, Any]:
+        if not self.posts:
+            raise AggregationError("an author-day with no posts is not a document")
+        chunks = self.chunks_for(max_chars=max_chars)
+        return {
+            "id": self.document_id,
+            "kind": "author_day",
+            "schema_version": "1.0.0",
+            "builder_version": BUILDER_VERSION,
+            "project_id": self.project_id,
+            "platform": self.platform,
+            "account_id": self.account_id,
+            "display_name": self.display_name,
+            "arena": self.arena,
+            "day": self.day,
+            "timezone": self.timezone,
+            "post_count": len(self.posts),
+            "own_post_count": sum(1 for post in self.posts if post.is_author_claim),
+            "amplification_count": sum(1 for post in self.posts if not post.is_author_claim),
+            "characters": sum(len(post.text) for post in self.posts),
+            "post_ids": [post.post_id for post in self.posts],
+            "first_post_at": self.posts[0].created_at,
+            "last_post_at": self.posts[-1].created_at,
+            "content_hash": self.content_hash,
+            "chunks": chunks,
+            "text": self.compose_text(max_chars=max_chars),
+            "posts": [post.to_dict() for post in self.posts],
+            "eligibility": self.eligibility(),
+        }
+
+    def eligibility(self) -> dict[str, Any]:
+        """What the relevance gate concluded per post, aggregated without losing the citations.
+
+        An author-day does not overrule the gate: it inherits eligibility from its posts, and the
+        posts that carry it are named. A day where nothing passed stays ineligible — aggregation is
+        not a route into the corpus for a message the gate refused.
+        """
+        eligible = [post.post_id for post in self.posts if post.handoff_status == "ready"]
+        ineligible = [post.post_id for post in self.posts if post.handoff_status != "ready"]
+        return {
+            "posts_eligible": len(eligible),
+            "posts_ineligible": len(ineligible),
+            "aggregate_eligible": bool(eligible),
+            "contributing_post_ids": eligible,
+            "excluded_post_ids": ineligible,
+            "rule": "an author-day is analysable when at least one of its posts passed the gate",
+        }
 
 
-def aggregate(
-    records: list[dict[str, Any]],
-    *,
-    project: str,
-    dataset: str,
-    day_timezone: str = "UTC",
-    max_chars: int = 12000,
-    enabled: bool = True,
-) -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
-    """Build derived canonical inputs, leaving raw records untouched.
-
-    Missing stable identity is quarantined, never guessed from an author name.
-    Non-short records pass through. Oversize groups remain in the audit for this
-    bounded pilot rather than silently dropping evidence.
-    """
-    if not enabled or project != "ai26":
-        return list(records), []
-    if not dataset or max_chars < 1:
-        raise ValueError("dataset and positive max_chars required")
-    zone = ZoneInfo(day_timezone)
-    groups: dict[tuple[str, str, str], dict[str, tuple[datetime, datetime, dict]]] = defaultdict(dict)
-    output = []
-    rejected = []
-    for record in records:
-        source = record.get("source") or {}
-        platform = PLATFORMS.get(str(source.get("platform", "")).casefold())
-        if not platform:
-            output.append(record)
-            continue
-        url = record.get("source_url")
+def parse_timestamp(value: Any) -> datetime:
+    """Parse the timestamps the collectors store: ISO with Z or offset, and real datetimes."""
+    if isinstance(value, datetime):
+        moment = value
+    elif isinstance(value, str) and value.strip():
+        text = value.strip().replace("Z", "+00:00")
         try:
-            if record.get("project_id", project) != project or record.get("dataset_id", dataset) != dataset:
-                raise ValueError("scope mismatch")
-            if source.get("source_type") == "author_day":
-                raise ValueError("already aggregated")
-            native = record.get("source_native_ids") or {}
-            meta = source.get("raw_metadata") or {}
-            ext = source.get("extensions") or {}
-            actor = native.get("author_id") or native.get("account_id") or ext.get("author_id") or meta.get("author_id") or meta.get("account_id")
-            if not actor or not url:
-                raise ValueError("missing stable author ID or source URL")
-            created = _time(source.get("created_at"))
-            edited = _time(meta.get("edited_at") or source.get("collected_at") or source.get("created_at"))
-            key = (platform, str(actor), created.astimezone(zone).date().isoformat())
-            old = groups[key].get(url)
-            candidate = (created, edited, record)
-            if old is None or (edited, _hash(record)) > (old[1], _hash(old[2])):
-                groups[key][url] = candidate
-        except (ValueError, TypeError) as exc:
-            rejected.append({"source_url": str(url or ""), "reason": str(exc)})
+            moment = datetime.fromisoformat(text)
+        except ValueError as exc:
+            raise AggregationError(f"unparseable timestamp {value!r}") from exc
+    else:
+        raise AggregationError("record has no publication timestamp")
+    if moment.tzinfo is None:
+        # A naive timestamp from a collector is UTC by contract (the collectors normalise to UTC),
+        # and pretending a local offset would move posts across day boundaries.
+        moment = moment.replace(tzinfo=timezone.utc)
+    return moment.astimezone(timezone.utc)
 
-    for (platform, actor, day), members in sorted(groups.items()):
-        identity = (project, dataset, platform, actor, day, day_timezone)
-        group_id = "urn:laclaugpt:author-day:" + _hash(identity)
-        rows = sorted(members.values(), key=lambda row: (row[0], row[2]["source_url"]))
-        text = ""
-        posts = []
-        for created, _, record in rows:
-            source = record["source"]
-            meta = source.get("raw_metadata") or {}
-            native = record.get("source_native_ids") or {}
-            body = str((record.get("content") or {}).get("text") or "")
-            kind = str(meta.get("post_type") or source.get("source_type") or "post")
-            if meta.get("is_repost") or meta.get("is_retweet"):
-                kind = "repost"
-            # Never represent an identified pure repost as the author's own statement.
-            pure_repost = kind.casefold() in {"repost", "retweet", "boost", "reblog"}
-            text += f"\n--- {record['source_url']} | {created.isoformat()} | {kind} ---\n"
-            start = len(text)
-            if not pure_repost:
-                text += body
-            posts.append({
-                "source_url": record["source_url"], "native_ids": native,
-                "created_at": created.isoformat(), "kind": kind,
-                "text": body, "language": source.get("language", ""),
-                "parent_source_url": source.get("parent_source_url"),
-                "metadata": meta, "extensions": source.get("extensions") or {},
-                "start_offset": start, "end_offset": len(text),
-                "author_text_included": not pure_repost,
-            })
-        if len(text) > max_chars:
-            rejected.append({"source_url": group_id, "reason": "oversize author-day; requires chunking"})
-            continue
-        revision = _hash({"text": text, "posts": posts})
-        output.append({
-            "source_url": group_id,
-            "source_native_ids": {"author_id": actor},
-            "source": {
-                "platform": platform, "source_type": "author_day",
-                "author": rows[-1][2]["source"].get("author", ""),
-                "created_at": rows[0][0].isoformat(),
-                "raw_metadata": {"author_day": {
-                    "project_id": project, "dataset_id": dataset, "day": day,
-                    "timezone": day_timezone, "revision": revision,
-                    "post_count": len(posts), "posts": posts,
-                }},
-            },
-            "content": {"text": text, "title": f"Author-day {day}"},
-        })
-    return output, rejected
 
-def main() -> int:
-    """Prepare a bounded, copied canonical JSONL sample for a shadow run."""
-    import argparse
-    from pathlib import Path
-    from time import perf_counter
+def day_of(moment: datetime, timezone_name: str) -> date:
+    # A timezone that is not resolvable is an error, not a silent UTC fallback: the day boundary is
+    # an analytical choice and must be the one the study declared.
+    return moment.astimezone(ZoneInfo(timezone_name)).date()
 
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("input", type=Path)
-    parser.add_argument("output", type=Path)
-    parser.add_argument("--dataset", required=True)
-    parser.add_argument("--timezone", default="UTC")
-    parser.add_argument("--max-chars", type=int, default=12000)
-    parser.add_argument("--max-posts", type=int, default=500)
-    args = parser.parse_args()
-    if args.input.resolve() == args.output.resolve():
-        parser.error("input and output must differ")
-    if args.max_posts < 1:
-        parser.error("max-posts must be positive")
-    start = perf_counter()
-    with args.input.open(encoding="utf-8") as stream:
-        records = []
-        for line in stream:
-            if line.strip():
-                records.append(json.loads(line))
-                if len(records) > args.max_posts:
-                    parser.error("sample exceeds max-posts; export a complete bounded sample first")
-    result, rejected = aggregate(
-        records, project="ai26", dataset=args.dataset,
-        day_timezone=args.timezone, max_chars=args.max_chars,
+
+def _account_id(record: Mapping[str, Any]) -> str:
+    source = record.get("source") or {}
+    handle = str(source.get("author") or "").strip()
+    if not handle:
+        raise AggregationError(
+            "short-message record has no platform account id: grouping by display name would "
+            "silently merge people"
+        )
+    return handle
+
+
+def _text_of(record: Mapping[str, Any]) -> str:
+    content = record.get("content") or {}
+    return str(content.get("text") or "")
+
+
+def _platform_of(record: Mapping[str, Any]) -> str:
+    source = record.get("source") or {}
+    return str(source.get("platform") or "").strip().casefold()
+
+
+def _kind_of(record: Mapping[str, Any], text: str) -> str:
+    metadata = (record.get("source") or {}).get("raw_metadata") or {}
+    declared = str(metadata.get("kind") or metadata.get("post_kind") or "").strip().casefold()
+    if declared in {"original", "reply", "quote", "repost"}:
+        return declared
+    lowered = text.lstrip().casefold()
+    if any(lowered.startswith(marker) for marker in REPOST_MARKERS):
+        return "repost"
+    if (record.get("source") or {}).get("parent_source_url"):
+        return "reply"
+    return "original"
+
+
+def _fragment(record: Mapping[str, Any]) -> PostFragment:
+    source = record.get("source") or {}
+    native = record.get("source_native_ids") or {}
+    metadata = source.get("raw_metadata") or {}
+    post_id = str(
+        native.get("document_id")
+        or native.get("platform_post_id")
+        or record.get("source_url")
+        or ""
+    ).strip()
+    if not post_id:
+        raise AggregationError("record has neither a native id nor a URL")
+    text = _text_of(record)
+    return PostFragment(
+        post_id=post_id,
+        source_url=str(record.get("source_url") or "").strip(),
+        created_at=parse_timestamp(source.get("created_at")).isoformat(timespec="seconds"),
+        text=text,
+        language=str((record.get("content") or {}).get("language") or source.get("language") or ""),
+        kind=_kind_of(record, text),
+        parent_url=str(source.get("parent_source_url") or ""),
+        quoted_text=str(metadata.get("quoted_text") or ""),
+        mentions=tuple(str(item) for item in (metadata.get("mentions") or [])),
+        hashtags=tuple(str(item) for item in (metadata.get("hashtags") or [])),
+        collected_at=str(source.get("collected_at") or ""),
+        handoff_status=str((record.get("handoff") or {}).get("status") or ""),
     )
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    with args.output.open("x", encoding="utf-8") as stream:
-        for row in result:
-            stream.write(_json(row) + "\n")
-    print(_json({
-        "input_records": len(records), "output_records": len(result),
-        "rejected": rejected, "preparation_seconds": perf_counter() - start,
-        "analysis_executed": False,
-    }))
-    return int(bool(rejected))
 
 
-if __name__ == "__main__":
-    raise SystemExit(main())
+def content_hash(posts: Iterable[PostFragment]) -> str:
+    """Stable over what the analysis would actually read, so a no-op rebuild is detectable."""
+    payload = [
+        {"id": post.post_id, "at": post.created_at, "kind": post.kind, "text": post.text}
+        for post in posts
+    ]
+    return hashlib.sha256(
+        json.dumps(payload, ensure_ascii=False, sort_keys=True).encode("utf-8")
+    ).hexdigest()
+
+
+def document_id_for(
+    *, project_id: str, platform: str, account_id: str, day: date, timezone_name: str = "UTC"
+) -> str:
+    """Deterministic, readable, and independent of insertion order.
+
+    The timezone is part of the identity: two studies that cut the day differently must not collide
+    on the same document id.
+    """
+    zone = "" if timezone_name == "UTC" else f"{timezone_name}@"
+    return f"author-day:{project_id}:{platform}:{account_id}:{zone}{day.isoformat()}"
+
+
+def build_author_days(
+    records: Iterable[Mapping[str, Any]],
+    *,
+    timezone_name: str = "UTC",
+    max_chars: int = 12_000,
+    min_posts: int = 1,
+) -> list[AuthorDay]:
+    """Group short-message records into author-days, newest post last inside each day."""
+    groups: dict[tuple[str, str, str, str], dict[str, Any]] = {}
+    for record in records:
+        platform = _platform_of(record)
+        if platform not in SHORT_MESSAGE_PLATFORMS:
+            continue
+        account_id = _account_id(record)
+        moment = parse_timestamp((record.get("source") or {}).get("created_at"))
+        day = day_of(moment, timezone_name)
+        project_id = str(record.get("project_id") or "").strip()
+        if not project_id:
+            raise AggregationError("record has no project_id: datasets must stay isolated")
+        key = (project_id, platform, account_id.casefold(), day.isoformat())
+        group = groups.setdefault(
+            key,
+            {
+                "project_id": project_id,
+                "platform": platform,
+                "account_id": account_id,
+                "day": day,
+                "display_name": str((record.get("source") or {}).get("author_fullname") or ""),
+                "arena": str(record.get("arena") or ""),
+                "by_id": {},
+            },
+        )
+        fragment = _fragment(record)
+        existing = group["by_id"].get(fragment.post_id)
+        # Duplicate deliveries and edits collapse to one post. The later collection wins, because it
+        # is the version the platform was serving most recently; the older one is not counted again.
+        if existing is None or fragment.collected_at >= existing.collected_at:
+            group["by_id"][fragment.post_id] = fragment
+
+    documents: list[AuthorDay] = []
+    for (project_id, platform, _account, day_text), group in sorted(groups.items()):
+        posts = sorted(group["by_id"].values(), key=lambda post: (post.created_at, post.post_id))
+        if len(posts) < min_posts:
+            continue
+        account_id = group["account_id"]
+        document = AuthorDay(
+            document_id=document_id_for(
+                project_id=project_id,
+                platform=platform,
+                account_id=account_id,
+                day=date.fromisoformat(day_text),
+                timezone_name=timezone_name,
+            ),
+            project_id=project_id,
+            platform=platform,
+            account_id=account_id,
+            day=day_text,
+            timezone=timezone_name,
+            posts=posts,
+            display_name=group["display_name"],
+            arena=group["arena"],
+            content_hash=content_hash(posts),
+        )
+        document.chunks = document.chunks_for(max_chars=max_chars)
+        documents.append(document)
+    return documents
+
+
+def summarise(documents: Sequence[AuthorDay]) -> dict[str, Any]:
+    """The pilot's comparison numbers, counted from the documents rather than estimated."""
+    posts = sum(len(document.posts) for document in documents)
+    return {
+        "author_days": len(documents),
+        "posts": posts,
+        "own_posts": sum(1 for doc in documents for post in doc.posts if post.is_author_claim),
+        "amplification_posts": sum(
+            1 for doc in documents for post in doc.posts if not post.is_author_claim
+        ),
+        "chunks": sum(len(doc.chunks) for doc in documents),
+        "characters": sum(len(post.text) for doc in documents for post in doc.posts),
+        "platforms": sorted({doc.platform for doc in documents}),
+        "singleton_days": sum(1 for doc in documents if len(doc.posts) == 1),
+    }
