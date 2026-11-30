@@ -14,6 +14,10 @@ _MONGO_KINDS = {
     "periodic_summaries",
     "analysis_results",
     "analysis_failures",
+    # Issue #597: the Step 0 relevance gate records one decision per examined post, and the worker
+    # reads it before a document may enter steps 1-9. The contract test walks the source for literal
+    # `mongo_collection("...")` names, so a namespace shipped without an entry here fails there.
+    "relevance_decisions",
     # Cross-module pipeline states from issue #20. These correspond to
     # Collection -> Analysis-in-progress -> Visualization-ready records.
     "raw",

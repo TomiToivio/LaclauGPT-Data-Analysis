@@ -531,7 +531,10 @@ class MongoCollectionHandoff:
                     not_before=self.not_before,
                     platform=platform,
                     before=self.before,
-                    step0_required=self.step0_required,
+                    # A handoff built with `__new__` (the backfill tests do this to supply a fake
+                    # collection) never ran __init__, so the attribute may be absent; the default has
+                    # to match __init__'s, which is off unless the deployment asked for the gate.
+                    step0_required=getattr(self, "step0_required", False),
                 ),
                 {"handoff": 1, "_id": 0},
             )
@@ -583,7 +586,7 @@ class MongoCollectionHandoff:
                     not_before=self.not_before,
                     platform=platform,
                     exclude_platforms=exclude_platforms,
-                    step0_required=self.step0_required,
+                    step0_required=getattr(self, "step0_required", False),
                 ),
                 {"handoff": 1, "_id": 0},
             )
