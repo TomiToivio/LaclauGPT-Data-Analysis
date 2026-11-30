@@ -17,7 +17,7 @@ from typing import Any
 
 import pytest
 
-from laclaugpt_data_analysis.author_day import build_author_days, locate
+from laclaugpt_data_analysis.author_day import build_author_days, locate, resolve_post_span
 from laclaugpt_data_analysis.author_day_store import current_revision, publish_revision
 
 
@@ -46,87 +46,103 @@ def _record(
 
 
 class TestSpansNameWords:
-    def test_the_text_is_byte_identical_to_what_the_document_published_before(self) -> None:
-        docs = build_author_days(
+    """The document publishes one span vocabulary, and both resolvers agree on it.
+
+    `text_spans`/`locate` and `resolve_post_span` arrived from two parallel fixes for this issue and were
+    merged into one shape: `spans[]` carries the document offsets (`start`/`end`) *and* the offsets into
+    the original post text (`source_start`/`source_end`). These tests pin the arithmetic, because an
+    off-by-one here attributes a quotation to the wrong post or to the wrong characters.
+    """
+
+    def _document(self, **kw):
+        return build_author_days(
             [
                 _record(post_id="p1", created_at="2026-11-10T08:00:00Z", text="first claim"),
                 _record(post_id="p2", created_at="2026-11-10T09:00:00Z", text="second claim"),
-            ]
-        )
-        document = docs[0].to_document()
+            ],
+            **kw,
+        )[0].to_document(**({"max_chars": kw["max_chars"]} if "max_chars" in kw else {}))
 
-        assert document["text"] == docs[0].compose_text()
+    def test_the_text_is_byte_identical_to_what_the_document_published_before(self) -> None:
+        document = self._document()
+
+        assert (
+            document["text"]
+            == build_author_days(
+                [
+                    _record(post_id="p1", created_at="2026-11-10T08:00:00Z", text="first claim"),
+                    _record(post_id="p2", created_at="2026-11-10T09:00:00Z", text="second claim"),
+                ]
+            )[0].compose_text()
+        )
         assert "<<post id=p1" in document["text"] and "<<post id=p2" in document["text"]
 
     def test_each_span_covers_exactly_its_own_post_text(self) -> None:
-        docs = build_author_days(
-            [
-                _record(post_id="p1", created_at="2026-11-10T08:00:00Z", text="first claim"),
-                _record(post_id="p2", created_at="2026-11-10T09:00:00Z", text="second claim"),
-            ]
-        )
-        document = docs[0].to_document()
+        document = self._document()
 
-        assert [span["post_id"] for span in document["text_spans"]] == ["p1", "p2"]
-        for span in document["text_spans"]:
+        assert [span["post_id"] for span in document["spans"]] == ["p1", "p2"]
+        for span in document["spans"]:
             quoted = document["text"][span["start"] : span["end"]]
             assert quoted in {"first claim", "second claim"}, quoted
 
     def test_an_offset_resolves_to_a_post_and_an_offset_inside_it(self) -> None:
-        docs = build_author_days(
-            [
-                _record(post_id="p1", created_at="2026-11-10T08:00:00Z", text="first claim"),
-                _record(post_id="p2", created_at="2026-11-10T09:00:00Z", text="second claim"),
-            ]
-        )
-        document = docs[0].to_document()
-        span = document["text_spans"][1]
+        document = self._document()
+        span = document["spans"][1]
 
-        # "second claim" — point at the "c" of "claim".
-        hit = locate(document["text_spans"], span["start"] + 7)
+        hit = locate(document["spans"], span["start"] + 7)
 
         assert hit == {"post_id": "p2", "offset": 7}
         assert document["text"][span["start"] + 7] == "c"
 
+    def test_both_resolvers_agree_about_the_same_offset(self) -> None:
+        """`locate` and `resolve_post_span` are one answer, not two."""
+        document = self._document()
+        span = document["spans"][0]
+
+        single = locate(document["spans"], span["start"] + 2)
+        ranged = resolve_post_span(document, span["start"] + 2, span["start"] + 5)
+
+        assert single is not None
+        assert ranged["post_id"] == single["post_id"]
+        assert ranged["text"] == document["text"][span["start"] + 2 : span["start"] + 5]
+
     def test_an_offset_in_a_delimiter_is_not_quotable(self) -> None:
         """The delimiter carries the post id and url; it is not the author's words."""
-        docs = build_author_days([_record(post_id="p1", text="only claim")])
-        document = docs[0].to_document()
-        span = document["text_spans"][0]
+        document = self._document()
+        span = document["spans"][0]
 
-        assert locate(document["text_spans"], span["start"] - 3) is None
-        assert locate(document["text_spans"], -1) is None
+        assert locate(document["spans"], span["start"] - 3) is None
+        assert locate(document["spans"], -1) is None
 
-    def test_chunks_carry_their_spans_and_their_place_in_the_document(self) -> None:
-        records = [
-            _record(
-                post_id=f"p{index}", text="x" * 900, created_at=f"2026-11-10T{index:02d}:00:00Z"
-            )
-            for index in range(20)
-        ]
-        document = build_author_days(records, max_chars=4_000)[0].to_document(max_chars=4_000)
+    def test_a_chunk_resolves_to_source_offsets_not_to_a_position_in_the_chunk(self) -> None:
+        """A stage handed one chunk must still be able to cite the original message."""
+        document = build_author_days([_record(post_id="p1", text="a" * 900)], max_chars=200)[
+            0
+        ].to_document(max_chars=200)
 
         assert len(document["chunks"]) > 1
         for chunk in document["chunks"]:
-            assert {span["post_id"] for span in chunk["text_spans"]} == set(chunk["post_ids"])
-            assert chunk["start"] <= chunk["end"]
-            assert chunk["start"] == min(span["start"] for span in chunk["text_spans"])
-            # Every offset in the chunk resolves, through the document's own map.
-            assert locate(document["text_spans"], chunk["start"]) is not None
+            assert len(chunk["text"]) == chunk["characters"] <= 200
+            for span in chunk["spans"]:
+                evidence = resolve_post_span(chunk, span["text_start"], span["text_end"])
+                assert evidence["post_id"] == "p1"
+                assert evidence["text"], "a span with no text is not evidence"
 
-    def test_the_chunk_map_is_a_partition_of_the_document_map(self) -> None:
-        records = [
-            _record(
-                post_id=f"p{index}", text="y" * 700, created_at=f"2026-11-10T{index:02d}:00:00Z"
-            )
-            for index in range(12)
-        ]
-        document = build_author_days(records, max_chars=2_000)[0].to_document(max_chars=2_000)
-
-        from_chunks = [span for chunk in document["chunks"] for span in chunk["text_spans"]]
-        assert sorted(from_chunks, key=lambda s: s["start"]) == sorted(
-            document["text_spans"], key=lambda s: s["start"]
+    def test_the_chunks_reconstruct_the_post_without_gaps_or_repeats(self) -> None:
+        """Splitting a post across chunks must not lose or duplicate a character."""
+        raw = "  " + "ä🌍" * 300 + "  "
+        document = build_author_days([_record(text=raw)], max_chars=120)[0].to_document(
+            max_chars=120
         )
+
+        recovered = []
+        for chunk in document["chunks"]:
+            for span in chunk["spans"]:
+                evidence = resolve_post_span(chunk, span["text_start"], span["text_end"])
+                recovered.append(raw[evidence["text_start"] : evidence["text_end"]])
+                assert recovered[-1] == evidence["text"]
+
+        assert "".join(recovered) == raw.strip()
 
 
 class _Result:
