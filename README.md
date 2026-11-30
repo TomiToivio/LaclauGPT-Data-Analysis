@@ -23,7 +23,7 @@ laclaugpt-analysis --help
 python -m pytest tests/test_cross_module_parity_fixture.py
 ```
 
-[Reading an AI26 record as social-science evidence](docs/AI26_PHASE1_METHOD.md) maps the Phase 1 paper to the code and follows one quoted claim through human review.
+[Reading an AI26 record as social-science evidence](docs/AI26_PHASE1_METHOD.md) maps the earlier methodological design to the code and follows one quoted claim through human review.
 
 > [!IMPORTANT]
 > **Continuous software development.** This repository's `main` branch maintains the current AI26 implementation. AI26 is the default and only project developed here. EP24, Hungary26 and Brazil26 are moving to separate project repositories. Historical compatibility code may remain, but it is dormant and must not drive new architecture or defaults. Human-readable/project-publication versions belong in the legacy EP24 or other project-specific repositories; this repository currently prioritizes machine-readable canonical data, reproducibility and live AI26 operations over human-readable reports or legacy dashboards.
@@ -38,7 +38,7 @@ python -m pytest tests/test_cross_module_parity_fixture.py
 >
 > **Project map:** [LaclauGPT / paper + meta-repo](https://github.com/TomiToivio/LaclauGPT) → [Data Collection](https://github.com/TomiToivio/LaclauGPT-Data-Collection) → **Data Analysis (you are here)** → [Data Visualization](https://github.com/TomiToivio/LaclauGPT-Data-Visualization)
 
-**Researcher-facing Phase 1 guide:** [Follow source evidence through provisional discourse codes and human review](docs/methods/phase1_researcher_guide.md). It maps the six operations in the [Tomi-owned draft](https://github.com/TomiToivio/LaclauGPT/blob/main/PAPER_DRAFT.md) to code, includes a synthetic attribution example, and distinguishes implementation from proposed validation.
+**Researcher-facing method guide:** [Follow source evidence through provisional discourse codes and human review](docs/methods/phase1_researcher_guide.md). It maps the six operations in the [Tomi-owned draft](https://github.com/TomiToivio/LaclauGPT/blob/main/PAPER_DRAFT.md) to code, includes a synthetic attribution example, and distinguishes implementation from proposed validation.
 
 **New to the codebase?** Start with the [repository navigation guide](docs/REPOSITORY_GUIDE.md) and the [architecture map](docs/ARCHITECTURE.md).
 
@@ -65,7 +65,7 @@ document in `docs/`.
 
 **Researcher?** Start with **[docs/methods/RESEARCH_METHOD_GUIDE.md](docs/methods/RESEARCH_METHOD_GUIDE.md)**.
 It follows one record from retained source, through the model's provisional interpretation, to the human
-review decision: it maps each stage of the Phase 1 paper's six-stage workflow (§3.4) to the code that
+review decision: it maps each stage of the earlier six-stage methodological workflow to the code that
 implements it, states what a quotation match does and does not prove, and records where the implementation
 is narrower than the paper's design.
 
