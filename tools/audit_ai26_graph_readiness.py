@@ -49,7 +49,7 @@ def _analysis(document: Mapping[str, Any]) -> Mapping[str, Any]:
 
 def _rows(analysis: Mapping[str, Any], key: str) -> list[Any]:
     value = analysis.get(key)
-    return list(value) if isinstance(value, (list, tuple)) else []
+    return list(value) if isinstance(value, list | tuple) else []
 
 
 def _status_of(relation: Mapping[str, Any]) -> str:
