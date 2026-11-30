@@ -53,6 +53,7 @@ from .provider_capacity import (
     is_capacity_unavailable,
 )
 from .schema_version import preserve_undeclared_source_keys
+from .stages.video import media_enabled
 from .staging import (
     MediaStager,
     ObjectUnavailableError,
@@ -691,11 +692,7 @@ class AI26Handler:
         # and the local media references, and a retriable failure must abort the task.
         # It cannot be handed to PipelineContext — that model declares no stager field
         # and silently drops unknown keys, which would make staging a silent no-op.
-        from .stages.ai26_visual import media_flags
-
         self.stager = None
-        if any(media_flags().values()):
-            self.stager = stager if stager is not None else build_media_stager(settings)
         # Only declared PipelineContext fields belong here: an undeclared kwarg is
         # discarded without warning. `config_revision` and `codebook_revision` *are*
         # declared, and issue #459 is what happens when they are left empty on the
@@ -703,6 +700,8 @@ class AI26Handler:
         # stored `model_runs[].codebook_revision` in the AI26 corpus is "" and no
         # record can say which codebook produced it.
         self.context = _analysis_context(binding, self.project_config, self.codebook)
+        if media_enabled(self.context):
+            self.stager = stager if stager is not None else build_media_stager(settings)
 
     def __call__(self, task: TaskEnvelope) -> dict[str, Any]:
         record = self.handoff.resolve(task.record_ref)

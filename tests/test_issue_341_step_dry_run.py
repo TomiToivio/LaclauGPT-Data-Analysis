@@ -21,7 +21,7 @@ def test_each_logical_step_is_inspectable_without_execution(number, capsys):
         assert [s["id"] for s in payload["stages"]] == ["video"]
         assert payload["stages"][0]["phase_status"] == "phase_1_optional_media"
         assert payload["stages"][0]["requires_media"] is True
-        assert payload["stages"][0]["module"] == "ai26_visual"
+        assert payload["stages"][0]["module"] == "video"
     else:
         assert payload["stages"]
     assert all("phase_status" in stage for stage in payload["stages"])

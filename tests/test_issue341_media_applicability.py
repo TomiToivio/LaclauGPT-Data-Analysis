@@ -34,7 +34,7 @@ class StageThreeIsDeclaredTests(unittest.TestCase):
         self.assertTrue(video["conditional"])
 
     def test_video_names_its_module(self) -> None:
-        self.assertEqual(_stage(3)["module"], "ai26_visual")
+        self.assertEqual(_stage(3)["module"], "video")
         self.assertIn("note", _stage(3))
 
     def test_stage_four_does_not_depend_on_media(self) -> None:

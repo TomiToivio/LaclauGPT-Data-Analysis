@@ -101,11 +101,13 @@ def run_canonical_pipeline(
     record.analysis.started_at = record.analysis.started_at or datetime.now(UTC)
 
     # 1. Enrich: derived inputs (ASR, OCR, frames, translations).
-    preprocess_record(record, preprocessor=None if project_profile.casefold() == "ai26" else preprocessor)
+    from .video import media_enabled
+
+    ai26 = project_profile.casefold() == "ai26"
+    preprocess_record(record, preprocessor=preprocessor if not ai26 or media_enabled(ctx) else None)
 
     # 2. Decide modality routing from what the record actually carries. Frames are
     #    materialised first so a video-only record can still reach the visual path.
-    ai26 = project_profile.casefold() == "ai26"
     if ai26:
         from .ai26_visual import observe_ai26_media
 
@@ -136,7 +138,7 @@ def run_canonical_pipeline(
             allow_cloud_fallback=allow_cloud_fallback,
         )
         append_stage(record, "multimodal_visibility", frame_provider.audit())
-    elif not ai26 or not plan.needs_frame_analysis:
+    elif not ai26:
         append_stage(
             record,
             "frame_analysis_skipped",

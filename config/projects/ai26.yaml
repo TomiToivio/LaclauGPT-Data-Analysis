@@ -20,6 +20,7 @@
 # Context is never promoted to source evidence merely by appearing in the prompt.
 
 project: ai26
+media_analysis_enabled: false  # Explicit future opt-in; no live media staging or inference.
 analysis_phase: 1  # Phase 2 modules remain hard-gated until this becomes 2.
 dataset:
   title: Ideological contestation over AI

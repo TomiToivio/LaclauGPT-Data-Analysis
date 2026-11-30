@@ -74,7 +74,7 @@ def test_text_only_pipeline_never_invokes_visual_stage() -> None:
     assert plan["needs_frame_analysis"] is False
     assert result.intermediate.frame_analysis == []
     skipped = result.intermediate.stage_outputs["frame_analysis_skipped"][-1]
-    assert skipped["reason"] == "no_materialized_image_or_video_frames"
+    assert skipped["status"] == "disabled"
 
 
 def test_materialized_still_image_runs_visual_analysis_without_video_extraction(tmp_path) -> None:
