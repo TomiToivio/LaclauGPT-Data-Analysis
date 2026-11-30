@@ -21,6 +21,7 @@ and produces one document per group:
 | field | meaning |
 | --- | --- |
 | `id` | `author-day:<project>:<platform>:<account>:<day>` — deterministic, independent of insertion order |
+| `identity_basis` | what `<account>` actually is: `native:actor_id` / `metadata:author_id` (a stable platform id) or `handle` (the fallback, see below) |
 | `posts[]` | each post with its own `post_id`, `source_url`, `created_at`, `text`, `language`, `kind`, `parent_url`, `author_claim` |
 | `text` | the analysis input: posts in chronological order, each wrapped in `<<post id=… url=…>>` so a quotation can name the post rather than "the day" |
 | `content_hash` | sha256 over post ids, timestamps, kinds and texts — the change detector |
@@ -30,9 +31,13 @@ and produces one document per group:
 
 ### The rules that keep it honest
 
-- **Never by display name.** Grouping uses `source.author` — the platform's own account id. Two
-  accounts that both display "Alice" stay two documents, and the same handle on X and Bluesky stays
-  two documents: no cross-platform identity resolution is attempted here at all.
+- **Never by display name, and a handle only as a last resort.** The account id is searched for in the
+  platform's own namespace first: `source_native_ids` (`actor_id`, as ACDT imports store it, then
+  `author_id`, `user_id`, `account_id`) and then `source.raw_metadata`. Only when none is present does
+  grouping fall back to `source.author`, the handle. `identity_basis` records which one happened, so a
+  document never implies a stability its records do not have. Two accounts that both display "Alice"
+  stay two documents, and the same handle on X and Bluesky stays two documents: no cross-platform
+  identity resolution is attempted here at all.
 - **Never a silent UTC fallback.** `--timezone` cuts the day; an unresolvable zone is an error,
   because moving the boundary moves posts between documents.
 - **Duplicates and edits collapse.** The later `collected_at` wins: it is the version the platform
@@ -125,11 +130,23 @@ eligibility, and any aggregate-level decision must cite contributing `post_id`s 
 
 ## Known limitations
 
+- **The corpus in hand is grouped by handle.** `source.author` is a renameable, display-level identity,
+  and today it is all the AI26 records carry: the X collector maps a stable `author_id` and a
+  `quote_tweet_id`, but `normalise()` does not carry them into `source_native_ids` or `raw_metadata`, so
+  `identity_basis` reads `handle` for live data and ACDT-imported records are the ones that read
+  `native:actor_id`. A rename therefore splits one account into two documents, and two accounts sharing
+  a handle at different times would be merged. Closing that needs the Collection-side contract change
+  (carry `author_id`; see also the quote ids below), not a smarter heuristic here.
+- **Quote edges are unavailable for the same reason.** `quoted_text` is read when present, but no
+  current collector writes it; `quote_tweet_id` is discarded at normalisation. Message-level quote and
+  repost edges for SNA/DNA therefore have to come from the raw capture until the contract changes.
 - The `kind` taxonomy depends on what collectors record. Without a `post_kind` and without an
   `RT @` marker, a repost is indistinguishable from an original post; this is reported, not guessed.
-- Quoted text is carried only when the collector stored it (`quoted_text`); no fetching of quoted
-  or linked material happens here (see the future-work document).
 - Author-days do not yet enter a model call: GPU capacity on the analysis host was the blocker
   during this work, so the quality half of the comparison is unmeasured.
 - Timezone is per run, not per account: a study that wants local-day boundaries for Finnish accounts
   and UTC for US accounts would need a per-account rule, which is intentionally not guessed here.
+- **Not yet done, and deliberately not half-done:** a compare-and-set current-revision pointer (today
+  `version`/`supersedes` make the history readable but nothing stops an older revision being read),
+  chunk-level span mappings into the original post text for exact quote offsets, and message-level
+  SNA/DNA export that keys edges on `post_id` rather than on the author-day.

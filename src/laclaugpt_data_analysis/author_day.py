@@ -41,6 +41,10 @@ POST_DELIMITER = "\n\n<<post id={post_id} url={url}>>\n"
 #: post amplifies someone else would put words in the author's mouth.
 REPOST_MARKERS = ("rt @", "rt:", "reposted", "boost")
 
+#: Where a stable platform account identity may live, most authoritative first. ACDT imports store it
+#: as ``actor_id``; the other names are the ones the collectors and earlier integrations use.
+NATIVE_ACCOUNT_ID_KEYS = ("actor_id", "author_id", "user_id", "account_id")
+
 
 class AggregationError(ValueError):
     """A record cannot be placed in an author-day without inventing something."""
@@ -99,6 +103,7 @@ class AuthorDay:
     posts: list[PostFragment] = field(default_factory=list)
     display_name: str = ""
     arena: str = ""
+    identity_basis: str = "handle"
     content_hash: str = ""
     chunks: list[dict[str, Any]] = field(default_factory=list)
 
@@ -152,6 +157,7 @@ class AuthorDay:
             "project_id": self.project_id,
             "platform": self.platform,
             "account_id": self.account_id,
+            "identity_basis": self.identity_basis,
             "display_name": self.display_name,
             "arena": self.arena,
             "day": self.day,
@@ -214,15 +220,31 @@ def day_of(moment: datetime, timezone_name: str) -> date:
     return moment.astimezone(ZoneInfo(timezone_name)).date()
 
 
-def _account_id(record: Mapping[str, Any]) -> str:
+def _account_identity(record: Mapping[str, Any]) -> tuple[str, str]:
+    """The account id to group by, and the basis it came from.
+
+    A handle in ``source.author`` is a *display-level* identity: it changes when someone renames, and
+    two accounts can share one. The platform's own numeric/opaque id is the stable thing to group by,
+    so it is searched for first — collectors put it in ``source_native_ids`` (ACDT imports call it
+    ``actor_id``) and, where they preserved it, in ``source.raw_metadata``. The handle is only the
+    fallback, and the caller records which happened so a document never claims a stability it lacks.
+    """
     source = record.get("source") or {}
+    for container_name, container in (
+        ("native", record.get("source_native_ids") or {}),
+        ("metadata", source.get("raw_metadata") or {}),
+    ):
+        for key in NATIVE_ACCOUNT_ID_KEYS:
+            value = str(container.get(key) or "").strip()
+            if value:
+                return value, f"{container_name}:{key}"
     handle = str(source.get("author") or "").strip()
     if not handle:
         raise AggregationError(
             "short-message record has no platform account id: grouping by display name would "
             "silently merge people"
         )
-    return handle
+    return handle, "handle"
 
 
 def _text_of(record: Mapping[str, Any]) -> str:
@@ -313,7 +335,7 @@ def build_author_days(
         platform = _platform_of(record)
         if platform not in SHORT_MESSAGE_PLATFORMS:
             continue
-        account_id = _account_id(record)
+        account_id, basis = _account_identity(record)
         moment = parse_timestamp((record.get("source") or {}).get("created_at"))
         day = day_of(moment, timezone_name)
         project_id = str(record.get("project_id") or "").strip()
@@ -325,13 +347,16 @@ def build_author_days(
             {
                 "project_id": project_id,
                 "platform": platform,
-                "account_id": account_id,
+                "variants": set(),
+                "bases": set(),
                 "day": day,
                 "display_name": str((record.get("source") or {}).get("author_fullname") or ""),
                 "arena": str(record.get("arena") or ""),
                 "by_id": {},
             },
         )
+        group["variants"].add(account_id)
+        group["bases"].add(basis)
         fragment = _fragment(record)
         existing = group["by_id"].get(fragment.post_id)
         # Duplicate deliveries and edits collapse to one post. The later collection wins, because it
@@ -344,7 +369,10 @@ def build_author_days(
         posts = sorted(group["by_id"].values(), key=lambda post: (post.created_at, post.post_id))
         if len(posts) < min_posts:
             continue
-        account_id = group["account_id"]
+        # Deterministic canonical spelling: one account written with different casing across records
+        # must not yield an id that depends on which record happened to be read first.
+        account_id = sorted(group["variants"])[0]
+        basis = sorted(group["bases"])[0]
         document = AuthorDay(
             document_id=document_id_for(
                 project_id=project_id,
@@ -361,6 +389,7 @@ def build_author_days(
             posts=posts,
             display_name=group["display_name"],
             arena=group["arena"],
+            identity_basis=basis,
             content_hash=content_hash(posts),
         )
         document.chunks = document.chunks_for(max_chars=max_chars)
