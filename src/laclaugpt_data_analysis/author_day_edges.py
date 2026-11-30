@@ -75,6 +75,12 @@ def message_edges(documents: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     external_parents: list[str] = []
     post_ids: set[str] = set()
 
+    parent_nodes = {
+        str(post["source_url"]).strip(): f"post:{post['post_id']}"
+        for document in documents if document.get("account_id")
+        for post in document.get("posts") or []
+        if post.get("source_url") and post.get("post_id")
+    }
     for document in documents:
         platform = str(document.get("platform") or "unknown")
         account_id = str(document.get("account_id") or "")
@@ -117,15 +123,16 @@ def message_edges(documents: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
                     SNAEdge(
                         edge_id=f"{relation}:{_digest(post_id, parent_url)}",
                         source=node.node_id,
-                        target=f"external:{_digest(parent_url)}",
+                        target=parent_nodes.get(parent_url, f"external:{_digest(parent_url)}"),
                         relation_type=relation,
                         directed=True,
                         source_url=str(post.get("source_url") or "") or None,
                         evidence_ids=[post_id],
-                        attributes={"parent_url": parent_url, "resolved_in_corpus": False},
+                        attributes={"parent_url": parent_url, "resolved_in_corpus": parent_url in parent_nodes},
                     )
                 )
-                external_parents.append(parent_url)
+                if parent_url not in parent_nodes:
+                    external_parents.append(parent_url)
 
             quoted = str(post.get("quoted_text") or "").strip()
             if kind in {"quote", "quoted"} or quoted:
