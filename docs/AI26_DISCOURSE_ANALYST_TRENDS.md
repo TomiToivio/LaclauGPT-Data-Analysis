@@ -3,7 +3,7 @@
 > **Role name (maintainer update, 2026-11-30).** This role is the **Discourse Cartographer**. Its
 > machine identifier stays `discourse-analyst` — it appears in queue names, stored requests and the
 > installed skill directory — so `AGENT_ROLES` and every operation id are unchanged. `role_label()`
-> in `agents/contract.py` is the single place that turns the identifier into the display name.
+> in `agent_contract.py` is the single place that turns the identifier into the display name.
 
 The analyst role may interpret; it may not invent magnitudes. This is the deterministic half: it reads
 the stored periodic summaries and produces the numbers a daily report is allowed to cite, together with

@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import pytest
 
-from laclaugpt_data_analysis.agents.contract import (
+from laclaugpt_data_analysis.agent_contract import (
     AGENT_ROLE_LABELS,
     AGENT_ROLES,
     AgentContractError,
