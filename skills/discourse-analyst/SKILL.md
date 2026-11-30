@@ -41,6 +41,11 @@ Deterministic arithmetic lives in `laclaugpt_data_analysis.agent_trends`; report
 `periodic_summary`. Do not re-derive either in prose.
 
 ```bash
+# One daily report from the authorized canonical export, with the deterministic verdict
+laclaugpt-cartographer --input data/ai26-canonical.jsonl \
+    --end 2026-11-28T00:00:00+00:00 --baseline-days 7 \
+    --output data/cartographer-daily.json
+
 # What changed: current window against a rolling baseline, with confounding warnings
 python -m laclaugpt_data_analysis.agent_trends_cli trends --window-days 1 --baseline-days 7 \
     --label-field signifiers --json
