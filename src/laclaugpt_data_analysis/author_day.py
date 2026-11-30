@@ -196,6 +196,12 @@ class AuthorDay:
             "text": text,
             "spans": spans,
         }
+        if chunk_spans:
+            # Where this chunk sits in the composed document text, so a stage that is handed one chunk
+            # can still report offsets the document can resolve.
+            chunk["start"] = min(span["start"] for span in chunk_spans)
+            chunk["end"] = max(span["end"] for span in chunk_spans)
+        return chunk
 
     def to_document(self, *, max_chars: int = 12_000) -> dict[str, Any]:
         if not self.posts:
@@ -449,6 +455,22 @@ def build_author_days(
         document.chunks = document.chunks_for(max_chars=max_chars)
         documents.append(document)
     return documents
+
+
+def locate(text_spans: Sequence[Mapping[str, Any]], offset: int) -> dict[str, Any] | None:
+    """Resolve a character offset in the composed text to a post and an offset inside it.
+
+    This is the whole point of the spans: a stage that returns "chars 812–874 support this claim" becomes
+    a citation of one message's words rather than of the entire day. Returns ``None`` for an offset in a
+    delimiter or outside the text, because those are not quotable content.
+    """
+    for span in text_spans:
+        if span["start"] <= offset < span["end"]:
+            return {
+                "post_id": span["post_id"],
+                "offset": offset - span["start"],
+            }
+    return None
 
 
 def summarise(documents: Sequence[AuthorDay]) -> dict[str, Any]:
