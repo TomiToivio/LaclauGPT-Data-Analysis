@@ -3,6 +3,7 @@
 Everything here runs offline. ``sbatch`` and ``squeue`` are stubbed binaries on a temporary PATH,
 so the assertions are about the script's decisions, not about CSC being reachable.
 """
+
 from __future__ import annotations
 
 import os
@@ -38,14 +39,19 @@ def _write_env(tmp_path: Path, **overrides: str) -> Path:
     return path
 
 
-def _run(env_file: Path, *args: str, path_prepend: Path | None = None) -> subprocess.CompletedProcess:
+def _run(
+    env_file: Path, *args: str, path_prepend: Path | None = None
+) -> subprocess.CompletedProcess:
     environment = dict(os.environ)
     environment.pop("LACLAUGPT_S3_BUCKET", None)
     if path_prepend is not None:
         environment["PATH"] = f"{path_prepend}:{environment['PATH']}"
     return subprocess.run(
         ["bash", str(SCRIPT), "--env-file", str(env_file), *args],
-        capture_output=True, text=True, env=environment, timeout=120,
+        capture_output=True,
+        text=True,
+        env=environment,
+        timeout=120,
     )
 
 
@@ -109,8 +115,16 @@ def test_the_worker_template_is_submitted_per_job(tmp_path: Path) -> None:
     env_file = _write_env(tmp_path)
     bin_dir = _stub(tmp_path, "squeue", "true")
     _stub(tmp_path, "sbatch", 'echo "$@" >> "' + str(tmp_path / "sbatch.args") + '"; echo "999"')
-    result = _run(env_file, "--concurrency", "2", "--tasks", "3", "--partition", "gpumedium",
-                  path_prepend=bin_dir)
+    result = _run(
+        env_file,
+        "--concurrency",
+        "2",
+        "--tasks",
+        "3",
+        "--partition",
+        "gpumedium",
+        path_prepend=bin_dir,
+    )
     assert result.returncode == 0, result.stderr
     calls = (tmp_path / "sbatch.args").read_text().splitlines()
     assert len(calls) == 2, calls
