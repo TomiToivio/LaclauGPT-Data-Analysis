@@ -13,6 +13,7 @@ title, so it cannot drift from what the file says about itself. Start with
 - [AUTHOR/DAY aggregation for short-message services (#594)](AI26_AUTHOR_DAY_AGGREGATION.md)
 - [Future enrichment: linked text, quoted posts and attached media (design only)](AI26_FUTURE_TEXT_AND_MEDIA_ENRICHMENT.md)
 - [AI26 Step 0: the local relevance gate (#597)](AI26_STEP0_RELEVANCE_GATE.md)
+- [AI26 Step 0 relevance gate (#597)](AI26_STEP0_RELEVANCE.md)
 - [Bounded AI26 run-next delegation (#341)](AI26_BOUNDED_RUN_NEXT.md)
 - [AI26 distributed analysis worker](AI26_DISTRIBUTED_WORKER.md)
 - [AI26 shared Laskin + Roihu worker](AI26_ROIHU_SHARED_RUN.md)
