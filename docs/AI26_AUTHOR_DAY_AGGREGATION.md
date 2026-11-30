@@ -61,13 +61,13 @@ chunks, but each piece maps back to the original post and must not count as an a
 
 ### Citing words, not messages
 
-`text_spans[]` is the difference between "one of the posts in this day supports this claim" and "chars
+`spans[]` is the difference between "one of the posts in this day supports this claim" and "chars
 812–874 of post `2118010240587239540` support it":
 
 ```python
 from laclaugpt_data_analysis.author_day import locate
 
-locate(document["text_spans"], 812)   # {'post_id': '2118…', 'offset': 45}
+locate(document["spans"], 812)   # {'post_id': '2118…', 'offset': 45}
 ```
 
 Offsets are into `text` exactly as published, delimiters included. A delimiter carries the post id and
@@ -181,7 +181,7 @@ Two of the four items left open on the issue are repository-side, and are now im
   `conflict: true` when two revisions share it rather than hiding a lost update; `readable_revisions()` keeps
   history readable while marking what is superseded.
 * **A quotation can cite one post.** `AuthorDay.composed()` returns the text and a span per post
-  (`post_id`, `start`, `end`, `author_claim`); `to_document()` carries them as `post_spans`, and `text_of()`
+  (`post_id`, `start`, `end`, `author_claim`); `to_document()` carries them as `spans`, and `text_of()`
   returns the exact substring an evidence span would cite. A quote post keeps `author_claim: true` — it carries
   the author's commentary — while a pure repost is amplification and is not attributed to them.
 
