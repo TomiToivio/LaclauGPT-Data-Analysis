@@ -1,5 +1,13 @@
 # AI26 AUTHOR/DAY pilot (#594)
 
+> **Design record — the adapter described here was not merged.** This note was written for a
+> canonical-record adapter exposing `aggregate(records, project=…, dataset=…)`; the implementation that
+> did land is the derived-document builder in `src/laclaugpt_data_analysis/author_day.py`, documented in
+> [AUTHOR/DAY aggregation](AI26_AUTHOR_DAY_AGGREGATION.md). Its test file was removed because it imported
+> an API the merged module does not provide. What follows is kept because the reconciliation notes are
+> still the reference for the open items: stable producer-side author ids, revision compare-and-set,
+> chunk span mappings and message-level SNA edges.
+
 This is a **shadow-input preparation adapter**, not a live queue migration. The seven TOMI-LOCKED scientific steps are unchanged. Raw Collection records are authoritative and must not be overwritten.
 
 ## Run a bounded comparison
