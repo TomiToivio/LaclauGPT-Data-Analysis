@@ -32,7 +32,6 @@ from laclaugpt_data_analysis.author_day import (  # noqa: E402
     parse_timestamp,
     summarise,
 )
-from laclaugpt_data_analysis.author_day_store import publish_revision  # noqa: E402
 
 RECORDS_COLLECTION = "ai26__records"
 AUTHOR_DAY_COLLECTION = "ai26__author_day"
@@ -96,6 +95,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
 
+    if args.apply and (args.output == args.collection or args.output == RECORDS_COLLECTION):
+        parser.error("derived output must never overwrite raw Collection records")
     if args.apply and args.limit:
         parser.error("--limit is a dry-run option; partial groups cannot replace current revisions")
     snapshot_started = datetime.now(timezone.utc).isoformat(timespec="microseconds")
@@ -180,7 +181,7 @@ def main(argv: list[str] | None = None) -> int:
         # Compare-and-set on the revision we read, not on the one we hope is there. Two builders that read
         # the same version cannot both advance it, and a slow builder holding an older view cannot
         # overwrite a newer document (#594).
-        expected = int((existing or {}).get("version", 0))
+        payload["version"] = int((existing or {}).get("version", 0)) + 1
         if args.apply:
             try:
                 published = publish_revision(db[args.output], payload, expected_version=expected)
@@ -192,9 +193,6 @@ def main(argv: list[str] | None = None) -> int:
                 # while this one was building it. Neither is a reason to overwrite.
                 contended += 1
                 continue
-            payload["version"] = published.version
-        else:
-            payload["version"] = expected + 1
         if existing:
             updated += 1
         else:
