@@ -64,6 +64,7 @@ from .shared import (
     validate_project_analysis_config,
 )
 from .summary import summarize_record
+from .video import analyze_video, media_enabled
 
 
 def run_canonical_pipeline(
@@ -116,15 +117,17 @@ def run_canonical_pipeline(
     record.analysis.started_at = record.analysis.started_at or datetime.now(UTC)
 
     # 1. Enrich: derived inputs (ASR, OCR, frames, translations).
-    preprocess_record(record, preprocessor=preprocessor)
+    media_active = project_profile.casefold() != "ai26" or media_enabled(ctx)
+    preprocess_record(record, preprocessor=preprocessor if media_active else None)
 
     # 2. Decide modality routing from what the record actually carries. Frames are
     #    materialised first so a video-only record can still reach the visual path.
-    ensure_still_image_frames(record)
+    if media_active:
+        ensure_still_image_frames(record)
     plan = build_modality_plan(record)
     append_stage(record, "modality_plan", {"created_at": now_iso(), **plan.audit()})
 
-    if plan.needs_frame_analysis:
+    if media_active and plan.needs_frame_analysis:
         # Import the image-capable adapter lazily. Text/audio-only records never
         # need multimodal dependencies or a vision-capable provider wrapper.
         from ..llm.multimodal import FrameAwareProvider
@@ -152,7 +155,7 @@ def run_canonical_pipeline(
             {
                 "created_at": now_iso(),
                 "reason": "no_materialized_image_or_video_frames",
-                "status": "not_applicable",
+                "status": "not_applicable" if media_active else "disabled",
                 "applicability": (
                     "media_declared_but_unmaterialized"
                     if record.content.media_references
@@ -161,6 +164,13 @@ def run_canonical_pipeline(
                 "modality_plan": plan.audit(),
             },
         )
+
+    if project_profile.casefold() == "ai26":
+        if media_active:
+            analyze_video(record, provider=provider, context=ctx, model=model,
+                          allow_cloud_fallback=allow_cloud_fallback)
+        else:
+            append_stage(record, "video_analysis_skipped", {"status": "disabled"})
 
     # 3. Descriptive pass over the whole item, then 4. the theory stage.
     #    Evidence-first gate: an item with no materialised text, transcript, OCR or

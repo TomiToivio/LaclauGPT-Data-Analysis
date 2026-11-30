@@ -208,7 +208,7 @@ def test_ai26_pipeline_persists_social_semiotics_and_run_provenance() -> None:
             codebook_revision="codebook-r4",
             context_revision="context-r2",
             project_config_revision="project-config-r3",
-            project_config={"project": "ai26", "multimodal": True},
+            project_config={"project": "ai26", "multimodal": True, "media_analysis_enabled": True},
         ),
         model="fake-model",
         project_profile="ai26",
@@ -263,7 +263,7 @@ def test_ai26_pipeline_accepts_model_null_frame_and_known_source_ref_typo() -> N
         multimodal_record(),
         provider=provider,
         context=PipelineContext(
-            project_config={"project": "ai26", "multimodal": True},
+            project_config={"project": "ai26", "multimodal": True, "media_analysis_enabled": True},
         ),
         model="fake-model",
         project_profile="ai26",

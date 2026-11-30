@@ -153,7 +153,7 @@ def test_ep24_frame_analysis_tolerates_missing_ocr_and_transcript_modalities() -
     assert result.human_readable.summary == "EP24 summary"
 
 
-def test_ai26_with_frames_activates_multimodal_without_feature_flag() -> None:
+def test_ai26_with_frames_activates_multimodal_with_explicit_opt_in() -> None:
     provider = SequencedProvider([
         cp.MultimodalFrameProposal(denotation=["Synthetic frame"]),
         cp.MultimodalSummaryProposal(summary="Media-aware summary"),
@@ -163,7 +163,7 @@ def test_ai26_with_frames_activates_multimodal_without_feature_flag() -> None:
     result = cp.run_canonical_pipeline(
         _fixture_record(),
         provider=provider,
-        context=cp.PipelineContext(),
+        context=cp.PipelineContext(project_config={"media_analysis_enabled": True}),
         project_profile="ai26",
         model="fake-model",
     )
