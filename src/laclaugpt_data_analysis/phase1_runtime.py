@@ -23,6 +23,7 @@ from .memory.sqlite import SQLiteMemory
 from .modality_routing import build_modality_plan, ensure_still_image_frames
 from .phase1_shadow import preprocess_shadow_record
 from .stages.evidence_gate import abstain_without_source_evidence
+from .stages.video import analyze_video, media_enabled
 
 PHASE1_NAMESPACE = "phase1"
 PHASE1_RUNTIME_VERSION = "phase1-text-v1"
@@ -227,10 +228,12 @@ def run_phase1_text_record(
     # Phase 1 multimodality is capability-driven. The historical EP24 flag is
     # retained in configuration for compatibility, but media presence now decides
     # whether visual analysis runs.
-    ensure_still_image_frames(record)
+    media_active = cfg.project_profile.casefold() != "ai26" or media_enabled(ctx)
+    if media_active:
+        ensure_still_image_frames(record)
     modality_plan = build_modality_plan(record)
     record.intermediate.stage_outputs["modality_plan"] = [modality_plan.audit()]
-    if modality_plan.needs_frame_analysis:
+    if media_active and modality_plan.needs_frame_analysis:
         from .llm.multimodal import FrameAwareProvider
 
         frame_provider = FrameAwareProvider(
@@ -245,6 +248,14 @@ def run_phase1_text_record(
             allow_cloud_fallback=cfg.allow_cloud_fallback,
         )
         record.intermediate.stage_outputs["multimodal_visibility"] = [frame_provider.audit()]
+
+    if cfg.project_profile.casefold() == "ai26":
+        if media_active:
+            analyze_video(record, provider=provider, context=ctx, model=cfg.model,
+                          allow_cloud_fallback=cfg.allow_cloud_fallback)
+        else:
+            record.intermediate.stage_outputs["frame_analysis_skipped"] = [{"status": "disabled"}]
+            record.intermediate.stage_outputs["video_analysis_skipped"] = [{"status": "disabled"}]
 
     # Evidence-first gate: Phase 1 does not interpret a record with nothing to read.
     # Before this, an empty `content.text` still produced a full interpretation from
