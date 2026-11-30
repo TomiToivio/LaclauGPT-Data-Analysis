@@ -29,6 +29,7 @@ sys.path.insert(0, str(ROOT / "src"))
 from laclaugpt_data_analysis.author_day import (  # noqa: E402
     SHORT_MESSAGE_PLATFORMS,
     build_author_days,
+    parse_timestamp,
     summarise,
 )
 
@@ -61,6 +62,20 @@ def _query(args: argparse.Namespace) -> dict[str, Any]:
     return query
 
 
+def persist_revision(collection, payload: dict, existing: dict | None) -> None:
+    """Compare-and-set the current document; a competing build must retry from source."""
+    if existing is None:
+        # A unique index on id prevents a concurrent first insert.
+        collection.insert_one(payload)
+        return
+    predicate = {"id": payload["id"], "version": existing.get("version"),
+                 "payload_hash": existing.get("payload_hash"),
+                 "snapshot_started_at": existing.get("snapshot_started_at")}
+    result = collection.update_one(predicate, {"$set": payload})
+    if result.matched_count != 1:
+        raise RuntimeError("author-day revision changed; rebuild from source")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--project-id", default="ai26")
@@ -77,8 +92,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
 
+    if args.apply and args.limit:
+        parser.error("--limit is a dry-run option; partial groups cannot replace current revisions")
+    snapshot_started = datetime.now(timezone.utc).isoformat(timespec="microseconds")
     client, database = _client()
     db = client[database]
+    if args.apply:
+        db[args.output].create_index("id", unique=True)
     cursor = db[args.collection].find(
         _query(args),
         {
@@ -105,6 +125,7 @@ def main(argv: list[str] | None = None) -> int:
     for document in documents:
         payload = document.to_document(max_chars=args.max_chars)
         payload["built_at"] = now
+        payload["snapshot_started_at"] = snapshot_started
         # The skip test has to cover the whole derived document, not just the posts: a change in how
         # eligibility is computed must reach documents that already exist. Volatile fields are
         # excluded, because they change on every run by definition.
@@ -113,7 +134,7 @@ def main(argv: list[str] | None = None) -> int:
                 {
                     key: value
                     for key, value in payload.items()
-                    if key not in {"built_at", "version", "supersedes"}
+                    if key not in {"built_at", "snapshot_started_at", "version", "supersedes"}
                 },
                 sort_keys=True,
                 ensure_ascii=False,
@@ -121,19 +142,35 @@ def main(argv: list[str] | None = None) -> int:
         ).hexdigest()
         payload["payload_hash"] = payload_hash
         existing = db[args.output].find_one(
-            {"id": payload["id"]}, {"content_hash": 1, "version": 1, "payload_hash": 1}
+            {"id": payload["id"]}, {"content_hash": 1, "version": 1, "payload_hash": 1, "snapshot_started_at": 1}
         )
         # Unchanged means "the same posts produced the same document with the same builder". A new
         # builder version must still rewrite the document, otherwise a field added to the shape would
         # silently never reach documents that already exist.
+        if existing and existing.get("snapshot_started_at") and (
+            parse_timestamp(existing["snapshot_started_at"]) > parse_timestamp(snapshot_started)
+        ):
+            failures.append({"id": payload["id"], "error": "newer source build already published"})
+            continue
         if existing and existing.get("payload_hash") == payload_hash:
+            if args.apply:
+                # Advance the observation fence without generating a new semantic revision.
+                try:
+                    persist_revision(
+                        db[args.output],
+                        {"id": payload["id"], "snapshot_started_at": snapshot_started},
+                        existing,
+                    )
+                except Exception as exc:  # noqa: BLE001
+                    failures.append({"id": payload["id"], "error": f"{type(exc).__name__}: {exc}"})
+                    continue
             unchanged += 1
             continue
         payload["version"] = int((existing or {}).get("version", 0)) + 1
         payload["supersedes"] = (existing or {}).get("content_hash", "")
         if args.apply:
             try:
-                db[args.output].update_one({"id": payload["id"]}, {"$set": payload}, upsert=True)
+                persist_revision(db[args.output], payload, existing)
             except Exception as exc:  # noqa: BLE001 - one bad document must not stop the batch
                 failures.append({"id": payload["id"], "error": f"{type(exc).__name__}: {exc}"})
                 continue
