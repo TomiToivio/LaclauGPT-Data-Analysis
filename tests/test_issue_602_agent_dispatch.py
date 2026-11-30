@@ -68,111 +68,85 @@ class Explodes:
 
 
 class FakeRegistry:
-    def __init__(self, status: Any = "available", worker_id: str | None = "a") -> None:
+    def __init__(self, store, status="dispatched"):
+        self.store = store
         self.status = status
-        self.worker_id = worker_id
-        self.calls = 0
+        self.calls = []
 
-    def select(self, req: Request, now: datetime) -> Decision:
-        self.calls += 1
-        return Decision(
-            status=self.status, worker_id=self.worker_id if self.status == "available" else None
-        )
+    def select(self, req, now):
+        return Decision(status="available" if self.status == "dispatched" else "offline",
+                        worker_id="a" if self.status == "dispatched" else None)
+
+    def dispatch(self, req, now):
+        from laclaugpt_data_analysis.agent_registry import Dispatch as Reservation
+        assert self.store.document is not None
+        self.calls.append(req.task_id)
+        if self.status == "error":
+            raise OSError("offline")
+        return Reservation(self.status, "a" if self.status == "dispatched" else None)
 
 
 class FakeStore:
-    def __init__(self) -> None:
-        self.submitted: list[Request] = []
+    def __init__(self):
+        self.document = None
 
-    def submit(self, req: Request, now: datetime) -> None:
-        self.submitted.append(req)
+    def submit(self, req, now, *, retry_enabled=False):
+        if self.document is None:
+            self.document = {**req.model_dump(), "state": "queued",
+                             "next_attempt_at": now, "retry_enabled": retry_enabled}
+        return self.document
 
+    def defer(self, task_id, now):
+        assert task_id == self.document["task_id"]
+        self.document["next_attempt_at"] = now + timedelta(hours=1)
+        return True
 
-class Recorder:
-    def __init__(self) -> None:
-        self.published: list[tuple[str, str]] = []
-
-    def __call__(self, worker_id: str, req: Request) -> None:
-        self.published.append((worker_id, req.task_id))
-
-
-class DisabledPoolTests(unittest.TestCase):
-    def test_without_a_registry_nothing_is_selected_stored_or_published(self) -> None:
-        outcome = dispatch(
-            request(),
-            registry=None,
-            store=Explodes(),
-            publish=Explodes(),
-            now=NOW,
-        )
-
-        self.assertEqual(
-            outcome, Dispatch(status="disabled", reason="optional agents are not configured")
-        )
-        self.assertFalse(outcome.dispatched)
+    def due(self, now, *, limit):
+        return [self.document] if self.document["next_attempt_at"] <= now else []
 
 
 class DispatchTests(unittest.TestCase):
-    def test_a_live_worker_is_reserved_and_notified_after_the_task_is_durable(self) -> None:
-        store, publish, registry = FakeStore(), Recorder(), FakeRegistry()
+    def test_disabled(self):
+        self.assertEqual(dispatch(request(), registry=None, store=Explodes(), now=NOW),
+                         Dispatch("disabled", "optional agents are not configured"))
 
-        outcome = dispatch(request(), registry=registry, store=store, publish=publish, now=NOW)
+    def test_durable_identity_and_atomic_dispatch(self):
+        store = FakeStore()
+        registry = FakeRegistry(store)
+        self.assertTrue(dispatch(request(), registry=registry, store=store, now=NOW).dispatched)
+        outcome = dispatch(request(task_id="different"), registry=registry, store=store, now=NOW)
+        self.assertEqual(outcome.task_id, "t1")
+        self.assertEqual(registry.calls, ["t1", "t1"])
 
-        self.assertEqual(outcome.status, "dispatched")
-        self.assertEqual(outcome.worker_id, "a")
-        self.assertEqual(
-            len(store.submitted), 1, "the task must be durable before the notification"
-        )
-        self.assertEqual(
-            publish.published, [("a", "t1")], "the notification carries identifiers only"
-        )
-
-    def test_no_notification_is_sent_when_there_is_no_worker(self) -> None:
-        store, publish = FakeStore(), Recorder()
-
-        dispatch(request(), registry=FakeRegistry("offline"), store=store, publish=publish, now=NOW)
-
-        self.assertEqual(store.submitted, [])
-        self.assertEqual(publish.published, [])
-
-
-class FallbackTests(unittest.TestCase):
-    """A missing worker is not an error: each operation has a documented alternative."""
-
-    def _status(self, operation: Operation, status: str = "offline", **kw: Any) -> str:
-        return dispatch(
-            request(operation=operation),
-            registry=FakeRegistry(status),
-            store=Explodes(),
-            publish=Explodes(),
-            now=NOW,
-            **kw,
-        ).status
-
-    def test_retrieval_falls_back_to_the_existing_rag_path(self) -> None:
-        self.assertEqual(self._status(Operation.RETRIEVE), "local")
-
-    def test_discovery_is_deferred_rather_than_dropped(self) -> None:
-        self.assertEqual(self._status(Operation.DISCOVER), "deferred")
-
-    def test_a_busy_pool_defers_scheduled_work(self) -> None:
-        self.assertEqual(
-            self._status(Operation.SUMMARIZE, status="busy", scheduled=True), "deferred"
-        )
-
-    def test_an_interactive_answer_reports_itself_unavailable(self) -> None:
-        self.assertEqual(self._status(Operation.ANSWER), "unavailable")
-
-    def test_expiry_is_reported_as_the_reason_not_as_success(self) -> None:
-        outcome = dispatch(
-            request(),
-            registry=FakeRegistry("expired"),
-            store=Explodes(),
-            publish=Explodes(),
-            now=NOW,
-        )
+    def test_offline_scheduled_work_retries_original_task(self):
+        from laclaugpt_data_analysis.agent_dispatch import retry_due
+        store = FakeStore()
+        registry = FakeRegistry(store, "offline")
+        outcome = dispatch(request(), registry=registry, store=store, now=NOW)
         self.assertEqual(outcome.status, "deferred")
-        self.assertIn("expired", outcome.reason)
+        self.assertTrue(store.document["retry_enabled"])
+        self.assertEqual(store.document["next_attempt_at"], NOW + timedelta(hours=1))
+        registry.status = "dispatched"
+        self.assertEqual(retry_due(registry=registry, store=store, now=NOW), [])
+        result = retry_due(registry=registry, store=store, now=NOW + timedelta(hours=1))
+        self.assertTrue(result[0].dispatched)
+        self.assertEqual(result[0].task_id, "t1")
+
+    def test_redis_outage_keeps_schedule(self):
+        store = FakeStore()
+        outcome = dispatch(request(), registry=FakeRegistry(store, "error"), store=store, now=NOW)
+        self.assertEqual(outcome.status, "deferred")
+        self.assertEqual(outcome.reason, "transport unavailable")
+
+    def test_interactive_fallback_no_storage(self):
+        for operation, status in [(Operation.RETRIEVE, "local"), (Operation.ANSWER, "unavailable")]:
+            outcome = dispatch(request(operation=operation), registry=FakeRegistry(None, "offline"),
+                               store=Explodes(), now=NOW)
+            self.assertEqual(outcome.status, status)
+
+    def test_expired_request_is_not_deferred(self):
+        outcome = dispatch(request(deadline=NOW), registry=Explodes(), store=Explodes(), now=NOW)
+        self.assertEqual(outcome.status, "unavailable")
 
 
 class _CountedCollection:
