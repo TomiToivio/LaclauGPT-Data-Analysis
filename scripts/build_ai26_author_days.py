@@ -69,9 +69,12 @@ def persist_revision(collection, payload: dict, existing: dict | None) -> None:
         # A unique index on id prevents a concurrent first insert.
         collection.insert_one(payload)
         return
-    predicate = {"id": payload["id"], "version": existing.get("version"),
-                 "payload_hash": existing.get("payload_hash"),
-                 "snapshot_started_at": existing.get("snapshot_started_at")}
+    predicate = {
+        "id": payload["id"],
+        "version": existing.get("version"),
+        "payload_hash": existing.get("payload_hash"),
+        "snapshot_started_at": existing.get("snapshot_started_at"),
+    }
     result = collection.update_one(predicate, {"$set": payload})
     if result.matched_count != 1:
         raise RuntimeError("author-day revision changed; rebuild from source")
@@ -144,13 +147,18 @@ def main(argv: list[str] | None = None) -> int:
         ).hexdigest()
         payload["payload_hash"] = payload_hash
         existing = db[args.output].find_one(
-            {"id": payload["id"]}, {"content_hash": 1, "version": 1, "payload_hash": 1, "snapshot_started_at": 1}
+            {"id": payload["id"]},
+            {"content_hash": 1, "version": 1, "payload_hash": 1, "snapshot_started_at": 1},
         )
         # Unchanged means "the same posts produced the same document with the same builder". A new
         # builder version must still rewrite the document, otherwise a field added to the shape would
         # silently never reach documents that already exist.
-        if existing and existing.get("snapshot_started_at") and (
-            parse_timestamp(existing["snapshot_started_at"]) > parse_timestamp(snapshot_started)
+        if (
+            existing
+            and existing.get("snapshot_started_at")
+            and (
+                parse_timestamp(existing["snapshot_started_at"]) > parse_timestamp(snapshot_started)
+            )
         ):
             failures.append({"id": payload["id"], "error": "newer source build already published"})
             continue
@@ -175,7 +183,7 @@ def main(argv: list[str] | None = None) -> int:
         expected = int((existing or {}).get("version", 0))
         if args.apply:
             try:
-                persist_revision(db[args.output], payload, existing)
+                published = publish_revision(db[args.output], payload, expected_version=expected)
             except Exception as exc:  # noqa: BLE001 - one bad document must not stop the batch
                 failures.append({"id": payload["id"], "error": f"{type(exc).__name__}: {exc}"})
                 continue

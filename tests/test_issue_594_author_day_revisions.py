@@ -19,7 +19,7 @@ from laclaugpt_data_analysis.author_day import (
 )
 
 
-def stored(version: int, content_hash: str, *, builder: str = "1.1") -> dict:
+def stored(version: int, content_hash: str, *, builder: str = "1.2") -> dict:
     return {
         "id": "ai26:author_day:x:acct:2026-11-30",
         "version": version,
