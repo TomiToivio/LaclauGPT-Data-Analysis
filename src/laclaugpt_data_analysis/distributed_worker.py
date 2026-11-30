@@ -423,6 +423,7 @@ def ready_handoff_query(
     platform: str | None = None,
     before: str | None = None,
     exclude_platforms: Sequence[str] | None = None,
+    step0_required: bool = False,
 ) -> dict[str, Any]:
     """Build the canonical Collection -> Analysis handoff query.
 
@@ -444,6 +445,11 @@ def ready_handoff_query(
         # Do not filter handoff.run_id: it is a producer/capture provenance id.
         # Project, readiness and publication floor define the eligible corpus.
     }
+    if step0_required:
+        # Issue #597: Step 0 is a precondition, not a suggestion. A record reaches steps 1–9 only
+        # with a positive relevance decision; a failed decision leaves it undecided (and therefore
+        # out), never silently admitted.
+        query["relevance.label"] = "relevant"
     if not_before or before:
         if not_before and before and before <= not_before:
             raise ValueError("HANDOFF_BEFORE must be later than the Phase 1 date floor")
@@ -484,6 +490,14 @@ class MongoCollectionHandoff:
         #: Optional scoped backfill (LACLAUGPT_HANDOFF_PLATFORM). See ready_handoff_query.
         self.platform = getattr(settings, "handoff_platform", None)
         self.before = getattr(settings, "handoff_before", None)
+        # Issue #597: Step 0 must be enforced on every execution path, so the switch lives on the
+        # handoff source and not in one caller. Off by default: it is enabled per deployment.
+        self.step0_required = str(os.environ.get("LACLAUGPT_STEP0_REQUIRED", "")).strip().casefold() in {
+            "1",
+            "true",
+            "yes",
+            "on",
+        }
 
     def resolve(self, source_url: str) -> CanonicalRecord:
         row = self.collection.find_one({"project_id": self.project_id, "source_url": source_url})
@@ -510,6 +524,7 @@ class MongoCollectionHandoff:
                     not_before=self.not_before,
                     platform=platform,
                     before=self.before,
+                    step0_required=self.step0_required,
                 ),
                 {"handoff": 1, "_id": 0},
             )
@@ -561,6 +576,7 @@ class MongoCollectionHandoff:
                     not_before=self.not_before,
                     platform=platform,
                     exclude_platforms=exclude_platforms,
+                    step0_required=self.step0_required,
                 ),
                 {"handoff": 1, "_id": 0},
             )
