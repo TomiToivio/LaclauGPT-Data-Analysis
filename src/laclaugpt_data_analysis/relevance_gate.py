@@ -1,4 +1,6 @@
-"""AI26 Step 0: the local relevance gate that runs before analysis steps 1–9 (issue #597).
+"""Historical AI26 Step 0 pilot (not used by the worker or batch audit).
+
+AI26 Step 0: the local relevance gate that runs before analysis steps 1–9 (issue #597).
 
 Every collected item is classified `relevant` / `non_relevant` by a local decision model through
 Ollama's typed `/v1/systemone` endpoint (default `d3:4b`). Only relevant items reach the pipeline.

@@ -60,3 +60,59 @@ def test_decision_identity_is_revision_scoped():
     first = decision_key(SimpleNamespace(project_id="ai26", idempotency_key="v1"))
     second = decision_key(SimpleNamespace(project_id="ai26", idempotency_key="v2"))
     assert first != second
+
+
+@pytest.mark.parametrize(
+    "enabled,label,expected",
+    [
+        (False, "non_relevant", {"analyzed": True}),
+        (True, "non_relevant", {"step_0_skipped": True}),
+        (True, "relevant", {"analyzed": True}),
+    ],
+)
+def test_worker_opt_in(monkeypatch, enabled, label, expected):
+    from unittest.mock import Mock
+
+    from laclaugpt_data_analysis import distributed_worker as worker
+    from laclaugpt_data_analysis.canonical_pipeline import PipelineContext
+
+    handler = object.__new__(worker.AI26Handler)
+    ledger = Mock()
+    ledger.decide.return_value = {"label": label}
+    handler.handoff = SimpleNamespace(
+        resolve=lambda ref: CanonicalRecord(source_url=ref),
+        relevance=ledger,
+        step0_required=enabled,
+    )
+    handler.context = PipelineContext()
+    handler.stager = None
+    handler.provider = object()
+    handler.codebook = SimpleNamespace(entries=[])
+    decision_provider = Mock()
+    monkeypatch.setattr(worker, "OllamaDecisionProvider", decision_provider)
+    monkeypatch.setenv("LACLAUGPT_STEP0_HOST", "http://127.0.0.1:11435")
+    monkeypatch.setattr(
+        worker,
+        "run_canonical_pipeline",
+        lambda *a, **kw: SimpleNamespace(model_dump=lambda **_: {"analyzed": True}),
+    )
+    assert handler(SimpleNamespace(record_ref="https://example.org/item")) == expected
+    assert ledger.decide.call_count == int(enabled)
+    assert decision_provider.call_count == int(enabled)
+    if enabled:
+        decision_provider.assert_called_once_with("http://127.0.0.1:11435")
+
+
+def test_review_flag_preserves_model_choice():
+    record = CanonicalRecord(source_url="https://example.org/post", content={"text": "AI"})
+    provider = SimpleNamespace(
+        choose=lambda *_: {
+            "label": "relevant",
+            "probabilities": {"relevant": 0.4, "non_relevant": 0.6},
+        }
+    )
+    decision = classify(record, provider)
+    assert decision["label"] == "relevant"
+    assert decision["confidence"] == 0.4
+    assert not decision["consistent"]
+    assert decision["needs_review"]

@@ -447,11 +447,9 @@ def ready_handoff_query(
         # Do not filter handoff.run_id: it is a producer/capture provenance id.
         # Project, readiness and publication floor define the eligible corpus.
     }
-    if step0_required:
-        # Issue #597: Step 0 is a precondition, not a suggestion. A record reaches steps 1–9 only
-        # with a positive relevance decision; a failed decision leaves it undecided (and therefore
-        # out), never silently admitted.
-        query["relevance.label"] = "relevant"
+    # Step 0 is evaluated by the handler before analysis, using the revision-keyed
+    # sidecar. Filtering raw records here would prevent undecided items ever reaching it.
+    # Keep the argument for callers using the old query signature.
     if not_before or before:
         if not_before and before and before <= not_before:
             raise ValueError("HANDOFF_BEFORE must be later than the Phase 1 date floor")
@@ -487,11 +485,6 @@ class MongoCollectionHandoff:
         self.collection = mongo_client(settings.mongo_url)[settings.mongo_database][
             collection_records_name(settings)
         ]
-        self.relevance = RelevanceLedger(
-            mongo_client(settings.mongo_url)[settings.mongo_database][
-                settings.distributed_namespace.mongo_collection("relevance_decisions")
-            ]
-        )
         self.project_id = settings.project_id
         self.not_before = not_before
         #: Optional scoped backfill (LACLAUGPT_HANDOFF_PLATFORM). See ready_handoff_query.
@@ -505,6 +498,14 @@ class MongoCollectionHandoff:
             "yes",
             "on",
         }
+
+        self.relevance = None
+        if self.step0_required:
+            self.relevance = RelevanceLedger(
+                mongo_client(settings.mongo_url)[settings.mongo_database][
+                    settings.distributed_namespace.mongo_collection("relevance_decisions")
+                ]
+            )
 
     def resolve(self, source_url: str) -> CanonicalRecord:
         row = self.collection.find_one({"project_id": self.project_id, "source_url": source_url})
@@ -732,8 +733,12 @@ class AI26Handler:
     def __call__(self, task: TaskEnvelope) -> dict[str, Any]:
         record = self.handoff.resolve(task.record_ref)
         ledger = getattr(self.handoff, "relevance", None)
-        if ledger is not None:
-            decision = ledger.decide(task, record, OllamaDecisionProvider(resolve_llm_host()))
+        if getattr(self.handoff, "step0_required", False):
+            if ledger is None:
+                raise RuntimeError("Step 0 enabled without a relevance ledger")
+            decision = ledger.decide(
+                task, record, OllamaDecisionProvider(os.environ.get("LACLAUGPT_STEP0_HOST", ""))
+            )
             if decision["label"] == "non_relevant":
                 return {"step_0_skipped": True}
         # Each record gets isolated project/context state. Analysis stages may update
@@ -1154,7 +1159,7 @@ def seed_ready_tasks(
                     )
                 return False
             ledger = getattr(handoff, "relevance", None)
-            if ledger is not None and ledger.excluded(task):
+            if getattr(handoff, "step0_required", False) and ledger is not None and ledger.excluded(task):
                 counts["non_relevant"] = counts.get("non_relevant", 0) + 1
                 return False
             if durable_store.has_result(task.idempotency_key, fingerprint):

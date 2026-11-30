@@ -256,12 +256,12 @@ def test_the_summary_counts_decisions_without_inventing_timings() -> None:
     assert summary["failed"] == 1
 
 
-def test_the_worker_query_requires_a_positive_decision_when_step0_is_on() -> None:
+def test_the_worker_query_admits_undecided_items_for_inline_gate() -> None:
     off = ready_handoff_query(project_id="ai26")
     on = ready_handoff_query(project_id="ai26", step0_required=True)
 
     assert "relevance.label" not in off
-    assert on["relevance.label"] == "relevant"
+    assert on == off  # undecided records must reach the inline gate
     # Everything else about the handoff contract is unchanged.
     assert on["handoff.status"] == "ready"
     assert on["project_id"] == "ai26"
