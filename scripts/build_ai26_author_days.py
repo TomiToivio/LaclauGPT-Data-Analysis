@@ -184,9 +184,13 @@ def main(argv: list[str] | None = None) -> int:
         payload["version"] = int((existing or {}).get("version", 0)) + 1
         if args.apply:
             try:
-                persist_revision(db[args.output], payload, existing)
-            except Exception as exc:
-                failures.append({"id": payload["id"], "error": type(exc).__name__})
+                published = publish_revision(db[args.output], payload, expected_version=expected)
+            except Exception as exc:  # noqa: BLE001 - one bad document must not stop the batch
+                failures.append({"id": payload["id"], "error": f"{type(exc).__name__}: {exc}"})
+                continue
+            if not published.written:
+                # Either the same content was already stored, or another writer advanced the document
+                # while this one was building it. Neither is a reason to overwrite.
                 contended += 1
                 continue
         if existing:
