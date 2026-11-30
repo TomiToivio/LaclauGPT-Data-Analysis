@@ -14,9 +14,11 @@ from laclaugpt_data_analysis.agent_review import (
     DIMENSION_KEYS,
     RUBRIC_VERSION,
     ReviewItem,
+    ReviewRepository,
     ReviewScore,
     agreement,
     ingest_scores,
+    review_id,
     review_record,
     stratified_sample,
     summary,
@@ -238,6 +240,86 @@ def test_validation_problems_block_publication() -> None:
     )
 
     assert record["publishable"] is False
+
+
+# -- persistence -------------------------------------------------------------
+class _Collection:
+    """The tiny slice of the Mongo collection API the repository uses."""
+
+    def __init__(self) -> None:
+        self.docs: dict[tuple[str, str], dict] = {}
+        self.indexes: list[object] = []
+
+    def create_index(self, keys, **kwargs) -> None:
+        self.indexes.append((keys, kwargs))
+
+    def update_one(self, query, update, upsert=False) -> None:
+        key = (query["project_id"], query["review_id"])
+        existing = self.docs.get(key)
+        if existing is None:
+            if not upsert:
+                return
+            existing = {**query}
+            existing.update(update.get("$setOnInsert") or {})
+        existing.update(update.get("$set") or {})
+        self.docs[key] = existing
+
+    def find_one(self, query):
+        return self.docs.get((query["project_id"], query["review_id"]))
+
+
+def _stored_record(*, created_at: str = "2026-11-30T12:00:00+00:00") -> dict:
+    scores = [
+        ReviewScore("R001", "a", {"coverage": 3}),
+        ReviewScore("R001", "b", {"coverage": 3}),
+    ]
+    return review_record(
+        manifest={"size": 1, "seed": 1, "manifest_sha256": "a" * 64},
+        scores=scores,
+        problems=[],
+        created_at=__import__("datetime").datetime.fromisoformat(created_at),
+    )
+
+
+def test_review_id_is_derived_from_the_sample_not_the_clock() -> None:
+    first = _stored_record(created_at="2026-11-30T12:00:00+00:00")
+    second = _stored_record(created_at="2026-11-30T13:00:00+00:00")
+    other = review_record(
+        manifest={"size": 1, "seed": 2, "manifest_sha256": "b" * 64},
+        scores=[ReviewScore("R001", "a", {"coverage": 3})],
+        problems=[],
+    )
+
+    assert first["review_id"] == second["review_id"] == review_id(first["sample"])
+    assert other["review_id"] != first["review_id"]
+
+
+def test_saving_the_same_sample_twice_updates_one_record_and_keeps_created_at() -> None:
+    collection = _Collection()
+    repository = ReviewRepository(collection)
+    repository.ensure_indexes()
+
+    first = repository.save(_stored_record())
+    second = repository.save(_stored_record(created_at="2026-11-30T14:00:00+00:00"))
+
+    assert first["review_id"] == second["review_id"]
+    assert len(collection.docs) == 1
+    stored = repository.get(first["review_id"])
+    assert stored is not None
+    assert stored["created_at"] == "2026-11-30T12:00:00+00:00"
+    assert stored["summary"]["means"]["coverage"] == 3.0
+    assert len(collection.indexes) == 2
+
+
+def test_repository_refuses_a_foreign_project() -> None:
+    repository = ReviewRepository(_Collection())
+    record = {**_stored_record(), "project_id": "ep24"}
+    try:
+        repository.save(record)
+    except ValueError as exc:
+        assert "AI26" in str(exc)
+    else:  # pragma: no cover
+        raise AssertionError("a foreign project was written to the AI26 review collection")
 
 
 def test_summary_names_the_unreliable_dimensions() -> None:
