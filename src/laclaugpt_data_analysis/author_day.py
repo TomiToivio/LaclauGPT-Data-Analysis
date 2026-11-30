@@ -27,7 +27,7 @@ from datetime import date, datetime, timezone
 from typing import Any, Iterable, Mapping, Sequence
 from zoneinfo import ZoneInfo
 
-BUILDER_VERSION = "1.1"
+BUILDER_VERSION = "1.3"
 
 #: Platforms whose records are short messages and therefore eligible. Long documents are untouched
 #: by this module, which is the point: the issue scopes the change to short-message services.
@@ -62,6 +62,10 @@ class PostFragment:
     kind: str = "original"
     parent_url: str = ""
     quoted_text: str = ""
+    quote_id: str = ""
+    repost_id: str = ""
+    reply_id: str = ""
+    thread_id: str = ""
     mentions: tuple[str, ...] = ()
     hashtags: tuple[str, ...] = ()
     collected_at: str = ""
@@ -82,6 +86,10 @@ class PostFragment:
             "kind": self.kind,
             "parent_url": self.parent_url,
             "quoted_text": self.quoted_text,
+            "quote_id": self.quote_id,
+            "repost_id": self.repost_id,
+            "reply_id": self.reply_id,
+            "thread_id": self.thread_id,
             "mentions": list(self.mentions),
             "hashtags": list(self.hashtags),
             "collected_at": self.collected_at,
@@ -107,52 +115,191 @@ class AuthorDay:
     content_hash: str = ""
     chunks: list[dict[str, Any]] = field(default_factory=list)
 
+    def _parts(self) -> list[tuple[PostFragment, int, int, int, int]]:
+        """Post-body ranges, local to the post and absolute in the composed document."""
+        text = ""
+        parts: list[tuple[PostFragment, int, int, int, int]] = []
+        for post in self.posts:
+            body = post.text.strip()
+            if not body:
+                continue
+            header = POST_DELIMITER.format(post_id=post.post_id, url=post.source_url)
+            global_start = len(text) + len(header)
+            parts.append((post, 0, len(body), global_start, global_start + len(body)))
+            text += header + body
+        return parts
+
+    def composed(self) -> tuple[str, list[dict[str, Any]]]:
+        """The analysis input and where each post lives inside it.
+
+        The offsets matter because an evidence span must be able to cite a character range in one post rather
+        than the whole day: a quotation that points at "the day" is not attributable, and a reviewer cannot check
+        it without re-reading everything the account wrote.
+        """
+        text = ""
+        spans: list[dict[str, Any]] = []
+        for post, local_start, local_end, global_start, global_end in self._parts():
+            body = post.text
+            header = POST_DELIMITER.format(post_id=post.post_id, url=post.source_url)
+            text += header + body.strip()[local_start:local_end]
+            leading = len(body) - len(body.lstrip())
+            spans.append(
+                {
+                    "post_id": post.post_id,
+                    "source_url": post.source_url,
+                    "start": global_start,
+                    "end": global_end,
+                    "text_start": global_start,
+                    "text_end": global_end,
+                    "length": local_end - local_start,
+                    "author_claim": post.is_author_claim,
+                    "kind": post.kind,
+                    "source_start": leading + local_start,
+                    "source_end": leading + local_end,
+                    "source_text": body,
+                }
+            )
+        # `strip()` is applied to the whole composition, so every offset shifts by what it removed.
+        stripped = text.strip()
+        shift = len(text) - len(text.lstrip())
+        adjusted = [
+            {
+                **span,
+                "start": span["start"] - shift,
+                "end": span["end"] - shift,
+                "text_start": span["text_start"] - shift,
+                "text_end": span["text_end"] - shift,
+            }
+            for span in spans
+            if span["start"] - shift >= 0
+        ]
+
+    def composed(self) -> tuple[str, list[dict[str, Any]]]:
+        """Render the full logical document with exact original-source offsets."""
+        return self._render(self._parts())
+
     def compose_text(self, *, max_chars: int = 12_000) -> str:
         """The analysis input: the day's posts in order, boundaries marked, nothing merged."""
-        parts = [
-            POST_DELIMITER.format(post_id=post.post_id, url=post.source_url) + post.text.strip()
-            for post in self.posts
-            if post.text.strip()
-        ]
-        text = "".join(parts).strip()
-        if max_chars and len(text) > max_chars:
-            # A chunked day stays one logical document: the caller sends each chunk to a job but the
-            # document id and the post ids are unchanged, so nothing is double counted.
-            return text
-        return text
+        # A chunked day stays one logical document: the caller sends each chunk to a job but the document id and
+        # the post ids are unchanged, so nothing is double counted.
+        return self.composed()[0]
+
+    def text_of(self, post_id: str) -> str:
+        """The exact text an evidence span would cite for one post."""
+        text, spans = self.composed()
+        for span in spans:
+            if span["post_id"] == post_id:
+                return text[span["start"] : span["end"]]
+        raise KeyError(f"no post {post_id!r} in {self.document_id}")
 
     def chunks_for(self, *, max_chars: int = 12_000) -> list[dict[str, Any]]:
-        if not max_chars or max_chars <= 0:
+        if max_chars <= 0:
+            return []
+        parts = self._parts()
+        if len(self._render(parts)[0]) <= max_chars:
             return []
         chunks: list[dict[str, Any]] = []
-        current: list[PostFragment] = []
+        current: list[tuple[PostFragment, int, int, int, int]] = []
         size = 0
-        for post in self.posts:
-            piece = len(post.text) + 64
-            if current and size + piece > max_chars:
+        for post, local_start, local_end, global_start, _global_end in parts:
+            marker = POST_DELIMITER.format(post_id=post.post_id, url=post.source_url)
+            # Prefer whole posts; only split a post that cannot fit on its own.
+            if current and size + len(marker) + local_end - local_start > max_chars:
                 chunks.append(self._chunk(len(chunks), current))
                 current, size = [], 0
-            current.append(post)
-            size += piece
-        if current and (len(chunks) or size > max_chars):
+            while local_start < local_end:
+                # Count the full marker, including its leading newlines: using lstrip() here
+                # undercounts the chunk text and allows it to exceed the hard budget.
+                overhead = len(marker)
+                available = max_chars - size - overhead
+                if available <= 0:
+                    raise AggregationError("chunk budget cannot fit a post boundary")
+                stop = min(local_end, local_start + available)
+                current.append(
+                    (
+                        post,
+                        local_start,
+                        stop,
+                        global_start + local_start,
+                        global_start + stop,
+                    )
+                )
+                size += overhead + stop - local_start
+                local_start = stop
+                if local_start < local_end:
+                    chunks.append(self._chunk(len(chunks), current))
+                    current, size = [], 0
+        if current:
             chunks.append(self._chunk(len(chunks), current))
         return chunks
 
-    def _chunk(self, index: int, posts: Sequence[PostFragment]) -> dict[str, Any]:
+    def _chunk(
+        self,
+        index: int,
+        parts: Sequence[tuple[PostFragment, int, int, int, int]],
+    ) -> dict[str, Any]:
+        text, spans = self._render(parts)
+        whole_text = self._render(self._parts())[0]
+        shift = len(whole_text) - len(whole_text.lstrip())
+        adjusted = [
+            {
+                **span,
+                "start": span["start"] - shift,
+                "end": span["end"] - shift,
+                "text_start": span["text_start"] - shift,
+                "text_end": span["text_end"] - shift,
+            }
+            for span in spans
+        ]
+        start = min((span["start"] for span in adjusted), default=0)
+        end = max((span["end"] for span in adjusted), default=start)
         return {
             "chunk_id": f"{self.document_id}#c{index}",
-            "post_ids": [post.post_id for post in posts],
-            "characters": sum(len(post.text) for post in posts),
+            "post_ids": list(dict.fromkeys(post.post_id for post, _, _, _, _ in parts)),
+            "characters": len(text),
+            "text": text,
+            "spans": adjusted,
+            "start": start,
+            "end": end,
         }
+
+    def _render(
+        self, parts: Sequence[tuple[PostFragment, int, int, int, int]]
+    ) -> tuple[str, list[dict[str, Any]]]:
+        text = ""
+        spans: list[dict[str, Any]] = []
+        for post, local_start, local_end, global_start, global_end in parts:
+            body = post.text
+            header = POST_DELIMITER.format(post_id=post.post_id, url=post.source_url)
+            text += header + body.strip()[local_start:local_end]
+            leading = len(body) - len(body.lstrip())
+            spans.append(
+                {
+                    "post_id": post.post_id,
+                    "source_url": post.source_url,
+                    "start": global_start,
+                    "end": global_end,
+                    "text_start": global_start,
+                    "text_end": global_end,
+                    "length": local_end - local_start,
+                    "author_claim": post.is_author_claim,
+                    "kind": post.kind,
+                    "source_start": leading + local_start,
+                    "source_end": leading + local_end,
+                    "source_text": body,
+                }
+            )
+        return text, spans
 
     def to_document(self, *, max_chars: int = 12_000) -> dict[str, Any]:
         if not self.posts:
             raise AggregationError("an author-day with no posts is not a document")
         chunks = self.chunks_for(max_chars=max_chars)
+        text, spans = self.composed()
         return {
             "id": self.document_id,
             "kind": "author_day",
-            "schema_version": "1.0.0",
+            "schema_version": "1.2.0",  # #594: one span key ("spans"); the 1.1.0 aliases are gone
             "builder_version": BUILDER_VERSION,
             "project_id": self.project_id,
             "platform": self.platform,
@@ -171,10 +318,37 @@ class AuthorDay:
             "last_post_at": self.posts[-1].created_at,
             "content_hash": self.content_hash,
             "chunks": chunks,
-            "text": self.compose_text(max_chars=max_chars),
+            "text": text,
+            "spans": spans,
+            "post_spans": spans,
+            "spans": spans,
             "posts": [post.to_dict() for post in self.posts],
             "eligibility": self.eligibility(),
+            "message_edges": self.message_edges(),
         }
+
+    def message_edges(self) -> list[dict[str, str]]:
+        """Message-level observed relations, never aggregate-level ideological claims."""
+        edges = []
+        for post in self.posts:
+            targets = [
+                ("reply", post.parent_url or post.reply_id),
+                ("quote", post.quote_id),
+                ("repost", post.repost_id),
+                *(("mention", mention) for mention in post.mentions),
+            ]
+            for relation, target in dict.fromkeys(targets):
+                if target:
+                    edges.append(
+                        {
+                            "post_id": post.post_id,
+                            "source_url": post.source_url,
+                            "platform": self.platform,
+                            "relation": relation,
+                            "target": target,
+                        }
+                    )
+        return edges
 
     def eligibility(self) -> dict[str, Any]:
         """What the relevance gate concluded per post, aggregated without losing the citations.
@@ -265,7 +439,15 @@ def _kind_of(record: Mapping[str, Any], text: str) -> str:
     lowered = text.lstrip().casefold()
     if any(lowered.startswith(marker) for marker in REPOST_MARKERS):
         return "repost"
-    if (record.get("source") or {}).get("parent_source_url"):
+    if metadata.get("repost_id") or metadata.get("retweeted_tweet_id"):
+        return "repost"
+    if metadata.get("quote_id") or metadata.get("quote_tweet_id"):
+        return "quote"
+    if (
+        (record.get("source") or {}).get("parent_source_url")
+        or metadata.get("reply_id")
+        or metadata.get("in_reply_to_status_id")
+    ):
         return "reply"
     return "original"
 
@@ -291,7 +473,11 @@ def _fragment(record: Mapping[str, Any]) -> PostFragment:
         language=str((record.get("content") or {}).get("language") or source.get("language") or ""),
         kind=_kind_of(record, text),
         parent_url=str(source.get("parent_source_url") or ""),
-        quoted_text=str(metadata.get("quoted_text") or ""),
+        quoted_text=str(metadata.get("quoted_text") or metadata.get("quote_body") or ""),
+        quote_id=str(metadata.get("quote_id") or metadata.get("quote_tweet_id") or ""),
+        repost_id=str(metadata.get("repost_id") or metadata.get("retweeted_tweet_id") or ""),
+        reply_id=str(metadata.get("reply_id") or metadata.get("in_reply_to_status_id") or ""),
+        thread_id=str(metadata.get("thread_id") or metadata.get("conversation_id") or ""),
         mentions=tuple(str(item) for item in (metadata.get("mentions") or [])),
         hashtags=tuple(str(item) for item in (metadata.get("hashtags") or [])),
         collected_at=str(source.get("collected_at") or ""),
@@ -397,6 +583,70 @@ def build_author_days(
     return documents
 
 
+def locate(spans: Sequence[Mapping[str, Any]], offset: int) -> dict[str, Any] | None:
+    """Resolve a character offset in the composed text to a post and an offset inside it.
+
+    This is the whole point of the spans: a stage that returns "chars 812–874 support this claim" becomes
+    a citation of one message's words rather than of the entire day. Returns ``None`` for an offset in a
+    delimiter or outside the text, because those are not quotable content.
+    """
+    for span in spans:
+        if span["start"] <= offset < span["end"]:
+            return {
+                "post_id": span["post_id"],
+                "offset": span.get("post_start", 0) + offset - span["start"],
+            }
+    return None
+
+
+def resolve_post_span(container: Mapping[str, Any], start: int, end: int) -> dict[str, Any]:
+    """Resolve a document/chunk character range to one post's untrimmed source text.
+
+    ``container`` is either a full author-day document or one of its chunks. Span offsets are
+    absolute in the document, including for chunks, so a caller holding a chunk can still report
+    the same evidence coordinates as the document. A range that crosses a post boundary or lands
+    in a delimiter is refused: attributing it to the nearest post would manufacture a quotation.
+    """
+    if start < 0 or end <= start:
+        raise AggregationError("evidence range must be a non-empty forward range")
+    spans = container.get("spans") or []
+    if not isinstance(spans, Sequence):
+        raise AggregationError("container has no span map")
+    selected = None
+    for span in spans:
+        if not isinstance(span, Mapping):
+            continue
+        span_start = int(span.get("start", span.get("text_start", -1)))
+        span_end = int(span.get("end", span.get("text_end", -1)))
+        if span_start <= start and end <= span_end:
+            selected = span
+            break
+    if selected is None:
+        raise AggregationError("evidence range is not inside one post")
+    source_text = selected.get("source_text")
+    if not isinstance(source_text, str):
+        for post in container.get("posts") or []:
+            if isinstance(post, Mapping) and post.get("post_id") == selected["post_id"]:
+                source_text = post.get("text")
+                break
+    if not isinstance(source_text, str):
+        raise AggregationError("cannot recover the original post text for this span")
+    offset = start - int(selected.get("start", selected.get("text_start", 0)))
+    source_start = int(selected.get("source_start", 0)) + offset
+    source_end = source_start + (end - start)
+    if source_end > len(source_text):
+        raise AggregationError("evidence range exceeds the original post text")
+    return {
+        "post_id": str(selected["post_id"]),
+        "source_url": str(selected.get("source_url") or ""),
+        "text": source_text[source_start:source_end],
+        "text_start": source_start,
+        "text_end": source_end,
+        "kind": str(selected.get("kind") or ""),
+        "author_claim": bool(selected.get("author_claim", True)),
+    }
+
+
 def summarise(documents: Sequence[AuthorDay]) -> dict[str, Any]:
     """The pilot's comparison numbers, counted from the documents rather than estimated."""
     posts = sum(len(document.posts) for document in documents)
@@ -412,3 +662,132 @@ def summarise(documents: Sequence[AuthorDay]) -> dict[str, Any]:
         "platforms": sorted({doc.platform for doc in documents}),
         "singleton_days": sum(1 for doc in documents if len(doc.posts) == 1),
     }
+
+
+#: A stored revision is readable only while it is the highest one for its document. These helpers make that a
+#: property of the write rather than of whichever reader happens to sort first.
+
+
+@dataclass(frozen=True, slots=True)
+class RevisionDecision:
+    """What to do with one document given what is already stored for it."""
+
+    action: str
+    version: int
+    supersedes: str
+    filter: dict[str, Any]
+    reason: str
+
+    @property
+    def writes(self) -> bool:
+        return self.action == "write"
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "action": self.action,
+            "version": self.version,
+            "supersedes": self.supersedes,
+            "filter": self.filter,
+            "reason": self.reason,
+        }
+
+
+def next_revision(
+    document_id: str,
+    existing: Mapping[str, Any] | None,
+    content_hash: str,
+    *,
+    builder_version: str = BUILDER_VERSION,
+) -> RevisionDecision:
+    """Decide whether a rebuild is a no-op, an update, or a refusal.
+
+    The compare-and-set filter carries the version *and* the content hash the writer believes it is replacing.
+    Two workers that both read version 3 cannot both write version 4: the second update matches no document and
+    has to re-read, which is the difference between a lost update and a retry.
+    """
+    if not document_id.strip():
+        raise AggregationError("a revision needs a document id")
+    if existing is None:
+        return RevisionDecision(
+            action="write",
+            version=1,
+            supersedes="",
+            filter={"id": document_id},
+            reason="first revision",
+        )
+    version = int(existing.get("version") or 0)
+    stored_hash = str(existing.get("content_hash") or "")
+    stored_builder = str(existing.get("builder_version") or "")
+    if version <= 0:
+        raise AggregationError(f"stored revision for {document_id} has no positive version")
+    if stored_hash == content_hash and stored_builder == builder_version:
+        return RevisionDecision(
+            action="skip",
+            version=version,
+            supersedes=stored_hash,
+            filter={"id": document_id},
+            reason="unchanged content under the same builder version",
+        )
+    reason = (
+        "builder version changed; the document is rebuilt under the new shape"
+        if stored_hash == content_hash
+        else "content changed; the new revision supersedes the stored one"
+    )
+    return RevisionDecision(
+        action="write",
+        version=version + 1,
+        supersedes=stored_hash,
+        filter={"id": document_id, "version": version, "content_hash": stored_hash},
+        reason=reason,
+    )
+
+
+def current_revision(documents: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """The revision a reader may use: the highest one, with a conflict reported rather than resolved.
+
+    Revisions are written one at a time, so two documents sharing the highest version mean two writers disagreed
+    about the same base. Picking one silently would hide a lost update; the pick is deterministic and says so.
+    """
+    if not documents:
+        raise AggregationError("no revisions to choose from")
+    highest = max(int(document.get("version") or 0) for document in documents)
+    contenders = [
+        document for document in documents if int(document.get("version") or 0) == highest
+    ]
+    contenders.sort(key=lambda document: str(document.get("content_hash") or ""))
+    chosen = dict(contenders[0])
+    chosen["conflict"] = len(contenders) > 1
+    if chosen["conflict"]:
+        chosen["conflict_hashes"] = sorted(
+            str(document.get("content_hash") or "") for document in contenders
+        )
+    return chosen
+
+
+def readable_revisions(documents: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """Every stored revision, each marked with whether a later one makes it history."""
+    highest = max((int(document.get("version") or 0) for document in documents), default=0)
+    return [
+        {**dict(document), "superseded": int(document.get("version") or 0) < highest}
+        for document in sorted(documents, key=lambda document: -int(document.get("version") or 0))
+    ]
+
+
+def resolve_post_span(document_or_chunk: Mapping[str, Any], start: int, end: int) -> dict[str, Any]:
+    """Resolve one evidence span; refuse markers, cross-post spans and legacy maps."""
+    text = document_or_chunk["text"]
+    if not 0 <= start < end <= len(text):
+        raise AggregationError("invalid evidence offsets")
+    for span in document_or_chunk.get("spans", []):
+        if span["text_start"] <= start < end <= span["text_end"]:
+            post_start = span["post_start"] + start - span["text_start"]
+            return {
+                "post_id": span["post_id"],
+                "source_url": span["source_url"],
+                "text_start": post_start,
+                "text_end": post_start + end - start,
+                "text": text[start:end],
+                "kind": span["kind"],
+                "author_claim": span["author_claim"],
+            }
+    raise AggregationError("evidence must lie inside one original post span")

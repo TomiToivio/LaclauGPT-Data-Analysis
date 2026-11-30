@@ -14,6 +14,10 @@ a test with a fake transport cannot answer it and pretending otherwise would be 
 
 from __future__ import annotations
 
+import io
+import json
+import urllib.error
+from collections.abc import Mapping
 from typing import Any
 
 import pytest
@@ -256,12 +260,12 @@ def test_the_summary_counts_decisions_without_inventing_timings() -> None:
     assert summary["failed"] == 1
 
 
-def test_the_worker_query_requires_a_positive_decision_when_step0_is_on() -> None:
+def test_the_worker_query_admits_undecided_items_for_inline_gate() -> None:
     off = ready_handoff_query(project_id="ai26")
     on = ready_handoff_query(project_id="ai26", step0_required=True)
 
     assert "relevance.label" not in off
-    assert on["relevance.label"] == "relevant"
+    assert on == off  # undecided records must reach the inline gate
     # Everything else about the handoff contract is unchanged.
     assert on["handoff.status"] == "ready"
     assert on["project_id"] == "ai26"
@@ -295,7 +299,91 @@ def test_a_confident_agreeing_answer_needs_no_review() -> None:
     assert decision.needs_review is False
 
 
-def test_low_confidence_is_triaged_for_review_without_changing_the_label() -> None:
-    decision = FakeGate([_answer("non_relevant", confidence=0.52)]).classify(_record("Had a sandwich."))
-    assert decision.label == "non_relevant"
-    assert decision.needs_review is True
+def test_the_gate_refuses_to_start_when_the_model_is_absent() -> None:
+    status = _gate_with({"models": []}).preflight()
+
+    assert status.available is False
+    assert status.reason == "model_not_catalogued"
+    with pytest.raises(RelevanceGateError, match="required but unavailable"):
+        _gate_with({"models": []}).ensure_available()
+
+
+def test_the_gate_refuses_when_the_gateway_does_not_expose_systemone() -> None:
+    error = urllib.error.HTTPError(
+        "http://example.invalid/v1/systemone", 404, "Not Found", None, io.BytesIO(b"")
+    )
+    status = _gate_with(_catalogued(), endpoint_error=error).preflight()
+
+    assert status.available is False
+    assert status.model_digest.startswith("2c571f91caf6")
+    assert status.reason == "endpoint_missing"
+
+
+def test_the_gate_accepts_a_catalogued_model_and_an_endpoint_that_rejects_the_probe() -> None:
+    # 400 means the endpoint exists and rejected the empty probe, not that it is absent.
+    error = urllib.error.HTTPError(
+        "http://example.invalid/v1/systemone", 400, "Bad Request", None, io.BytesIO(b"")
+    )
+    status = _gate_with(_catalogued(), endpoint_error=error).preflight()
+
+    assert status.available is True
+    assert status.reason == "available"
+    assert status.model_digest.startswith("2c571f91caf6")
+
+
+def test_an_unreachable_host_is_not_reported_as_available() -> None:
+    error = urllib.error.URLError("connection refused")
+    status = _gate_with({"models": []}, tags_error=error).preflight()
+
+    assert status.available is False
+    assert status.reason == "unreachable"
+
+
+class _Response:
+    def __init__(self, payload: Mapping[str, Any] | str) -> None:
+        self._data = (
+            payload.encode("utf-8") if isinstance(payload, str) else json.dumps(payload).encode()
+        )
+
+    def read(self) -> bytes:
+        return self._data
+
+    def __enter__(self) -> _Response:
+        return self
+
+    def __exit__(self, *args: Any) -> None:
+        return None
+
+
+class _Opener:
+    def __init__(self, tags: Mapping[str, Any], *, tags_error=None, endpoint_error=None) -> None:
+        self.tags = tags
+        self.tags_error = tags_error
+        self.endpoint_error = endpoint_error
+
+    def __call__(self, request, timeout=None):
+        if request.full_url.endswith("/api/tags"):
+            if self.tags_error:
+                raise self.tags_error
+            return _Response(self.tags)
+        if self.endpoint_error:
+            raise self.endpoint_error
+        return _Response({})
+
+
+def _catalogued() -> Mapping[str, Any]:
+    return {
+        "models": [
+            {
+                "name": "d3:4b",
+                "digest": "2c571f91caf64c47b6ca6bd3adc1daa07dbb84ead8e9489758498cc7e11e533d",
+            }
+        ]
+    }
+
+
+def _gate_with(tags, *, tags_error=None, endpoint_error=None) -> RelevanceGate:
+    return RelevanceGate(
+        host="http://example.invalid",
+        opener=_Opener(tags, tags_error=tags_error, endpoint_error=endpoint_error),
+    )

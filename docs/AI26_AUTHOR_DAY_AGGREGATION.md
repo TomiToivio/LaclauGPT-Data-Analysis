@@ -25,8 +25,10 @@ and produces one document per group:
 | `posts[]` | each post with its own `post_id`, `source_url`, `created_at`, `text`, `language`, `kind`, `parent_url`, `author_claim` |
 | `text` | the analysis input: posts in chronological order, each wrapped in `<<post id=… url=…>>` so a quotation can name the post rather than "the day" |
 | `content_hash` | sha256 over post ids, timestamps, kinds and texts — the change detector |
-| `version`, `supersedes` | a late or edited post produces version N+1 of the *same* document, not a second document |
-| `chunks[]` | `document_id#cN` with the post ids each chunk carries, when a day exceeds `--max-chars` |
+| `version`, `supersedes` | a late or edited post produces version N+1 of the *same* document, not a second document; the write is a compare-and-set on `(id, version)`, so two builders cannot both advance it |
+| `spans[]` / `post_spans[]` | Half-open Unicode character ranges in composite text and in the exact original post, plus source URL and attribution |
+| `chunks[]` | `document_id#cN`, bounded text, post IDs and chunk-local `spans[]` mapping directly to original source offsets |
+| `message_edges[]` | Observed reply, quote, repost and mention links keyed by originating post ID and source URL; not inferred ideological relations |
 | `post_count`, `own_post_count`, `amplification_count` | counting posts is not counting ideology |
 
 ### The rules that keep it honest
@@ -52,9 +54,25 @@ and produces one document per group:
 
 ### Chunking
 
-A day larger than `--max-chars` is split into `chunks[]` for bounded jobs, but it stays **one logical
-document**: the id, the post ids and the evidence are unchanged, and each post appears in exactly one
-chunk. `--max-chars 0` disables chunking.
+A day larger than `--max-chars` is split into bounded chunks while retaining one logical
+document. Whole posts stay together where possible; oversized individual posts span multiple
+chunks, but each piece maps back to the original post and must not count as an additional post.
+`--max-chars 0` disables chunking. A budget too small for a post boundary fails explicitly.
+
+### Citing words, not messages
+
+`spans[]` is the difference between "one of the posts in this day supports this claim" and "chars
+812–874 of post `2118010240587239540` support it":
+
+```python
+from laclaugpt_data_analysis.author_day import locate
+
+locate(document["spans"], 812)   # {'post_id': '2118…', 'offset': 45}
+```
+
+Offsets are into `text` exactly as published, delimiters included. A delimiter carries the post id and
+url, not the author's words, so an offset landing inside one resolves to `None` rather than being
+attributed to the nearest post.
 
 ## Running it
 
@@ -150,3 +168,42 @@ eligibility, and any aggregate-level decision must cite contributing `post_id`s 
   `version`/`supersedes` make the history readable but nothing stops an older revision being read),
   chunk-level span mappings into the original post text for exact quote offsets, and message-level
   SNA/DNA export that keys edges on `post_id` rather than on the author-day.
+
+## Revision currency and post spans (#594)
+
+Two of the four items left open on the issue are repository-side, and are now implemented in
+`author_day.py`:
+
+* **Currency is enforced at the write.** `version`/`supersedes` made history readable but let two workers both
+  write the next version, and let a reader take whichever revision it saw first. `next_revision()` returns a
+  compare-and-set filter carrying the version *and* content hash the writer read, so the second writer's update
+  matches nothing and must retry; `current_revision()` picks the highest version deterministically and reports
+  `conflict: true` when two revisions share it rather than hiding a lost update; `readable_revisions()` keeps
+  history readable while marking what is superseded.
+* **A quotation can cite one post.** `AuthorDay.composed()` returns the text and a span per post
+  (`post_id`, `start`, `end`, `author_claim`); `to_document()` carries them as `spans`, and `text_of()`
+  returns the exact substring an evidence span would cite. A quote post keeps `author_claim: true` — it carries
+  the author's commentary — while a pure repost is amplification and is not attributed to them.
+
+Still open on the issue: the GPU run through steps 1–9 against the per-post baseline, and message-level
+SNA/DNA export including quote edges, which waits on the Collection contract for quote ids.
+
+
+## Integration repair (builder 1.3)
+
+Two overlapping changes had left the merged branch with undefined span helpers and an undefined
+publication result in the CLI. Builder 1.3 restores both paths. It keeps the earlier
+`post_spans` aliases for compatibility and uses `resolve_post_span(document_or_chunk, start, end)`
+to map evidence to original text (including offsets lost by trimming). Cross-post and delimiter
+ranges are refused. Existing derived payloads rebuild once via their changed builder version.
+The current document is updated by compare-and-set on version, payload hash and observation
+fence; an unchanged observation advances only the fence. The CLI refuses writes into the raw
+Collection collection.
+
+The derived `message_edges` export now retains collector-provided quote/repost/reply IDs
+and mention targets, where supplied. Missing metadata does not produce invented edges.
+This is a message-level structural export, not a validated DNA/SNA analysis or a canonical
+pipeline handoff. The previous measured pilot remains historical; this repair was verified
+with synthetic tests, not a live Laskin run. Live author-day stage integration, contextual
+relevance decisions, actual DNA/SNA/RDF outputs and the paired model-quality comparison
+are still outstanding. Collection handoff readiness is not a model relevance decision.

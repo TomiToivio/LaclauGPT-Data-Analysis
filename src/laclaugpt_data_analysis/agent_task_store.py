@@ -27,22 +27,36 @@ class TaskStore:
         )
         self.collection.create_index([("state", 1), ("next_attempt_at", 1)])
 
-    def submit(self, request: Request, now: datetime):
+    def submit(self, request: Request, now: datetime, *, retry_enabled: bool = False):
         # Store datetime as BSON dates, not JSON strings.
         payload = request.model_dump(mode="json")
         payload["deadline"] = request.deadline
         key = {k: payload[k] for k in ("project_id", "permission_scope", "idempotency_key")}
         self.collection.update_one(key, {"$setOnInsert": {
             **payload, "state": "queued", "attempts": 0,
-            "next_attempt_at": now, "created_at": now,
+            "next_attempt_at": now, "created_at": now, "retry_enabled": retry_enabled,
         }}, upsert=True)
         current = self.collection.find_one(key)
         if any(current[k] != payload[k] for k in ("operation", "payload_ref", "caller")):
             raise ValueError("idempotency key reused for different work")
         return current
 
+    def in_flight(self, worker_id: str, now: datetime) -> int:
+        """Leases this worker currently holds. An expired lease is not in flight."""
+        return self.collection.count_documents({
+            "project_id": "ai26",
+            "worker_id": worker_id,
+            "state": "running",
+            "lease_until": {"$gt": now},
+        })
+
     def claim(self, request: Request, worker: Worker, now: datetime):
         if choose_worker(request, [worker], now).status != "available":
+            return None
+        # The heartbeat's `in_flight` is what the worker last advertised; this is the authority. Without
+        # this check every claim in the same heartbeat window sees the same stale snapshot, so a
+        # capacity-1 worker can hold any number of leases when several dispatchers race it (#602).
+        if self.in_flight(worker.instance_id, now) >= worker.capacity:
             return None
         token = uuid4().hex
         # A single atomic conditional update serializes claims and fences stale
@@ -87,11 +101,25 @@ class TaskStore:
                       "completed_at": now}},
         ).modified_count)
 
+    def due(self, now: datetime, *, limit: int = 100):
+        """Bounded recovery scan for explicitly retryable tasks only."""
+        if not 1 <= limit <= 1000:
+            raise ValueError("limit outside supported range")
+        return self.collection.find({
+            "project_id": "ai26", "retry_enabled": True,
+            "deadline": {"$gt": now}, "attempts": {"$lt": MAX_ATTEMPTS},
+            "$or": [{"state": "queued", "next_attempt_at": {"$lte": now}},
+                    {"state": "running", "lease_until": {"$lte": now}}],
+        }).sort("next_attempt_at", 1).limit(limit)
+
     def defer(self, task_id: str, now: datetime):
         return bool(self.collection.update_one(
-            {"project_id": "ai26", "task_id": task_id, "state": "queued",
-             "deadline": {"$gt": now}},
-            {"$set": {"next_attempt_at": now + timedelta(hours=1)}},
+            {"project_id": "ai26", "task_id": task_id,
+             "deadline": {"$gt": now + timedelta(hours=1)},
+             "attempts": {"$lt": MAX_ATTEMPTS},
+             "$or": [{"state": "queued", "next_attempt_at": {"$lte": now}},
+                     {"state": "running", "lease_until": {"$lte": now}}]},
+            {"$set": {"state": "queued", "next_attempt_at": now + timedelta(hours=1)}},
         ).modified_count)
 
     def cancel(self, task_id: str, permission_scope: str, now: datetime):

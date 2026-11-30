@@ -3,6 +3,7 @@
 Redis carries identifiers only. The authenticated service resolves payloads
 and scopes in durable storage; an envelope is not an authorization grant.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -17,6 +18,31 @@ PREFIX = "laclaugpt:ai26:agents:v1"
 HEARTBEAT_SECONDS = 15
 HEARTBEAT_TTL = 60
 RETRY_DELAY = timedelta(hours=1)
+
+
+#: The three frozen machine identifiers. They appear in Redis stream names, stored request documents and
+#: installed skill directories: renaming one orphans work in flight and breaks every configured worker.
+AGENT_ROLES: tuple[str, ...] = ("discourse-analyst", "cyborg-anthropologist", "research-assistant")
+
+#: Human-facing names for the same three roles (maintainer update, 2026-11-30). A display name is not an
+#: identifier; passing one to :func:`role_label` is refused rather than echoed.
+AGENT_ROLE_LABELS: dict[str, str] = {
+    "discourse-analyst": "Discourse Cartographer",
+    "cyborg-anthropologist": "Cyborg Anthropologist",
+    "research-assistant": "Cyborg Theorist",
+}
+
+
+class AgentContractError(ValueError):
+    """A value that does not satisfy the shared AI26 agent contract."""
+
+
+def role_label(role: str) -> str:
+    """Return the human name for a role, refusing an unknown one rather than echoing it."""
+    try:
+        return AGENT_ROLE_LABELS[role]
+    except KeyError as exc:
+        raise AgentContractError(f"unknown agent role: {role!r}") from exc
 
 
 class Operation(StrEnum):
@@ -61,6 +87,34 @@ class Request(Contract):
             raise ValueError("self delegation is forbidden")
         return self
 
+    def delegate(
+        self,
+        *,
+        task_id: str,
+        caller: str,
+        operation: Operation,
+        payload_ref: str,
+        idempotency_key: str,
+        required_capabilities: frozenset[str] = frozenset(),
+    ) -> Request:
+        """Build a single-hop follow-up within the parent's scope and deadline."""
+        if self.parent_task_id is not None:
+            raise ValueError("delegation depth exhausted")
+        return Request.model_validate(
+            {
+                **self.model_dump(),
+                "task_id": task_id,
+                "parent_task_id": self.task_id,
+                "depth": 1,
+                "caller": caller,
+                "operation": operation,
+                "payload_ref": payload_ref,
+                "idempotency_key": idempotency_key,
+                "attempt": 1,
+                "required_capabilities": required_capabilities | self.required_capabilities,
+            }
+        )
+
 
 class Worker(Contract):
     contract_version: Literal["ai26-agents-v1"] = VERSION
@@ -94,7 +148,8 @@ def choose_worker(request: Request, workers: list[Worker], now: datetime) -> Dec
     if now >= request.deadline:
         return Decision(status="expired")
     live = [
-        w for w in workers
+        w
+        for w in workers
         if timedelta(0) <= now - w.heartbeat < timedelta(seconds=HEARTBEAT_TTL)
         and request.operation in w.operations
         and request.permission_scope in w.scopes
@@ -106,10 +161,13 @@ def choose_worker(request: Request, workers: list[Worker], now: datetime) -> Dec
     if not free:
         return Decision(status="busy")
     # Stable per-task tie breaker avoids all dispatchers preferring one machine.
-    selected = min(free, key=lambda w: (
-        w.in_flight / w.capacity,
-        hashlib.sha256(f"{request.task_id}:{w.instance_id}".encode()).hexdigest(),
-    ))
+    selected = min(
+        free,
+        key=lambda w: (
+            w.in_flight / w.capacity,
+            hashlib.sha256(f"{request.task_id}:{w.instance_id}".encode()).hexdigest(),
+        ),
+    )
     return Decision(status="available", worker_id=selected.instance_id)
 
 

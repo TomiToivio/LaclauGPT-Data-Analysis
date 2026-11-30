@@ -1,20 +1,5 @@
 #!/usr/bin/env python3
-"""Run AI26 Step 0 (relevance) over collected records, before analysis steps 1–9 (issue #597).
-
-The gate classifies with a local Ollama decision model and writes the decision onto the record.
-Enforcement is a handoff mutation, not a second database:
-
-    relevant      handoff.status = ready        → the item may proceed to steps 1–9
-    non_relevant  handoff.status = excluded     reason = step0_non_relevant (record retained)
-    failed        handoff untouched             relevance.status = failed, retried next run
-
-Dry run by default. ``--reclassify`` re-decides items whose decision is missing or was made under a
-different rubric version; without it, already-decided items are left alone.
-
-    python scripts/run_ai26_step0.py --limit 20
-    python scripts/run_ai26_step0.py --limit 20 --apply
-    python scripts/run_ai26_step0.py --reclassify --apply --limit 200
-"""
+"""Audit AI26 Step 0 with the exact worker classifier. Read-only, bounded by default."""
 
 from __future__ import annotations
 
@@ -22,38 +7,37 @@ import argparse
 import json
 import os
 import sys
-from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from laclaugpt_data_analysis.relevance_gate import (  # noqa: E402
-    RUBRIC_VERSION,
-    RelevanceDecision,
-    RelevanceGate,
-    enforce,
-    needs_decision,
-    summarise,
-    timed_classify,
-)
+from laclaugpt_data_analysis.ai26_relevance import classify  # noqa: E402
+from laclaugpt_data_analysis.canonical import CanonicalRecord  # noqa: E402
+from laclaugpt_data_analysis.llm.decision import OllamaDecisionProvider  # noqa: E402
+from laclaugpt_data_analysis.schema_version import preserve_undeclared_source_keys  # noqa: E402
 
 
-def _collection() -> Any:
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--limit", type=int, default=20)
+    parser.add_argument("--host", default=os.environ.get("LACLAUGPT_STEP0_HOST", ""))
+    parser.add_argument("--platform", action="append")
+    parser.add_argument("--since")
+    parser.add_argument("--show", type=int, default=0)
+    args = parser.parse_args(argv)
+    if args.limit < 1:
+        parser.error("--limit must be positive")
     from pymongo import MongoClient
 
     uri = os.environ.get("LACLAUGPT_MONGODB_URI")
     database = os.environ.get("LACLAUGPT_MONGODB_DATABASE")
     if not uri or not database:
-        raise SystemExit("LACLAUGPT_MONGODB_URI and LACLAUGPT_MONGODB_DATABASE must be set")
-    return MongoClient(uri)[database]["ai26__records"]
-
-
-def _candidates(collection: Any, args: argparse.Namespace) -> list[dict[str, Any]]:
-    query: dict[str, Any] = {"project_id": args.project_id}
+        parser.error("MongoDB URI and database are required")
+    provider = OllamaDecisionProvider(args.host)
+    query = {"project_id": "ai26"}
     if args.platform:
-        query["source.platform"] = {"$in": list(args.platform)}
+        query["source.platform"] = {"$in": args.platform}
     if args.since:
         query["source.created_at"] = {"$gte": args.since}
     if not args.reclassify:
@@ -95,13 +79,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-state-chars", type=int, default=9_000)
     parser.add_argument("--chunk-chars", type=int, default=4_000)
     parser.add_argument("--show", type=int, default=0, help="print up to N decisions")
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="check the model catalogue and /v1/systemone without reading Mongo or classifying",
+    )
     args = parser.parse_args(argv)
-
-    collection = _collection()
-    records = _candidates(collection, args)
-    if not records:
-        print(json.dumps({"summary": {"candidates": 0, "note": "nothing to decide"}}))
-        return 0
 
     gate = RelevanceGate(
         host=args.host,
@@ -109,6 +92,17 @@ def main(argv: list[str] | None = None) -> int:
         max_state_chars=args.max_state_chars,
         chunk_chars=args.chunk_chars,
     )
+    if args.check:
+        status = gate.preflight()
+        print(json.dumps({"step0": status.to_dict()}, ensure_ascii=False))
+        return 0 if status.available else 2
+
+    collection = _collection()
+    records = _candidates(collection, args)
+    if not records:
+        print(json.dumps({"summary": {"candidates": 0, "note": "nothing to decide"}}))
+        return 0
+
     decisions: list[RelevanceDecision] = []
     elapsed: list[float] = []
     written = 0
