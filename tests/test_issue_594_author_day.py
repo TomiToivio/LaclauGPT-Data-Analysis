@@ -284,3 +284,52 @@ def test_aggregation_is_not_a_route_into_the_corpus() -> None:
     document = build_author_days([refused])[0].to_document()
     assert document["eligibility"]["aggregate_eligible"] is False
     assert document["eligibility"]["contributing_post_ids"] == []
+
+
+def test_the_platform_account_id_wins_over_the_handle() -> None:
+    record = _record(post_id="p1", author="alice")
+    record["source_native_ids"]["actor_id"] = "42"
+    document = build_author_days([record])[0].to_document()
+    assert document["account_id"] == "42"
+    assert document["identity_basis"] == "native:actor_id"
+    assert document["id"] == "author-day:ai26:x:42:2026-11-10"
+
+
+def test_an_id_from_raw_metadata_is_used_when_the_native_section_lacks_one() -> None:
+    record = _record(post_id="p1", author="alice")
+    record["source"]["raw_metadata"]["author_id"] = "98765"
+    document = build_author_days([record])[0].to_document()
+    assert document["account_id"] == "98765"
+    assert document["identity_basis"] == "metadata:author_id"
+
+
+def test_a_rename_does_not_split_one_account() -> None:
+    """Two handles, one platform account id: the stable id groups them, the handles do not."""
+    first = _record(post_id="p1", author="alice", text="before the rename")
+    second = _record(
+        post_id="p2",
+        author="alice_renamed",
+        text="after the rename",
+        created_at="2026-11-10T12:00:00Z",
+    )
+    for record in (first, second):
+        record["source_native_ids"]["actor_id"] = "42"
+    documents = build_author_days([first, second])
+    assert len(documents) == 1
+    assert [post.post_id for post in documents[0].posts] == ["p1", "p2"]
+    assert documents[0].account_id == "42"
+
+
+def test_the_handle_fallback_is_labelled_and_order_independent() -> None:
+    upper = _record(post_id="p1", author="Alice")
+    lower = _record(post_id="p2", author="alice", created_at="2026-11-10T12:00:00Z")
+    forward = build_author_days([upper, lower])[0]
+    backward = build_author_days([lower, upper])[0]
+    # Same account written two ways groups once, and the canonical spelling does not depend on
+    # which record was read first.
+    assert len(build_author_days([upper, lower])) == 1
+    assert forward.account_id == backward.account_id == "Alice"
+    assert forward.document_id == backward.document_id
+    assert forward.identity_basis == "handle"
+    # The fallback is declared, so a document never claims a stability the record does not have.
+    assert forward.to_document()["identity_basis"] == "handle"

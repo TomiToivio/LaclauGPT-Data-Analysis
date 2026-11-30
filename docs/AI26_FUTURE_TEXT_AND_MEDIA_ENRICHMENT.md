@@ -99,10 +99,24 @@ author is amplifying".
 `removed_by_platform`, `unsupported_codec`, `timeout`. Media that disappears from a platform stays in
 Allas with its checksum, because the citation depends on it.
 
-**Access and quota.** Allas quota is per project and is visible only at `my.csc.fi` — the S3 API has
-no quota endpoint. A media stage therefore needs a budget check before a batch, not after a failure:
-the pipeline should refuse to start a media run whose declared upper bound exceeds the free quota
-reported by the operator.
+**Access and quota.** Allas quota is per project, and the S3 API does expose the RGW view of it — on a
+bucket `HEAD`, not on a PUT:
+
+```
+x-rgw-bytes-used        65 600 974 745        used
+x-rgw-quota-user-size   10 995 116 278 000    10 TiB user quota
+x-rgw-quota-bucket-size -1                    unlimited per bucket
+```
+
+Measured 2026-11-30 on `LaclauGPT-AI26`. Those are the *storage user's* numbers, which is not
+necessarily the CSC project quota, so they are a ceiling and not a promise — but they are enough for
+a pre-flight: a media stage can refuse to start a batch whose declared upper bound does not fit,
+instead of discovering the quota on the first refused PUT. (The authoritative number remains at
+`my.csc.fi`, and a 5-byte PUT is still the empirical test.)
+
+**Authorization is not the same as capacity.** Allas being writable — it is, as of 2026-11-30 — and
+Data-Visualization #383 authorizing archival do not authorize *analysis* on media. This document stays
+a design, and AI26 stays text-only until that is decided separately.
 
 **Dependencies.** Allas credentials (S3 keys via `allas_conf -k`, endpoint `https://a3s.fi`); boto3
 with `request_checksum_calculation="when_required"` (RGW rejects chunked uploads with a 411 without
