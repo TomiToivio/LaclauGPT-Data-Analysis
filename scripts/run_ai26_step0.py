@@ -95,13 +95,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-state-chars", type=int, default=9_000)
     parser.add_argument("--chunk-chars", type=int, default=4_000)
     parser.add_argument("--show", type=int, default=0, help="print up to N decisions")
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="check the model catalogue and /v1/systemone without reading Mongo or classifying",
+    )
     args = parser.parse_args(argv)
-
-    collection = _collection()
-    records = _candidates(collection, args)
-    if not records:
-        print(json.dumps({"summary": {"candidates": 0, "note": "nothing to decide"}}))
-        return 0
 
     gate = RelevanceGate(
         host=args.host,
@@ -109,6 +108,17 @@ def main(argv: list[str] | None = None) -> int:
         max_state_chars=args.max_state_chars,
         chunk_chars=args.chunk_chars,
     )
+    if args.check:
+        status = gate.preflight()
+        print(json.dumps({"step0": status.to_dict()}, ensure_ascii=False))
+        return 0 if status.available else 2
+
+    collection = _collection()
+    records = _candidates(collection, args)
+    if not records:
+        print(json.dumps({"summary": {"candidates": 0, "note": "nothing to decide"}}))
+        return 0
+
     decisions: list[RelevanceDecision] = []
     elapsed: list[float] = []
     written = 0
