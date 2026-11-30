@@ -1,0 +1,103 @@
+"""Durable AI26 task state with atomic Mongo leases and fenced completion.
+
+Clients are injected; no network or optional dependency at import. Deployment
+must use an AI26-only authenticated collection identity. Queue messages are
+notifications, not authority: workers must win a durable claim before work.
+"""
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+from uuid import uuid4
+
+from .agent_contract import Request, Worker, choose_worker
+
+LEASE = timedelta(minutes=2)
+MAX_ATTEMPTS = 5
+
+
+class TaskStore:
+    def __init__(self, collection):
+        self.collection = collection
+
+    def ensure_indexes(self):
+        self.collection.create_index("task_id", unique=True)
+        self.collection.create_index(
+            [("project_id", 1), ("permission_scope", 1), ("idempotency_key", 1)],
+            unique=True,
+        )
+        self.collection.create_index([("state", 1), ("next_attempt_at", 1)])
+
+    def submit(self, request: Request, now: datetime):
+        # Store datetime as BSON dates, not JSON strings.
+        payload = request.model_dump(mode="json")
+        payload["deadline"] = request.deadline
+        key = {k: payload[k] for k in ("project_id", "permission_scope", "idempotency_key")}
+        self.collection.update_one(key, {"$setOnInsert": {
+            **payload, "state": "queued", "attempts": 0,
+            "next_attempt_at": now, "created_at": now,
+        }}, upsert=True)
+        current = self.collection.find_one(key)
+        if any(current[k] != payload[k] for k in ("operation", "payload_ref", "caller")):
+            raise ValueError("idempotency key reused for different work")
+        return current
+
+    def claim(self, request: Request, worker: Worker, now: datetime):
+        if choose_worker(request, [worker], now).status != "available":
+            return None
+        token = uuid4().hex
+        # A single atomic conditional update serializes claims and fences stale
+        # workers, including when duplicate Redis notifications are consumed.
+        return self.collection.find_one_and_update({
+            "project_id": "ai26", "task_id": request.task_id,
+            "permission_scope": request.permission_scope,
+            "operation": request.operation.value,
+            "payload_ref": request.payload_ref,
+            "deadline": {"$gt": now},
+            "attempts": {"$lt": MAX_ATTEMPTS},
+            "$or": [
+                {"state": "queued", "next_attempt_at": {"$lte": now}},
+                {"state": "running", "lease_until": {"$lte": now}},
+            ],
+        }, {"$set": {
+            "state": "running", "worker_id": worker.instance_id,
+            "boot_id": worker.boot_id, "lease_token": token,
+            "lease_until": min(now + LEASE, request.deadline),
+        }, "$inc": {"attempts": 1}}, return_document=True)
+
+    @staticmethod
+    def _lease(task_id, token, now):
+        return {"project_id": "ai26", "task_id": task_id, "state": "running",
+                "lease_token": token, "lease_until": {"$gt": now},
+                "deadline": {"$gt": now}}
+
+    def renew(self, task_id: str, token: str, deadline: datetime, now: datetime):
+        return bool(self.collection.update_one(
+            {**self._lease(task_id, token, now), "deadline": deadline},
+            {"$set": {"lease_until": min(now + LEASE, deadline)}},
+        ).modified_count)
+
+    def complete(self, task_id: str, token: str, result_ref: str, now: datetime):
+        # Caller must persist the immutable result first and only acknowledge
+        # notification after this compare-and-set succeeds.
+        if not result_ref or len(result_ref) > 128:
+            raise ValueError("result reference required")
+        return bool(self.collection.update_one(
+            self._lease(task_id, token, now),
+            {"$set": {"state": "succeeded", "result_ref": result_ref,
+                      "completed_at": now}},
+        ).modified_count)
+
+    def defer(self, task_id: str, now: datetime):
+        return bool(self.collection.update_one(
+            {"project_id": "ai26", "task_id": task_id, "state": "queued",
+             "deadline": {"$gt": now}},
+            {"$set": {"next_attempt_at": now + timedelta(hours=1)}},
+        ).modified_count)
+
+    def cancel(self, task_id: str, permission_scope: str, now: datetime):
+        return bool(self.collection.update_one(
+            {"project_id": "ai26", "task_id": task_id,
+             "permission_scope": permission_scope,
+             "state": {"$in": ["queued", "running"]}},
+            {"$set": {"state": "cancelled", "completed_at": now}},
+        ).modified_count)
