@@ -14,6 +14,41 @@ from .periodic_summary import (
 FAMILIES = ("signifiers", "formations", "us", "them", "frontiers", "affects", "topics", "themes")
 
 
+def _share_changes(current, baseline):
+    """Compare document prevalence among analyzed records in each period.
+
+    A bounded summary can omit a label even when it occurred. Treat absent
+    labels as unknown instead of imputing zero and inventing a trend.
+    """
+    changes = {}
+    for family in FAMILIES:
+        periods = []
+        for window in (current, baseline):
+            metrics = window["summary"]["statistics"][family]
+            periods.append({item["label"]: item for item in metrics})
+        now, previous = periods
+        rows = []
+        for label in sorted(now.keys() | previous.keys()):
+            shares = []
+            for metrics, window in zip(periods, (current, baseline)):
+                denominator = window["analyzed_denominator"]
+                metric = metrics.get(label)
+                share = metric["document_frequency"] / denominator if metric and denominator else None
+                shares.append(share)
+            current_share, baseline_share = shares
+            rows.append({
+                "label": label,
+                "current_share": current_share,
+                "baseline_share": baseline_share,
+                "change_percentage_points": (
+                    100 * (current_share - baseline_share)
+                    if current_share is not None and baseline_share is not None else None
+                ),
+            })
+        changes[family] = rows
+    return changes
+
+
 def daily_comparison(records, *, end: datetime, scope: SummaryScope | None = None, revisions=None):
     """Build comparable source-time windows without counting incomplete analyses.
 
@@ -33,7 +68,7 @@ def daily_comparison(records, *, end: datetime, scope: SummaryScope | None = Non
             raise ValueError("conflicting canonical source versions")
         by_url[record.source_url] = record
     values = list(by_url.values())
-    missing = sum(record_timestamp(r) is None for r in values)
+    missing = sum(record_timestamp(r) is None and record_matches_scope(r, scope) for r in values)
     result = {}
     for label, lower, upper in [
         ("current", start, end),
@@ -59,6 +94,10 @@ def daily_comparison(records, *, end: datetime, scope: SummaryScope | None = Non
         }
     return {
         "windows": result,
+        "share_changes": {
+            label: _share_changes(result["current"], result[label])
+            for label in ("previous_day", "baseline_7d", "baseline_30d")
+        },
         "missing_source_timestamp": missing,
         "limitations": [
             "Source-time windows reconstructed from current authorized snapshot.",
