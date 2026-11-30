@@ -5,7 +5,7 @@ Visualization #384/#385. No mandatory dependency or import-time network.
 
 - `agent_contract.py`: strict AI26 request and worker models, capability
   and scope-aware selection, heartbeat TTL, fallback decisions.
-- `agent_registry.py`: injected Redis client, TTL heartbeats and discovery.
+- `agent_registry.py`: injected Redis client, TTL heartbeats, discovery and atomic reference-only dispatch.
 - `agent_task_store.py`: injected Mongo collection, durable idempotency
   and atomic fenced leases, completion, defer and cancel.
 - Role and transport skill resources under skills/.
@@ -42,12 +42,8 @@ below.
 
 ## Integration still required
 
-These primitives are not a running agent daemon. A supervisor must make
-per-worker capacity atomic across concurrent claims with per-worker slot
-records (live-lease counting at claim bounds the common case but is a
-read-then-write; two simultaneous claims by one instance can both pass),
-provide Redis Streams
-notification/ack/reclaim and retry/dead-letter scheduling, validate durable
+These primitives are not a running agent daemon. A supervisor must provide Redis Streams
+consumer-group claim/ack/reclaim and retry/dead-letter scheduling, validate durable
 payload ACLs and actual role/skill versions, and invoke the installed Hermes
 runtime through its verified isolated execution interface. Do not deploy
 as a complete worker yet. Fenced state transitions alone do not guarantee
@@ -58,3 +54,21 @@ and direct fallback into the existing pipeline before production use.
 
 Synthetic tests cover contract/routing decisions; live Redis/Mongo/Hermes
 tests and cross-repository integration are required before closing #602.
+
+## Atomic dispatch
+
+After durable `TaskStore.submit`, reconstruct the request using the returned canonical task ID.
+Call `AgentRegistry.dispatch(request, now)` on authenticated standalone Redis. A Lua
+operation compares the observed heartbeat, reserves one slot and appends only task ID,
+reservation token and boot ID to `laclaugpt:ai26:agents:v1:{instance_id}:requests`.
+Duplicate dispatch while a reservation is live returns `already_dispatched`. Capacity is
+conservatively bounded by advertised in-flight work plus outstanding reservations.
+A worker must resolve the task from Mongo and win the fenced durable claim before executing.
+Renew the Redis reservation only after renewing the Mongo lease; release it only with the
+exact token after a durable terminal transition. The 60-second reservation expires on
+worker loss; expired stream entries must not be executed without a valid durable claim.
+A scheduled dispatcher must retry queued/expired-lease work; Redis errors are not agent
+results and must route through the existing fallback policy. Redis Cluster is not supported
+by these multi-key scripts. Test against a disposable Redis database with
+`AI26_TEST_REDIS_URL` before deployment. Consumer groups, worker execution and reconciliation
+remain required; this is a dispatch primitive, not a complete service.
