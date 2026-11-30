@@ -1,6 +1,7 @@
 # Agent request/result contract (issue #602)
 
-The optional agent roles — Discourse Analyst, Cyborg Anthropologist, Research Assistant — need to ask
+The optional agent roles — Discourse Cartographer (`discourse-analyst`), Cyborg Anthropologist
+(`cyborg-anthropologist`), Cyborg Theorist (`research-assistant`) — need to ask
 each other for work without becoming a second pipeline. This document describes the contract only: the
 transport stays the repository's existing one, and nothing in the baseline pipeline imports it.
 
