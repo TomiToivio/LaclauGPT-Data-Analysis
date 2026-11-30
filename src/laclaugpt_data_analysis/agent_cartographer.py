@@ -21,8 +21,9 @@ from __future__ import annotations
 import json
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Iterable, Mapping
+from typing import Any, Iterable, Mapping, Sequence
 
+from .agent_coverage import decompose_share, late_arrivals
 from .agent_daily_summary import daily_comparison
 from .agent_trends import compare_windows, stats_from_summary, utc_window
 from .canonical import CanonicalRecord
@@ -31,6 +32,7 @@ from .periodic_summary import (
     PeriodicDiscourseSummary,
     PeriodicSummaryRepository,
     SummaryScope,
+    record_timestamp,
 )
 
 #: The two rolling baselines the daily comparison already materialises. Keeping
@@ -47,6 +49,9 @@ def build_daily_report(
     label_field: str = "signifiers",
     revisions: Mapping[str, Any] | None = None,
     min_support: int = 5,
+    coverage_labels: Sequence[str] = (),
+    coverage_group: str = "platform",
+    min_cell: int = 5,
 ) -> dict[str, Any]:
     """Build one daily report without a model call.
 
@@ -61,8 +66,9 @@ def build_daily_report(
     if end.tzinfo is None or end.utcoffset() is None:
         raise ValueError("end must be timezone-aware")
 
+    materialised = list(records)
     comparison = daily_comparison(
-        records,
+        materialised,
         end=end,
         scope=scope or SummaryScope(),
         revisions=dict(revisions or {}),
@@ -80,6 +86,8 @@ def build_daily_report(
     ).to_dict()
 
     summary = PeriodicDiscourseSummary.model_validate(current)
+    baseline_summary = PeriodicDiscourseSummary.model_validate(baseline)
+    baseline_start = baseline_summary.window_start
     window_utc, window_eest = utc_window(summary.window_start, summary.window_end)
     evidence_refs = list(summary.evidence_refs)
     report = {
@@ -113,7 +121,67 @@ def build_daily_report(
         ],
         "counted_not_inferred": trend["counted_not_inferred"],
     }
+    if coverage_labels:
+        report["coverage"] = _coverage_section(
+            materialised,
+            current=(summary.window_start, summary.window_end),
+            baseline=(baseline_start, summary.window_start),
+            labels=tuple(coverage_labels),
+            group_key=coverage_group,
+            min_cell=min_cell,
+            label_field=label_field,
+        )
     return report
+
+
+def _coverage_section(
+    records: Sequence[CanonicalRecord],
+    *,
+    current: tuple[datetime, datetime],
+    baseline: tuple[datetime, datetime],
+    labels: tuple[str, ...],
+    group_key: str,
+    min_cell: int,
+    label_field: str,
+) -> dict[str, Any]:
+    """Split each label's movement into what was collected and what was said (#602).
+
+    The windows are the ones the summary already used, so the decomposition cannot drift from the report it
+    explains. A label is reported even when it is absent from one side: absence is a finding, not a zero.
+    """
+    current_records = [
+        r for r in records if (stamp := record_timestamp(r)) and current[0] <= stamp < current[1]
+    ]
+    baseline_records = [
+        r for r in records if (stamp := record_timestamp(r)) and baseline[0] <= stamp < baseline[1]
+    ]
+    entries = [
+        decompose_share(
+            current_records,
+            baseline_records,
+            label=label,
+            field=label_field,
+            group_key=group_key,
+            min_cell=min_cell,
+        ).to_dict()
+        for label in labels
+    ]
+    return {
+        "group_key": group_key,
+        "current_window": [current[0].isoformat(), current[1].isoformat()],
+        "baseline_window": [baseline[0].isoformat(), baseline[1].isoformat()],
+        "current_documents": len(current_records),
+        "baseline_documents": len(baseline_records),
+        "labels": entries,
+        "late_arrivals": late_arrivals(
+            current_records, window_start=current[0], window_end=current[1]
+        ),
+        "limitations": [
+            "A share change is decomposed into composition, behaviour and interaction; only the behaviour term "
+            "is a claim about discourse.",
+            "A sparse stratum is reported with its rate and flagged; its rate is not evidence on its own.",
+        ],
+    }
 
 
 def save_report(
