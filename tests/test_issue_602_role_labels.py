@@ -17,10 +17,10 @@ from __future__ import annotations
 
 import pytest
 
-from laclaugpt_data_analysis.agent_contract import (
+from laclaugpt_data_analysis.agent_roles import (
     AGENT_ROLE_LABELS,
     AGENT_ROLES,
-    AgentContractError,
+    AgentRoleError,
     role_label,
 )
 
@@ -53,5 +53,5 @@ def test_role_label_returns_the_label_for_a_real_identifier(role):
 @pytest.mark.parametrize("role", ["", "discourse-cartographer", "Discourse Cartographer", "ep24"])
 def test_an_unknown_role_is_refused_rather_than_echoed(role):
     """A display name is not an identifier: passing one must not silently succeed."""
-    with pytest.raises(AgentContractError):
+    with pytest.raises(AgentRoleError):
         role_label(role)
