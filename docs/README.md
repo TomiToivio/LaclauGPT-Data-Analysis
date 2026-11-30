@@ -11,6 +11,7 @@ title, so it cannot drift from what the file says about itself. Start with
 
 - [Bounded AI26 run-next delegation (#341)](AI26_BOUNDED_RUN_NEXT.md)
 - [AI26 distributed analysis worker](AI26_DISTRIBUTED_WORKER.md)
+- [AI26 shared Laskin + Roihu worker](AI26_ROIHU_SHARED_RUN.md)
 - [#341 — Acceptance record: the AI26 Step 0–9 pipeline](AI26_ISSUE_341_ACCEPTANCE.md)
 - [Issue #382: EP24 late-fix → AI26 Laskin disposition](AI26_ISSUE_382_EP24_DELTA.md)
 - [AI26 Laskin deployment and tick acceptance (#506)](AI26_LASKIN_ACCEPTANCE_506.md)
