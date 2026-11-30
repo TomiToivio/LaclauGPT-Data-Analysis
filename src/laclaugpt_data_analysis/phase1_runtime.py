@@ -224,13 +224,17 @@ def run_phase1_text_record(
         ),
     }]
 
-    # Phase 1 multimodality is capability-driven. The historical EP24 flag is
-    # retained in configuration for compatibility, but media presence now decides
-    # whether visual analysis runs.
-    ensure_still_image_frames(record)
+    # AI26 media requires independent, default-off opt-ins.
+    ai26 = cfg.project_profile.casefold() == "ai26"
+    if ai26:
+        from .stages.ai26_visual import observe_ai26_media
+
+        observe_ai26_media(record, provider, cfg.model, ctx)
+    else:
+        ensure_still_image_frames(record)
     modality_plan = build_modality_plan(record)
     record.intermediate.stage_outputs["modality_plan"] = [modality_plan.audit()]
-    if modality_plan.needs_frame_analysis:
+    if not ai26 and modality_plan.needs_frame_analysis:
         from .llm.multimodal import FrameAwareProvider
 
         frame_provider = FrameAwareProvider(

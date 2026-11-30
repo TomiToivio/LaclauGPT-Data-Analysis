@@ -14,22 +14,7 @@ Everything here is sequencing, routing, and error handling. It deliberately
 contains no research logic: each step lives in its own module next to this one,
 so a researcher can read the science without reading the plumbing.
 
-Multimodal-by-default routing
------------------------------
-The default is decided by the record, not by a flag:
-
-* if the record has materialised media or extracted frames, the frame stage runs
-  automatically and the summary synthesises across all available modalities
-  (text, caption, transcript, visible text, frame descriptions);
-* if there is no usable media, the text path runs on post text plus metadata, and
-  no dummy media fields are required;
-* a missing *derived* modality (e.g. audio present but ASR failed) never fails the
-  record — the modality plan records what was available and the analysis proceeds
-  with what exists.
-
-Project configuration may still switch expensive modality work off explicitly,
-but a researcher does not have to discover and flip a flag merely because media
-exists.
+AI26 frame and temporal video observations require separate explicit opt-ins.
 """
 from __future__ import annotations
 
@@ -116,15 +101,21 @@ def run_canonical_pipeline(
     record.analysis.started_at = record.analysis.started_at or datetime.now(UTC)
 
     # 1. Enrich: derived inputs (ASR, OCR, frames, translations).
-    preprocess_record(record, preprocessor=preprocessor)
+    preprocess_record(record, preprocessor=None if project_profile.casefold() == "ai26" else preprocessor)
 
     # 2. Decide modality routing from what the record actually carries. Frames are
     #    materialised first so a video-only record can still reach the visual path.
-    ensure_still_image_frames(record)
+    ai26 = project_profile.casefold() == "ai26"
+    if ai26:
+        from .ai26_visual import observe_ai26_media
+
+        observe_ai26_media(record, provider, model, ctx, entries)
+    else:
+        ensure_still_image_frames(record)
     plan = build_modality_plan(record)
     append_stage(record, "modality_plan", {"created_at": now_iso(), **plan.audit()})
 
-    if plan.needs_frame_analysis:
+    if not ai26 and plan.needs_frame_analysis:
         # Import the image-capable adapter lazily. Text/audio-only records never
         # need multimodal dependencies or a vision-capable provider wrapper.
         from ..llm.multimodal import FrameAwareProvider
@@ -145,7 +136,7 @@ def run_canonical_pipeline(
             allow_cloud_fallback=allow_cloud_fallback,
         )
         append_stage(record, "multimodal_visibility", frame_provider.audit())
-    else:
+    elif not ai26 or not plan.needs_frame_analysis:
         append_stage(
             record,
             "frame_analysis_skipped",

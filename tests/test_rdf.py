@@ -148,9 +148,9 @@ def test_graphrag_requires_both_feature_flags():
 
 
 def test_deterministic_project_scoped_uri():
-    left = stable_uri("https://data.example/laclaugpt", "AI26", "source", "https://example.org/x")
-    right = stable_uri("https://data.example/laclaugpt", "AI26", "source", "https://example.org/x")
-    other = stable_uri("https://data.example/laclaugpt", "EP24", "source", "https://example.org/x")
+    left = stable_uri("https://w3id.org/laclaugpt/resource", "AI26", "source", "https://example.org/x")
+    right = stable_uri("https://w3id.org/laclaugpt/resource", "AI26", "source", "https://example.org/x")
+    other = stable_uri("https://w3id.org/laclaugpt/resource", "EP24", "source", "https://example.org/x")
     assert left == right
     assert "/AI26/source/" in left
     assert left != other
@@ -269,3 +269,8 @@ def test_generic_plugin_runtime_contract():
     )
     assert output["project_id"] == "AI26"
     assert "turtle" in output["serializations"]
+
+
+def test_placeholder_resource_base_cannot_mint_source_identities():
+    with pytest.raises(ValueError, match="placeholder"):
+        materialize_record(fixture(), project_id="AI26", base_uri="https://data.example/ai26")

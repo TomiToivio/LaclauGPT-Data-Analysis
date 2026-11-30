@@ -107,7 +107,7 @@ def test_materialized_still_image_runs_visual_analysis_without_video_extraction(
         provider=provider,
         context=context(),
         model="fake",
-        project_profile="ai26",
+        project_profile="generic",
     )
 
     assert len(provider.requests) == 3

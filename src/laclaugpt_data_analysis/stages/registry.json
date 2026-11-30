@@ -2,7 +2,7 @@
   "format": "laclaugpt.ai26.stage_registry",
   "version": 1,
   "note": "The machine-readable stage registry for the AI26 pipeline (issue #341). This is the single source of truth for the step list, its reading order, its phase status and its media conditions. The read-only CLI derives its view from this file, and a test pins the two together, so the map cannot drift from the registry again.",
-  "reading_order_note": "The module map is what runs. The 0-9 numbers are the issue's reading order over the same work, which is why two modules can share one number (postprocess writes the record, evidence verifies its quotations) and why some numbers have no module here: 0 is Collection's handoff, 3 is optional whole-video evidence, and 7 and 8 are experimental Phase 2.",
+  "reading_order_note": "The module map is what runs. The 0-9 numbers are the issue's reading order over the same work, which is why two modules can share one number (postprocess writes the record, evidence verifies its quotations) while 0 is Collection's handoff, 3 is opt-in temporal video observation, and 7 and 8 are experimental Phase 2.",
   "canonical_stages": [
     {
       "id": "handoff",
@@ -44,16 +44,16 @@
     {
       "id": "video",
       "reading_order": [3],
-      "module": null,
+      "module": "ai26_visual",
       "phase_status": "phase_1_optional_media",
-      "summary": "Optional whole-video evidence. Runs only when the record actually carries video; text-only records record it as not_applicable and are never blocked by it.",
+      "summary": "Temporal observations from ordered samples of local video. Disabled by default.",
       "in_canonical_list": false,
       "requires_media": true,
       "conditional": true,
       "prompt_stage": null,
-      "note": "Declared here so the applicability rule is machine-readable. No executable module yet: whole-video evidence is later work, and its absence must never gate stage 4.",
+      "note": "Independent opt-in via LACLAUGPT_AI26_VIDEO_ENABLED. See docs/AI26_MEDIA_PORT.md.",
       "inputs": ["preprocessed record with real, materialised video"],
-      "outputs": ["whole-video evidence when a module exists; not_applicable otherwise"]
+      "outputs": ["timestamped sampled-video observations and model provenance"]
     },
     {
       "id": "summary",

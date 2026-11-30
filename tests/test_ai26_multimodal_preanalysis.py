@@ -57,6 +57,7 @@ def multimodal_record() -> CanonicalRecord:
                     "id": "frame-001",
                     "timestamp_seconds": 12.5,
                     "description": "Synthetic keyframe",
+                    "media_ref": "tests/fixtures/ep24_frame_sample.ppm",
                 }
             ],
         },
@@ -143,7 +144,8 @@ def test_multimodal_schemas_preserve_uncertainty_without_political_labels() -> N
     assert "sentiment_observations" not in MultimodalSummaryProposal.model_fields
 
 
-def test_ai26_pipeline_persists_social_semiotics_and_run_provenance() -> None:
+def test_ai26_pipeline_persists_social_semiotics_and_run_provenance(monkeypatch) -> None:
+    monkeypatch.setenv("LACLAUGPT_AI26_FRAME_ENABLED", "true")
     frame = MultimodalFrameProposal(
         material_canvas_organisation=["Chart beside speaker video"],
         scene_and_participants=["One visible speaker"],
@@ -242,7 +244,8 @@ def test_ai26_pipeline_persists_social_semiotics_and_run_provenance() -> None:
         assert run["actual_model"] == "fake-model"
 
 
-def test_ai26_pipeline_accepts_model_null_frame_and_known_source_ref_typo() -> None:
+def test_ai26_pipeline_accepts_model_null_frame_and_known_source_ref_typo(monkeypatch) -> None:
+    monkeypatch.setenv("LACLAUGPT_AI26_FRAME_ENABLED", "true")
     summary_payload = {
         "summary": "A text-derived AI claim with no frame evidence.",
         "modalities_present": ["linguistic"],

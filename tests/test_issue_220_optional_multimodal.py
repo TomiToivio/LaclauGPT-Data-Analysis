@@ -153,9 +153,8 @@ def test_ep24_frame_analysis_tolerates_missing_ocr_and_transcript_modalities() -
     assert result.human_readable.summary == "EP24 summary"
 
 
-def test_ai26_with_frames_activates_multimodal_without_feature_flag() -> None:
+def test_ai26_with_frames_stays_text_only_by_default() -> None:
     provider = SequencedProvider([
-        cp.MultimodalFrameProposal(denotation=["Synthetic frame"]),
         cp.MultimodalSummaryProposal(summary="Media-aware summary"),
         cp.DiscourseProposal(),
     ])
@@ -168,9 +167,7 @@ def test_ai26_with_frames_activates_multimodal_without_feature_flag() -> None:
         model="fake-model",
     )
 
-    assert len(provider.requests) == 3
-    assert any(
-        run.get("stage") == "social_semiotic_frame"
-        for run in result.analysis.model_runs
-    )
-    assert result.intermediate.frame_analysis
+    assert len(provider.requests) == 2
+    assert all(not request.images for request in provider.requests)
+    assert result.intermediate.stage_outputs["ai26_frame"] == [{"status": "disabled"}]
+    assert not any(run.get("stage") == "social_semiotic_frame" for run in result.analysis.model_runs)

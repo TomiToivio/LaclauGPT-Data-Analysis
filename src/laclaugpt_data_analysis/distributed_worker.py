@@ -691,7 +691,11 @@ class AI26Handler:
         # and the local media references, and a retriable failure must abort the task.
         # It cannot be handed to PipelineContext — that model declares no stager field
         # and silently drops unknown keys, which would make staging a silent no-op.
-        self.stager = stager if stager is not None else build_media_stager(settings)
+        from .stages.ai26_visual import media_flags
+
+        self.stager = None
+        if any(media_flags().values()):
+            self.stager = stager if stager is not None else build_media_stager(settings)
         # Only declared PipelineContext fields belong here: an undeclared kwarg is
         # discarded without warning. `config_revision` and `codebook_revision` *are*
         # declared, and issue #459 is what happens when they are left empty on the
