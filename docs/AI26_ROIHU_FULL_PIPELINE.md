@@ -96,3 +96,29 @@ This repository change cannot itself submit CSC jobs, install project credential
 ### Compatibility with the earlier Roihu deployment
 
 The existing `AI26_DRY_RUN=1` invocation remains supported alongside `LACLAUGPT_DRY_RUN=1`. The original private `run-manifest-<stamp>.json` summary is superseded by the richer `provenance_<job id>.json` start/end manifest. Production tasks must never be seeded by the test worker.
+
+## One command from a configured checkout (issue #591)
+
+```bash
+git pull --ff-only
+bash scripts/roihu/roihu_submit_ai26_all.sh --dry-run     # plan, preflight, no submission
+bash scripts/roihu/roihu_submit_ai26_all.sh               # submit the configured worker count
+```
+
+The submitter refuses rather than guesses:
+
+- a project id other than `ai26` (the worker must name its scope);
+- a shared run id unless `--production` is passed explicitly — the default only accepts
+  `roihu-test-*`, because a run id names a task namespace;
+- a private env file that is not mode 600/400, or one missing `run-manifest.json`,
+  `analysis.json`, `codebook.json`;
+- a missing prepared virtualenv (`scripts/roihu/install_ai26.sh`);
+- unreachable shared MongoDB from the submit host — a worker that cannot read the shared store
+  must not start, and falling back to a local database is forbidden;
+- already-queued `ai26-analysis` jobs unless `--force`, since bounded workers on one run id split
+  the same queue rather than doubling throughput.
+
+**AI26 is text-only (#450, #491): no Allas/S3 variable is required.** The script does not ask for
+one, and only notes if one is set. `--concurrency` submits N independent workers for horizontal
+scaling; each claims durable tasks and exits at its own bound, so resubmission after a Slurm time
+limit continues from the same coordination state instead of restarting work.
