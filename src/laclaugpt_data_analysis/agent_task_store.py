@@ -41,8 +41,22 @@ class TaskStore:
             raise ValueError("idempotency key reused for different work")
         return current
 
+    def in_flight(self, worker_id: str, now: datetime) -> int:
+        """Leases this worker currently holds. An expired lease is not in flight."""
+        return self.collection.count_documents({
+            "project_id": "ai26",
+            "worker_id": worker_id,
+            "state": "running",
+            "lease_until": {"$gt": now},
+        })
+
     def claim(self, request: Request, worker: Worker, now: datetime):
         if choose_worker(request, [worker], now).status != "available":
+            return None
+        # The heartbeat's `in_flight` is what the worker last advertised; this is the authority. Without
+        # this check every claim in the same heartbeat window sees the same stale snapshot, so a
+        # capacity-1 worker can hold any number of leases when several dispatchers race it (#602).
+        if self.in_flight(worker.instance_id, now) >= worker.capacity:
             return None
         token = uuid4().hex
         # A single atomic conditional update serializes claims and fences stale
