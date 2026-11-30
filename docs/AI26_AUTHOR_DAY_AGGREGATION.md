@@ -26,8 +26,8 @@ and produces one document per group:
 | `text` | the analysis input: posts in chronological order, each wrapped in `<<post id=… url=…>>` so a quotation can name the post rather than "the day" |
 | `content_hash` | sha256 over post ids, timestamps, kinds and texts — the change detector |
 | `version`, `supersedes` | a late or edited post produces version N+1 of the *same* document, not a second document; the write is a compare-and-set on `(id, version)`, so two builders cannot both advance it |
-| `text_spans[]` | `post_id`, `start`, `end` — where each post sits in `text`, so an offset resolves to a post *and* an offset inside it |
-| `chunks[]` | `document_id#cN`, the post ids it carries, its own `text_spans`, and its `start`/`end` in the document |
+| `spans[]` | `post_id`, `source_url`, `start`/`end` (in `text`), `text_start`/`text_end` (the same range), `source_start`/`source_end` (in the original message), `length`, `kind`, `author_claim` |
+| `chunks[]` | `document_id#cN`, the post ids it touches, its own `text` and chunk-local `spans` |
 | `post_count`, `own_post_count`, `amplification_count` | counting posts is not counting ideology |
 
 ### The rules that keep it honest
@@ -57,24 +57,30 @@ A day larger than `--max-chars` is split into `chunks[]` for bounded jobs, but i
 document**: the id, the post ids and the evidence are unchanged, and each post appears in exactly one
 chunk. `--max-chars 0` disables chunking.
 
-Each chunk carries its own `text_spans` and its `start`/`end` in the document text, so a stage that is
-handed one chunk still reports offsets the document can resolve. Chunk spans are a partition of
-`text_spans`: every post appears in exactly one chunk's map.
+Each chunk carries its own `text` and its own chunk-local `spans`, so a stage handed one chunk still
+resolves to source offsets. A post **may be split across chunks** to respect `--max-chars`; the guarantee
+is that the chunk spans reconstruct the post exactly, with no gap and no repeat.
 
 ### Citing words, not messages
 
-`text_spans[]` is the difference between "one of the posts in this day supports this claim" and "chars
-812–874 of post `2118010240587239540` support it":
+`spans[]` is the difference between "one of the posts in this day supports this claim" and "chars 812–874
+of post `2118010240587239540` support it". Two entry points, one answer:
 
 ```python
-from laclaugpt_data_analysis.author_day import locate
+from laclaugpt_data_analysis.author_day import locate, resolve_post_span
 
-locate(document["text_spans"], 812)   # {'post_id': '2118…', 'offset': 45}
+locate(document["spans"], 812)              # {'post_id': '2118…', 'offset': 45}
+resolve_post_span(document, 812, 874)       # {'post_id': '2118…', 'text': '…',
+                                            #  'text_start': 0, 'text_end': 62, …}
 ```
 
+`locate` answers "which post, and where in it"; `resolve_post_span` also returns the range in the
+**original, untrimmed** message (`source_start`/`source_end`), which is what an evidence record needs.
+They are tested to agree about the same offset, because two resolvers that disagree are worse than one.
+
 Offsets are into `text` exactly as published, delimiters included. A delimiter carries the post id and
-url, not the author's words, so an offset landing inside one resolves to `None` rather than being
-attributed to the nearest post.
+url, not the author's words, so a range that touches one is refused with `AggregationError` rather than
+being attributed to the nearest post.
 
 ## Running it
 
