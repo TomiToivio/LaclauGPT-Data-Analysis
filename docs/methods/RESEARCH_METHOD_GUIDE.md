@@ -6,8 +6,8 @@
 > software keeps an observation*, *where a model proposes a theoretical interpretation*, and *what evidence a
 > human needs in order to accept, revise or reject it*.
 >
-> **Authority for theory and method:** Tomi Toivio, *LaclauGPT: Ideological contestation over AI*, Phase 1
-> paper — [§2 concepts](https://github.com/TomiToivio/LaclauGPT/blob/main/PAPER_DRAFT.md),
+> **Authority for theory and method:** Tomi Toivio, *LaclauGPT: Ideological contestation over AI*, working draft
+> (section references reflect the earlier design) — [§2 concepts](https://github.com/TomiToivio/LaclauGPT/blob/main/PAPER_DRAFT.md),
 > [§3.4 the six-stage workflow](https://github.com/TomiToivio/LaclauGPT/blob/main/PAPER_DRAFT.md),
 > [§4 research design, validation, ethics](https://github.com/TomiToivio/LaclauGPT/blob/main/PAPER_DRAFT.md).
 > This guide does not replace the paper. It tells you which line of code implements which sentence of it, and
@@ -38,7 +38,7 @@ python -m laclaugpt_data_analysis.ai26 --help
 ```
 
 Nine canonical stages — `handoff`, `preprocess`, `frame`, `video`, `summary`, `laclau`, `postprocess`,
-`evidence`, `graph` — plus phase-2 stages `dna` and `sna`. Stage implementations live in
+`evidence`, `graph` — plus optional experimental stages `dna` and `sna`. Stage implementations live in
 `src/laclaugpt_data_analysis/stages/`; prompts are packaged under
 `src/laclaugpt_data_analysis/prompts/` (`laclau/discourse_analysis_v3.md` is the current discourse prompt;
 `dna/statement_coding_v1.md` the statement-coding prompt).
@@ -79,7 +79,7 @@ Every "implemented" claim cites the file it rests on.
 | 2 | **Describe the document** | `stages/summary.py`, `stages/frame.py`, `framing.py`; descriptive pre-analysis feeding `laclau` | `content.text` and representations | Summary, topics, speakers, frames — descriptive, not theoretical | Whether a quoted position is distinguished from the author's own | **partial** — no dedicated "quoted vs asserted" field; see §9 M1 |
 | 3 | **Propose theoretical codes** | `stages/laclau.py` (+ `pipeline.py` for object construction), `claims.py`, prompts `laclau/discourse_analysis_v3.md` | Descriptive pre-analysis + context + codebook | `DiscourseObject` / `Relation` proposals with `evidence_ids`, `confidence`, `uncertainty`, `review_status=PROVISIONAL`; abstention via `abstained=True` (`claims.py`) | Which excerpt supports which label; is abstention recorded rather than guessed | **implemented** (`pipeline.py`, `claims.py`, `tests/test_claims*.py`) |
 | 4 | **Resolve identities without erasing meanings** | `codebooks.py` (`load_codebook`, `merge_codebooks`, `select_codebooks`, `seed_memory`, `entries_fingerprint`) | Recurring names/expressions from stage 3 | Versioned codebook entries; aliases; proposed merges | New entries and merges stay provisional until reviewed; rejected matches retained | **partial** — merge and versioning implemented; the *history of human decisions* is carried in the codebook/`review` sections but is not a first-class audit table (§9 M2) |
-| 5 | **Compare across the corpus** | `derived_structures.py` (`project_network_relations`, `project_timeline_events`, `project_locations`), `discourse_network/`, phase-2 `dna`/`sna` | Reviewed codes across records | Projections by actor, time, language, arena | Repetition informs retrieval, never validates a theoretical code | **partial** — projections and DNA/SNA exist; arena is a record attribute (`source.country`/platform), not a first-class analytic dimension (§9 M3) |
+| 5 | **Compare across the corpus** | `derived_structures.py` (`project_network_relations`, `project_timeline_events`, `project_locations`), `discourse_network/`, optional experimental `dna`/`sna` | Reviewed codes across records | Projections by actor, time, language, arena | Repetition informs retrieval, never validates a theoretical code | **partial** — projections and DNA/SNA exist; arena is a record attribute (`source.country`/platform), not a first-class analytic dimension (§9 M3) |
 | 6 | **Review and interpret** | `canonical.py` `ReviewSection` (`status`, `reviewer`, `reviewed_at`, `note`, `corrections`, `flags`, `rerun_requests`); `dats_review.py` (`provisional_ai_annotation`, `import_dats_human_correction`); `exporters.py` (`write_research_bundle`) | Proposals + source | Accept / revise / reject decisions, exported bundles | Every proposal must be revisitable back to the span | **implemented** (record-level); **proposed** as a per-object audit trail (§9 M2) |
 
 ### The mechanical check and the interpretive one
