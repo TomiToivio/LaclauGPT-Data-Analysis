@@ -61,6 +61,7 @@ title, so it cannot drift from what the file says about itself. Start with
 - [Plugin pipeline architecture](PLUGIN_PIPELINE.md)
 - [Prompt library](PROMPT_LIBRARY.md)
 - [Optional agent request/result contract (#602)](AGENT_CONTRACT.md)
+- [Optional AI26 Hermes agent contract (v1)](AI26_HERMES_AGENT_CONTRACT.md)
 - [MongoDB-first graph / vector RAG](RAG.md)
 - [Redis coordination for distributed analysis](REDIS_COORDINATION.md)
 - [Optional Redis analysis task worker](REDIS_TASK_WORKER.md)
