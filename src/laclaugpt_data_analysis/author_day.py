@@ -110,29 +110,12 @@ class AuthorDay:
     def composed(self) -> tuple[str, list[dict[str, Any]]]:
         """The analysis input and where each post lives inside it.
 
-        The offsets matter because an evidence span must be able to cite a character range in one post rather
-        than the whole day: a quotation that points at "the day" is not attributable, and a reviewer cannot check
-        it without re-reading everything the account wrote.
+        The offsets matter because an evidence span must cite a character range in one post rather than the whole
+        day: a quotation that points at "the day" is not attributable, and a reviewer cannot check it without
+        re-reading everything the account wrote. Each span carries both its place in the composed text and its
+        range in the post's own stored text.
         """
-        text = ""
-        spans: list[dict[str, Any]] = []
-        for post in self.posts:
-            body = post.text.strip()
-            if not body:
-                continue
-            header = POST_DELIMITER.format(post_id=post.post_id, url=post.source_url)
-            start = len(text) + len(header)
-            text += header + body
-            spans.append(
-                {
-                    "post_id": post.post_id,
-                    "start": start,
-                    "end": start + len(body),
-                    "length": len(body),
-                    "author_claim": post.is_author_claim,
-                }
-            )
-        # `strip()` is applied to the whole composition, so every offset shifts by what it removed.
+        text, spans = self._render(self._parts())
         stripped = text.strip()
         shift = len(text) - len(text.lstrip())
         adjusted = [
@@ -141,6 +124,54 @@ class AuthorDay:
             if span["start"] - shift >= 0
         ]
         return stripped, adjusted
+
+    def _parts(self) -> list[tuple[PostFragment, int, int]]:
+        """Each post with the range of its own stored text that the composition uses.
+
+        The range is offset by the whitespace ``strip()`` removes, so a span resolved here indexes the source
+        record rather than the trimmed copy: an evidence offset that only works against a rewritten string cannot
+        be checked against what the platform stored.
+        """
+        parts: list[tuple[PostFragment, int, int]] = []
+        for post in self.posts:
+            body = post.text.strip()
+            if not body:
+                continue
+            lead = len(post.text) - len(post.text.lstrip())
+            parts.append((post, lead, lead + len(body)))
+        return parts
+
+    def _render(
+        self, parts: Sequence[tuple[PostFragment, int, int]], *, strip_first: bool = True
+    ) -> tuple[str, list[dict[str, Any]]]:
+        """Render post ranges as text with a marker per post, plus the spans that index them."""
+        text = ""
+        spans: list[dict[str, Any]] = []
+        for post, start, end in parts:
+            body = post.text[start:end]
+            if not body:
+                continue
+            header = POST_DELIMITER.format(post_id=post.post_id, url=post.source_url)
+            if not spans and strip_first:
+                # The document's first delimiter needs no leading newlines; every later one does, and a chunk that
+                # starts mid-document must keep them or its offsets drift two characters per chunk.
+                header = header.lstrip("\n")
+            composed_start = len(text) + len(header)
+            text += header + body
+            spans.append(
+                {
+                    "post_id": post.post_id,
+                    "source_url": post.source_url,
+                    "start": composed_start,
+                    "end": composed_start + len(body),
+                    "length": len(body),
+                    "author_claim": post.is_author_claim,
+                    "kind": post.kind,
+                    "text_start": start,
+                    "text_end": end,
+                }
+            )
+        return text, spans
 
     def compose_text(self, *, max_chars: int = 12_000) -> str:
         """The analysis input: the day's posts in order, boundaries marked, nothing merged."""
@@ -157,6 +188,12 @@ class AuthorDay:
         raise KeyError(f"no post {post_id!r} in {self.document_id}")
 
     def chunks_for(self, *, max_chars: int = 12_000) -> list[dict[str, Any]]:
+        """Split the composition into jobs while keeping one document and one offset map.
+
+        Chunk spans carry the *document* offsets, not offsets into the chunk: a stage handed one chunk must be
+        able to report a position that the document's own map resolves, otherwise the chunk's citations point at
+        a string nobody else has.
+        """
         if max_chars <= 0:
             return []
         parts = self._parts()
@@ -165,42 +202,66 @@ class AuthorDay:
         chunks: list[dict[str, Any]] = []
         current: list[tuple[PostFragment, int, int]] = []
         size = 0
+        document_position = 0
+        chunk_base = 0
         for post, start, end in parts:
             marker = POST_DELIMITER.format(post_id=post.post_id, url=post.source_url)
-            # Prefer whole posts; only split a post that cannot fit on its own.
-            if current and size + len(marker) + end - start > max_chars:
-                chunks.append(self._chunk(len(chunks), current))
+            first_in_document = document_position == 0
+            header = marker.lstrip("\n") if first_in_document else marker
+
+            if current and size + len(header) + end - start > max_chars:
+                chunks.append(self._chunk(len(chunks), current, chunk_base))
                 current, size = [], 0
+
             while start < end:
-                overhead = len(marker if current else marker.lstrip())
-                available = max_chars - size - overhead
+                if not current:
+                    # The base is where this chunk's text starts in the document, so a local span offset plus the
+                    # base equals the document offset.
+                    chunk_base = document_position
+                available = max_chars - size - len(header)
                 if available <= 0:
                     raise AggregationError("chunk budget cannot fit a post boundary")
                 stop = min(end, start + available)
                 current.append((post, start, stop))
-                size += overhead + stop - start
+                size += len(header) + stop - start
+                document_position += len(header) + stop - start
                 start = stop
+                header = (
+                    marker  # only the first marker of the document is rendered without its newlines
+                )
                 if start < end:
-                    chunks.append(self._chunk(len(chunks), current))
+                    chunks.append(self._chunk(len(chunks), current, chunk_base))
                     current, size = [], 0
         if current:
-            chunks.append(self._chunk(len(chunks), current))
+            chunks.append(self._chunk(len(chunks), current, chunk_base))
         return chunks
 
-    def _chunk(self, index: int, parts: Sequence[tuple[PostFragment, int, int]]) -> dict[str, Any]:
-        text, spans = self._render(parts)
-        return {
+    def _chunk(
+        self, index: int, parts: Sequence[tuple[PostFragment, int, int]], document_offset: int
+    ) -> dict[str, Any]:
+        text, spans = self._render(parts, strip_first=document_offset == 0)
+        shifted = [
+            {
+                **span,
+                "start": span["start"] + document_offset,
+                "end": span["end"] + document_offset,
+            }
+            for span in spans
+        ]
+        chunk = {
             "chunk_id": f"{self.document_id}#c{index}",
             "post_ids": list(dict.fromkeys(post.post_id for post, _, _ in parts)),
             "characters": len(text),
             "text": text,
-            "spans": spans,
+            "text_spans": shifted,
+            "spans": shifted,
         }
-        if chunk_spans:
-            # Where this chunk sits in the composed document text, so a stage that is handed one chunk
-            # can still report offsets the document can resolve.
-            chunk["start"] = min(span["start"] for span in chunk_spans)
-            chunk["end"] = max(span["end"] for span in chunk_spans)
+        if shifted:
+            chunk["start"] = min(span["start"] for span in shifted)
+            chunk["end"] = max(span["end"] for span in shifted)
+        # Where the chunk's own text begins in the document: the header precedes the first body character, so the
+        # text start and the first span start are not the same offset.
+        chunk["text_start"] = document_offset
         return chunk
 
     def to_document(self, *, max_chars: int = 12_000) -> dict[str, Any]:
@@ -231,6 +292,10 @@ class AuthorDay:
             "content_hash": self.content_hash,
             "chunks": chunks,
             "text": text,
+            # One name for the mapping: `text_spans` is what `locate()` walks and what the store keeps; the two
+            # older keys stay as aliases so a consumer written against them keeps working.
+            "text_spans": spans,
+            "spans": spans,
             "post_spans": spans,
             "posts": [post.to_dict() for post in self.posts],
             "eligibility": self.eligibility(),
@@ -253,6 +318,87 @@ class AuthorDay:
             "excluded_post_ids": ineligible,
             "rule": "an author-day is analysable when at least one of its posts passed the gate",
         }
+
+
+def resolve_post_span(container: Mapping[str, Any], start: int, end: int) -> dict[str, Any]:
+    """Resolve a character range to the one post it came from, or refuse it.
+
+    ``container`` is a document or a chunk: both carry ``text`` and ``spans``. Offsets may be given in the
+    composed text (document) or in the source text (chunk spans), and both resolve to source offsets, because a
+    quotation has to be checkable against the platform's own record.
+
+    A range that crosses a post boundary, or that lands in the markers between posts, is refused: attributing it
+    would mean guessing which post a sentence belongs to.
+    """
+    if end <= start:
+        raise AggregationError("an evidence span must cover at least one character")
+    spans = container.get("spans")
+    if not isinstance(spans, list) or not spans:
+        raise AggregationError("no spans to resolve against")
+
+    composed = [
+        span
+        for span in spans
+        if isinstance(span, Mapping)
+        and "start" in span
+        and "end" in span
+        and span["start"] <= start
+        and end <= span["end"]
+    ]
+    if len(composed) == 1:
+        span = composed[0]
+        offset = start - int(span["start"])
+        text_start = int(span["text_start"]) + offset
+        text_end = text_start + (end - start)
+        return {
+            "post_id": str(span["post_id"]),
+            "source_url": str(span.get("source_url") or ""),
+            "kind": str(span.get("kind") or "original"),
+            "author_claim": bool(span.get("author_claim", True)),
+            "text_start": text_start,
+            "text_end": text_end,
+            "text": _source_slice(container, span, text_start, text_end),
+        }
+
+    source = [
+        span
+        for span in spans
+        if isinstance(span, Mapping)
+        and int(span.get("text_start", -1)) <= start
+        and end <= int(span.get("text_end", -1))
+    ]
+    if len(source) == 1:
+        span = source[0]
+        return {
+            "post_id": str(span["post_id"]),
+            "source_url": str(span.get("source_url") or ""),
+            "kind": str(span.get("kind") or "original"),
+            "author_claim": bool(span.get("author_claim", True)),
+            "text_start": start,
+            "text_end": end,
+            "text": _source_slice(container, span, start, end),
+        }
+
+    raise AggregationError(
+        f"span {start}:{end} crosses a post boundary or falls outside every post; it cannot be attributed"
+    )
+
+
+def _source_slice(
+    container: Mapping[str, Any], span: Mapping[str, Any], start: int, end: int
+) -> str:
+    """The requested characters, taken from the post's own text when the container keeps it."""
+    posts = container.get("posts")
+    if isinstance(posts, list):
+        for post in posts:
+            if isinstance(post, Mapping) and str(post.get("post_id")) == str(span["post_id"]):
+                text = str(post.get("text") or "")
+                if len(text) >= end:
+                    return text[start:end]
+    composed = str(container.get("text") or "")
+    base = int(span["start"]) - int(container.get("text_start", container.get("start", 0)))
+    offset = start - int(span["text_start"])
+    return composed[base + offset : base + offset + (end - start)]
 
 
 def parse_timestamp(value: Any) -> datetime:

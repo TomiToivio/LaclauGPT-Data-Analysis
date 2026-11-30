@@ -10,6 +10,7 @@ from __future__ import annotations
 import pytest
 
 from laclaugpt_data_analysis.author_day import (
+    BUILDER_VERSION,
     AggregationError,
     AuthorDay,
     PostFragment,
@@ -19,7 +20,7 @@ from laclaugpt_data_analysis.author_day import (
 )
 
 
-def stored(version: int, content_hash: str, *, builder: str = "1.1") -> dict:
+def stored(version: int, content_hash: str, *, builder: str = BUILDER_VERSION) -> dict:
     return {
         "id": "ai26:author_day:x:acct:2026-11-30",
         "version": version,
