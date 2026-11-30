@@ -25,8 +25,9 @@ and produces one document per group:
 | `posts[]` | each post with its own `post_id`, `source_url`, `created_at`, `text`, `language`, `kind`, `parent_url`, `author_claim` |
 | `text` | the analysis input: posts in chronological order, each wrapped in `<<post id=… url=…>>` so a quotation can name the post rather than "the day" |
 | `content_hash` | sha256 over post ids, timestamps, kinds and texts — the change detector |
-| `version`, `supersedes` | a late or edited post produces version N+1 of the *same* document, not a second document |
-| `chunks[]` | `document_id#cN` with the post ids each chunk carries, when a day exceeds `--max-chars` |
+| `version`, `supersedes` | a late or edited post produces version N+1 of the *same* document, not a second document; the write is a compare-and-set on `(id, version)`, so two builders cannot both advance it |
+| `text_spans[]` | `post_id`, `start`, `end` — where each post sits in `text`, so an offset resolves to a post *and* an offset inside it |
+| `chunks[]` | `document_id#cN`, the post ids it carries, its own `text_spans`, and its `start`/`end` in the document |
 | `post_count`, `own_post_count`, `amplification_count` | counting posts is not counting ideology |
 
 ### The rules that keep it honest
@@ -55,6 +56,25 @@ and produces one document per group:
 A day larger than `--max-chars` is split into `chunks[]` for bounded jobs, but it stays **one logical
 document**: the id, the post ids and the evidence are unchanged, and each post appears in exactly one
 chunk. `--max-chars 0` disables chunking.
+
+Each chunk carries its own `text_spans` and its `start`/`end` in the document text, so a stage that is
+handed one chunk still reports offsets the document can resolve. Chunk spans are a partition of
+`text_spans`: every post appears in exactly one chunk's map.
+
+### Citing words, not messages
+
+`text_spans[]` is the difference between "one of the posts in this day supports this claim" and "chars
+812–874 of post `2118010240587239540` support it":
+
+```python
+from laclaugpt_data_analysis.author_day import locate
+
+locate(document["text_spans"], 812)   # {'post_id': '2118…', 'offset': 45}
+```
+
+Offsets are into `text` exactly as published, delimiters included. A delimiter carries the post id and
+url, not the author's words, so an offset landing inside one resolves to `None` rather than being
+attributed to the nearest post.
 
 ## Running it
 
@@ -146,7 +166,10 @@ eligibility, and any aggregate-level decision must cite contributing `post_id`s 
   during this work, so the quality half of the comparison is unmeasured.
 - Timezone is per run, not per account: a study that wants local-day boundaries for Finnish accounts
   and UTC for US accounts would need a per-account rule, which is intentionally not guessed here.
-- **Not yet done, and deliberately not half-done:** a compare-and-set current-revision pointer (today
-  `version`/`supersedes` make the history readable but nothing stops an older revision being read),
-  chunk-level span mappings into the original post text for exact quote offsets, and message-level
-  SNA/DNA export that keys edges on `post_id` rather than on the author-day.
+- **Not yet done, and deliberately not half-done:** message-level SNA/DNA export that keys edges on
+  `post_id` rather than on the author-day, which is blocked on Collection carrying the quote ids
+  (`quote_tweet_id` is still dropped by `normalise()`).
+- **Done since the first version of this document:** the compare-and-set revision write
+  (`author_day_store.publish_revision`) and chunk/post span mappings for exact quote offsets. What the
+  compare-and-set does *not* do is retry: a losing builder reports `superseded` and stops. That is
+  deliberate — re-reading and rebuilding is cheap, guessing what the winner's state meant is not.

@@ -107,21 +107,50 @@ class AuthorDay:
     content_hash: str = ""
     chunks: list[dict[str, Any]] = field(default_factory=list)
 
+    def compose_with_spans(self, *, max_chars: int = 12_000) -> tuple[str, list[dict[str, Any]]]:
+        """The analysis input, plus where each post sits in it.
+
+        A model reading this text returns character offsets, and until now an offset could only be
+        resolved to "one of the posts in this document" — a citation had to name a whole message. The
+        spans make an offset resolvable to a post *and* an offset inside that post, so a quotation can
+        be pinned to the words it quotes (#594).
+
+        Offsets are into the returned text, delimiters included, so they survive the text being handed
+        to a stage unchanged.
+        """
+        pieces: list[str] = []
+        spans: list[dict[str, Any]] = []
+        cursor = 0
+        for post in self.posts:
+            body = post.text.strip()
+            if not body:
+                continue
+            delimiter = POST_DELIMITER.format(post_id=post.post_id, url=post.source_url)
+            pieces.append(delimiter)
+            cursor += len(delimiter)
+            start = cursor
+            pieces.append(body)
+            cursor += len(body)
+            spans.append({"post_id": post.post_id, "start": start, "end": cursor})
+        text = "".join(pieces)
+        # `strip()` on the composed text is what the document has always published. Recompute the shift
+        # rather than assuming it, because a leading newline from the first delimiter is stripped and an
+        # offset that ignored that would be off by one for every post.
+        lead = len(text) - len(text.lstrip())
+        stripped = text.strip()
+        if lead:
+            spans = [
+                {**span, "start": span["start"] - lead, "end": span["end"] - lead} for span in spans
+            ]
+        return stripped, spans
+
     def compose_text(self, *, max_chars: int = 12_000) -> str:
         """The analysis input: the day's posts in order, boundaries marked, nothing merged."""
-        parts = [
-            POST_DELIMITER.format(post_id=post.post_id, url=post.source_url) + post.text.strip()
-            for post in self.posts
-            if post.text.strip()
-        ]
-        text = "".join(parts).strip()
-        if max_chars and len(text) > max_chars:
-            # A chunked day stays one logical document: the caller sends each chunk to a job but the
-            # document id and the post ids are unchanged, so nothing is double counted.
-            return text
-        return text
+        return self.compose_with_spans(max_chars=max_chars)[0]
 
-    def chunks_for(self, *, max_chars: int = 12_000) -> list[dict[str, Any]]:
+    def chunks_for(
+        self, *, max_chars: int = 12_000, spans: Mapping[str, dict[str, Any]] | None = None
+    ) -> list[dict[str, Any]]:
         if not max_chars or max_chars <= 0:
             return []
         chunks: list[dict[str, Any]] = []
@@ -130,25 +159,37 @@ class AuthorDay:
         for post in self.posts:
             piece = len(post.text) + 64
             if current and size + piece > max_chars:
-                chunks.append(self._chunk(len(chunks), current))
+                chunks.append(self._chunk(len(chunks), current, spans or {}))
                 current, size = [], 0
             current.append(post)
             size += piece
         if current and (len(chunks) or size > max_chars):
-            chunks.append(self._chunk(len(chunks), current))
+            chunks.append(self._chunk(len(chunks), current, spans or {}))
         return chunks
 
-    def _chunk(self, index: int, posts: Sequence[PostFragment]) -> dict[str, Any]:
-        return {
+    def _chunk(
+        self, index: int, posts: Sequence[PostFragment], spans: Mapping[str, dict[str, Any]]
+    ) -> dict[str, Any]:
+        chunk_spans = [spans[post.post_id] for post in posts if post.post_id in spans]
+        chunk = {
             "chunk_id": f"{self.document_id}#c{index}",
             "post_ids": [post.post_id for post in posts],
             "characters": sum(len(post.text) for post in posts),
+            "text_spans": chunk_spans,
         }
+        if chunk_spans:
+            # Where this chunk sits in the composed document text, so a stage that is handed one chunk
+            # can still report offsets the document can resolve.
+            chunk["start"] = min(span["start"] for span in chunk_spans)
+            chunk["end"] = max(span["end"] for span in chunk_spans)
+        return chunk
 
     def to_document(self, *, max_chars: int = 12_000) -> dict[str, Any]:
         if not self.posts:
             raise AggregationError("an author-day with no posts is not a document")
-        chunks = self.chunks_for(max_chars=max_chars)
+        text, text_spans = self.compose_with_spans(max_chars=max_chars)
+        by_post = {span["post_id"]: span for span in text_spans}
+        chunks = self.chunks_for(max_chars=max_chars, spans=by_post)
         return {
             "id": self.document_id,
             "kind": "author_day",
@@ -171,7 +212,8 @@ class AuthorDay:
             "last_post_at": self.posts[-1].created_at,
             "content_hash": self.content_hash,
             "chunks": chunks,
-            "text": self.compose_text(max_chars=max_chars),
+            "text": text,
+            "text_spans": text_spans,
             "posts": [post.to_dict() for post in self.posts],
             "eligibility": self.eligibility(),
         }
@@ -395,6 +437,22 @@ def build_author_days(
         document.chunks = document.chunks_for(max_chars=max_chars)
         documents.append(document)
     return documents
+
+
+def locate(text_spans: Sequence[Mapping[str, Any]], offset: int) -> dict[str, Any] | None:
+    """Resolve a character offset in the composed text to a post and an offset inside it.
+
+    This is the whole point of the spans: a stage that returns "chars 812–874 support this claim" becomes
+    a citation of one message's words rather than of the entire day. Returns ``None`` for an offset in a
+    delimiter or outside the text, because those are not quotable content.
+    """
+    for span in text_spans:
+        if span["start"] <= offset < span["end"]:
+            return {
+                "post_id": span["post_id"],
+                "offset": offset - span["start"],
+            }
+    return None
 
 
 def summarise(documents: Sequence[AuthorDay]) -> dict[str, Any]:
