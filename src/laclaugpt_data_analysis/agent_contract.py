@@ -61,6 +61,26 @@ class Request(Contract):
             raise ValueError("self delegation is forbidden")
         return self
 
+    def delegate(
+        self, *, task_id: str, caller: str, operation: Operation, payload_ref: str,
+        idempotency_key: str, required_capabilities: frozenset[str] = frozenset(),
+    ) -> Request:
+        """Build a single-hop follow-up within the parent's scope and deadline."""
+        if self.parent_task_id is not None:
+            raise ValueError("delegation depth exhausted")
+        return Request.model_validate({
+            **self.model_dump(),
+            "task_id": task_id,
+            "parent_task_id": self.task_id,
+            "depth": 1,
+            "caller": caller,
+            "operation": operation,
+            "payload_ref": payload_ref,
+            "idempotency_key": idempotency_key,
+            "attempt": 1,
+            "required_capabilities": required_capabilities | self.required_capabilities,
+        })
+
 
 class Worker(Contract):
     contract_version: Literal["ai26-agents-v1"] = VERSION
