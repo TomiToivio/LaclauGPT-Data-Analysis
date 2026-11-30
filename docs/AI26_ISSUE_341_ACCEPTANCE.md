@@ -4,7 +4,7 @@
 
 **What this record is.** A criterion-by-criterion check of issue #341 against merged artefacts, plus **live verification on Laskin** on 2026-10-19. It exists because the issue's own checkboxes are unticked whatever the real state, so closure has to be argued from files and measurements rather than from the issue text.
 
-**What closure does and does not mean.** Closing #341 means the **contract layer and the production pipeline it describes are delivered and running on the target host**. It does not mean the locked Phase 1 paper changed, that steps 7/8 are validated science, or that every historical aspiration in this long issue was implemented literally. Each exception is named below rather than absorbed into a green checkmark.
+**What closure does and does not mean.** Closing #341 means the **contract layer and the production pipeline it describes are delivered and running on the target host**. It does not mean the paper draft (`PAPER_DRAFT.md`) changed, that steps 7/8 are validated science, or that every historical aspiration in this long issue was implemented literally. Each exception is named below rather than absorbed into a green checkmark.
 
 ## Live verification on Laskin
 
