@@ -27,7 +27,7 @@ from datetime import date, datetime, timezone
 from typing import Any, Iterable, Mapping, Sequence
 from zoneinfo import ZoneInfo
 
-BUILDER_VERSION = "1.2"
+BUILDER_VERSION = "1.3"
 
 #: Platforms whose records are short messages and therefore eligible. Long documents are untouched
 #: by this module, which is the point: the issue scopes the change to short-message services.
@@ -62,6 +62,10 @@ class PostFragment:
     kind: str = "original"
     parent_url: str = ""
     quoted_text: str = ""
+    quote_id: str = ""
+    repost_id: str = ""
+    reply_id: str = ""
+    thread_id: str = ""
     mentions: tuple[str, ...] = ()
     hashtags: tuple[str, ...] = ()
     collected_at: str = ""
@@ -82,6 +86,10 @@ class PostFragment:
             "kind": self.kind,
             "parent_url": self.parent_url,
             "quoted_text": self.quoted_text,
+            "quote_id": self.quote_id,
+            "repost_id": self.repost_id,
+            "reply_id": self.reply_id,
+            "thread_id": self.thread_id,
             "mentions": list(self.mentions),
             "hashtags": list(self.hashtags),
             "collected_at": self.collected_at,
@@ -107,40 +115,49 @@ class AuthorDay:
     content_hash: str = ""
     chunks: list[dict[str, Any]] = field(default_factory=list)
 
-    def composed(self) -> tuple[str, list[dict[str, Any]]]:
-        """The analysis input and where each post lives inside it.
-
-        The offsets matter because an evidence span must be able to cite a character range in one post rather
-        than the whole day: a quotation that points at "the day" is not attributable, and a reviewer cannot check
-        it without re-reading everything the account wrote.
-        """
-        text = ""
+    @staticmethod
+    def _render(parts: Sequence[tuple[PostFragment, int, int]]) -> tuple[str, list[dict[str, Any]]]:
+        """Render boundaries and map half-open Unicode character offsets to original posts."""
+        pieces: list[str] = []
         spans: list[dict[str, Any]] = []
-        for post in self.posts:
-            body = post.text.strip()
-            if not body:
-                continue
-            header = POST_DELIMITER.format(post_id=post.post_id, url=post.source_url)
-            start = len(text) + len(header)
-            text += header + body
+        offset = 0
+        for post, start, end in parts:
+            marker = POST_DELIMITER.format(post_id=post.post_id, url=post.source_url)
+            if not pieces:
+                marker = marker.lstrip()
+            text = post.text[start:end]
+            pieces.extend((marker, text))
+            offset += len(marker)
             spans.append(
                 {
                     "post_id": post.post_id,
-                    "start": start,
-                    "end": start + len(body),
-                    "length": len(body),
+                    "source_url": post.source_url,
+                    "text_start": offset,
+                    "start": offset,
+                    "text_end": offset + len(text),
+                    "end": offset + len(text),
+                    "length": len(text),
+                    "post_start": start,
+                    "post_end": end,
+                    "kind": post.kind,
                     "author_claim": post.is_author_claim,
                 }
             )
-        # `strip()` is applied to the whole composition, so every offset shifts by what it removed.
-        stripped = text.strip()
-        shift = len(text) - len(text.lstrip())
-        adjusted = [
-            {**span, "start": span["start"] - shift, "end": span["end"] - shift}
-            for span in spans
-            if span["start"] - shift >= 0
+            offset += len(text)
+        return "".join(pieces), spans
+
+    def _parts(self) -> list[tuple[PostFragment, int, int]]:
+        # Keep the existing trimmed analysis text while retaining offsets into the
+        # exact untrimmed source. Blank posts remain in posts[] and post_ids.
+        return [
+            (post, len(post.text) - len(post.text.lstrip()), len(post.text.rstrip()))
+            for post in self.posts
+            if post.text.strip()
         ]
-        return stripped, adjusted
+
+    def composed(self) -> tuple[str, list[dict[str, Any]]]:
+        """Render the full logical document with exact original-source offsets."""
+        return self._render(self._parts())
 
     def compose_text(self, *, max_chars: int = 12_000) -> str:
         """The analysis input: the day's posts in order, boundaries marked, nothing merged."""
@@ -196,12 +213,6 @@ class AuthorDay:
             "text": text,
             "spans": spans,
         }
-        if chunk_spans:
-            # Where this chunk sits in the composed document text, so a stage that is handed one chunk
-            # can still report offsets the document can resolve.
-            chunk["start"] = min(span["start"] for span in chunk_spans)
-            chunk["end"] = max(span["end"] for span in chunk_spans)
-        return chunk
 
     def to_document(self, *, max_chars: int = 12_000) -> dict[str, Any]:
         if not self.posts:
@@ -232,9 +243,34 @@ class AuthorDay:
             "chunks": chunks,
             "text": text,
             "post_spans": spans,
+            "spans": spans,
             "posts": [post.to_dict() for post in self.posts],
             "eligibility": self.eligibility(),
+            "message_edges": self.message_edges(),
         }
+
+    def message_edges(self) -> list[dict[str, str]]:
+        """Message-level observed relations, never aggregate-level ideological claims."""
+        edges = []
+        for post in self.posts:
+            targets = [
+                ("reply", post.parent_url or post.reply_id),
+                ("quote", post.quote_id),
+                ("repost", post.repost_id),
+                *(("mention", mention) for mention in post.mentions),
+            ]
+            for relation, target in dict.fromkeys(targets):
+                if target:
+                    edges.append(
+                        {
+                            "post_id": post.post_id,
+                            "source_url": post.source_url,
+                            "platform": self.platform,
+                            "relation": relation,
+                            "target": target,
+                        }
+                    )
+        return edges
 
     def eligibility(self) -> dict[str, Any]:
         """What the relevance gate concluded per post, aggregated without losing the citations.
@@ -325,7 +361,15 @@ def _kind_of(record: Mapping[str, Any], text: str) -> str:
     lowered = text.lstrip().casefold()
     if any(lowered.startswith(marker) for marker in REPOST_MARKERS):
         return "repost"
-    if (record.get("source") or {}).get("parent_source_url"):
+    if metadata.get("repost_id") or metadata.get("retweeted_tweet_id"):
+        return "repost"
+    if metadata.get("quote_id") or metadata.get("quote_tweet_id"):
+        return "quote"
+    if (
+        (record.get("source") or {}).get("parent_source_url")
+        or metadata.get("reply_id")
+        or metadata.get("in_reply_to_status_id")
+    ):
         return "reply"
     return "original"
 
@@ -351,7 +395,11 @@ def _fragment(record: Mapping[str, Any]) -> PostFragment:
         language=str((record.get("content") or {}).get("language") or source.get("language") or ""),
         kind=_kind_of(record, text),
         parent_url=str(source.get("parent_source_url") or ""),
-        quoted_text=str(metadata.get("quoted_text") or ""),
+        quoted_text=str(metadata.get("quoted_text") or metadata.get("quote_body") or ""),
+        quote_id=str(metadata.get("quote_id") or metadata.get("quote_tweet_id") or ""),
+        repost_id=str(metadata.get("repost_id") or metadata.get("retweeted_tweet_id") or ""),
+        reply_id=str(metadata.get("reply_id") or metadata.get("in_reply_to_status_id") or ""),
+        thread_id=str(metadata.get("thread_id") or metadata.get("conversation_id") or ""),
         mentions=tuple(str(item) for item in (metadata.get("mentions") or [])),
         hashtags=tuple(str(item) for item in (metadata.get("hashtags") or [])),
         collected_at=str(source.get("collected_at") or ""),
@@ -468,7 +516,7 @@ def locate(text_spans: Sequence[Mapping[str, Any]], offset: int) -> dict[str, An
         if span["start"] <= offset < span["end"]:
             return {
                 "post_id": span["post_id"],
-                "offset": offset - span["start"],
+                "offset": span.get("post_start", 0) + offset - span["start"],
             }
     return None
 
@@ -597,3 +645,23 @@ def readable_revisions(documents: Sequence[Mapping[str, Any]]) -> list[dict[str,
         {**dict(document), "superseded": int(document.get("version") or 0) < highest}
         for document in sorted(documents, key=lambda document: -int(document.get("version") or 0))
     ]
+
+
+def resolve_post_span(document_or_chunk: Mapping[str, Any], start: int, end: int) -> dict[str, Any]:
+    """Resolve one evidence span; refuse markers, cross-post spans and legacy maps."""
+    text = document_or_chunk["text"]
+    if not 0 <= start < end <= len(text):
+        raise AggregationError("invalid evidence offsets")
+    for span in document_or_chunk.get("spans", []):
+        if span["text_start"] <= start < end <= span["text_end"]:
+            post_start = span["post_start"] + start - span["text_start"]
+            return {
+                "post_id": span["post_id"],
+                "source_url": span["source_url"],
+                "text_start": post_start,
+                "text_end": post_start + end - start,
+                "text": text[start:end],
+                "kind": span["kind"],
+                "author_claim": span["author_claim"],
+            }
+    raise AggregationError("evidence must lie inside one original post span")

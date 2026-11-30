@@ -32,7 +32,6 @@ from laclaugpt_data_analysis.author_day import (  # noqa: E402
     parse_timestamp,
     summarise,
 )
-from laclaugpt_data_analysis.author_day_store import publish_revision  # noqa: E402
 
 RECORDS_COLLECTION = "ai26__records"
 AUTHOR_DAY_COLLECTION = "ai26__author_day"
@@ -69,9 +68,12 @@ def persist_revision(collection, payload: dict, existing: dict | None) -> None:
         # A unique index on id prevents a concurrent first insert.
         collection.insert_one(payload)
         return
-    predicate = {"id": payload["id"], "version": existing.get("version"),
-                 "payload_hash": existing.get("payload_hash"),
-                 "snapshot_started_at": existing.get("snapshot_started_at")}
+    predicate = {
+        "id": payload["id"],
+        "version": existing.get("version"),
+        "payload_hash": existing.get("payload_hash"),
+        "snapshot_started_at": existing.get("snapshot_started_at"),
+    }
     result = collection.update_one(predicate, {"$set": payload})
     if result.matched_count != 1:
         raise RuntimeError("author-day revision changed; rebuild from source")
@@ -93,6 +95,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
 
+    if args.apply and (args.output == args.collection or args.output == RECORDS_COLLECTION):
+        parser.error("derived output must never overwrite raw Collection records")
     if args.apply and args.limit:
         parser.error("--limit is a dry-run option; partial groups cannot replace current revisions")
     snapshot_started = datetime.now(timezone.utc).isoformat(timespec="microseconds")
@@ -144,13 +148,18 @@ def main(argv: list[str] | None = None) -> int:
         ).hexdigest()
         payload["payload_hash"] = payload_hash
         existing = db[args.output].find_one(
-            {"id": payload["id"]}, {"content_hash": 1, "version": 1, "payload_hash": 1, "snapshot_started_at": 1}
+            {"id": payload["id"]},
+            {"content_hash": 1, "version": 1, "payload_hash": 1, "snapshot_started_at": 1},
         )
         # Unchanged means "the same posts produced the same document with the same builder". A new
         # builder version must still rewrite the document, otherwise a field added to the shape would
         # silently never reach documents that already exist.
-        if existing and existing.get("snapshot_started_at") and (
-            parse_timestamp(existing["snapshot_started_at"]) > parse_timestamp(snapshot_started)
+        if (
+            existing
+            and existing.get("snapshot_started_at")
+            and (
+                parse_timestamp(existing["snapshot_started_at"]) > parse_timestamp(snapshot_started)
+            )
         ):
             failures.append({"id": payload["id"], "error": "newer source build already published"})
             continue
@@ -172,21 +181,14 @@ def main(argv: list[str] | None = None) -> int:
         # Compare-and-set on the revision we read, not on the one we hope is there. Two builders that read
         # the same version cannot both advance it, and a slow builder holding an older view cannot
         # overwrite a newer document (#594).
-        expected = int((existing or {}).get("version", 0))
+        payload["version"] = int((existing or {}).get("version", 0)) + 1
         if args.apply:
             try:
                 persist_revision(db[args.output], payload, existing)
-            except Exception as exc:  # noqa: BLE001 - one bad document must not stop the batch
-                failures.append({"id": payload["id"], "error": f"{type(exc).__name__}: {exc}"})
-                continue
-            if not published.written:
-                # Either the same content was already stored, or another writer advanced the document
-                # while this one was building it. Neither is a reason to overwrite.
+            except Exception as exc:
+                failures.append({"id": payload["id"], "error": type(exc).__name__})
                 contended += 1
                 continue
-            payload["version"] = published.version
-        else:
-            payload["version"] = expected + 1
         if existing:
             updated += 1
         else:
