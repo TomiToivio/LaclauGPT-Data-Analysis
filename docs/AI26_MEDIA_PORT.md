@@ -13,7 +13,7 @@ FFprobe reads duration and FFmpeg seeks to six equally spaced positions over eac
 
 ## Incremental upstream audit
 
-Built on the initial #588 port at 6cbf9d9. Original target base 2553948c2470d9cc388abc5e57319d6c8550094c. Compared upstream main 5e75f277c6ab679554a848e1c78a225fa353dc1e to the #437 sync at 858f383, including the #586 starting point 7dc4b104. See AI26_UPSTREAM_SYNC_437.md and AI26_UPSTREAM_PORT_435.md for the earlier provider and claim audits. Paths below are in the Analysis package or tests directory.
+Integrates #588 and #590 through 5ed1237. Original target base 2553948c2470d9cc388abc5e57319d6c8550094c. Compared upstream main 5e75f277c6ab679554a848e1c78a225fa353dc1e to the #437 sync at 858f383, including the #586 starting point 7dc4b104. See AI26_UPSTREAM_SYNC_437.md and AI26_UPSTREAM_PORT_435.md for the earlier provider and claim audits. Paths below are in the Analysis package or tests directory.
 
 | Upstream | Stage and AI26 disposition | Regression or inspection |
 |---|---|---|

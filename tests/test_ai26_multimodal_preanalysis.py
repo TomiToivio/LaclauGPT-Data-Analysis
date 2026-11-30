@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime
+from pathlib import Path
 
 from laclaugpt_data_analysis.canonical import CanonicalRecord
 from laclaugpt_data_analysis.canonical_pipeline import (
@@ -57,7 +58,7 @@ def multimodal_record() -> CanonicalRecord:
                     "id": "frame-001",
                     "timestamp_seconds": 12.5,
                     "description": "Synthetic keyframe",
-                    "media_ref": "tests/fixtures/ep24_frame_sample.ppm",
+                    "media_ref": str(Path(__file__).parent / "fixtures/ep24_frame_sample.ppm"),
                 }
             ],
         },

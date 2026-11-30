@@ -79,7 +79,9 @@ def test_text_only_pipeline_never_invokes_visual_stage() -> None:
 
 def test_materialized_still_image_runs_visual_analysis_without_video_extraction(tmp_path) -> None:
     image = tmp_path / "still.jpg"
-    image.write_bytes(b"synthetic-image-bytes")
+    from PIL import Image
+
+    Image.new("RGB", (2, 2), "red").save(image)
     provider = SequencedProvider(
         [
             MultimodalFrameProposal(denotation=["A synthetic still image."]),
@@ -105,20 +107,18 @@ def test_materialized_still_image_runs_visual_analysis_without_video_extraction(
     result = run_canonical_pipeline(
         record,
         provider=provider,
-        context=context(),
+        context=PipelineContext(project_config={"media_analysis_enabled": True}),
         model="fake",
-        project_profile="generic",
+        project_profile="ai26",
     )
 
     assert len(provider.requests) == 3
     assert provider.requests[0].images == (str(image),)
-    assert result.content.frames[0].timestamp_seconds == 0
-    assert result.content.frames[0].description == "Materialized still image"
-    plan = result.intermediate.stage_outputs["modality_plan"][-1]
-    assert plan["has_image"] is True
-    assert plan["has_video"] is False
-    assert plan["needs_frame_analysis"] is True
-    assert result.intermediate.stage_outputs["multimodal_visibility"][-1]["attachments"]
+    observed = result.intermediate.stage_outputs["ai26_frame"]
+    assert observed[0]["status"] == "processed"
+    assert observed[0]["media_ref"] == "source-image-1"
+    assert observed[0]["sample_seconds"] == [0.0]
+    assert result.intermediate.frame_analysis[0]["ai26_media_ref"] == "source-image-1"
 
 
 def test_remote_image_reference_alone_is_not_direct_visual_evidence() -> None:

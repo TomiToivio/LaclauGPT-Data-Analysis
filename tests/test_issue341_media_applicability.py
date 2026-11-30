@@ -33,8 +33,9 @@ class StageThreeIsDeclaredTests(unittest.TestCase):
         self.assertTrue(video["requires_media"])
         self.assertTrue(video["conditional"])
 
-    def test_video_names_its_module(self) -> None:
+    def test_video_has_dormant_module(self) -> None:
         self.assertEqual(_stage(3)["module"], "video")
+        self.assertIn("disabled by default", _stage(3)["note"])
         self.assertIn("note", _stage(3))
 
     def test_stage_four_does_not_depend_on_media(self) -> None:
@@ -72,7 +73,7 @@ class DryRunStatesTheDecisionTests(unittest.TestCase):
         self.assertTrue(stage["requires_media"])
         self.assertTrue(stage["media_applicability"].startswith("conditional_on_media"))
 
-    def test_video_step_reports_its_module(self) -> None:
+    def test_video_step_is_reported_as_implemented(self) -> None:
         payload = self._payload(3)
         stage = payload["stages"][0]
         self.assertTrue(stage["has_module"])

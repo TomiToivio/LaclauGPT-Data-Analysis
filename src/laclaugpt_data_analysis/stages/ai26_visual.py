@@ -7,10 +7,11 @@ import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from ..canonical import FrameReference
+from ..canonical import FrameReference, MediaReference
+from ..llm.multimodal import FrameAwareProvider
 from ..modality_routing import _media_family
 from .frame import analyze_frames
-from .video import OrderedImagesProvider, analyze_video, media_enabled, sample_video
+from .video import analyze_video, media_enabled, sample_video
 
 
 def observe_ai26_media(record, provider, model, context, entries=None):
@@ -28,9 +29,7 @@ def observe_ai26_media(record, provider, model, context, entries=None):
             outputs[f"{stage}_analysis_skipped"] = [{"status": "disabled"}]
     for stage, active in enabled.items():
         outputs[f"ai26_{stage}"] = [] if active else [{"status": "disabled"}]
-    record.intermediate.frame_analysis[:] = [
-        item for item in record.intermediate.frame_analysis if "ai26_media_ref" not in item
-    ]
+    record.intermediate.frame_analysis.clear()
     if not any(enabled.values()):
         return
 
@@ -73,11 +72,16 @@ def observe_ai26_media(record, provider, model, context, entries=None):
             )
             # Isolate the one-frame view so temporary JPEG paths never enter the record.
             view = record.model_copy(
-                update={"content": record.content.model_copy(update={"frames": [frame]})}
+                update={
+                    "content": record.content.model_copy(update={"frames": [frame]}),
+                    "intermediate": record.intermediate.model_copy(update={"frame_analysis": []}),
+                }
             )
             analyze_frames(
                 view,
-                provider=OrderedImagesProvider(provider, [str(path)]),
+                provider=FrameAwareProvider(
+                    provider, [frame], [MediaReference(ref=ref, local_ref=str(path))]
+                ),
                 context=context,
                 codebook_entries=entries or [],
                 model=selected_model,
@@ -85,7 +89,8 @@ def observe_ai26_media(record, provider, model, context, entries=None):
                 project_profile="ai26",
                 allow_cloud_fallback=False,
             )
-            item = record.intermediate.frame_analysis[-1]
+            item = view.intermediate.frame_analysis[-1]
+            record.intermediate.frame_analysis.append(item)
             item["ai26_media_ref"] = ref
             analysis = item["analysis"]
             description = " ".join(analysis["denotation"] + analysis["scene_and_participants"])
@@ -145,6 +150,9 @@ def observe_ai26_media(record, provider, model, context, entries=None):
             )
             continue
         add(ref, [(time, path)], frame_id)
+    skipped = [row for row in outputs["ai26_frame"] if row["status"] != "processed"]
+    if skipped:
+        outputs["frame_analysis_skipped"] = skipped
     for stage in enabled:
         if not outputs[f"ai26_{stage}"]:
             outputs[f"ai26_{stage}"] = [{"status": "not_applicable"}]
