@@ -26,8 +26,8 @@ and produces one document per group:
 | `text` | the analysis input: posts in chronological order, each wrapped in `<<post id=… url=…>>` so a quotation can name the post rather than "the day" |
 | `content_hash` | sha256 over post ids, timestamps, kinds and texts — the change detector |
 | `version`, `supersedes` | a late or edited post produces version N+1 of the *same* document, not a second document; the write is a compare-and-set on `(id, version)`, so two builders cannot both advance it |
-| `text_spans[]` | `post_id`, `start`, `end` — where each post sits in `text`, so an offset resolves to a post *and* an offset inside it |
-| `chunks[]` | `document_id#cN`, the post ids it carries, its own `text_spans`, and its `start`/`end` in the document |
+| `spans[]` | `post_id`, `start`, `end` — where each post sits in `text`, so an offset resolves to a post *and* an offset inside it |
+| `chunks[]` | `document_id#cN`, the post ids it carries, its own `spans`, and its `start`/`end` in the document |
 | `post_count`, `own_post_count`, `amplification_count` | counting posts is not counting ideology |
 
 ### The rules that keep it honest
@@ -57,19 +57,19 @@ A day larger than `--max-chars` is split into `chunks[]` for bounded jobs, but i
 document**: the id, the post ids and the evidence are unchanged, and each post appears in exactly one
 chunk. `--max-chars 0` disables chunking.
 
-Each chunk carries its own `text_spans` and its `start`/`end` in the document text, so a stage that is
+Each chunk carries its own `spans` and its `start`/`end` in the document text, so a stage that is
 handed one chunk still reports offsets the document can resolve. Chunk spans are a partition of
-`text_spans`: every post appears in exactly one chunk's map.
+`spans`: every post appears in exactly one chunk's map.
 
 ### Citing words, not messages
 
-`text_spans[]` is the difference between "one of the posts in this day supports this claim" and "chars
+`spans[]` is the difference between "one of the posts in this day supports this claim" and "chars
 812–874 of post `2118010240587239540` support it":
 
 ```python
 from laclaugpt_data_analysis.author_day import locate
 
-locate(document["text_spans"], 812)   # {'post_id': '2118…', 'offset': 45}
+locate(document["spans"], 812)   # {'post_id': '2118…', 'offset': 45}
 ```
 
 Offsets are into `text` exactly as published, delimiters included. A delimiter carries the post id and
@@ -183,7 +183,7 @@ Two of the four items left open on the issue are repository-side, and are now im
   `conflict: true` when two revisions share it rather than hiding a lost update; `readable_revisions()` keeps
   history readable while marking what is superseded.
 * **A quotation can cite one post.** `AuthorDay.composed()` returns the text and a span per post
-  (`post_id`, `start`, `end`, `author_claim`); `to_document()` carries them as `post_spans`, and `text_of()`
+  (`post_id`, `start`, `end`, `author_claim`); `to_document()` carries them as `spans`, and `text_of()`
   returns the exact substring an evidence span would cite. A quote post keeps `author_claim: true` — it carries
   the author's commentary — while a pure repost is amplification and is not attributed to them.
 

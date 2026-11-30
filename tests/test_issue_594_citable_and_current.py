@@ -67,8 +67,8 @@ class TestSpansNameWords:
         )
         document = docs[0].to_document()
 
-        assert [span["post_id"] for span in document["text_spans"]] == ["p1", "p2"]
-        for span in document["text_spans"]:
+        assert [span["post_id"] for span in document["spans"]] == ["p1", "p2"]
+        for span in document["spans"]:
             quoted = document["text"][span["start"] : span["end"]]
             assert quoted in {"first claim", "second claim"}, quoted
 
@@ -80,10 +80,10 @@ class TestSpansNameWords:
             ]
         )
         document = docs[0].to_document()
-        span = document["text_spans"][1]
+        span = document["spans"][1]
 
         # "second claim" — point at the "c" of "claim".
-        hit = locate(document["text_spans"], span["start"] + 7)
+        hit = locate(document["spans"], span["start"] + 7)
 
         assert hit == {"post_id": "p2", "offset": 7}
         assert document["text"][span["start"] + 7] == "c"
@@ -92,10 +92,10 @@ class TestSpansNameWords:
         """The delimiter carries the post id and url; it is not the author's words."""
         docs = build_author_days([_record(post_id="p1", text="only claim")])
         document = docs[0].to_document()
-        span = document["text_spans"][0]
+        span = document["spans"][0]
 
-        assert locate(document["text_spans"], span["start"] - 3) is None
-        assert locate(document["text_spans"], -1) is None
+        assert locate(document["spans"], span["start"] - 3) is None
+        assert locate(document["spans"], -1) is None
 
     def test_chunks_carry_their_spans_and_their_place_in_the_document(self) -> None:
         records = [
@@ -108,11 +108,11 @@ class TestSpansNameWords:
 
         assert len(document["chunks"]) > 1
         for chunk in document["chunks"]:
-            assert {span["post_id"] for span in chunk["text_spans"]} == set(chunk["post_ids"])
+            assert {span["post_id"] for span in chunk["spans"]} == set(chunk["post_ids"])
             assert chunk["start"] <= chunk["end"]
-            assert chunk["start"] == min(span["start"] for span in chunk["text_spans"])
+            assert chunk["start"] == min(span["start"] for span in chunk["spans"])
             # Every offset in the chunk resolves, through the document's own map.
-            assert locate(document["text_spans"], chunk["start"]) is not None
+            assert locate(document["spans"], chunk["start"]) is not None
 
     def test_the_chunk_map_is_a_partition_of_the_document_map(self) -> None:
         records = [
@@ -123,9 +123,9 @@ class TestSpansNameWords:
         ]
         document = build_author_days(records, max_chars=2_000)[0].to_document(max_chars=2_000)
 
-        from_chunks = [span for chunk in document["chunks"] for span in chunk["text_spans"]]
+        from_chunks = [span for chunk in document["chunks"] for span in chunk["spans"]]
         assert sorted(from_chunks, key=lambda s: s["start"]) == sorted(
-            document["text_spans"], key=lambda s: s["start"]
+            document["spans"], key=lambda s: s["start"]
         )
 
 
@@ -225,3 +225,21 @@ class TestARevisionCannotGoBackwards:
 
 if __name__ == "__main__":
     raise SystemExit(pytest.main([__file__, "-q"]))
+
+
+def test_the_document_has_exactly_one_span_key() -> None:
+    """#594: three aliases for one list let a reader pick the one that drifted."""
+    document = build_author_days([_record(post_id="p1"), _record(post_id="p2")])[0].to_document()
+
+    assert "spans" in document
+    assert "text_spans" not in document
+    assert "post_spans" not in document
+    for chunk in document["chunks"]:
+        assert "spans" in chunk
+        assert "text_spans" not in chunk
+
+
+def test_the_schema_version_records_the_span_key_change() -> None:
+    document = build_author_days([_record(post_id="p1")])[0].to_document()
+
+    assert document["schema_version"] == "1.2.0"

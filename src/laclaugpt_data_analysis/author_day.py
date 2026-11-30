@@ -248,7 +248,6 @@ class AuthorDay:
             "characters": len(text),
             "text": text,
             "spans": adjusted,
-            "text_spans": adjusted,
             "start": start,
             "end": end,
         }
@@ -289,7 +288,7 @@ class AuthorDay:
         return {
             "id": self.document_id,
             "kind": "author_day",
-            "schema_version": "1.1.0",
+            "schema_version": "1.2.0",  # #594: one span key ("spans"); the 1.1.0 aliases are gone
             "builder_version": BUILDER_VERSION,
             "project_id": self.project_id,
             "platform": self.platform,
@@ -309,9 +308,7 @@ class AuthorDay:
             "content_hash": self.content_hash,
             "chunks": chunks,
             "text": text,
-            "text_spans": spans,
             "spans": spans,
-            "post_spans": spans,
             "posts": [post.to_dict() for post in self.posts],
             "eligibility": self.eligibility(),
         }
@@ -537,14 +534,14 @@ def build_author_days(
     return documents
 
 
-def locate(text_spans: Sequence[Mapping[str, Any]], offset: int) -> dict[str, Any] | None:
+def locate(spans: Sequence[Mapping[str, Any]], offset: int) -> dict[str, Any] | None:
     """Resolve a character offset in the composed text to a post and an offset inside it.
 
     This is the whole point of the spans: a stage that returns "chars 812–874 support this claim" becomes
     a citation of one message's words rather than of the entire day. Returns ``None`` for an offset in a
     delimiter or outside the text, because those are not quotable content.
     """
-    for span in text_spans:
+    for span in spans:
         if span["start"] <= offset < span["end"]:
             return {
                 "post_id": span["post_id"],
@@ -563,9 +560,7 @@ def resolve_post_span(container: Mapping[str, Any], start: int, end: int) -> dic
     """
     if start < 0 or end <= start:
         raise AggregationError("evidence range must be a non-empty forward range")
-    spans = (
-        container.get("text_spans") or container.get("spans") or container.get("post_spans") or []
-    )
+    spans = container.get("spans") or []
     if not isinstance(spans, Sequence):
         raise AggregationError("container has no span map")
     selected = None
