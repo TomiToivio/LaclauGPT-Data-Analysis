@@ -96,7 +96,14 @@ class CriticalAIFinding(TaxonomyToleranceMixin):
     claim: str
     status: FindingStatus = "tentative"
     scope: Literal["source", "actor", "organisation", "system", "discourse", "assemblage"] = (
-        "source"
+        Field(
+            default="source",
+            description=(
+                "Analytical level of the claim. Use one of source, actor, organisation, "
+                "system, discourse or assemblage. This is not the AI object type: values "
+                "such as governance_arrangement, governance or institution are invalid here."
+            ),
+        )
     )
     actors: list[str] = Field(default_factory=list)
     affected_groups: list[str] = Field(default_factory=list)

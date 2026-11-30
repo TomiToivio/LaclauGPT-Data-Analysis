@@ -56,6 +56,10 @@ Return only the caller's CriticalAIAnalysis schema.
 - Use schema_version = "critical-ai-v1".
 - findings may be empty when critique is unsupported.
 - status must be supported, tentative, insufficient_evidence or not_applicable.
+- scope is the analytical level of the finding, not the AI object type. It must be one of
+  `source`, `actor`, `organisation`, `system`, `discourse` or `assemblage`. Do not use
+  `governance_arrangement`, `governance`, `institution` or any other `ai_object.types` value
+  as the scope.
 - Every supported/tentative substantive claim should carry exact source evidence when the claim concerns this source.
 - Keep context refs separate from source evidence.
 - Use finding_id values that are stable within the record when possible; the pipeline will supply deterministic IDs if omitted.
