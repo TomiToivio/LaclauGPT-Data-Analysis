@@ -151,34 +151,21 @@ eligibility, and any aggregate-level decision must cite contributing `post_id`s 
   chunk-level span mappings into the original post text for exact quote offsets, and message-level
   SNA/DNA export that keys edges on `post_id` rather than on the author-day.
 
-## Evidence offsets and bounded chunks (builder 1.2, derived schema 1.1.0)
+## Revision currency and post spans (#594)
 
-The derived author-day document and each materialised chunk now carry `spans[]`.
-Offsets are half-open Python Unicode character offsets: `text_start/text_end` address
-that document or chunk's rendered text, and `post_start/post_end` address the exact
-original, untrimmed post. Each span retains the original post ID, canonical source
-URL, kind and author-claim flag. `resolve_post_span()` rejects evidence crossing
-post boundaries or containing generated boundary markers. No new canonical source
-schema or external content is introduced. A blank post remains in the logical
-post list but has no textual evidence span.
+Two of the four items left open on the issue are repository-side, and are now implemented in
+`author_day.py`:
 
-Chunks now contain the actual bounded analysis text. Their `characters` count
-includes boundary markers; a very long individual post can span multiple chunks
-with the same post ID and disjoint source offsets. Count logical posts from the
-parent document, not chunk occurrences. A budget too small for a boundary fails
-explicitly. Older derived schema 1.0.0 documents have no offsets; rebuild the
-full author-day window from the original collection to migrate. The schema
-and builder versions are included in the payload hash; old data is not guessed.
+* **Currency is enforced at the write.** `version`/`supersedes` made history readable but let two workers both
+  write the next version, and let a reader take whichever revision it saw first. `next_revision()` returns a
+  compare-and-set filter carrying the version *and* content hash the writer read, so the second writer's update
+  matches nothing and must retry; `current_revision()` picks the highest version deterministically and reports
+  `conflict: true` when two revisions share it rather than hiding a lost update; `readable_revisions()` keeps
+  history readable while marking what is superseded.
+* **A quotation can cite one post.** `AuthorDay.composed()` returns the text and a span per post
+  (`post_id`, `start`, `end`, `author_claim`); `to_document()` carries them as `post_spans`, and `text_of()`
+  returns the exact substring an evidence span would cite. A quote post keeps `author_claim: true` — it carries
+  the author's commentary — while a pure repost is amplification and is not attributed to them.
 
-## Current revision publication fence
-
-The materialiser requires a unique index on derived document ID for apply mode.
-It inserts the first version or updates using a compare-and-set predicate over
-ID, previous version, payload hash and observation timestamp. A concurrent write
-is refused rather than silently overwritten. A build that began earlier than
-an already published observation is refused; an unchanged apply only refreshes
-the observation fence, not the semantic version. `--limit` is dry-run-only to
-prevent truncating a group in persisted data. Use complete calendar-day windows
-and synchronized clocks; this is not a Mongo snapshot transaction or a guarantee
-that downstream analysis outputs are current. The pipeline must still check
-revision/hash when publishing analysis, DNA/SNA and dashboard results.
+Still open on the issue: the GPU run through steps 1–9 against the per-post baseline, and message-level
+SNA/DNA export including quote edges, which waits on the Collection contract for quote ids.
