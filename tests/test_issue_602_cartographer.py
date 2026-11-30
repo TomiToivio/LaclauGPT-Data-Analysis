@@ -169,4 +169,3 @@ def test_the_cli_writes_the_same_report_from_jsonl(tmp_path) -> None:
     assert report["verdict"] == "comparable"
     assert report["summary_id"] == report["report_id"]
     assert report["summary"]["project_id"] == "ai26"
-

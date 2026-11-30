@@ -94,7 +94,9 @@ def build_daily_report(
         "window_eest": window_eest,
         "window_start": summary.window_start.isoformat(),
         "window_end": summary.window_end.isoformat(),
-        "data_as_of": summary.source_data_cutoff.isoformat() if summary.source_data_cutoff else None,
+        "data_as_of": summary.source_data_cutoff.isoformat()
+        if summary.source_data_cutoff
+        else None,
         "baseline_days": baseline_days,
         "baseline_key": baseline_key,
         "verdict": trend["verdict"],
