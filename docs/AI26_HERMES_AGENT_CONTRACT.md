@@ -21,8 +21,10 @@ before use and configure timezone-aware Mongo datetimes.
 ## Dispatch and fallback
 
 `agent_dispatch.dispatch()` is the entry point that ties the contract together: it asks the registry for a
-compatible live worker, makes the task durable in `TaskStore`, and only then publishes a reference-only
-notification. Callers pass `registry=None` to switch the optional pool off; that path is asserted in tests
+compatible live worker, makes the task durable in `TaskStore`, and calls the atomic
+`AgentRegistry.dispatch()` reservation/notification operation. Scheduled tasks are persisted first,
+even if Redis is unavailable. No separate `publish` callback is accepted; migrate preliminary callers
+to the shared registry. Callers pass `registry=None` to switch the optional pool off; that path is asserted in tests
 by making every collaborator raise on contact, because the baseline pipeline must run identically with and
 without agents.
 
@@ -31,7 +33,7 @@ A missing worker is not an error. `fallback()` decides what the caller does next
 | operation | no worker available | caller behaviour |
 | --- | --- | --- |
 | `rag.retrieve` | `direct_rag` | use the existing retrieval backend |
-| `collection.discover`, `collection.submit_urls`, anything with `scheduled=True` | `defer_one_hour` | leave it queued, try next cycle |
+| `collection.discover`, `collection.submit_urls`, anything with `scheduled=True` | `defer_one_hour` | persist the original task, retry in one hour |
 | `analysis.summarize`, `research.answer` (interactive) | `unavailable` | report that no agent is free |
 
 Capacity is checked in `TaskStore.claim()` against **live leases**, not against the `in_flight` the worker
@@ -72,3 +74,17 @@ results and must route through the existing fallback policy. Redis Cluster is no
 by these multi-key scripts. Test against a disposable Redis database with
 `AI26_TEST_REDIS_URL` before deployment. Consumer groups, worker execution and reconciliation
 remain required; this is a dispatch primitive, not a complete service.
+
+## Scheduled recovery cycle
+
+Call `agent_dispatch.retry_due(registry=registry, store=store, now=aware_utc_now)`
+from the supervised dispatcher on a bounded schedule. Only explicitly retry-enabled
+AI26 tasks whose next attempt is due or whose durable lease expired are scanned.
+The same original task ID, payload reference and deadline are reused; duplicate
+submissions do not invent new tasks. When the pool is unavailable, queued or expired
+leases are deferred by one hour with a conditional update; work with insufficient
+deadline or exhausted attempts is not reported as successfully deferred. Existing
+pre-retry documents have no retry flag and are not silently opted into recovery.
+Interactive absence uses the existing local RAG or unavailable response. A successful
+existing durable result is reported as `completed`, not a fresh agent execution.
+The scheduler is a bounded callable, not an installed cron job or autonomous daemon.
