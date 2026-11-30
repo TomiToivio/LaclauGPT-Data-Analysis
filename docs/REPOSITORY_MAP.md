@@ -8,7 +8,7 @@ locate a pipeline stage, inspect a result or run the worker.
 ## The one-paragraph version
 
 This repository is the **Data Analysis** stage of LaclauGPT. It consumes documents collected elsewhere
-([Data Collection](https://github.com/TomiToivio/LaclauGPT-Data-Collection)), runs the AI26 Phase 1 discourse
+([Data Collection](https://github.com/TomiToivio/LaclauGPT-Data-Collection)), runs the AI26 discourse
 analysis (Laclau/Mouffe categories, evidence-anchored), and writes canonical records plus an analysis result
 into MongoDB. A separate repository renders them
 ([Data Visualization](https://github.com/TomiToivio/LaclauGPT-Data-Visualization)). The scientific contract
@@ -32,7 +32,7 @@ must not quietly reinterpret it.**
 
 `src/laclaugpt_data_analysis/` is organised by role, not by paper section:
 
-- **`stages/`** — Phase 1 itself: prompt construction, proposal parsing, post-processing, evidence and
+- **`stages/`** — the current analytical pipeline: prompt construction, proposal parsing, post-processing, evidence and
   verbatim handling. Start here to understand the science.
 - **`analysis/`**, **`analysis_context.py`** — assembling what a stage sees (context, codebook, prior state).
 - **`llm/`** — provider adapters (`ollama.py`), structured-output parsing (`structured_output.py`), JSON repair,
@@ -88,7 +88,7 @@ checkout state and prints a verdict without claiming a task.
 
 ## Rules a newcomer will otherwise learn the hard way
 
-- **The paper is upstream of the code.** Phase 1 categories are locked; a change that alters what a code
+- **The paper is upstream of the code.** Existing methodological contracts remain protected; a change that alters what a code
   *means* is a scientific decision, not a refactor.
 - **Nothing writes unless it is configured to.** The object store, the review log and other side effects are
   opt-in by environment variable, and a missing variable must disable the write, never silently enable it.
