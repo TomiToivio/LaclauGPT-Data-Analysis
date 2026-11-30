@@ -27,7 +27,7 @@ from datetime import date, datetime, timezone
 from typing import Any, Iterable, Mapping, Sequence
 from zoneinfo import ZoneInfo
 
-BUILDER_VERSION = "1.1"
+BUILDER_VERSION = "1.2"
 
 #: Platforms whose records are short messages and therefore eligible. Long documents are untouched
 #: by this module, which is the point: the issue scopes the change to short-message services.
@@ -107,52 +107,94 @@ class AuthorDay:
     content_hash: str = ""
     chunks: list[dict[str, Any]] = field(default_factory=list)
 
-    def compose_text(self, *, max_chars: int = 12_000) -> str:
-        """The analysis input: the day's posts in order, boundaries marked, nothing merged."""
-        parts = [
-            POST_DELIMITER.format(post_id=post.post_id, url=post.source_url) + post.text.strip()
-            for post in self.posts
-            if post.text.strip()
+    @staticmethod
+    def _render(parts: Sequence[tuple[PostFragment, int, int]]) -> tuple[str, list[dict[str, Any]]]:
+        """Render boundaries and map half-open Unicode character offsets to original posts."""
+        pieces: list[str] = []
+        spans: list[dict[str, Any]] = []
+        offset = 0
+        for post, start, end in parts:
+            marker = POST_DELIMITER.format(post_id=post.post_id, url=post.source_url)
+            if not pieces:
+                marker = marker.lstrip()
+            text = post.text[start:end]
+            pieces.extend((marker, text))
+            offset += len(marker)
+            spans.append({
+                "post_id": post.post_id,
+                "source_url": post.source_url,
+                "text_start": offset,
+                "text_end": offset + len(text),
+                "post_start": start,
+                "post_end": end,
+                "kind": post.kind,
+                "author_claim": post.is_author_claim,
+            })
+            offset += len(text)
+        return "".join(pieces), spans
+
+    def _parts(self) -> list[tuple[PostFragment, int, int]]:
+        # Keep the existing trimmed analysis text while retaining offsets into the
+        # exact untrimmed source. Blank posts remain in posts[] and post_ids.
+        return [
+            (post, len(post.text) - len(post.text.lstrip()), len(post.text.rstrip()))
+            for post in self.posts if post.text.strip()
         ]
-        text = "".join(parts).strip()
-        if max_chars and len(text) > max_chars:
-            # A chunked day stays one logical document: the caller sends each chunk to a job but the
-            # document id and the post ids are unchanged, so nothing is double counted.
-            return text
-        return text
+
+    def compose_text(self, *, max_chars: int = 12_000) -> str:
+        """Full logical document; use chunks_for for the actual bounded inputs."""
+        return self._render(self._parts())[0]
 
     def chunks_for(self, *, max_chars: int = 12_000) -> list[dict[str, Any]]:
-        if not max_chars or max_chars <= 0:
+        if max_chars <= 0:
+            return []
+        parts = self._parts()
+        if len(self._render(parts)[0]) <= max_chars:
             return []
         chunks: list[dict[str, Any]] = []
-        current: list[PostFragment] = []
+        current: list[tuple[PostFragment, int, int]] = []
         size = 0
-        for post in self.posts:
-            piece = len(post.text) + 64
-            if current and size + piece > max_chars:
+        for post, start, end in parts:
+            marker = POST_DELIMITER.format(post_id=post.post_id, url=post.source_url)
+            # Prefer whole posts; only split a post that cannot fit on its own.
+            if current and size + len(marker) + end - start > max_chars:
                 chunks.append(self._chunk(len(chunks), current))
                 current, size = [], 0
-            current.append(post)
-            size += piece
-        if current and (len(chunks) or size > max_chars):
+            while start < end:
+                overhead = len(marker if current else marker.lstrip())
+                available = max_chars - size - overhead
+                if available <= 0:
+                    raise AggregationError("chunk budget cannot fit a post boundary")
+                stop = min(end, start + available)
+                current.append((post, start, stop))
+                size += overhead + stop - start
+                start = stop
+                if start < end:
+                    chunks.append(self._chunk(len(chunks), current))
+                    current, size = [], 0
+        if current:
             chunks.append(self._chunk(len(chunks), current))
         return chunks
 
-    def _chunk(self, index: int, posts: Sequence[PostFragment]) -> dict[str, Any]:
+    def _chunk(self, index: int, parts: Sequence[tuple[PostFragment, int, int]]) -> dict[str, Any]:
+        text, spans = self._render(parts)
         return {
             "chunk_id": f"{self.document_id}#c{index}",
-            "post_ids": [post.post_id for post in posts],
-            "characters": sum(len(post.text) for post in posts),
+            "post_ids": list(dict.fromkeys(post.post_id for post, _, _ in parts)),
+            "characters": len(text),
+            "text": text,
+            "spans": spans,
         }
 
     def to_document(self, *, max_chars: int = 12_000) -> dict[str, Any]:
         if not self.posts:
             raise AggregationError("an author-day with no posts is not a document")
         chunks = self.chunks_for(max_chars=max_chars)
+        text, spans = self._render(self._parts())
         return {
             "id": self.document_id,
             "kind": "author_day",
-            "schema_version": "1.0.0",
+            "schema_version": "1.1.0",
             "builder_version": BUILDER_VERSION,
             "project_id": self.project_id,
             "platform": self.platform,
@@ -171,7 +213,8 @@ class AuthorDay:
             "last_post_at": self.posts[-1].created_at,
             "content_hash": self.content_hash,
             "chunks": chunks,
-            "text": self.compose_text(max_chars=max_chars),
+            "text": text,
+            "spans": spans,
             "posts": [post.to_dict() for post in self.posts],
             "eligibility": self.eligibility(),
         }
@@ -412,3 +455,25 @@ def summarise(documents: Sequence[AuthorDay]) -> dict[str, Any]:
         "platforms": sorted({doc.platform for doc in documents}),
         "singleton_days": sum(1 for doc in documents if len(doc.posts) == 1),
     }
+
+
+def resolve_post_span(
+    document_or_chunk: Mapping[str, Any], start: int, end: int
+) -> dict[str, Any]:
+    """Resolve one evidence span; refuse markers, cross-post spans and legacy maps."""
+    text = document_or_chunk["text"]
+    if not 0 <= start < end <= len(text):
+        raise AggregationError("invalid evidence offsets")
+    for span in document_or_chunk.get("spans", []):
+        if span["text_start"] <= start < end <= span["text_end"]:
+            post_start = span["post_start"] + start - span["text_start"]
+            return {
+                "post_id": span["post_id"],
+                "source_url": span["source_url"],
+                "text_start": post_start,
+                "text_end": post_start + end - start,
+                "text": text[start:end],
+                "kind": span["kind"],
+                "author_claim": span["author_claim"],
+            }
+    raise AggregationError("evidence must lie inside one original post span")
