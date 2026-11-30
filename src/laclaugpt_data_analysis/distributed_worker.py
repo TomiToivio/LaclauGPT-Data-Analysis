@@ -22,6 +22,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Sequence
 
+from .ai26_relevance import RelevanceLedger
 from .canonical import SCHEMA_VERSION, CanonicalRecord
 from .canonical_pipeline import PipelineContext, run_canonical_pipeline
 from .checksums import sha256_file
@@ -34,6 +35,7 @@ from .llm.base import (
     ProviderError,
     generation_fingerprint,
 )
+from .llm.decision import OllamaDecisionProvider
 from .llm.ollama import (
     LLM_ENDPOINT_ENV_ALIAS,
     LLM_HOST_ENV,
@@ -479,6 +481,11 @@ class MongoCollectionHandoff:
         self.collection = mongo_client(settings.mongo_url)[settings.mongo_database][
             collection_records_name(settings)
         ]
+        self.relevance = RelevanceLedger(
+            mongo_client(settings.mongo_url)[settings.mongo_database][
+                settings.distributed_namespace.mongo_collection("relevance_decisions")
+            ]
+        )
         self.project_id = settings.project_id
         self.not_before = not_before
         #: Optional scoped backfill (LACLAUGPT_HANDOFF_PLATFORM). See ready_handoff_query.
@@ -705,6 +712,11 @@ class AI26Handler:
 
     def __call__(self, task: TaskEnvelope) -> dict[str, Any]:
         record = self.handoff.resolve(task.record_ref)
+        ledger = getattr(self.handoff, "relevance", None)
+        if ledger is not None:
+            decision = ledger.decide(task, record, OllamaDecisionProvider(resolve_llm_host()))
+            if decision["label"] == "non_relevant":
+                return {"step_0_skipped": True}
         # Each record gets isolated project/context state. Analysis stages may update
         # provenance or nested configuration while processing; sharing those mutations
         # with subsequent records makes results order-dependent (EP24 #301 class).
@@ -843,6 +855,10 @@ class AI26TaskWorker(TaskWorker):
                 return "duplicate"
         try:
             result = self.handler(task)
+            if result.get("step_0_skipped") is True:
+                # A durable exclusion already exists; never publish an analysis result.
+                self.queue.ack(claimed.message_id)
+                return "skipped"
             try:
                 inserted = self.durable_store.write_result(
                     task,
@@ -1118,6 +1134,10 @@ def seed_ready_tasks(
                         record["reason"],
                     )
                 return False
+            ledger = getattr(handoff, "relevance", None)
+            if ledger is not None and ledger.excluded(task):
+                counts["non_relevant"] = counts.get("non_relevant", 0) + 1
+                return False
             if durable_store.has_result(task.idempotency_key, fingerprint):
                 counts["already_analyzed"] += 1
                 return False
@@ -1273,9 +1293,9 @@ def _cycle_exit_code(counts: dict[str, int]) -> int:
     if counts.get("provider_unavailable", 0):
         return 75  # EX_TEMPFAIL: provider capacity, not watchdog timeout
     failures = counts.get("retry", 0) + counts.get("dead-letter", 0)
-    if counts.get("completed", 0) == 0 and failures > 0:
+    if counts.get("completed", 0) + counts.get("skipped", 0) == 0 and failures > 0:
         return 1
-    if counts.get("seeded", 0) > 0 and counts.get("completed", 0) == 0:
+    if counts.get("seeded", 0) > 0 and counts.get("completed", 0) + counts.get("skipped", 0) == 0:
         return 1
     return 0
 
@@ -1522,6 +1542,7 @@ def main(argv: list[str] | None = None) -> int:
     if (
         seeded > 0
         and counts["completed"] == 0
+        and counts.get("skipped", 0) == 0
         and counts["retry"] == 0
         and counts["dead-letter"] == 0
     ):
