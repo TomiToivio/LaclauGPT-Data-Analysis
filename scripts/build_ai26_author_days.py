@@ -95,6 +95,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
 
+    if args.project_id != "ai26":
+        parser.error("AUTHOR/DAY is scoped to AI26")
     if args.apply and (args.output == args.collection or args.output == RECORDS_COLLECTION):
         parser.error("derived output must never overwrite raw Collection records")
     if args.apply and args.limit:
@@ -126,7 +128,6 @@ def main(argv: list[str] | None = None) -> int:
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
 
     inserted = updated = unchanged = 0
-    contended = 0
     failures: list[dict[str, str]] = []
     for document in documents:
         payload = document.to_document(max_chars=args.max_chars)
@@ -184,14 +185,9 @@ def main(argv: list[str] | None = None) -> int:
         payload["version"] = int((existing or {}).get("version", 0)) + 1
         if args.apply:
             try:
-                published = publish_revision(db[args.output], payload, expected_version=expected)
+                persist_revision(db[args.output], payload, existing)
             except Exception as exc:  # noqa: BLE001 - one bad document must not stop the batch
                 failures.append({"id": payload["id"], "error": f"{type(exc).__name__}: {exc}"})
-                continue
-            if not published.written:
-                # Either the same content was already stored, or another writer advanced the document
-                # while this one was building it. Neither is a reason to overwrite.
-                contended += 1
                 continue
         if existing:
             updated += 1
@@ -205,7 +201,6 @@ def main(argv: list[str] | None = None) -> int:
         "to_insert": inserted,
         "to_update": updated,
         "unchanged": unchanged,
-        "contended": contended,
         "failures": failures,
         "applied": bool(args.apply),
         "timezone": args.timezone,

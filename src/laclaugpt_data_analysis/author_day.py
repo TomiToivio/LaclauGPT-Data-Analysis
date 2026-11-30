@@ -115,67 +115,46 @@ class AuthorDay:
     content_hash: str = ""
     chunks: list[dict[str, Any]] = field(default_factory=list)
 
-    def _parts(self) -> list[tuple[PostFragment, int, int, int, int]]:
-        """Post-body ranges, local to the post and absolute in the composed document."""
-        text = ""
-        parts: list[tuple[PostFragment, int, int, int, int]] = []
+    def _parts(self) -> list[tuple[PostFragment, int, int]]:
+        parts = []
         for post in self.posts:
-            body = post.text.strip()
-            if not body:
-                continue
-            header = POST_DELIMITER.format(post_id=post.post_id, url=post.source_url)
-            global_start = len(text) + len(header)
-            parts.append((post, 0, len(body), global_start, global_start + len(body)))
-            text += header + body
+            start = len(post.text) - len(post.text.lstrip())
+            end = len(post.text.rstrip())
+            if start < end:
+                parts.append((post, start, end))
         return parts
 
-    def composed(self) -> tuple[str, list[dict[str, Any]]]:
-        """The analysis input and where each post lives inside it.
-
-        The offsets matter because an evidence span must be able to cite a character range in one post rather
-        than the whole day: a quotation that points at "the day" is not attributable, and a reviewer cannot check
-        it without re-reading everything the account wrote.
-        """
+    def _render(
+        self, parts: Sequence[tuple[PostFragment, int, int]]
+    ) -> tuple[str, list[dict[str, Any]]]:
         text = ""
-        spans: list[dict[str, Any]] = []
-        for post, local_start, local_end, global_start, global_end in self._parts():
-            body = post.text
-            header = POST_DELIMITER.format(post_id=post.post_id, url=post.source_url)
-            text += header + body.strip()[local_start:local_end]
-            leading = len(body) - len(body.lstrip())
+        spans = []
+        for post, source_start, source_end in parts:
+            marker = POST_DELIMITER.format(post_id=post.post_id, url=post.source_url)
+            if not text:
+                marker = marker.lstrip()
+            start = len(text) + len(marker)
+            body = post.text[source_start:source_end]
+            text += marker + body
             spans.append(
                 {
                     "post_id": post.post_id,
                     "source_url": post.source_url,
-                    "start": global_start,
-                    "end": global_end,
-                    "text_start": global_start,
-                    "text_end": global_end,
-                    "length": local_end - local_start,
-                    "author_claim": post.is_author_claim,
+                    "start": start,
+                    "end": start + len(body),
+                    "text_start": start,
+                    "text_end": start + len(body),
+                    "source_start": source_start,
+                    "source_end": source_end,
+                    "length": len(body),
                     "kind": post.kind,
-                    "source_start": leading + local_start,
-                    "source_end": leading + local_end,
-                    "source_text": body,
+                    "author_claim": post.is_author_claim,
                 }
             )
-        # `strip()` is applied to the whole composition, so every offset shifts by what it removed.
-        stripped = text.strip()
-        shift = len(text) - len(text.lstrip())
-        adjusted = [
-            {
-                **span,
-                "start": span["start"] - shift,
-                "end": span["end"] - shift,
-                "text_start": span["text_start"] - shift,
-                "text_end": span["text_end"] - shift,
-            }
-            for span in spans
-            if span["start"] - shift >= 0
-        ]
+        return text, spans
 
     def composed(self) -> tuple[str, list[dict[str, Any]]]:
-        """Render the full logical document with exact original-source offsets."""
+        """Render the whole day with exact original-post character offsets."""
         return self._render(self._parts())
 
     def compose_text(self, *, max_chars: int = 12_000) -> str:
@@ -199,97 +178,39 @@ class AuthorDay:
         if len(self._render(parts)[0]) <= max_chars:
             return []
         chunks: list[dict[str, Any]] = []
-        current: list[tuple[PostFragment, int, int, int, int]] = []
+        current: list[tuple[PostFragment, int, int]] = []
         size = 0
-        for post, local_start, local_end, global_start, _global_end in parts:
+        for post, start, end in parts:
             marker = POST_DELIMITER.format(post_id=post.post_id, url=post.source_url)
             # Prefer whole posts; only split a post that cannot fit on its own.
-            if current and size + len(marker) + local_end - local_start > max_chars:
+            if current and size + len(marker) + end - start > max_chars:
                 chunks.append(self._chunk(len(chunks), current))
                 current, size = [], 0
-            while local_start < local_end:
-                # Count the full marker, including its leading newlines: using lstrip() here
-                # undercounts the chunk text and allows it to exceed the hard budget.
-                overhead = len(marker)
+            while start < end:
+                overhead = len(marker if current else marker.lstrip())
                 available = max_chars - size - overhead
                 if available <= 0:
                     raise AggregationError("chunk budget cannot fit a post boundary")
-                stop = min(local_end, local_start + available)
-                current.append(
-                    (
-                        post,
-                        local_start,
-                        stop,
-                        global_start + local_start,
-                        global_start + stop,
-                    )
-                )
-                size += overhead + stop - local_start
-                local_start = stop
-                if local_start < local_end:
+                stop = min(end, start + available)
+                current.append((post, start, stop))
+                size += overhead + stop - start
+                start = stop
+                if start < end:
                     chunks.append(self._chunk(len(chunks), current))
                     current, size = [], 0
         if current:
             chunks.append(self._chunk(len(chunks), current))
         return chunks
 
-    def _chunk(
-        self,
-        index: int,
-        parts: Sequence[tuple[PostFragment, int, int, int, int]],
-    ) -> dict[str, Any]:
+    def _chunk(self, index: int, parts: Sequence[tuple[PostFragment, int, int]]) -> dict[str, Any]:
         text, spans = self._render(parts)
-        whole_text = self._render(self._parts())[0]
-        shift = len(whole_text) - len(whole_text.lstrip())
-        adjusted = [
-            {
-                **span,
-                "start": span["start"] - shift,
-                "end": span["end"] - shift,
-                "text_start": span["text_start"] - shift,
-                "text_end": span["text_end"] - shift,
-            }
-            for span in spans
-        ]
-        start = min((span["start"] for span in adjusted), default=0)
-        end = max((span["end"] for span in adjusted), default=start)
         return {
             "chunk_id": f"{self.document_id}#c{index}",
-            "post_ids": list(dict.fromkeys(post.post_id for post, _, _, _, _ in parts)),
+            "post_ids": list(dict.fromkeys(post.post_id for post, _, _ in parts)),
             "characters": len(text),
             "text": text,
-            "spans": adjusted,
-            "start": start,
-            "end": end,
+            "spans": spans,
         }
-
-    def _render(
-        self, parts: Sequence[tuple[PostFragment, int, int, int, int]]
-    ) -> tuple[str, list[dict[str, Any]]]:
-        text = ""
-        spans: list[dict[str, Any]] = []
-        for post, local_start, local_end, global_start, global_end in parts:
-            body = post.text
-            header = POST_DELIMITER.format(post_id=post.post_id, url=post.source_url)
-            text += header + body.strip()[local_start:local_end]
-            leading = len(body) - len(body.lstrip())
-            spans.append(
-                {
-                    "post_id": post.post_id,
-                    "source_url": post.source_url,
-                    "start": global_start,
-                    "end": global_end,
-                    "text_start": global_start,
-                    "text_end": global_end,
-                    "length": local_end - local_start,
-                    "author_claim": post.is_author_claim,
-                    "kind": post.kind,
-                    "source_start": leading + local_start,
-                    "source_end": leading + local_end,
-                    "source_text": body,
-                }
-            )
-        return text, spans
 
     def to_document(self, *, max_chars: int = 12_000) -> dict[str, Any]:
         if not self.posts:
@@ -319,8 +240,6 @@ class AuthorDay:
             "content_hash": self.content_hash,
             "chunks": chunks,
             "text": text,
-            "spans": spans,
-            "post_spans": spans,
             "spans": spans,
             "posts": [post.to_dict() for post in self.posts],
             "eligibility": self.eligibility(),
@@ -594,57 +513,9 @@ def locate(spans: Sequence[Mapping[str, Any]], offset: int) -> dict[str, Any] | 
         if span["start"] <= offset < span["end"]:
             return {
                 "post_id": span["post_id"],
-                "offset": span.get("post_start", 0) + offset - span["start"],
+                "offset": span.get("source_start", span.get("post_start", 0)) + offset - span["start"],
             }
     return None
-
-
-def resolve_post_span(container: Mapping[str, Any], start: int, end: int) -> dict[str, Any]:
-    """Resolve a document/chunk character range to one post's untrimmed source text.
-
-    ``container`` is either a full author-day document or one of its chunks. Span offsets are
-    absolute in the document, including for chunks, so a caller holding a chunk can still report
-    the same evidence coordinates as the document. A range that crosses a post boundary or lands
-    in a delimiter is refused: attributing it to the nearest post would manufacture a quotation.
-    """
-    if start < 0 or end <= start:
-        raise AggregationError("evidence range must be a non-empty forward range")
-    spans = container.get("spans") or []
-    if not isinstance(spans, Sequence):
-        raise AggregationError("container has no span map")
-    selected = None
-    for span in spans:
-        if not isinstance(span, Mapping):
-            continue
-        span_start = int(span.get("start", span.get("text_start", -1)))
-        span_end = int(span.get("end", span.get("text_end", -1)))
-        if span_start <= start and end <= span_end:
-            selected = span
-            break
-    if selected is None:
-        raise AggregationError("evidence range is not inside one post")
-    source_text = selected.get("source_text")
-    if not isinstance(source_text, str):
-        for post in container.get("posts") or []:
-            if isinstance(post, Mapping) and post.get("post_id") == selected["post_id"]:
-                source_text = post.get("text")
-                break
-    if not isinstance(source_text, str):
-        raise AggregationError("cannot recover the original post text for this span")
-    offset = start - int(selected.get("start", selected.get("text_start", 0)))
-    source_start = int(selected.get("source_start", 0)) + offset
-    source_end = source_start + (end - start)
-    if source_end > len(source_text):
-        raise AggregationError("evidence range exceeds the original post text")
-    return {
-        "post_id": str(selected["post_id"]),
-        "source_url": str(selected.get("source_url") or ""),
-        "text": source_text[source_start:source_end],
-        "text_start": source_start,
-        "text_end": source_end,
-        "kind": str(selected.get("kind") or ""),
-        "author_claim": bool(selected.get("author_claim", True)),
-    }
 
 
 def summarise(documents: Sequence[AuthorDay]) -> dict[str, Any]:
@@ -773,21 +644,22 @@ def readable_revisions(documents: Sequence[Mapping[str, Any]]) -> list[dict[str,
     ]
 
 
-def resolve_post_span(document_or_chunk: Mapping[str, Any], start: int, end: int) -> dict[str, Any]:
-    """Resolve one evidence span; refuse markers, cross-post spans and legacy maps."""
-    text = document_or_chunk["text"]
-    if not 0 <= start < end <= len(text):
-        raise AggregationError("invalid evidence offsets")
-    for span in document_or_chunk.get("spans", []):
-        if span["text_start"] <= start < end <= span["text_end"]:
-            post_start = span["post_start"] + start - span["text_start"]
+def resolve_post_span(document: Mapping[str, Any], start: int, end: int) -> dict[str, Any]:
+    """Map a half-open Unicode character range to exactly one original post."""
+    if not 0 <= start < end <= len(document["text"]):
+        raise AggregationError("invalid evidence range")
+    for span in document.get("spans", []):
+        if span["start"] <= start < end <= span["end"]:
+            if "source_start" not in span:
+                raise AggregationError("legacy span requires rebuild")
+            offset = span["source_start"] - span["start"]
             return {
                 "post_id": span["post_id"],
                 "source_url": span["source_url"],
-                "text_start": post_start,
-                "text_end": post_start + end - start,
-                "text": text[start:end],
+                "text_start": start + offset,
+                "text_end": end + offset,
+                "text": document["text"][start:end],
                 "kind": span["kind"],
                 "author_claim": span["author_claim"],
             }
-    raise AggregationError("evidence must lie inside one original post span")
+    raise AggregationError("evidence crosses post boundary or includes a marker")

@@ -26,7 +26,7 @@ and produces one document per group:
 | `text` | the analysis input: posts in chronological order, each wrapped in `<<post id=… url=…>>` so a quotation can name the post rather than "the day" |
 | `content_hash` | sha256 over post ids, timestamps, kinds and texts — the change detector |
 | `version`, `supersedes` | a late or edited post produces version N+1 of the *same* document, not a second document; the write is a compare-and-set on `(id, version)`, so two builders cannot both advance it |
-| `spans[]` / `post_spans[]` | Half-open Unicode character ranges in composite text and in the exact original post, plus source URL and attribution |
+| `spans[]` | Half-open Unicode character ranges in composite text and in the exact original post, plus source URL and attribution |
 | `chunks[]` | `document_id#cN`, bounded text, post IDs and chunk-local `spans[]` mapping directly to original source offsets |
 | `message_edges[]` | Observed reply, quote, repost and mention links keyed by originating post ID and source URL; not inferred ideological relations |
 | `post_count`, `own_post_count`, `amplification_count` | counting posts is not counting ideology |
@@ -61,18 +61,24 @@ chunks, but each piece maps back to the original post and must not count as an a
 
 ### Citing words, not messages
 
-`spans[]` is the difference between "one of the posts in this day supports this claim" and "chars
-812–874 of post `2118010240587239540` support it":
+`spans[]` is the difference between "one of the posts in this day supports this claim" and "chars 812–874
+of post `2118010240587239540` support it". Two entry points, one answer:
 
 ```python
-from laclaugpt_data_analysis.author_day import locate
+from laclaugpt_data_analysis.author_day import locate, resolve_post_span
 
-locate(document["spans"], 812)   # {'post_id': '2118…', 'offset': 45}
+locate(document["spans"], 812)              # {'post_id': '2118…', 'offset': 45}
+resolve_post_span(document, 812, 874)       # {'post_id': '2118…', 'text': '…',
+                                            #  'text_start': 0, 'text_end': 62, …}
 ```
 
+`locate` answers "which post, and where in it"; `resolve_post_span` also returns the range in the
+**original, untrimmed** message (`source_start`/`source_end`), which is what an evidence record needs.
+They are tested to agree about the same offset, because two resolvers that disagree are worse than one.
+
 Offsets are into `text` exactly as published, delimiters included. A delimiter carries the post id and
-url, not the author's words, so an offset landing inside one resolves to `None` rather than being
-attributed to the nearest post.
+url, not the author's words, so a range that touches one is refused with `AggregationError` rather than
+being attributed to the nearest post.
 
 ## Running it
 
@@ -192,8 +198,7 @@ SNA/DNA export including quote edges, which waits on the Collection contract for
 ## Integration repair (builder 1.3)
 
 Two overlapping changes had left the merged branch with undefined span helpers and an undefined
-publication result in the CLI. Builder 1.3 restores both paths. It keeps the earlier
-`post_spans` aliases for compatibility and uses `resolve_post_span(document_or_chunk, start, end)`
+publication result in the CLI. Builder 1.3 restores both paths. Schema 1.2.0 publishes only `spans` and uses `resolve_post_span(document_or_chunk, start, end)`
 to map evidence to original text (including offsets lost by trimming). Cross-post and delimiter
 ranges are refused. Existing derived payloads rebuild once via their changed builder version.
 The current document is updated by compare-and-set on version, payload hash and observation

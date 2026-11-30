@@ -20,7 +20,13 @@ from laclaugpt_data_analysis.author_day import (
 )
 
 
-def stored(version: int, content_hash: str, *, builder: str = "1.2") -> dict:
+def stored(version: int, content_hash: str, *, builder: str = BUILDER_VERSION) -> dict:
+    """A stored revision under the *current* builder.
+
+    It used to be pinned to "1.1", which silently turned every "same builder" case into a builder change
+    once BUILDER_VERSION was bumped: the test then asserted a no-op against a document the code correctly
+    decided to rebuild. A test about "unchanged under the same builder" has to mean the same builder.
+    """
     return {
         "id": "ai26:author_day:x:acct:2026-11-30",
         "version": version,
