@@ -6,7 +6,7 @@ Status: **design/integration audit**, not a new production orchestrator. Tracks 
 
 ## Branch and method ownership
 
-`main` is the active development branch; research phases do not select branches and no `phase-N` synchronization is required. The locked Paper 1 (research Phase 1) AI26 theory, sampling and method in `LaclauGPT/PAPER_DRAFT.md` is not edited. Network inference (DNA/SNA) remains an opt-in experimental module. Do not modify Tomi-owned `laclaugpt/step_*.py` scientific method files: see `laclaugpt/HUMAN_PIPELINE.md`. This mapping is a **presentation/contract layer** over existing code, not an alternative pipeline.
+`main` is the active development branch; the retired paper phases do not govern development and no `phase-N` synchronization is required. The latest working manuscript, `LaclauGPT/PAPER_DRAFT.md`, is Tomi-only and must not be edited by agents. Network inference (DNA/SNA) remains an opt-in experimental module. Do not modify Tomi-owned `laclaugpt/step_*.py` scientific method files: see `laclaugpt/HUMAN_PIPELINE.md`. This mapping is a **presentation/contract layer** over existing code, not an alternative pipeline.
 
 ## Audited components
 
@@ -25,7 +25,7 @@ Status: **design/integration audit**, not a new production orchestrator. Tracks 
 | 3 optional video | media staging/whole-video capability **requires verification** | verified video reference → video evidence or explicit not-applicable | descriptive |
 | 4 summary | `stages/summary.py`, `laclaugpt/step_03_summary.py` | text and available media evidence → bounded summary | descriptive; mandatory |
 | 5 postprocess | `stages/postprocess.py`, `laclaugpt/step_04_postprocess.py` | summary/evidence → structured descriptive fields | descriptive; mandatory |
-| 6 Laclau/Palonen/imaginaries | `stages/laclau.py`, `laclaugpt/step_05_laclau.py`, project config | exact source evidence → claims, signifiers, formations, evidence-backed imaginaries and uncertainty | locked Paper 1 semantics; mandatory |
+| 6 Laclau/Palonen/imaginaries | `stages/laclau.py`, `laclaugpt/step_05_laclau.py`, project config | exact source evidence → claims, signifiers, formations, evidence-backed imaginaries and uncertainty | existing methodological contract; mandatory |
 | 7 DNA | DNA statement coding and `laclaugpt/step_06_dna.py` | reviewable statements → provisional relations | **experimental module** |
 | 8 SNA | network projection and `laclaugpt/step_07_sna.py` | provenance-linked edges → graph metrics | **experimental module** |
 | 9 export | RDF/graph adapters, canonical Mongo record | `analysis`, `intermediate`, `provenance`, `review` → idempotent Visualization projection | infrastructure |
@@ -86,7 +86,7 @@ The incoming handoff block carries exactly `arena`, `collection_id`,
 `contract_version`, `handoff_key`, `project_id`, `published_at`, `reason`,
 `revision`, `run_id`, `source_priority`, `source_url`, `status`. Outgoing results
 carry the 13-key envelope Visualization unwraps, with a provenance block naming the
-codebook/config sha256, the model, the capability gate and the Paper 1 revisions.
+codebook/config sha256, the model, the capability gate and the manuscript revision.
 
 ### Absent namespaces are consistent with policy, not a defect
 
@@ -133,22 +133,9 @@ the executable analysis is the distributed worker and the readable surface is a
 tested skeleton awaiting bodies -- neither is yet the independently runnable
 step surface #341 requires.
 
-## Three senses of "phase" -- say which one is meant
+## Historical capability identifiers
 
-The word carries three different meanings here, and #341's own rule is that phase
-drift must not happen. They are not interchangeable:
-
-1. **Research-programme phase** -- the Paper 1 (research Phase 1) theory, sampling and
-   method versus the ongoing AI26 study. Research phases describe research work, not
-   software versions, and they do not select branches.
-2. **`analysis_phase`** in `config/projects/ai26.yaml` -- a capability gate: at `1`
-   the experimental modules are unavailable *regardless of what else is enabled*.
-3. **The older label "Experimental Phase 2"** for steps 7 and 8 -- precisely what (2)
-   gates; prefer *experimental module*.
-
-So (3) is a subset of (2), and neither is (1). Recommended wording in all step
-documentation: *Paper 1 method* / *capability gate* / *experimental module*.
-This changes no branch governance and no version constant.
+Publication phases are retired. `analysis_phase` in `config/projects/ai26.yaml` is a legacy runtime capability gate: at `1`, experimental modules are unavailable regardless of other flags. Keep the compatibility field and its behavior unchanged. Refer to the current manuscript, capability gates and experimental modules rather than paper phases.
 
 
 ## Read-only per-step inspection (incremental #341 delivery)
@@ -161,7 +148,7 @@ python -m laclaugpt_data_analysis.ai26 step 7 --dry-run --json
 ```
 
 This uses the packaged stage registry, **not** a second executor. Its output identifies
-the declared modules, inputs/outputs, conditional media rules and research-phase status.
+the declared modules, inputs/outputs, conditional media rules and legacy capability status.
 A logical step may map to more than one module (step 5) or none (step 0), and this
 command is honest about that. It does **not** open Mongo/Redis, check a live record,
 evaluate media applicability, claim work, render a model prompt, or perform analysis.
