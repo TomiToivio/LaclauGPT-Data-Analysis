@@ -7,10 +7,16 @@ pipeline. Excluded items stay in the store with the decision that excluded them.
 ## Running it
 
 ```bash
+python scripts/run_ai26_step0.py --check                   # activation preflight, no Mongo/write
 python scripts/run_ai26_step0.py --limit 20                 # dry run, prints decisions
 python scripts/run_ai26_step0.py --limit 20 --apply         # writes decisions + handoff
 python scripts/run_ai26_step0.py --reclassify --apply       # re-decide after a rubric change
 ```
+
+`--check` checks that the configured host advertises the exact model **and** that `/v1/systemone`
+exists. It does not load the model, read Mongo or classify a record; it exits `2` when Step 0 cannot
+be activated. The worker runs the same preflight when `LACLAUGPT_STEP0_REQUIRED` is on, and refuses
+to start rather than silently skipping or excluding records.
 
 | setting | default | meaning |
 | --- | --- | --- |
