@@ -12,6 +12,7 @@ Two different things are being named here and they must not be confused:
 These tests pin the split: the identifiers are frozen exactly, every identifier has a display name,
 and an unknown role is refused rather than echoed back into a page.
 """
+
 from __future__ import annotations
 
 import pytest
