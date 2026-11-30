@@ -7,7 +7,7 @@ Every document in `docs/`, grouped by what it is for. 85 files, including the
 title, so it cannot drift from what the file says about itself. Start with
 [ARCHITECTURE.md](ARCHITECTURE.md) if you are new to the repository.
 
-- [Phase 1 research method: source evidence to human review](AI26_PHASE1_METHOD.md)
+- [Research method: source evidence to human review](AI26_PHASE1_METHOD.md)
 
 - [AI26 agent output review (#602)](AI26_AGENT_REVIEW.md)
 ## AI26 operations and runtime
@@ -46,7 +46,7 @@ title, so it cannot drift from what the file says about itself. Start with
 - [AI26 incremental media port](AI26_UPSTREAM_PORT_586.md)
 - [AI26 local media observations and upstream audit](AI26_MEDIA_PORT.md)
 - [AI26 upstream sync (#437): change matrix against Multimodal-Analysis](AI26_UPSTREAM_SYNC_437.md)
-- [Hermes handoff: AI26 Phase 1 Analysis on Laskin](HERMES_AI26_LASKIN_HANDOFF.md)
+- [Hermes handoff: AI26 Analysis on Laskin](HERMES_AI26_LASKIN_HANDOFF.md)
 
 ## Pipelines and analysis stages
 
@@ -102,7 +102,7 @@ title, so it cannot drift from what the file says about itself. Start with
 - [Phase 1 codebooks and settings](PHASE1_CODEBOOKS_SETTINGS.md)
 - [Phase 1 open-source analysis libraries](PHASE1_OPEN_SOURCE_LIBRARIES.md)
 - [Phase 1 reactivation runtime](PHASE1_REACTIVATION.md)
-- [Development branches and research phases](PHASE_BRANCHING.md)
+- [Development branches and retired publication roadmap](PHASE_BRANCHING.md)
 - [Porting applicable fixes from Multimodal-Analysis into AI26 (#372)](PORT_FROM_MULTIMODAL.md)
 - [Restricted-project reprocessing on CSC Roihu](RESTRICTED_ROIHU_REPROCESSING.md)
 - [VASAMA-OSINT reuse audit for Data Analysis](VASAMA_REUSE_AUDIT.md)
@@ -111,7 +111,7 @@ title, so it cannot drift from what the file says about itself. Start with
 
 ## Research methods
 
-- [Phase 1 researcher guide: from source to reviewed interpretation](methods/phase1_researcher_guide.md)
+- [Researcher guide: from source to reviewed interpretation](methods/phase1_researcher_guide.md)
 - [Research method guide — from one record to a reviewed claim](methods/RESEARCH_METHOD_GUIDE.md)
 - [Critical AI Studies analysis](methods/critical_ai_studies.md)
 - [DNA-compatible statement coding](methods/dna_compatibility.md)
