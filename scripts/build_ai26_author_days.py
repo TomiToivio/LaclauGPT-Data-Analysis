@@ -15,6 +15,7 @@ Dry run by default. Text only: no media is fetched, no object storage is involve
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import sys
@@ -87,6 +88,7 @@ def main(argv: list[str] | None = None) -> int:
             "source_native_ids": 1,
             "project_id": 1,
             "arena": 1,
+            "handoff": 1,
         },
     )
     if args.limit:
@@ -103,10 +105,28 @@ def main(argv: list[str] | None = None) -> int:
     for document in documents:
         payload = document.to_document(max_chars=args.max_chars)
         payload["built_at"] = now
+        # The skip test has to cover the whole derived document, not just the posts: a change in how
+        # eligibility is computed must reach documents that already exist. Volatile fields are
+        # excluded, because they change on every run by definition.
+        payload_hash = hashlib.sha256(
+            json.dumps(
+                {
+                    key: value
+                    for key, value in payload.items()
+                    if key not in {"built_at", "version", "supersedes"}
+                },
+                sort_keys=True,
+                ensure_ascii=False,
+            ).encode("utf-8")
+        ).hexdigest()
+        payload["payload_hash"] = payload_hash
         existing = db[args.output].find_one(
-            {"id": payload["id"]}, {"content_hash": 1, "version": 1}
+            {"id": payload["id"]}, {"content_hash": 1, "version": 1, "payload_hash": 1}
         )
-        if existing and existing.get("content_hash") == payload["content_hash"]:
+        # Unchanged means "the same posts produced the same document with the same builder". A new
+        # builder version must still rewrite the document, otherwise a field added to the shape would
+        # silently never reach documents that already exist.
+        if existing and existing.get("payload_hash") == payload_hash:
             unchanged += 1
             continue
         payload["version"] = int((existing or {}).get("version", 0)) + 1

@@ -260,3 +260,27 @@ def test_the_document_id_is_independent_of_input_order() -> None:
         day=__import__("datetime").date(2026, 11, 10),
     )
     assert one == two == "author-day:ai26:x:Alice:2026-11-10"
+
+
+def test_an_author_day_inherits_the_gate_and_cites_the_posts_it_rests_on() -> None:
+    ready = _record(post_id="p1", text="eligible post")
+    ready["handoff"] = {"status": "ready", "reason": "source_ready"}
+    refused = _record(post_id="p2", text="refused post", created_at="2026-11-10T11:00:00Z")
+    refused["handoff"] = {"status": "excluded", "reason": "before_publication_date_floor"}
+
+    document = build_author_days([ready, refused])[0].to_document()
+    eligibility = document["eligibility"]
+
+    assert eligibility["aggregate_eligible"] is True
+    assert eligibility["posts_eligible"] == 1
+    assert eligibility["posts_ineligible"] == 1
+    assert eligibility["contributing_post_ids"] == ["p1"]
+    assert eligibility["excluded_post_ids"] == ["p2"]
+
+
+def test_aggregation_is_not_a_route_into_the_corpus() -> None:
+    refused = _record(post_id="p1")
+    refused["handoff"] = {"status": "excluded", "reason": "before_publication_date_floor"}
+    document = build_author_days([refused])[0].to_document()
+    assert document["eligibility"]["aggregate_eligible"] is False
+    assert document["eligibility"]["contributing_post_ids"] == []

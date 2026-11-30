@@ -61,6 +61,31 @@ python scripts/build_ai26_author_days.py --since 2026-11-01 --until 2026-11-08 -
 Writes to `ai26__author_day`. Dry run by default, text only, no media fetch, no object storage.
 Re-running with no new posts reports `unchanged 195` and writes nothing.
 
+## Eligibility: aggregation is not a route into the corpus
+
+Each post keeps the relevance gate's own decision (`handoff.status`), and the author-day aggregates
+it without overruling it:
+
+```
+eligibility:
+  posts_eligible        1
+  posts_ineligible      0
+  aggregate_eligible    true
+  contributing_post_ids [ ... the posts that carry the decision ... ]
+  excluded_post_ids     [ ... the posts the gate refused ... ]
+  rule: an author-day is analysable when at least one of its posts passed the gate
+```
+
+An aggregate decision therefore always has citation ids behind it, and a day whose every post was
+refused stays refused.
+
+## Rebuild detection
+
+The document stores a `payload_hash` over everything except the volatile fields (`built_at`,
+`version`, `supersedes`). A re-run with no new posts writes nothing; a change in *how* the document
+is derived — a new field, a corrected rule — rewrites it. Comparing only the posts' `content_hash`
+was not enough: it left documents without fields added later.
+
 ## Pilot on live AI26 data, 2026-11-01 … 2026-11-07
 
 ```

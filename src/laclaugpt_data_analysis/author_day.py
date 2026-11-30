@@ -27,7 +27,7 @@ from datetime import date, datetime, timezone
 from typing import Any, Iterable, Mapping, Sequence
 from zoneinfo import ZoneInfo
 
-BUILDER_VERSION = "1.0"
+BUILDER_VERSION = "1.1"
 
 #: Platforms whose records are short messages and therefore eligible. Long documents are untouched
 #: by this module, which is the point: the issue scopes the change to short-message services.
@@ -61,6 +61,7 @@ class PostFragment:
     mentions: tuple[str, ...] = ()
     hashtags: tuple[str, ...] = ()
     collected_at: str = ""
+    handoff_status: str = ""
 
     @property
     def is_author_claim(self) -> bool:
@@ -80,6 +81,7 @@ class PostFragment:
             "mentions": list(self.mentions),
             "hashtags": list(self.hashtags),
             "collected_at": self.collected_at,
+            "handoff_status": self.handoff_status,
             "author_claim": self.is_author_claim,
         }
 
@@ -165,6 +167,25 @@ class AuthorDay:
             "chunks": chunks,
             "text": self.compose_text(max_chars=max_chars),
             "posts": [post.to_dict() for post in self.posts],
+            "eligibility": self.eligibility(),
+        }
+
+    def eligibility(self) -> dict[str, Any]:
+        """What the relevance gate concluded per post, aggregated without losing the citations.
+
+        An author-day does not overrule the gate: it inherits eligibility from its posts, and the
+        posts that carry it are named. A day where nothing passed stays ineligible — aggregation is
+        not a route into the corpus for a message the gate refused.
+        """
+        eligible = [post.post_id for post in self.posts if post.handoff_status == "ready"]
+        ineligible = [post.post_id for post in self.posts if post.handoff_status != "ready"]
+        return {
+            "posts_eligible": len(eligible),
+            "posts_ineligible": len(ineligible),
+            "aggregate_eligible": bool(eligible),
+            "contributing_post_ids": eligible,
+            "excluded_post_ids": ineligible,
+            "rule": "an author-day is analysable when at least one of its posts passed the gate",
         }
 
 
@@ -252,6 +273,7 @@ def _fragment(record: Mapping[str, Any]) -> PostFragment:
         mentions=tuple(str(item) for item in (metadata.get("mentions") or [])),
         hashtags=tuple(str(item) for item in (metadata.get("hashtags") or [])),
         collected_at=str(source.get("collected_at") or ""),
+        handoff_status=str((record.get("handoff") or {}).get("status") or ""),
     )
 
 
