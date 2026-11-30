@@ -1,10 +1,68 @@
 # AI26 Step 0: historical batch pilot (#597)
 
-The former independent batch classifier is retired from operational use. The worker and
-read-only batch audit now share the classifier in `ai26_relevance.py` and its versioned prompt.
-See [AI26_STEP0_RELEVANCE.md](AI26_STEP0_RELEVANCE.md) for the current contract. The following
-historical pilot used the former classifier, not the consolidated worker; its measurements
-must not be interpreted as validation of the current implementation.
+Before analysis steps 1–9, every collected item is classified `relevant` or `non_relevant` by a
+local decision model through Ollama's typed `/v1/systemone` endpoint. Only relevant items reach the
+pipeline. Excluded items stay in the store with the decision that excluded them.
+
+## Running it
+
+```bash
+python scripts/run_ai26_step0.py --check                   # activation preflight, no Mongo/write
+python scripts/run_ai26_step0.py --limit 20                 # dry run, prints decisions
+python scripts/run_ai26_step0.py --limit 20 --apply         # writes decisions + handoff
+python scripts/run_ai26_step0.py --reclassify --apply       # re-decide after a rubric change
+```
+
+`--check` checks that the configured host advertises the exact model **and** that `/v1/systemone`
+exists. It does not load the model, read Mongo or classify a record; it exits `2` when Step 0 cannot
+be activated. The worker runs the same preflight when `LACLAUGPT_STEP0_REQUIRED` is on, and refuses
+to start rather than silently skipping or excluding records.
+
+| setting | default | meaning |
+| --- | --- | --- |
+| `LACLAUGPT_STEP0_HOST` | `http://127.0.0.1:11434` | Ollama host serving the decision model |
+| `LACLAUGPT_STEP0_MODEL` | `d3:4b` | the model the issue names |
+| `LACLAUGPT_STEP0_REQUIRED` | unset | `1` makes the worker refuse records without a positive decision |
+
+## What a decision records
+
+The record gains a `relevance` block, and the handoff changes:
+
+```
+relevance.label            relevant | non_relevant
+relevance.probabilities    per-option model probabilities
+relevance.confidence       the model's own confidence (NOT validated accuracy)
+relevance.consistent       did `choice` also have the highest probability?
+relevance.needs_review     failed, confidence < 0.60, or inconsistent — the audit's triage line
+relevance.model            d3:4b
+relevance.rubric_version   ai26-step0-v1
+relevance.decided_at       timestamp
+relevance.input_tokens     what the decision cost
+relevance.chunks[]         per-chunk answers when the text was split
+```
+
+```
+relevant      → handoff.status = ready       (the item may run steps 1–9)
+non_relevant  → handoff.status = excluded     reason = step0_non_relevant   (record retained)
+failed        → handoff untouched, relevance.status = failed                 (pending, retryable)
+```
+
+## The rules that matter more than the model
+
+- **A failure is never a non-relevant label.** An unreachable Ollama, an HTTP error, a malformed
+  answer or a label outside the rubric leaves the item *pending*. Defaulting a failure to exclusion
+  would shrink the corpus along whatever happened to be flaky that night.
+- **Exclusion is reversible.** `--reclassify` re-decides items whose rubric version differs from the
+  current one, and a flip back to `relevant` lifts the Step 0 exclusion *only* — other exclusion
+  reasons (the publication floor, wrong-account quarantine) are left untouched.
+- **Long documents are chunked, not truncated.** Text beyond the state budget is split, each chunk is
+  classified, and a qualifying chunk qualifies the document. A failure in any reached chunk fails the
+  item rather than labelling half a document.
+- **Context is trusted metadata.** Author, verified affiliation, arena, title, parent URL and quoted
+  text come from collection provenance; an AI association is never inferred from a username.
+- **Enforcement is in the query, not in a script's goodwill.** With `LACLAUGPT_STEP0_REQUIRED=1`, the
+  worker's handoff query gains `relevance.label = relevant`, so an undecided or failed record cannot
+  be claimed by any execution path that uses it.
 
 ## Measured on Laskin, 2026-11-30
 

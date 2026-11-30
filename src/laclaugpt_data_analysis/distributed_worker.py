@@ -54,6 +54,7 @@ from .provider_capacity import (
     capacity_reason,
     is_capacity_unavailable,
 )
+from .relevance_gate import RelevanceGate
 from .schema_version import preserve_undeclared_source_keys
 from .stages.video import media_enabled
 from .staging import (
@@ -492,12 +493,20 @@ class MongoCollectionHandoff:
         self.before = getattr(settings, "handoff_before", None)
         # Issue #597: Step 0 must be enforced on every execution path, so the switch lives on the
         # handoff source and not in one caller. Off by default: it is enabled per deployment.
-        self.step0_required = str(os.environ.get("LACLAUGPT_STEP0_REQUIRED", "")).strip().casefold() in {
+        self.step0_required = str(
+            os.environ.get("LACLAUGPT_STEP0_REQUIRED", "")
+        ).strip().casefold() in {
             "1",
             "true",
             "yes",
             "on",
         }
+        if self.step0_required:
+            # Activation is a deployment decision, but it must not start on a host that cannot
+            # decide every record. The preflight checks the catalogue and the typed endpoint
+            # without loading the model; a failure here leaves the worker stopped rather than
+            # letting it silently skip or exclude records.
+            RelevanceGate().ensure_available()
 
         self.relevance = None
         if self.step0_required:

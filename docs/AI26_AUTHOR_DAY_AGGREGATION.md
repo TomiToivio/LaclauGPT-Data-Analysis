@@ -25,8 +25,9 @@ and produces one document per group:
 | `posts[]` | each post with its own `post_id`, `source_url`, `created_at`, `text`, `language`, `kind`, `parent_url`, `author_claim` |
 | `text` | the analysis input: posts in chronological order, each wrapped in `<<post id=… url=…>>` so a quotation can name the post rather than "the day" |
 | `content_hash` | sha256 over post ids, timestamps, kinds and texts — the change detector |
-| `version`, `supersedes` | a late or edited post produces version N+1 of the *same* document, not a second document |
-| `chunks[]` | `document_id#cN` with the post ids each chunk carries, when a day exceeds `--max-chars` |
+| `version`, `supersedes` | a late or edited post produces version N+1 of the *same* document, not a second document; the write is a compare-and-set on `(id, version)`, so two builders cannot both advance it |
+| `text_spans[]` | `post_id`, `start`, `end` — where each post sits in `text`, so an offset resolves to a post *and* an offset inside it |
+| `chunks[]` | `document_id#cN`, the post ids it carries, its own `text_spans`, and its `start`/`end` in the document |
 | `post_count`, `own_post_count`, `amplification_count` | counting posts is not counting ideology |
 
 ### The rules that keep it honest
@@ -55,6 +56,25 @@ and produces one document per group:
 A day larger than `--max-chars` is split into `chunks[]` for bounded jobs, but it stays **one logical
 document**: the id, the post ids and the evidence are unchanged, and each post appears in exactly one
 chunk. `--max-chars 0` disables chunking.
+
+Each chunk carries its own `text_spans` and its `start`/`end` in the document text, so a stage that is
+handed one chunk still reports offsets the document can resolve. Chunk spans are a partition of
+`text_spans`: every post appears in exactly one chunk's map.
+
+### Citing words, not messages
+
+`text_spans[]` is the difference between "one of the posts in this day supports this claim" and "chars
+812–874 of post `2118010240587239540` support it":
+
+```python
+from laclaugpt_data_analysis.author_day import locate
+
+locate(document["text_spans"], 812)   # {'post_id': '2118…', 'offset': 45}
+```
+
+Offsets are into `text` exactly as published, delimiters included. A delimiter carries the post id and
+url, not the author's words, so an offset landing inside one resolves to `None` rather than being
+attributed to the nearest post.
 
 ## Running it
 
@@ -150,3 +170,22 @@ eligibility, and any aggregate-level decision must cite contributing `post_id`s 
   `version`/`supersedes` make the history readable but nothing stops an older revision being read),
   chunk-level span mappings into the original post text for exact quote offsets, and message-level
   SNA/DNA export that keys edges on `post_id` rather than on the author-day.
+
+## Revision currency and post spans (#594)
+
+Two of the four items left open on the issue are repository-side, and are now implemented in
+`author_day.py`:
+
+* **Currency is enforced at the write.** `version`/`supersedes` made history readable but let two workers both
+  write the next version, and let a reader take whichever revision it saw first. `next_revision()` returns a
+  compare-and-set filter carrying the version *and* content hash the writer read, so the second writer's update
+  matches nothing and must retry; `current_revision()` picks the highest version deterministically and reports
+  `conflict: true` when two revisions share it rather than hiding a lost update; `readable_revisions()` keeps
+  history readable while marking what is superseded.
+* **A quotation can cite one post.** `AuthorDay.composed()` returns the text and a span per post
+  (`post_id`, `start`, `end`, `author_claim`); `to_document()` carries them as `post_spans`, and `text_of()`
+  returns the exact substring an evidence span would cite. A quote post keeps `author_claim: true` — it carries
+  the author's commentary — while a pure repost is amplification and is not attributed to them.
+
+Still open on the issue: the GPU run through steps 1–9 against the per-post baseline, and message-level
+SNA/DNA export including quote edges, which waits on the Collection contract for quote ids.

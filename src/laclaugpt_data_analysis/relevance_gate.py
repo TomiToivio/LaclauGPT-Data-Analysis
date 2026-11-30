@@ -83,6 +83,28 @@ class RelevanceGateError(RuntimeError):
 
 
 @dataclass(frozen=True, slots=True)
+class GateAvailability:
+    """What the activation preflight proved, without asking the model to classify anything."""
+
+    available: bool
+    reason: str
+    host: str
+    model: str
+    model_digest: str = ""
+    detail: str = ""
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "available": self.available,
+            "reason": self.reason,
+            "host": self.host,
+            "model": self.model,
+            "model_digest": self.model_digest,
+            "detail": self.detail,
+        }
+
+
+@dataclass(frozen=True, slots=True)
 class RelevanceDecision:
     """One recorded decision, with everything needed to audit or supersede it."""
 
@@ -114,7 +136,9 @@ class RelevanceDecision:
     @property
     def needs_review(self) -> bool:
         """Cheap triage for the human audit: low confidence or a self-contradicting answer."""
-        return self.status != "decided" or self.confidence < REVIEW_CONFIDENCE or not self.consistent
+        return (
+            self.status != "decided" or self.confidence < REVIEW_CONFIDENCE or not self.consistent
+        )
 
     @property
     def is_decided(self) -> bool:
@@ -198,6 +222,7 @@ class RelevanceGate:
         max_state_chars: int = DEFAULT_MAX_STATE_CHARS,
         chunk_chars: int = DEFAULT_CHUNK_CHARS,
         question_name: str = "relevance",
+        opener: Any = None,
     ) -> None:
         self.host = (host or os.environ.get("LACLAUGPT_STEP0_HOST") or DEFAULT_HOST).rstrip("/")
         self.model = model or os.environ.get("LACLAUGPT_STEP0_MODEL") or DEFAULT_MODEL
@@ -205,6 +230,7 @@ class RelevanceGate:
         self.max_state_chars = max_state_chars
         self.chunk_chars = chunk_chars
         self.question_name = question_name
+        self._opener = opener or urllib.request.urlopen
 
     # -- transport -------------------------------------------------------
     def _post(self, payload: Mapping[str, Any]) -> dict[str, Any]:
@@ -215,7 +241,7 @@ class RelevanceGate:
             method="POST",
         )
         try:
-            with urllib.request.urlopen(request, timeout=self.timeout) as response:  # noqa: S310 - local
+            with self._opener(request, timeout=self.timeout) as response:  # noqa: S310 - local
                 return json.loads(response.read().decode("utf-8"))
         except urllib.error.HTTPError as exc:
             detail = ""
@@ -228,6 +254,98 @@ class RelevanceGate:
             raise RelevanceGateError(f"Ollama unreachable at {self.host}: {exc}") from exc
         except json.JSONDecodeError as exc:
             raise RelevanceGateError(f"malformed response: {exc}") from exc
+
+    # -- availability ----------------------------------------------------
+    def preflight(self) -> GateAvailability:
+        """Check the model catalogue and the typed endpoint without classifying an item.
+
+        This is the activation guard, not a quality check. It proves that the configured host
+        advertises the exact model and that ``/v1/systemone`` exists; it deliberately does not
+        load the model or call it. An activation that fails here must not classify any record.
+        """
+        tags_url = f"{self.host}/api/tags"
+        try:
+            request = urllib.request.Request(tags_url, method="GET")
+            with self._opener(request, timeout=min(self.timeout, 10)) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            return GateAvailability(
+                False, f"tags_http_{exc.code}", self.host, self.model, detail=str(exc)[:300]
+            )
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            return GateAvailability(
+                False, "unreachable", self.host, self.model, detail=str(exc)[:300]
+            )
+        except json.JSONDecodeError as exc:
+            return GateAvailability(
+                False, "malformed_tags", self.host, self.model, detail=str(exc)[:300]
+            )
+        models = payload.get("models") if isinstance(payload, Mapping) else None
+        if not isinstance(models, list):
+            return GateAvailability(False, "malformed_tags", self.host, self.model)
+        selected = next(
+            (
+                item
+                for item in models
+                if isinstance(item, Mapping) and str(item.get("name") or "") == self.model
+            ),
+            None,
+        )
+        if selected is None:
+            return GateAvailability(
+                False,
+                "model_not_catalogued",
+                self.host,
+                self.model,
+                detail=f"{len(models)} model(s) advertised; {self.model!r} is not one",
+            )
+        # A catalogued model is not enough: the gateway in front of the fleet can advertise a
+        # model while returning 404 for the typed decision endpoint. Probe the endpoint with an
+        # intentionally empty body; a 404/501 means it does not exist, while 400/405/422 means it
+        # does and only rejected the empty probe.
+        endpoint = f"{self.host}/v1/systemone"
+        try:
+            request = urllib.request.Request(
+                endpoint, data=b"{}", headers={"Content-Type": "application/json"}, method="POST"
+            )
+            with self._opener(request, timeout=min(self.timeout, 10)) as response:
+                response.read()
+        except urllib.error.HTTPError as exc:
+            if exc.code in {404, 501}:
+                return GateAvailability(
+                    False,
+                    "endpoint_missing",
+                    self.host,
+                    self.model,
+                    model_digest=str(selected.get("digest") or ""),
+                    detail=f"HTTP {exc.code} at /v1/systemone",
+                )
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            return GateAvailability(
+                False,
+                "endpoint_unreachable",
+                self.host,
+                self.model,
+                model_digest=str(selected.get("digest") or ""),
+                detail=str(exc)[:300],
+            )
+        return GateAvailability(
+            True,
+            "available",
+            self.host,
+            self.model,
+            model_digest=str(selected.get("digest") or ""),
+        )
+
+    def ensure_available(self) -> GateAvailability:
+        """Fail closed when an operator has switched Step 0 on but the host cannot serve it."""
+        status = self.preflight()
+        if not status.available:
+            raise RelevanceGateError(
+                f"Step 0 is required but unavailable ({status.reason}); "
+                "refusing to start without a model that can decide every record"
+            )
+        return status
 
     def _ask(self, state: Mapping[str, Any]) -> dict[str, Any]:
         payload = {

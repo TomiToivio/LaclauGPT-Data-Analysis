@@ -27,7 +27,7 @@ from datetime import date, datetime, timezone
 from typing import Any, Iterable, Mapping, Sequence
 from zoneinfo import ZoneInfo
 
-BUILDER_VERSION = "1.1"
+BUILDER_VERSION = "1.2"
 
 #: Platforms whose records are short messages and therefore eligible. Long documents are untouched
 #: by this module, which is the point: the issue scopes the change to short-message services.
@@ -107,52 +107,111 @@ class AuthorDay:
     content_hash: str = ""
     chunks: list[dict[str, Any]] = field(default_factory=list)
 
+    def composed(self) -> tuple[str, list[dict[str, Any]]]:
+        """The analysis input and where each post lives inside it.
+
+        The offsets matter because an evidence span must be able to cite a character range in one post rather
+        than the whole day: a quotation that points at "the day" is not attributable, and a reviewer cannot check
+        it without re-reading everything the account wrote.
+        """
+        text = ""
+        spans: list[dict[str, Any]] = []
+        for post in self.posts:
+            body = post.text.strip()
+            if not body:
+                continue
+            header = POST_DELIMITER.format(post_id=post.post_id, url=post.source_url)
+            start = len(text) + len(header)
+            text += header + body
+            spans.append(
+                {
+                    "post_id": post.post_id,
+                    "start": start,
+                    "end": start + len(body),
+                    "length": len(body),
+                    "author_claim": post.is_author_claim,
+                }
+            )
+        # `strip()` is applied to the whole composition, so every offset shifts by what it removed.
+        stripped = text.strip()
+        shift = len(text) - len(text.lstrip())
+        adjusted = [
+            {**span, "start": span["start"] - shift, "end": span["end"] - shift}
+            for span in spans
+            if span["start"] - shift >= 0
+        ]
+        return stripped, adjusted
+
     def compose_text(self, *, max_chars: int = 12_000) -> str:
         """The analysis input: the day's posts in order, boundaries marked, nothing merged."""
-        parts = [
-            POST_DELIMITER.format(post_id=post.post_id, url=post.source_url) + post.text.strip()
-            for post in self.posts
-            if post.text.strip()
-        ]
-        text = "".join(parts).strip()
-        if max_chars and len(text) > max_chars:
-            # A chunked day stays one logical document: the caller sends each chunk to a job but the
-            # document id and the post ids are unchanged, so nothing is double counted.
-            return text
-        return text
+        # A chunked day stays one logical document: the caller sends each chunk to a job but the document id and
+        # the post ids are unchanged, so nothing is double counted.
+        return self.composed()[0]
+
+    def text_of(self, post_id: str) -> str:
+        """The exact text an evidence span would cite for one post."""
+        text, spans = self.composed()
+        for span in spans:
+            if span["post_id"] == post_id:
+                return text[span["start"] : span["end"]]
+        raise KeyError(f"no post {post_id!r} in {self.document_id}")
 
     def chunks_for(self, *, max_chars: int = 12_000) -> list[dict[str, Any]]:
-        if not max_chars or max_chars <= 0:
+        if max_chars <= 0:
+            return []
+        parts = self._parts()
+        if len(self._render(parts)[0]) <= max_chars:
             return []
         chunks: list[dict[str, Any]] = []
-        current: list[PostFragment] = []
+        current: list[tuple[PostFragment, int, int]] = []
         size = 0
-        for post in self.posts:
-            piece = len(post.text) + 64
-            if current and size + piece > max_chars:
+        for post, start, end in parts:
+            marker = POST_DELIMITER.format(post_id=post.post_id, url=post.source_url)
+            # Prefer whole posts; only split a post that cannot fit on its own.
+            if current and size + len(marker) + end - start > max_chars:
                 chunks.append(self._chunk(len(chunks), current))
                 current, size = [], 0
-            current.append(post)
-            size += piece
-        if current and (len(chunks) or size > max_chars):
+            while start < end:
+                overhead = len(marker if current else marker.lstrip())
+                available = max_chars - size - overhead
+                if available <= 0:
+                    raise AggregationError("chunk budget cannot fit a post boundary")
+                stop = min(end, start + available)
+                current.append((post, start, stop))
+                size += overhead + stop - start
+                start = stop
+                if start < end:
+                    chunks.append(self._chunk(len(chunks), current))
+                    current, size = [], 0
+        if current:
             chunks.append(self._chunk(len(chunks), current))
         return chunks
 
-    def _chunk(self, index: int, posts: Sequence[PostFragment]) -> dict[str, Any]:
+    def _chunk(self, index: int, parts: Sequence[tuple[PostFragment, int, int]]) -> dict[str, Any]:
+        text, spans = self._render(parts)
         return {
             "chunk_id": f"{self.document_id}#c{index}",
-            "post_ids": [post.post_id for post in posts],
-            "characters": sum(len(post.text) for post in posts),
+            "post_ids": list(dict.fromkeys(post.post_id for post, _, _ in parts)),
+            "characters": len(text),
+            "text": text,
+            "spans": spans,
         }
+        if chunk_spans:
+            # Where this chunk sits in the composed document text, so a stage that is handed one chunk
+            # can still report offsets the document can resolve.
+            chunk["start"] = min(span["start"] for span in chunk_spans)
+            chunk["end"] = max(span["end"] for span in chunk_spans)
+        return chunk
 
     def to_document(self, *, max_chars: int = 12_000) -> dict[str, Any]:
         if not self.posts:
             raise AggregationError("an author-day with no posts is not a document")
         chunks = self.chunks_for(max_chars=max_chars)
+        text, spans = self.composed()
         return {
             "id": self.document_id,
             "kind": "author_day",
-            "schema_version": "1.0.0",
+            "schema_version": "1.1.0",
             "builder_version": BUILDER_VERSION,
             "project_id": self.project_id,
             "platform": self.platform,
@@ -171,7 +230,8 @@ class AuthorDay:
             "last_post_at": self.posts[-1].created_at,
             "content_hash": self.content_hash,
             "chunks": chunks,
-            "text": self.compose_text(max_chars=max_chars),
+            "text": text,
+            "post_spans": spans,
             "posts": [post.to_dict() for post in self.posts],
             "eligibility": self.eligibility(),
         }
@@ -397,6 +457,22 @@ def build_author_days(
     return documents
 
 
+def locate(text_spans: Sequence[Mapping[str, Any]], offset: int) -> dict[str, Any] | None:
+    """Resolve a character offset in the composed text to a post and an offset inside it.
+
+    This is the whole point of the spans: a stage that returns "chars 812–874 support this claim" becomes
+    a citation of one message's words rather than of the entire day. Returns ``None`` for an offset in a
+    delimiter or outside the text, because those are not quotable content.
+    """
+    for span in text_spans:
+        if span["start"] <= offset < span["end"]:
+            return {
+                "post_id": span["post_id"],
+                "offset": offset - span["start"],
+            }
+    return None
+
+
 def summarise(documents: Sequence[AuthorDay]) -> dict[str, Any]:
     """The pilot's comparison numbers, counted from the documents rather than estimated."""
     posts = sum(len(document.posts) for document in documents)
@@ -412,3 +488,112 @@ def summarise(documents: Sequence[AuthorDay]) -> dict[str, Any]:
         "platforms": sorted({doc.platform for doc in documents}),
         "singleton_days": sum(1 for doc in documents if len(doc.posts) == 1),
     }
+
+
+#: A stored revision is readable only while it is the highest one for its document. These helpers make that a
+#: property of the write rather than of whichever reader happens to sort first.
+
+
+@dataclass(frozen=True, slots=True)
+class RevisionDecision:
+    """What to do with one document given what is already stored for it."""
+
+    action: str
+    version: int
+    supersedes: str
+    filter: dict[str, Any]
+    reason: str
+
+    @property
+    def writes(self) -> bool:
+        return self.action == "write"
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "action": self.action,
+            "version": self.version,
+            "supersedes": self.supersedes,
+            "filter": self.filter,
+            "reason": self.reason,
+        }
+
+
+def next_revision(
+    document_id: str,
+    existing: Mapping[str, Any] | None,
+    content_hash: str,
+    *,
+    builder_version: str = BUILDER_VERSION,
+) -> RevisionDecision:
+    """Decide whether a rebuild is a no-op, an update, or a refusal.
+
+    The compare-and-set filter carries the version *and* the content hash the writer believes it is replacing.
+    Two workers that both read version 3 cannot both write version 4: the second update matches no document and
+    has to re-read, which is the difference between a lost update and a retry.
+    """
+    if not document_id.strip():
+        raise AggregationError("a revision needs a document id")
+    if existing is None:
+        return RevisionDecision(
+            action="write",
+            version=1,
+            supersedes="",
+            filter={"id": document_id},
+            reason="first revision",
+        )
+    version = int(existing.get("version") or 0)
+    stored_hash = str(existing.get("content_hash") or "")
+    stored_builder = str(existing.get("builder_version") or "")
+    if version <= 0:
+        raise AggregationError(f"stored revision for {document_id} has no positive version")
+    if stored_hash == content_hash and stored_builder == builder_version:
+        return RevisionDecision(
+            action="skip",
+            version=version,
+            supersedes=stored_hash,
+            filter={"id": document_id},
+            reason="unchanged content under the same builder version",
+        )
+    reason = (
+        "builder version changed; the document is rebuilt under the new shape"
+        if stored_hash == content_hash
+        else "content changed; the new revision supersedes the stored one"
+    )
+    return RevisionDecision(
+        action="write",
+        version=version + 1,
+        supersedes=stored_hash,
+        filter={"id": document_id, "version": version, "content_hash": stored_hash},
+        reason=reason,
+    )
+
+
+def current_revision(documents: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """The revision a reader may use: the highest one, with a conflict reported rather than resolved.
+
+    Revisions are written one at a time, so two documents sharing the highest version mean two writers disagreed
+    about the same base. Picking one silently would hide a lost update; the pick is deterministic and says so.
+    """
+    if not documents:
+        raise AggregationError("no revisions to choose from")
+    highest = max(int(document.get("version") or 0) for document in documents)
+    contenders = [
+        document for document in documents if int(document.get("version") or 0) == highest
+    ]
+    contenders.sort(key=lambda document: str(document.get("content_hash") or ""))
+    chosen = dict(contenders[0])
+    chosen["conflict"] = len(contenders) > 1
+    if chosen["conflict"]:
+        chosen["conflict_hashes"] = sorted(
+            str(document.get("content_hash") or "") for document in contenders
+        )
+    return chosen
+
+
+def readable_revisions(documents: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """Every stored revision, each marked with whether a later one makes it history."""
+    highest = max((int(document.get("version") or 0) for document in documents), default=0)
+    return [
+        {**dict(document), "superseded": int(document.get("version") or 0) < highest}
+        for document in sorted(documents, key=lambda document: -int(document.get("version") or 0))
+    ]
