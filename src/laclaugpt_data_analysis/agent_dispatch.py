@@ -1,29 +1,14 @@
-"""Dispatch one AI26 task to a live Hermes worker, or take the documented fallback.
-
-Three parts of the optional agent pool already existed and never spoke to each other: the availability
-policy (:func:`choose_worker`), the durable queue (:class:`TaskStore`) and the fallback contract
-(:func:`fallback`). ``AgentRegistry.select`` and ``fallback`` had no callers at all, so "availability-aware
-dispatch" was a library of parts rather than a behaviour.
-
-This module is the wiring. It deliberately makes no decision about *whether* the pool is enabled — the
-caller passes ``registry=None`` — and the disabled path must not touch Redis, Mongo or the network, because
-the baseline Collection/Analysis/Visualization pipeline may never depend on optional agents.
-
-Durability is not this module's job: the notification carries identifiers only, and the worker must still
-win an atomic lease in :class:`TaskStore` before doing any work.
-"""
-
+"""Wire durable AI26 tasks to the optional atomic Hermes dispatcher."""
 from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Callable, Literal
+from typing import Literal
 
 from .agent_contract import Request, fallback
 
-DispatchStatus = Literal["disabled", "dispatched", "deferred", "local", "unavailable"]
+DispatchStatus = Literal["disabled", "dispatched", "deferred", "local", "unavailable", "completed"]
 
-#: How a fallback string from the contract reads to a caller deciding what to do next.
 _FALLBACK_STATUS: dict[str, DispatchStatus] = {
     "direct_rag": "local",
     "defer_one_hour": "deferred",
@@ -33,15 +18,30 @@ _FALLBACK_STATUS: dict[str, DispatchStatus] = {
 
 @dataclass(frozen=True)
 class Dispatch:
-    """What happened to one request, and what the caller should do about it."""
-
     status: DispatchStatus
     reason: str
     worker_id: str | None = None
+    task_id: str | None = None
 
     @property
     def dispatched(self) -> bool:
         return self.status == "dispatched"
+
+
+def durable_request(document: dict) -> Request:
+    """Read the original immutable envelope, ignoring Mongo lifecycle metadata."""
+    return Request.model_validate({
+        key: document[key] for key in Request.model_fields if key in document
+    })
+
+
+def _redis_errors() -> tuple[type[Exception], ...]:
+    # Redis is optional; do not mask programming/schema errors.
+    try:
+        from redis.exceptions import RedisError
+    except ImportError:
+        return (OSError,)
+    return (OSError, RedisError)
 
 
 def dispatch(
@@ -49,27 +49,64 @@ def dispatch(
     *,
     registry,
     store,
-    publish: Callable[[str, Request], None],
     now: datetime,
     scheduled: bool = False,
 ) -> Dispatch:
-    """Route ``request`` to one compatible live worker, or return its fallback.
+    """Persist scheduled work even if offline; publish through the atomic registry only.
 
-    ``registry=None`` means the optional pool is not configured: the caller already has the baseline
-    pipeline, so nothing is selected, stored or published (#602 "prove optional disabled behaviour").
+    No independent publisher is accepted: reservation and stream notification
+    must be a single operation. Disabled mode never contacts either service.
     """
     if registry is None:
         return Dispatch(status="disabled", reason="optional agents are not configured")
 
-    decision = registry.select(request, now)
-    if decision.status != "available" or not decision.worker_id:
-        mapped = _FALLBACK_STATUS.get(
-            fallback(request.operation, scheduled=scheduled), "unavailable"
-        )
-        return Dispatch(status=mapped, reason=f"no worker: {decision.status}")
+    mapped = _FALLBACK_STATUS[fallback(request.operation, scheduled=scheduled)]
+    if request.deadline <= now:
+        return Dispatch(status="unavailable", reason="request expired")
 
-    # Durable state before the notification. A worker that never sees the message can still find the task,
-    # and a worker that sees it twice is fenced by the lease in TaskStore.claim.
-    store.submit(request, now)
-    publish(decision.worker_id, request)
-    return Dispatch(status="dispatched", reason="selected", worker_id=decision.worker_id)
+    document = None
+    try:
+        # Avoid creating interactive work when the pool is known unavailable.
+        # Deferred work must first be durable even if Redis is unreachable.
+        if mapped == "deferred":
+            document = store.submit(request, now, retry_enabled=True)
+        else:
+            decision = registry.select(request, now)
+            if decision.status != "available":
+                return Dispatch(status=mapped, reason=f"no worker: {decision.status}")
+            document = store.submit(request, now)
+
+        canonical = durable_request(document)
+        if document["state"] == "succeeded":
+            return Dispatch("completed", "existing durable result", task_id=canonical.task_id)
+        if document["state"] in {"failed", "cancelled", "expired"}:
+            return Dispatch("unavailable", f"task {document['state']}", task_id=canonical.task_id)
+        if document["state"] == "running" and document["lease_until"] > now:
+            return Dispatch("dispatched", "existing live lease", task_id=canonical.task_id)
+        if document["state"] == "queued" and document["next_attempt_at"] > now:
+            return Dispatch("deferred", "scheduled retry not due", task_id=canonical.task_id)
+
+        outcome = registry.dispatch(canonical, now)
+        if outcome.status in {"dispatched", "already_dispatched"}:
+            return Dispatch("dispatched", outcome.status, outcome.worker_id, canonical.task_id)
+        reason = outcome.status
+    except _redis_errors():
+        reason = "transport unavailable"
+
+    if mapped == "deferred":
+        if document is None:
+            # A durable store failure must never be reported as a scheduled retry.
+            return Dispatch("unavailable", "durable submission unavailable")
+        canonical = durable_request(document)
+        if store.defer(canonical.task_id, now):
+            return Dispatch("deferred", reason, task_id=canonical.task_id)
+        return Dispatch("unavailable", "retry not persisted", task_id=canonical.task_id)
+    return Dispatch(mapped, reason)
+
+
+def retry_due(*, registry, store, now: datetime, limit: int = 100) -> list[Dispatch]:
+    """One bounded scheduler cycle; the supervisor decides when to call it."""
+    if registry is None:
+        return []
+    return [dispatch(durable_request(document), registry=registry, store=store,
+                     now=now, scheduled=True) for document in store.due(now, limit=limit)]
