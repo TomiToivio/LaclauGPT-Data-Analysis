@@ -2,7 +2,7 @@
 
 # AI26 graph publication and capacity-aware daily throughput
 
-Issues #577, #578 and #579. The locked Phase 1 paper remains unchanged. DNA and SNA are optional Phase 2
+Issues #577, #578 and #579. Tomi's working manuscript remains unchanged. DNA and SNA are optional experimental
 products. Tomi explicitly authorized implementation of steps 6 and 7 on
 2026-11-26; their TOMI-LOCKED status remains. They project explicit typed
 inputs supplied in record metadata (`dna_statements` / `sna_relations`)
