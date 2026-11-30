@@ -69,13 +69,26 @@ Per dimension: percent agreement and Cohen's κ, for exactly two reviewers.
 ## Record
 
 `record.json` holds the manifest, every score with its reviewer and notes, the summary (means, agreement,
-caveats) and `publishable`. It is the document a paper cites: the sample can be regenerated from the corpus
-and the seed, and the scores can be re-ingested against the same manifest.
+caveats), a deterministic `review_id` and `publishable`. It is the document a paper cites: the sample can
+be regenerated from the corpus and the seed, and the scores can be re-ingested against the same manifest.
+
+## Persist the record
+
+```bash
+python scripts/agent_review_worksheet.py ingest review/scores.csv \
+    --manifest review/manifest.json --out review/record.json --reviewers 2 --save
+```
+
+`--save` writes through `ReviewRepository` to `ai26__agent_reviews` using
+`LACLAUGPT_MONGODB_URI`/`LACLAUGPT_MONGODB_DATABASE`. The repository is idempotent on the deterministic
+`review_id`: rerunning the same sample updates that record rather than creating a duplicate, and the
+original `created_at` is preserved while a second reviewer's completed scores replace the body. The
+collection is injected, so the module and tests import without MongoDB; the private connection is opened
+only when the flag is used.
 
 ## Not implemented here
 
 - Collecting the review *itself* — that is Tomi's judgement, and no script substitutes for it.
-- Persisting records to Mongo (`ai26__agent_reviews`): the record is a JSON document ready for that write;
-  wiring it into the periodic-summary repository is a separate change.
 - Pulling items straight from the summaries store: `build` takes an export, so the review can be run on a
   laptop without database access.
+

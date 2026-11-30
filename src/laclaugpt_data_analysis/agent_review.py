@@ -32,6 +32,8 @@ from datetime import datetime, timezone
 from typing import Any, Iterable, Mapping, Sequence
 
 RUBRIC_VERSION = "1.0.0"
+REVIEW_SCHEMA_VERSION = "1.0"
+REVIEW_COLLECTION = "ai26__agent_reviews"
 #: 0–4 with anchors, because an unexplained 1–5 scale produces scores that cannot be interpreted later.
 DIMENSIONS: dict[str, str] = {
     "evidence_accuracy": "0 fabricated or unsupported · 2 mostly supported, one weak span · 4 every claim "
@@ -380,6 +382,26 @@ def summary(scores: Sequence[ReviewScore], *, reviewers_expected: int = 2) -> di
     }
 
 
+def review_id(manifest: Mapping[str, Any]) -> str:
+    """Stable identity for one reviewed sample, not for one reviewer's submission.
+
+    Rerunning the same sample (even after adding a second reviewer) updates that sample's review
+    record instead of creating a second one. The manifest hash is the sample's identity; the rubric
+    revision prevents scores from different rubrics silently sharing an id.
+    """
+    payload = json.dumps(
+        {
+            "rubric_version": RUBRIC_VERSION,
+            "manifest_sha256": str(manifest.get("manifest_sha256") or ""),
+            "size": int(manifest.get("size") or 0),
+            "seed": manifest.get("seed"),
+        },
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    return "review:" + hashlib.sha256(payload.encode("utf-8")).hexdigest()[:24]
+
+
 def review_record(
     *,
     manifest: Mapping[str, Any],
@@ -391,6 +413,9 @@ def review_record(
     """The stored document: reproducible provenance, the numbers, and the caveats attached to them."""
     return {
         "kind": "agent_output_review",
+        "schema_version": REVIEW_SCHEMA_VERSION,
+        "project_id": "ai26",
+        "review_id": review_id(manifest),
         "rubric_version": RUBRIC_VERSION,
         "created_at": (created_at or _now()).isoformat(timespec="seconds"),
         "sample": dict(manifest),
@@ -410,3 +435,41 @@ def review_record(
         # A worksheet that arrived with validation problems cannot support a published claim.
         "publishable": not problems and reviewers_expected >= 2,
     }
+
+
+class ReviewRepository:
+    """Durable review records in ``ai26__agent_reviews``.
+
+    The collection is injected so the module stays importable without MongoDB. ``save`` is
+    idempotent on ``review_id``: a retry after a crashed process must not create a second copy of
+    the same sample. The original ``created_at`` is preserved on re-save, while the scoring body is
+    replaced so a later second reviewer can complete a single-reviewed record.
+    """
+
+    def __init__(self, collection: Any):
+        self.collection = collection
+
+    def ensure_indexes(self) -> None:
+        self.collection.create_index("review_id", unique=True)
+        self.collection.create_index([("project_id", 1), ("sample.seed", 1)])
+
+    def save(self, record: Mapping[str, Any]) -> dict[str, Any]:
+        if str(record.get("project_id") or "") != "ai26":
+            raise ValueError("review records must explicitly be AI26")
+        document = dict(record)
+        identifier = str(document.get("review_id") or "")
+        if not identifier:
+            raise ValueError("review record has no review_id")
+        created_at = document.pop("created_at", None)
+        update: dict[str, Any] = {"$set": document}
+        if created_at:
+            update["$setOnInsert"] = {"created_at": created_at}
+        self.collection.update_one(
+            {"project_id": "ai26", "review_id": identifier},
+            update,
+            upsert=True,
+        )
+        return {**document, "created_at": created_at} if created_at else document
+
+    def get(self, identifier: str) -> dict[str, Any] | None:
+        return self.collection.find_one({"project_id": "ai26", "review_id": identifier})

@@ -21,13 +21,16 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import os
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from laclaugpt_data_analysis.agent_review import (  # noqa: E402
+    REVIEW_COLLECTION,
     ReviewItem,
+    ReviewRepository,
     ingest_scores,
     review_record,
     stratified_sample,
@@ -86,6 +89,22 @@ def cmd_build(args: argparse.Namespace) -> int:
     return 0
 
 
+def _review_repository() -> ReviewRepository:
+    """Open the private review collection only when the operator asked to persist."""
+    from pymongo import MongoClient
+
+    uri = os.environ.get("LACLAUGPT_MONGODB_URI")
+    database = os.environ.get("LACLAUGPT_MONGODB_DATABASE")
+    if not uri or not database:
+        raise SystemExit(
+            "LACLAUGPT_MONGODB_URI and LACLAUGPT_MONGODB_DATABASE must be set for --save"
+        )
+    collection = MongoClient(uri)[database][REVIEW_COLLECTION]
+    repository = ReviewRepository(collection)
+    repository.ensure_indexes()
+    return repository
+
+
 def cmd_ingest(args: argparse.Namespace) -> int:
     manifest = json.loads(Path(args.manifest).read_text(encoding="utf-8"))
     blind_ids = {f"R{position:03d}" for position in range(1, int(manifest.get("size") or 0) + 1)}
@@ -104,6 +123,9 @@ def cmd_ingest(args: argparse.Namespace) -> int:
         print(f"problem: {problem}")
     print(json.dumps(record["summary"], indent=2))
     print(f"publishable: {record['publishable']} → {out}")
+    if args.save:
+        persisted = _review_repository().save(record)
+        print(f"saved review {persisted['review_id']} to {REVIEW_COLLECTION}")
     return 0 if record["publishable"] else 1
 
 
@@ -127,6 +149,11 @@ def main(argv: list[str] | None = None) -> int:
     ingest.add_argument("--manifest", required=True)
     ingest.add_argument("--out", default="review/record.json")
     ingest.add_argument("--reviewers", type=int, default=2)
+    ingest.add_argument(
+        "--save",
+        action="store_true",
+        help=f"persist to {REVIEW_COLLECTION} using LACLAUGPT_MONGODB_URI/_DATABASE",
+    )
     ingest.set_defaults(func=cmd_ingest)
 
     args = parser.parse_args(argv)
