@@ -96,19 +96,18 @@ class TestEdges:
         repost_node = next(node for node in export["nodes"] if node.node_id == "post:p3")
         assert repost_node.attributes["author_claim"] is False
 
-    def test_a_reply_without_its_parent_in_the_corpus_points_outside_it(self):
+    def test_reply_resolves_to_the_collected_parent_and_repost_stays_external(self):
         export = message_edges(documents())
 
         reply = next(edge for edge in export["edges"] if edge.relation_type == "reply")
-        assert reply.target.startswith("external:")
-        assert reply.attributes["resolved_in_corpus"] is False
+        assert reply.target == "post:p1"
+        assert reply.attributes["resolved_in_corpus"] is True
         # The reposted original is an amplification target, not a conversation partner.
         amplified = next(
             edge for edge in export["edges"] if edge.relation_type == "amplifies_original"
         )
         assert amplified.attributes["parent_url"] == "https://example.invalid/original-post"
         assert sorted(export["external_parents"]) == [
-            "https://example.invalid/1",
             "https://example.invalid/original-post",
         ]
 
@@ -126,7 +125,7 @@ class TestUnresolvedQuotes:
         summary = summarise_edges(message_edges(documents()))
 
         assert summary["unresolved_quote_edges"] == 1
-        assert summary["external_reply_targets"] == 2
+        assert summary["external_reply_targets"] == 1
         assert summary["edges_by_relation"]["authored"] == 4
 
 
