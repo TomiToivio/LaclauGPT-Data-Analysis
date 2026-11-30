@@ -108,6 +108,8 @@ def test_critical_ai_prompt_library_is_versioned_and_explicit() -> None:
     )
     assert "technological inevitability" in rendered.text
     assert "Never output a criticality" in rendered.text
+    assert "scope is the analytical level" in rendered.text
+    assert "`governance_arrangement`" in rendered.text
 
 
 def test_feature_is_disabled_by_default_and_has_zero_extra_model_calls() -> None:
