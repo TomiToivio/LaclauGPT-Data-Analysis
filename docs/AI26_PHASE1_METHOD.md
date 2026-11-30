@@ -2,7 +2,7 @@
 
 # Reading an AI26 record as social-science evidence
 
-A model can locate a passage and propose how its speaker gives meaning to AI. A researcher must decide whether the passage supports that reading, whose position it expresses, and how far the inference travels. This guide traces those decisions through the Python package. The six operations come from §3.4 of [Tomi Toivio’s Phase 1 paper, *LaclauGPT: Ideological contestation over AI*](https://github.com/TomiToivio/LaclauGPT/blob/main/PAPER_DRAFT.md). They describe research work, so their numbering differs from software stage numbers.
+A model can locate a passage and propose how its speaker gives meaning to AI. A researcher must decide whether the passage supports that reading, whose position it expresses, and how far the inference travels. This guide traces those decisions through the Python package. The six operations were described in the earlier §3.4 of [Tomi Toivio’s earlier methodological design, *LaclauGPT: Ideological contestation over AI*](https://github.com/TomiToivio/LaclauGPT/blob/main/PAPER_DRAFT.md). They describe research work, so their numbering differs from software stage numbers.
 
 ## Six operations in the repository
 
