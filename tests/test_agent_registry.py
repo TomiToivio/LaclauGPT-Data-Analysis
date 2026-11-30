@@ -87,5 +87,7 @@ class RedisDispatchTests(unittest.TestCase):
             self.assertEqual(registry.dispatch(request(now, tid), now).status, "dispatched")
             self.assertFalse(registry.release(tid, result))
         finally:
-            for key in client.scan_iter(match=f"{PREFIX}:*"):
-                client.delete(key)
+            client.delete(f"{PREFIX}:workers:test-worker",
+                          f"{PREFIX}:slots:test-worker:boot",
+                          f"{PREFIX}:test-worker:requests",
+                          *(registry._task_key(tid) for tid in task_ids))
