@@ -27,7 +27,7 @@ from datetime import date, datetime, timezone
 from typing import Any, Iterable, Mapping, Sequence
 from zoneinfo import ZoneInfo
 
-BUILDER_VERSION = "1.2"
+BUILDER_VERSION = "1.3"
 
 #: Platforms whose records are short messages and therefore eligible. Long documents are untouched
 #: by this module, which is the point: the issue scopes the change to short-message services.
@@ -107,40 +107,47 @@ class AuthorDay:
     content_hash: str = ""
     chunks: list[dict[str, Any]] = field(default_factory=list)
 
-    def composed(self) -> tuple[str, list[dict[str, Any]]]:
-        """The analysis input and where each post lives inside it.
-
-        The offsets matter because an evidence span must be able to cite a character range in one post rather
-        than the whole day: a quotation that points at "the day" is not attributable, and a reviewer cannot check
-        it without re-reading everything the account wrote.
-        """
-        text = ""
-        spans: list[dict[str, Any]] = []
+    def _parts(self) -> list[tuple[PostFragment, int, int]]:
+        parts = []
         for post in self.posts:
-            body = post.text.strip()
-            if not body:
-                continue
-            header = POST_DELIMITER.format(post_id=post.post_id, url=post.source_url)
-            start = len(text) + len(header)
-            text += header + body
+            start = len(post.text) - len(post.text.lstrip())
+            end = len(post.text.rstrip())
+            if start < end:
+                parts.append((post, start, end))
+        return parts
+
+    def _render(
+        self, parts: Sequence[tuple[PostFragment, int, int]]
+    ) -> tuple[str, list[dict[str, Any]]]:
+        text = ""
+        spans = []
+        for post, source_start, source_end in parts:
+            marker = POST_DELIMITER.format(post_id=post.post_id, url=post.source_url)
+            if not text:
+                marker = marker.lstrip()
+            start = len(text) + len(marker)
+            body = post.text[source_start:source_end]
+            text += marker + body
             spans.append(
                 {
                     "post_id": post.post_id,
+                    "source_url": post.source_url,
                     "start": start,
                     "end": start + len(body),
+                    "text_start": start,
+                    "text_end": start + len(body),
+                    "source_start": source_start,
+                    "source_end": source_end,
                     "length": len(body),
+                    "kind": post.kind,
                     "author_claim": post.is_author_claim,
                 }
             )
-        # `strip()` is applied to the whole composition, so every offset shifts by what it removed.
-        stripped = text.strip()
-        shift = len(text) - len(text.lstrip())
-        adjusted = [
-            {**span, "start": span["start"] - shift, "end": span["end"] - shift}
-            for span in spans
-            if span["start"] - shift >= 0
-        ]
-        return stripped, adjusted
+        return text, spans
+
+    def composed(self) -> tuple[str, list[dict[str, Any]]]:
+        """Render the whole day with exact original-post character offsets."""
+        return self._render(self._parts())
 
     def compose_text(self, *, max_chars: int = 12_000) -> str:
         """The analysis input: the day's posts in order, boundaries marked, nothing merged."""
@@ -196,12 +203,6 @@ class AuthorDay:
             "text": text,
             "spans": spans,
         }
-        if chunk_spans:
-            # Where this chunk sits in the composed document text, so a stage that is handed one chunk
-            # can still report offsets the document can resolve.
-            chunk["start"] = min(span["start"] for span in chunk_spans)
-            chunk["end"] = max(span["end"] for span in chunk_spans)
-        return chunk
 
     def to_document(self, *, max_chars: int = 12_000) -> dict[str, Any]:
         if not self.posts:
@@ -232,6 +233,7 @@ class AuthorDay:
             "chunks": chunks,
             "text": text,
             "post_spans": spans,
+            "spans": spans,
             "posts": [post.to_dict() for post in self.posts],
             "eligibility": self.eligibility(),
         }
@@ -597,3 +599,24 @@ def readable_revisions(documents: Sequence[Mapping[str, Any]]) -> list[dict[str,
         {**dict(document), "superseded": int(document.get("version") or 0) < highest}
         for document in sorted(documents, key=lambda document: -int(document.get("version") or 0))
     ]
+
+
+def resolve_post_span(document: Mapping[str, Any], start: int, end: int) -> dict[str, Any]:
+    """Map a half-open Unicode character range to exactly one original post."""
+    if not 0 <= start < end <= len(document["text"]):
+        raise AggregationError("invalid evidence range")
+    for span in document.get("spans", document.get("post_spans", [])):
+        if span["start"] <= start < end <= span["end"]:
+            if "source_start" not in span:
+                raise AggregationError("legacy span requires rebuild")
+            offset = span["source_start"] - span["start"]
+            return {
+                "post_id": span["post_id"],
+                "source_url": span["source_url"],
+                "text_start": start + offset,
+                "text_end": end + offset,
+                "text": document["text"][start:end],
+                "kind": span["kind"],
+                "author_claim": span["author_claim"],
+            }
+    raise AggregationError("evidence crosses post boundary or includes a marker")
