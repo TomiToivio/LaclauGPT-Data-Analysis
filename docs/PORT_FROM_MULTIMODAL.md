@@ -1,3 +1,5 @@
+> **Publication status:** Phase labels in this document are historical; the former phase roadmap is retired. Current research is not phase-gated. See the umbrella [publication policy](https://github.com/TomiToivio/LaclauGPT/blob/main/AGENTS.md).
+
 # Porting applicable fixes from Multimodal-Analysis into AI26 (#372)
 
 Dispositions for the audit candidates named in the issue. Every row was read from

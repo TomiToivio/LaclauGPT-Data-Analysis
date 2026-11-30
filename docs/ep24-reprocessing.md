@@ -1,3 +1,5 @@
+> **Publication status:** Phase labels in this document are historical; the former phase roadmap is retired. Current research is not phase-gated. See the umbrella [publication policy](https://github.com/TomiToivio/LaclauGPT/blob/main/AGENTS.md).
+
 # EP24 Finland/Poland Phase 1 reprocessing on CSC Roihu
 
 Issue #245 uses a direct, privacy-safe public runner:

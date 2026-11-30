@@ -1,3 +1,5 @@
+> **Publication status:** Phase labels in this document are historical; the former phase roadmap is retired. Current research is not phase-gated. See the umbrella [publication policy](https://github.com/TomiToivio/LaclauGPT/blob/main/AGENTS.md).
+
 # #429 — the ready frame is not the analysed frame
 
 ## The property that is broken
@@ -25,7 +27,7 @@ does not move.
 
 ## Why it matters
 
-`paper/PHASE_1_PAPER.md` §4.2 draws the evaluation sample from **analysed** documents, stratified
+`PAPER_DRAFT.md` §4.2 draws the evaluation sample from **analysed** documents, stratified
 by arena, source type, language and predicted formation. A platform whose analysed share falls
 while its ready count rises is not an operational wobble: it is a coverage property of the sample,
 and it is invisible in every per-cycle log line because each cycle reports a healthy
@@ -87,6 +89,6 @@ measurement above to prove it worked, which is why the measurement lands first.
 
 ## Paper
 
-`paper/PHASE_1_PAPER.md` lives in the paper repository, not here. The sentence to add to §4.2 —
+`PAPER_DRAFT.md` lives in the paper repository, not here. The sentence to add to §4.2 —
 in the author's own words, not generated — is that the evaluation sample is drawn from analysed
 documents and that per-platform analysed shares are reported with the sample.

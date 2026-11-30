@@ -1,3 +1,5 @@
+> **Publication status:** Phase labels in this document are historical; the former phase roadmap is retired. Current research is not phase-gated. See the umbrella [publication policy](https://github.com/TomiToivio/LaclauGPT/blob/main/AGENTS.md).
+
 # Hungary26 reprocessing on CSC Roihu
 
 This runbook implements issue #107's public side. The public repository contains generic normalization, audit logic, prompt contracts, public context, tests and Slurm launchers. Real Hungary26 rows, binary workbooks, researcher notes, private codebooks, machine paths and credentials remain under `LaclauGPT-Private/analysis/hungary26/`.

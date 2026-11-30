@@ -1,3 +1,5 @@
+> **Publication status:** Phase labels in this document are historical; the former phase roadmap is retired. Current research is not phase-gated. See the umbrella [publication policy](https://github.com/TomiToivio/LaclauGPT/blob/main/AGENTS.md).
+
 # Research method guide — from one record to a reviewed claim
 
 > **Who this is for:** a researcher who has one AI26 record in front of them and wants to know *where the
@@ -5,9 +7,9 @@
 > human needs in order to accept, revise or reject it*.
 >
 > **Authority for theory and method:** Tomi Toivio, *LaclauGPT: Ideological contestation over AI*, Phase 1
-> paper — [§2 concepts](https://github.com/TomiToivio/LaclauGPT/blob/main/paper/PHASE_1_PAPER.md),
-> [§3.4 the six-stage workflow](https://github.com/TomiToivio/LaclauGPT/blob/main/paper/PHASE_1_PAPER.md),
-> [§4 research design, validation, ethics](https://github.com/TomiToivio/LaclauGPT/blob/main/paper/PHASE_1_PAPER.md).
+> paper — [§2 concepts](https://github.com/TomiToivio/LaclauGPT/blob/main/PAPER_DRAFT.md),
+> [§3.4 the six-stage workflow](https://github.com/TomiToivio/LaclauGPT/blob/main/PAPER_DRAFT.md),
+> [§4 research design, validation, ethics](https://github.com/TomiToivio/LaclauGPT/blob/main/PAPER_DRAFT.md).
 > This guide does not replace the paper. It tells you which line of code implements which sentence of it, and
 > where the two disagree.
 

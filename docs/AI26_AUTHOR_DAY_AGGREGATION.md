@@ -1,3 +1,5 @@
+> **Publication status:** Phase labels in this document are historical; the former phase roadmap is retired. Current research is not phase-gated. See the umbrella [publication policy](https://github.com/TomiToivio/LaclauGPT/blob/main/AGENTS.md).
+
 # AUTHOR/DAY aggregation for short-message services (issue #594)
 
 A single post is often too thin to carry a Laclaudian reading. Running the whole pipeline on it

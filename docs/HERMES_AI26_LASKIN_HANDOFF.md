@@ -1,3 +1,5 @@
+> **Publication status:** Phase labels in this document are historical; the former phase roadmap is retired. Current research is not phase-gated. See the umbrella [publication policy](https://github.com/TomiToivio/LaclauGPT/blob/main/AGENTS.md).
+
 # Hermes handoff: AI26 Phase 1 Analysis on Laskin
 
 This is the host-execution handoff for issue #294. The repository-side Phase 1 AI26 Laskin runtime is already implemented. Hermes should bring up, verify and operate that runtime on Laskin rather than create a parallel engine.

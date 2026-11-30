@@ -1,3 +1,5 @@
+> **Publication status:** Phase labels in this document are historical; the former phase roadmap is retired. Current research is not phase-gated. See the umbrella [publication policy](https://github.com/TomiToivio/LaclauGPT/blob/main/AGENTS.md).
+
 # Phase 1 reactivation runtime
 
 `main` is the active development branch; research phases do not select branches and no `phase-N` synchronization is required. `phase-0` and `phase-1` remain preserved historical baselines.

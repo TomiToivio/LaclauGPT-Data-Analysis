@@ -1,3 +1,5 @@
+> **Publication status:** Phase labels in this document are historical; the former phase roadmap is retired. Current research is not phase-gated. See the umbrella [publication policy](https://github.com/TomiToivio/LaclauGPT/blob/main/AGENTS.md).
+
 # AI26 graph publication and capacity-aware daily throughput
 
 Issues #577, #578 and #579. The locked Phase 1 paper remains unchanged. DNA and SNA are optional Phase 2

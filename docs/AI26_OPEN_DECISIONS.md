@@ -1,3 +1,5 @@
+> **Publication status:** Phase labels in this document are historical; the former phase roadmap is retired. Current research is not phase-gated. See the umbrella [publication policy](https://github.com/TomiToivio/LaclauGPT/blob/main/AGENTS.md).
+
 # AI26: the open decisions, with the numbers that make them decidable
 
 Status: **decision memo, 2026-11-16.** Nothing in this document has been applied. Each section names the

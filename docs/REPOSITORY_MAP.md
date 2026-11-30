@@ -1,3 +1,5 @@
+> **Publication status:** Phase labels in this document are historical; the former phase roadmap is retired. Current research is not phase-gated. See the umbrella [publication policy](https://github.com/TomiToivio/LaclauGPT/blob/main/AGENTS.md).
+
 # Repository map
 
 Where things live, in one page. Written for a Python developer or a social-science researcher who needs to
@@ -10,7 +12,7 @@ This repository is the **Data Analysis** stage of LaclauGPT. It consumes documen
 analysis (Laclau/Mouffe categories, evidence-anchored), and writes canonical records plus an analysis result
 into MongoDB. A separate repository renders them
 ([Data Visualization](https://github.com/TomiToivio/LaclauGPT-Data-Visualization)). The scientific contract
-lives in the meta-repository's `paper/PHASE_1_PAPER.md` and `THEORY.md`; **this repository implements it and
+lives in the meta-repository's `PAPER_DRAFT.md` and `THEORY.md`; **this repository implements it and
 must not quietly reinterpret it.**
 
 ## Top level

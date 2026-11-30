@@ -1,3 +1,5 @@
+> **Publication status:** Phase labels in this document are historical; the former phase roadmap is retired. Current research is not phase-gated. See the umbrella [publication policy](https://github.com/TomiToivio/LaclauGPT/blob/main/AGENTS.md).
+
 # Upstream port audit: Multimodal-Analysis → AI26 Data-Analysis (issue #372)
 
 **What this is.** A disposition for every upstream improvement this issue asks about, plus a screening

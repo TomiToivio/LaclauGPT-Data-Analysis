@@ -1,3 +1,5 @@
+> **Publication status:** Phase labels in this document are historical; the former phase roadmap is retired. Current research is not phase-gated. See the umbrella [publication policy](https://github.com/TomiToivio/LaclauGPT/blob/main/AGENTS.md).
+
 # AI26 upstream port: structured output, retries, stale outputs, output audit (#435)
 
 What was taken from `LaclauGPT-Multimodal-Analysis` into AI26, at which revisions, and what was

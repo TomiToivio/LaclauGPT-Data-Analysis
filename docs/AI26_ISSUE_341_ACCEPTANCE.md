@@ -1,3 +1,5 @@
+> **Publication status:** Phase labels in this document are historical; the former phase roadmap is retired. Current research is not phase-gated. See the umbrella [publication policy](https://github.com/TomiToivio/LaclauGPT/blob/main/AGENTS.md).
+
 # #341 — Acceptance record: the AI26 Step 0–9 pipeline
 
 **What this record is.** A criterion-by-criterion check of issue #341 against merged artefacts, plus **live verification on Laskin** on 2026-10-19. It exists because the issue's own checkboxes are unticked whatever the real state, so closure has to be argued from files and measurements rather than from the issue text.

@@ -1,10 +1,12 @@
+> **Publication status:** Phase labels in this document are historical; the former phase roadmap is retired. Current research is not phase-gated. See the umbrella [publication policy](https://github.com/TomiToivio/LaclauGPT/blob/main/AGENTS.md).
+
 # AI26 Step 0–9 mapping and Laskin integration gate
 
 Status: **design/integration audit**, not a new production orchestrator. Tracks [#341](https://github.com/TomiToivio/LaclauGPT-Data-Analysis/issues/341). Date: 2026-10-15.
 
 ## Branch and method ownership
 
-`main` is the active development branch; research phases do not select branches and no `phase-N` synchronization is required. The locked Paper 1 (research Phase 1) AI26 theory, sampling and method in `LaclauGPT/paper/PHASE_1_PAPER.md` is not edited. Network inference (DNA/SNA) remains an opt-in experimental module. Do not modify Tomi-owned `laclaugpt/step_*.py` scientific method files: see `laclaugpt/HUMAN_PIPELINE.md`. This mapping is a **presentation/contract layer** over existing code, not an alternative pipeline.
+`main` is the active development branch; research phases do not select branches and no `phase-N` synchronization is required. The locked Paper 1 (research Phase 1) AI26 theory, sampling and method in `LaclauGPT/PAPER_DRAFT.md` is not edited. Network inference (DNA/SNA) remains an opt-in experimental module. Do not modify Tomi-owned `laclaugpt/step_*.py` scientific method files: see `laclaugpt/HUMAN_PIPELINE.md`. This mapping is a **presentation/contract layer** over existing code, not an alternative pipeline.
 
 ## Audited components
 

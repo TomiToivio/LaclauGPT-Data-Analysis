@@ -1,3 +1,5 @@
+> **Publication status:** Phase labels in this document are historical; the former phase roadmap is retired. Current research is not phase-gated. See the umbrella [publication policy](https://github.com/TomiToivio/LaclauGPT/blob/main/AGENTS.md).
+
 # Issue #382: EP24 late-fix → AI26 Laskin disposition
 
 Audit baseline: AI26 `main` at merge commit `f1106ccb5805cd6e2e7717624108e86d1f1145ce`; EP24 `main` at `c3ffc569dea1b2c008000075f23bbea46ef8dfc8` (2026-10-25). Follow up on [earlier upstream audit](AI26_UPSTREAM_PORT_AUDIT.md), not a replacement.

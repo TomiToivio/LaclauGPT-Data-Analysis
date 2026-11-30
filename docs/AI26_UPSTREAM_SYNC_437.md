@@ -1,3 +1,5 @@
+> **Publication status:** Phase labels in this document are historical; the former phase roadmap is retired. Current research is not phase-gated. See the umbrella [publication policy](https://github.com/TomiToivio/LaclauGPT/blob/main/AGENTS.md).
+
 # AI26 upstream sync (#437): change matrix against Multimodal-Analysis
 
 Audited 2026-11-16. Target: this repository at `1077c42` (AI26 canonical pipeline, 7 steps).
