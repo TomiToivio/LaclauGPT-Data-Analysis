@@ -150,3 +150,22 @@ eligibility, and any aggregate-level decision must cite contributing `post_id`s 
   `version`/`supersedes` make the history readable but nothing stops an older revision being read),
   chunk-level span mappings into the original post text for exact quote offsets, and message-level
   SNA/DNA export that keys edges on `post_id` rather than on the author-day.
+
+## Revision currency and post spans (#594)
+
+Two of the four items left open on the issue are repository-side, and are now implemented in
+`author_day.py`:
+
+* **Currency is enforced at the write.** `version`/`supersedes` made history readable but let two workers both
+  write the next version, and let a reader take whichever revision it saw first. `next_revision()` returns a
+  compare-and-set filter carrying the version *and* content hash the writer read, so the second writer's update
+  matches nothing and must retry; `current_revision()` picks the highest version deterministically and reports
+  `conflict: true` when two revisions share it rather than hiding a lost update; `readable_revisions()` keeps
+  history readable while marking what is superseded.
+* **A quotation can cite one post.** `AuthorDay.composed()` returns the text and a span per post
+  (`post_id`, `start`, `end`, `author_claim`); `to_document()` carries them as `post_spans`, and `text_of()`
+  returns the exact substring an evidence span would cite. A quote post keeps `author_claim: true` — it carries
+  the author's commentary — while a pure repost is amplification and is not attributed to them.
+
+Still open on the issue: the GPU run through steps 1–9 against the per-post baseline, and message-level
+SNA/DNA export including quote edges, which waits on the Collection contract for quote ids.
