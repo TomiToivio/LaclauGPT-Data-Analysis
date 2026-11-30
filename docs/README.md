@@ -7,6 +7,7 @@ title, so it cannot drift from what the file says about itself. Start with
 
 - [Phase 1 research method: source evidence to human review](AI26_PHASE1_METHOD.md)
 
+- [AI26 agent output review (#602)](AI26_AGENT_REVIEW.md)
 ## AI26 operations and runtime
 
 - [AI26 AUTHOR/DAY pilot (#594)](AI26_AUTHOR_DAY_PILOT.md)
