@@ -48,6 +48,25 @@ AGENT_OPERATIONS: tuple[str, ...] = (
 #: Roles that may be addressed. Hermes is the execution harness; the role names are the contract.
 AGENT_ROLES: tuple[str, ...] = ("discourse-analyst", "cyborg-anthropologist", "research-assistant")
 
+#: Human-facing names for the same three roles (maintainer update, 2026-11-30). The machine
+#: identifiers above stay frozen: they appear in queue names, stored requests and installed skill
+#: directories, so changing them would orphan work in flight and break every configured worker.
+#: Display names are what a report, a page or a chat turn should say.
+AGENT_ROLE_LABELS: dict[str, str] = {
+    "discourse-analyst": "Discourse Cartographer",
+    "cyborg-anthropologist": "Cyborg Anthropologist",
+    "research-assistant": "Cyborg Theorist",
+}
+
+
+def role_label(role: str) -> str:
+    """Return the human name for a role, refusing an unknown one rather than echoing it."""
+    try:
+        return AGENT_ROLE_LABELS[role]
+    except KeyError as exc:
+        raise AgentContractError(f"unknown agent role: {role!r}") from exc
+
+
 #: A role may delegate once (to a retrieval or collection role), never in a loop.
 MAX_DELEGATION_DEPTH = 1
 
