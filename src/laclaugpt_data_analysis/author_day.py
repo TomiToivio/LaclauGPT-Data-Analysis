@@ -62,6 +62,10 @@ class PostFragment:
     kind: str = "original"
     parent_url: str = ""
     quoted_text: str = ""
+    quote_id: str = ""
+    repost_id: str = ""
+    reply_id: str = ""
+    thread_id: str = ""
     mentions: tuple[str, ...] = ()
     hashtags: tuple[str, ...] = ()
     collected_at: str = ""
@@ -82,6 +86,10 @@ class PostFragment:
             "kind": self.kind,
             "parent_url": self.parent_url,
             "quoted_text": self.quoted_text,
+            "quote_id": self.quote_id,
+            "repost_id": self.repost_id,
+            "reply_id": self.reply_id,
+            "thread_id": self.thread_id,
             "mentions": list(self.mentions),
             "hashtags": list(self.hashtags),
             "collected_at": self.collected_at,
@@ -212,7 +220,7 @@ class AuthorDay:
         return {
             "id": self.document_id,
             "kind": "author_day",
-            "schema_version": "1.1.0",
+            "schema_version": "1.2.0",  # #594: one span key ("spans"); the 1.1.0 aliases are gone
             "builder_version": BUILDER_VERSION,
             "project_id": self.project_id,
             "platform": self.platform,
@@ -232,11 +240,34 @@ class AuthorDay:
             "content_hash": self.content_hash,
             "chunks": chunks,
             "text": text,
-            "post_spans": spans,
             "spans": spans,
             "posts": [post.to_dict() for post in self.posts],
             "eligibility": self.eligibility(),
+            "message_edges": self.message_edges(),
         }
+
+    def message_edges(self) -> list[dict[str, str]]:
+        """Message-level observed relations, never aggregate-level ideological claims."""
+        edges = []
+        for post in self.posts:
+            targets = [
+                ("reply", post.parent_url or post.reply_id),
+                ("quote", post.quote_id),
+                ("repost", post.repost_id),
+                *(("mention", mention) for mention in post.mentions),
+            ]
+            for relation, target in dict.fromkeys(targets):
+                if target:
+                    edges.append(
+                        {
+                            "post_id": post.post_id,
+                            "source_url": post.source_url,
+                            "platform": self.platform,
+                            "relation": relation,
+                            "target": target,
+                        }
+                    )
+        return edges
 
     def eligibility(self) -> dict[str, Any]:
         """What the relevance gate concluded per post, aggregated without losing the citations.
@@ -327,7 +358,15 @@ def _kind_of(record: Mapping[str, Any], text: str) -> str:
     lowered = text.lstrip().casefold()
     if any(lowered.startswith(marker) for marker in REPOST_MARKERS):
         return "repost"
-    if (record.get("source") or {}).get("parent_source_url"):
+    if metadata.get("repost_id") or metadata.get("retweeted_tweet_id"):
+        return "repost"
+    if metadata.get("quote_id") or metadata.get("quote_tweet_id"):
+        return "quote"
+    if (
+        (record.get("source") or {}).get("parent_source_url")
+        or metadata.get("reply_id")
+        or metadata.get("in_reply_to_status_id")
+    ):
         return "reply"
     return "original"
 
@@ -353,7 +392,11 @@ def _fragment(record: Mapping[str, Any]) -> PostFragment:
         language=str((record.get("content") or {}).get("language") or source.get("language") or ""),
         kind=_kind_of(record, text),
         parent_url=str(source.get("parent_source_url") or ""),
-        quoted_text=str(metadata.get("quoted_text") or ""),
+        quoted_text=str(metadata.get("quoted_text") or metadata.get("quote_body") or ""),
+        quote_id=str(metadata.get("quote_id") or metadata.get("quote_tweet_id") or ""),
+        repost_id=str(metadata.get("repost_id") or metadata.get("retweeted_tweet_id") or ""),
+        reply_id=str(metadata.get("reply_id") or metadata.get("in_reply_to_status_id") or ""),
+        thread_id=str(metadata.get("thread_id") or metadata.get("conversation_id") or ""),
         mentions=tuple(str(item) for item in (metadata.get("mentions") or [])),
         hashtags=tuple(str(item) for item in (metadata.get("hashtags") or [])),
         collected_at=str(source.get("collected_at") or ""),
@@ -459,18 +502,18 @@ def build_author_days(
     return documents
 
 
-def locate(text_spans: Sequence[Mapping[str, Any]], offset: int) -> dict[str, Any] | None:
+def locate(spans: Sequence[Mapping[str, Any]], offset: int) -> dict[str, Any] | None:
     """Resolve a character offset in the composed text to a post and an offset inside it.
 
     This is the whole point of the spans: a stage that returns "chars 812–874 support this claim" becomes
     a citation of one message's words rather than of the entire day. Returns ``None`` for an offset in a
     delimiter or outside the text, because those are not quotable content.
     """
-    for span in text_spans:
+    for span in spans:
         if span["start"] <= offset < span["end"]:
             return {
                 "post_id": span["post_id"],
-                "offset": offset - span["start"],
+                "offset": span.get("source_start", span.get("post_start", 0)) + offset - span["start"],
             }
     return None
 
@@ -605,7 +648,7 @@ def resolve_post_span(document: Mapping[str, Any], start: int, end: int) -> dict
     """Map a half-open Unicode character range to exactly one original post."""
     if not 0 <= start < end <= len(document["text"]):
         raise AggregationError("invalid evidence range")
-    for span in document.get("spans", document.get("post_spans", [])):
+    for span in document.get("spans", []):
         if span["start"] <= start < end <= span["end"]:
             if "source_start" not in span:
                 raise AggregationError("legacy span requires rebuild")

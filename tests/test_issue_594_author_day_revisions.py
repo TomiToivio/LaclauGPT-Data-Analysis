@@ -193,7 +193,7 @@ class TestPostSpans:
     def test_the_document_carries_the_spans_so_a_reader_does_not_recompute_them(self):
         payload = self.day().to_document()
 
-        assert [span["post_id"] for span in payload["post_spans"]] == ["p1", "p2", "p3"]
+        assert [span["post_id"] for span in payload["spans"]] == ["p1", "p2", "p3"]
         assert payload["text"][
-            payload["post_spans"][0]["start"] : payload["post_spans"][0]["end"]
+            payload["spans"][0]["start"] : payload["spans"][0]["end"]
         ] == ("First post about AI.")

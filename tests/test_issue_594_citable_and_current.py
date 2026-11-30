@@ -241,3 +241,21 @@ class TestARevisionCannotGoBackwards:
 
 if __name__ == "__main__":
     raise SystemExit(pytest.main([__file__, "-q"]))
+
+
+def test_the_document_has_exactly_one_span_key() -> None:
+    """#594: three aliases for one list let a reader pick the one that drifted."""
+    document = build_author_days([_record(post_id="p1"), _record(post_id="p2")])[0].to_document()
+
+    assert "spans" in document
+    assert "text_spans" not in document
+    assert "post_spans" not in document
+    for chunk in document["chunks"]:
+        assert "spans" in chunk
+        assert "text_spans" not in chunk
+
+
+def test_the_schema_version_records_the_span_key_change() -> None:
+    document = build_author_days([_record(post_id="p1")])[0].to_document()
+
+    assert document["schema_version"] == "1.2.0"
