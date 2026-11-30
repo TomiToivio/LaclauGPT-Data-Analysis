@@ -7,6 +7,7 @@ behaviour that wiring has to have, with fakes, offline.
 The most important case is the first one. The optional pool must be switchable off without the baseline
 pipeline noticing, so the disabled path is asserted by making every collaborator explode on contact.
 """
+
 from __future__ import annotations
 
 import unittest
@@ -21,35 +22,39 @@ NOW = datetime(2026, 11, 30, 12, 0, tzinfo=UTC)
 
 
 def request(**kw: Any) -> Request:
-    return Request(**{
-        "task_id": "t1",
-        "correlation_id": "c1",
-        "caller": "research",
-        "operation": "collection.discover",
-        "payload_ref": "p1",
-        "idempotency_key": "k1",
-        "permission_scope": "private",
-        "deadline": NOW + timedelta(hours=2),
-        "config_revision": "1",
-        "prompt_revision": "1",
-        "model_revision": "1",
-        **kw,
-    })
+    return Request(
+        **{
+            "task_id": "t1",
+            "correlation_id": "c1",
+            "caller": "research",
+            "operation": "collection.discover",
+            "payload_ref": "p1",
+            "idempotency_key": "k1",
+            "permission_scope": "private",
+            "deadline": NOW + timedelta(hours=2),
+            "config_revision": "1",
+            "prompt_revision": "1",
+            "model_revision": "1",
+            **kw,
+        }
+    )
 
 
 def worker(**kw: Any) -> Worker:
-    return Worker(**{
-        "instance_id": "a",
-        "boot_id": "b",
-        "heartbeat": NOW,
-        "state": "idle",
-        "operations": ["collection.discover", "rag.retrieve", "analysis.summarize"],
-        "scopes": ["private"],
-        "capabilities": [],
-        "skill_revision": "1",
-        "model_revision": "1",
-        **kw,
-    })
+    return Worker(
+        **{
+            "instance_id": "a",
+            "boot_id": "b",
+            "heartbeat": NOW,
+            "state": "idle",
+            "operations": ["collection.discover", "rag.retrieve", "analysis.summarize"],
+            "scopes": ["private"],
+            "capabilities": [],
+            "skill_revision": "1",
+            "model_revision": "1",
+            **kw,
+        }
+    )
 
 
 class Explodes:
@@ -70,7 +75,9 @@ class FakeRegistry:
 
     def select(self, req: Request, now: datetime) -> Decision:
         self.calls += 1
-        return Decision(status=self.status, worker_id=self.worker_id if self.status == "available" else None)
+        return Decision(
+            status=self.status, worker_id=self.worker_id if self.status == "available" else None
+        )
 
 
 class FakeStore:
@@ -99,7 +106,9 @@ class DisabledPoolTests(unittest.TestCase):
             now=NOW,
         )
 
-        self.assertEqual(outcome, Dispatch(status="disabled", reason="optional agents are not configured"))
+        self.assertEqual(
+            outcome, Dispatch(status="disabled", reason="optional agents are not configured")
+        )
         self.assertFalse(outcome.dispatched)
 
 
@@ -111,8 +120,12 @@ class DispatchTests(unittest.TestCase):
 
         self.assertEqual(outcome.status, "dispatched")
         self.assertEqual(outcome.worker_id, "a")
-        self.assertEqual(len(store.submitted), 1, "the task must be durable before the notification")
-        self.assertEqual(publish.published, [("a", "t1")], "the notification carries identifiers only")
+        self.assertEqual(
+            len(store.submitted), 1, "the task must be durable before the notification"
+        )
+        self.assertEqual(
+            publish.published, [("a", "t1")], "the notification carries identifiers only"
+        )
 
     def test_no_notification_is_sent_when_there_is_no_worker(self) -> None:
         store, publish = FakeStore(), Recorder()
@@ -143,7 +156,9 @@ class FallbackTests(unittest.TestCase):
         self.assertEqual(self._status(Operation.DISCOVER), "deferred")
 
     def test_a_busy_pool_defers_scheduled_work(self) -> None:
-        self.assertEqual(self._status(Operation.SUMMARIZE, status="busy", scheduled=True), "deferred")
+        self.assertEqual(
+            self._status(Operation.SUMMARIZE, status="busy", scheduled=True), "deferred"
+        )
 
     def test_an_interactive_answer_reports_itself_unavailable(self) -> None:
         self.assertEqual(self._status(Operation.ANSWER), "unavailable")

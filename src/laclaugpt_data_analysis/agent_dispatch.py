@@ -12,6 +12,7 @@ the baseline Collection/Analysis/Visualization pipeline may never depend on opti
 Durability is not this module's job: the notification carries identifiers only, and the worker must still
 win an atomic lease in :class:`TaskStore` before doing any work.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -62,7 +63,9 @@ def dispatch(
 
     decision = registry.select(request, now)
     if decision.status != "available" or not decision.worker_id:
-        mapped = _FALLBACK_STATUS.get(fallback(request.operation, scheduled=scheduled), "unavailable")
+        mapped = _FALLBACK_STATUS.get(
+            fallback(request.operation, scheduled=scheduled), "unavailable"
+        )
         return Dispatch(status=mapped, reason=f"no worker: {decision.status}")
 
     # Durable state before the notification. A worker that never sees the message can still find the task,
