@@ -1,6 +1,6 @@
 # LaclauGPT Phase 0 Core (historical)
 
-> **Historical documentation.** This directory describes the preserved Phase 0 hand-coded core. For the current Phase 1 execution path, read [`docs/DATA_ANALYSIS_PIPELINE.md`](../docs/DATA_ANALYSIS_PIPELINE.md) and `src/laclaugpt_data_analysis/stages/`.
+> **Historical documentation.** This directory describes the preserved Phase 0 hand-coded core. For the current execution path, read [`docs/DATA_ANALYSIS_PIPELINE.md`](../docs/DATA_ANALYSIS_PIPELINE.md) and `src/laclaugpt_data_analysis/stages/`.
 
 This directory is the preserved hand-coded Phase 0 core of LaclauGPT Data Analysis.
 
@@ -24,7 +24,7 @@ discourse analysis
 postprocess / indexing
 ```
 
-This statement applies only to the historical Phase 0 baseline. Current Phase 1 uses capability-driven routing: records with usable media take the multimodal path, while text-only records use text + metadata.
+This statement applies only to the historical Phase 0 baseline. The current pipeline uses capability-driven routing: records with usable media take the multimodal path, while text-only records use text + metadata.
 
 The conceptual analysis roadmap is:
 
@@ -789,7 +789,7 @@ Example cron configuration:
 
 RSS collection uses an upsert keyed by `source_url`, and the processor tracks stage status under `phase0.*`, so repeated cron execution does not blindly create duplicate records.
 
-Phase 1 features should be restored around this working core one feature at a time.
+Historical note: capabilities were restored around this working core one at a time.
 
 
 ---
