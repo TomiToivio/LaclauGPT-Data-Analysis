@@ -23,6 +23,7 @@ from .critical_ai import run_optional_critical_ai
 from .llm.multimodal import FrameAwareProvider
 from .periodic_summary import PeriodicSummaryRepository
 from .rag import RetrievalBackend
+from .stages.video import analyze_video, media_enabled
 
 
 def _append_context_audit(
@@ -77,7 +78,12 @@ def run_contextual_canonical_pipeline(
     """Run the canonical ladder while assembling task-relevant context per LLM stage."""
     entries = codebook_entries or []
     active_policy = policy or AnalysisContextPolicy()
-    record = preprocess_record(record, preprocessor=preprocessor)
+    ai26 = project_profile.casefold() == "ai26" or project_id.casefold() == "ai26"
+    media_active = not ai26 or media_enabled(caller_context or PipelineContext())
+    if ai26:
+        record.intermediate.frame_analysis.clear()
+        record.intermediate.stage_outputs.pop("video_analysis", None)
+    record = preprocess_record(record, preprocessor=preprocessor if media_active else None)
 
     frame_bundle, frame_context = assemble_analysis_context(
         record,
@@ -91,22 +97,30 @@ def run_contextual_canonical_pipeline(
         memory_items=memory_items,
     )
     frame_audit = frame_bundle.audit_snapshot()
-    frame_provider = FrameAwareProvider(
-        provider,
-        record.content.frames,
-        record.content.media_references,
-    )
-    record = analyze_frames(
-        record,
-        provider=frame_provider,
-        context=frame_context,
-        codebook_entries=entries,
-        model=model,
-        prompt_version=prompt_version,
-        project_profile=project_profile,
-        allow_cloud_fallback=allow_cloud_fallback,
-    )
-    frame_audit["multimodal_visibility"] = frame_provider.audit()
+    if media_active:
+        frame_provider = FrameAwareProvider(
+            provider,
+            record.content.frames,
+            record.content.media_references,
+        )
+        record = analyze_frames(
+            record,
+            provider=frame_provider,
+            context=frame_context,
+            codebook_entries=entries,
+            model=model,
+            prompt_version=prompt_version,
+            project_profile=project_profile,
+            allow_cloud_fallback=allow_cloud_fallback,
+        )
+        frame_audit["multimodal_visibility"] = frame_provider.audit()
+        if ai26:
+            analyze_video(record, provider=provider,
+                          context=_optional_stage_context(frame_context, caller_context),
+                          model=model, allow_cloud_fallback=allow_cloud_fallback)
+    else:
+        for stage in ("frame", "video"):
+            record.intermediate.stage_outputs[f"{stage}_analysis_skipped"] = [{"status": "disabled"}]
     _append_context_audit(record, "frame", frame_audit)
 
     summary_bundle, summary_context = assemble_analysis_context(

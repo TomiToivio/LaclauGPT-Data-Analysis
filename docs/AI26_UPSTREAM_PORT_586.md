@@ -29,3 +29,22 @@ audio inference. No EP24 scroll-trim policy is imported. Results are provisional
 descriptive proposals in the existing stage_outputs map (no canonical schema version
 change). Summary receives them through the existing previous-analysis envelope.
 No EP24 data was accessed. Laskin live verification remains outstanding.
+
+## Follow-up verification (baseline 6cbf9d9, upstream 5e75f27)
+
+- Frame: require a local attachment for opt-in AI26 observations; record missing
+  media instead of eliciting a text-only visual proposal. Current frame/video
+  proposals are reset on reruns; historical model-run provenance is retained.
+- The contextual entry point also honors explicit media opt-in, before calling
+  preprocessing or frame analysis. The ordinary Phase 1 entry point continues
+  to default to text-only processing.
+- Regression coverage: test_issue_586_dormant_media.py (missing frame, disabled
+  contextual entry, stale success on decode failure, invalid structured output,
+  synthetic silent MP4 and timestamp sampling); test_ai26_multimodal_preanalysis.py
+  (explicit opt-in with local synthetic frame). Stage registry/dry-run and
+  documentation index tests now reflect the implemented but dormant Video stage.
+- Shared contract verifier: passed (canonical identity, review state, schema,
+  storage selectors, adapter round trips).
+- Native full-motion/audio inference remains unimplemented: sampled temporal
+  evidence is explicitly labelled visual-only. No production activation,
+  Laskin access, model download, EP24 research data or scientific-step change.

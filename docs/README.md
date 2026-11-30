@@ -32,6 +32,7 @@ title, so it cannot drift from what the file says about itself. Start with
 - [AI26 Step 0–9 mapping and Laskin integration gate](AI26_STEP_BY_STEP.md)
 - [AI26 upstream port: structured output, retries, stale outputs, output audit (#435)](AI26_UPSTREAM_PORT_435.md)
 - [Upstream port audit: Multimodal-Analysis → AI26 Data-Analysis (issue #372)](AI26_UPSTREAM_PORT_AUDIT.md)
+- [AI26 dormant media and upstream port (#586)](AI26_UPSTREAM_PORT_586.md)
 - [AI26 upstream sync (#437): change matrix against Multimodal-Analysis](AI26_UPSTREAM_SYNC_437.md)
 - [Hermes handoff: AI26 Phase 1 Analysis on Laskin](HERMES_AI26_LASKIN_HANDOFF.md)
 

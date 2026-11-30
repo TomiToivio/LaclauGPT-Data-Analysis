@@ -8,7 +8,7 @@ import tempfile
 from dataclasses import replace
 from pathlib import Path
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from ..llm.base import ProviderError
 from ..llm.multimodal import OllamaProvider, _ollama_chat_with_images
@@ -21,6 +21,13 @@ class VideoProposal(BaseModel):
     model_config = ConfigDict(extra="forbid")
     temporal_observations: list[str] = Field(min_length=1)
     limitations: list[str]
+
+    @field_validator("temporal_observations")
+    @classmethod
+    def nonblank_observations(cls, observations: list[str]) -> list[str]:
+        if any(not observation.strip() for observation in observations):
+            raise ValueError("temporal observations must not be blank")
+        return observations
 
 
 def media_enabled(context) -> bool:

@@ -12,9 +12,8 @@ A frame is analysed on its own, then the summary synthesises across frames and
 text. Collapsing the two would let a single image's interpretation silently
 become the item-level description, and would make a per-frame retry impossible.
 
-This is the stage that makes the pipeline multimodal by default: it is entered
-whenever the modality plan says frames are available. It is *not* an opt-in flag
-a researcher has to discover — see `stages/runner.py` for the routing.
+AI26 enters this stage only after explicit media opt-in; other profiles retain
+their existing routing. See `stages/runner.py`.
 
 Scientific boundary
 -------------------
@@ -87,7 +86,20 @@ def analyze_frames(
     system_resource = load_prompt(system_id, version="v2")
     task_resource = load_prompt(task_id, version="v2")
 
+    if project_profile.casefold() == "ai26":
+        # Replace the current evidence, not the historical model-run provenance.
+        record.intermediate.frame_analysis.clear()
+
     for frame in record.content.frames:
+        if project_profile.casefold() == "ai26" and not (
+            getattr(provider, "has_local_frame", lambda _: False)(frame.id)
+        ):
+            append_stage(record, "frame_analysis_skipped", {
+                "frame_id": frame.id,
+                "status": "missing_media",
+                "reason": "no_local_frame_pixels",
+            })
+            continue
         rendered_task = task_resource.render(
             frame_id=frame.id,
             timestamp_seconds=frame.timestamp_seconds,
