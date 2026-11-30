@@ -8,11 +8,13 @@ that knows how the configured settings map onto concrete adapters.
 from __future__ import annotations
 
 import logging
+import os
 from dataclasses import replace
 from typing import Any, Callable, Mapping
 
 from ..config import Settings
 from .models import DurableTaskStore, TaskEnvelope, TaskQueue
+from .leased_queue import LeasedRedisStreamQueue
 from .mongo_store import MongoTaskStore
 from .redis_queue import RedisStreamQueue
 
@@ -130,7 +132,12 @@ def redis_queue_from_settings(
     if not settings.redis_url:
         raise ValueError("LACLAUGPT_REDIS_URL is required for Redis task mode")
     namespace = settings.distributed_namespace
-    return RedisStreamQueue(
+    queue_type = (
+        LeasedRedisStreamQueue
+        if settings.project_id == "ai26" and os.environ.get("LACLAUGPT_AI26_SHARED_LEASE") == "1"
+        else RedisStreamQueue
+    )
+    return queue_type(
         settings.redis_url,
         stream=namespace.stream_key(f"analysis:{run_id}:tasks"),
         group=namespace.redis_key("group", "analysis", run_id),
