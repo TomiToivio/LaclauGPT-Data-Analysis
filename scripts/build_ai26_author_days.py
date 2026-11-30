@@ -32,7 +32,6 @@ from laclaugpt_data_analysis.author_day import (  # noqa: E402
     parse_timestamp,
     summarise,
 )
-from laclaugpt_data_analysis.author_day_store import publish_revision  # noqa: E402
 
 RECORDS_COLLECTION = "ai26__records"
 AUTHOR_DAY_COLLECTION = "ai26__author_day"
@@ -93,6 +92,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
 
+    if args.project_id != "ai26":
+        parser.error("AUTHOR/DAY is scoped to AI26")
+    if args.apply and args.output == args.collection:
+        parser.error("output must be separate from raw records")
     if args.apply and args.limit:
         parser.error("--limit is a dry-run option; partial groups cannot replace current revisions")
     snapshot_started = datetime.now(timezone.utc).isoformat(timespec="microseconds")
@@ -122,7 +125,6 @@ def main(argv: list[str] | None = None) -> int:
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
 
     inserted = updated = unchanged = 0
-    contended = 0
     failures: list[dict[str, str]] = []
     for document in documents:
         payload = document.to_document(max_chars=args.max_chars)
@@ -173,20 +175,13 @@ def main(argv: list[str] | None = None) -> int:
         # the same version cannot both advance it, and a slow builder holding an older view cannot
         # overwrite a newer document (#594).
         expected = int((existing or {}).get("version", 0))
+        payload["version"] = expected + 1
         if args.apply:
             try:
                 persist_revision(db[args.output], payload, existing)
             except Exception as exc:  # noqa: BLE001 - one bad document must not stop the batch
                 failures.append({"id": payload["id"], "error": f"{type(exc).__name__}: {exc}"})
                 continue
-            if not published.written:
-                # Either the same content was already stored, or another writer advanced the document
-                # while this one was building it. Neither is a reason to overwrite.
-                contended += 1
-                continue
-            payload["version"] = published.version
-        else:
-            payload["version"] = expected + 1
         if existing:
             updated += 1
         else:
@@ -199,7 +194,6 @@ def main(argv: list[str] | None = None) -> int:
         "to_insert": inserted,
         "to_update": updated,
         "unchanged": unchanged,
-        "contended": contended,
         "failures": failures,
         "applied": bool(args.apply),
         "timezone": args.timezone,
