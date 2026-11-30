@@ -1,4 +1,4 @@
-# AI26 Step 0: the local relevance gate (#597)
+# AI26 Step 0: historical batch pilot (#597)
 
 Before analysis steps 1–9, every collected item is classified `relevant` or `non_relevant` by a
 local decision model through Ollama's typed `/v1/systemone` endpoint. Only relevant items reach the
