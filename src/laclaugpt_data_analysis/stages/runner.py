@@ -10,26 +10,12 @@ This is the file to read first. It says, in order, what happens to one post:
       -> postprocess           (write the canonical analysis record)
       -> discourse graph       (project for export/dashboard)
 
-Everything here is sequencing, routing, and error handling. It deliberately
-contains no research logic: each step lives in its own module next to this one,
-so a researcher can read the science without reading the plumbing.
+Every stage keeps its research logic in its own module.
 
-Multimodal-by-default routing
------------------------------
-The default is decided by the record, not by a flag:
-
-* if the record has materialised media or extracted frames, the frame stage runs
-  automatically and the summary synthesises across all available modalities
-  (text, caption, transcript, visible text, frame descriptions);
-* if there is no usable media, the text path runs on post text plus metadata, and
-  no dummy media fields are required;
-* a missing *derived* modality (e.g. audio present but ASR failed) never fails the
-  record — the modality plan records what was available and the analysis proceeds
-  with what exists.
-
-Project configuration may still switch expensive modality work off explicitly,
-but a researcher does not have to discover and flip a flag merely because media
-exists.
+AI26 media routing
+-----------------
+AI26 requires an explicit media opt-in before preprocessing, frame analysis or
+video analysis. Other profiles retain their existing capability-driven routing.
 """
 from __future__ import annotations
 
@@ -118,6 +104,11 @@ def run_canonical_pipeline(
 
     # 1. Enrich: derived inputs (ASR, OCR, frames, translations).
     media_active = project_profile.casefold() != "ai26" or media_enabled(ctx)
+    if project_profile.casefold() == "ai26":
+        # Remove current derived visual proposals from earlier attempts; keep raw
+        # source references and historical model-run provenance intact.
+        record.intermediate.frame_analysis.clear()
+        record.intermediate.stage_outputs.pop("video_analysis", None)
     preprocess_record(record, preprocessor=preprocessor if media_active else None)
 
     # 2. Decide modality routing from what the record actually carries. Frames are

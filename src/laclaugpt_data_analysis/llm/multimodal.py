@@ -132,6 +132,10 @@ class FrameAwareProvider:
                 self._frames[str(frame.id)] = image
         self.attachments: list[dict[str, Any]] = []
 
+    def has_local_frame(self, frame_id: str) -> bool:
+        """Whether this frame has a readable local attachment."""
+        return frame_id in self._frames
+
     def chat(self, request: ChatRequest) -> LLMResponse:
         selected: tuple[str, str] | None = None
         for frame_id, image in self._frames.items():

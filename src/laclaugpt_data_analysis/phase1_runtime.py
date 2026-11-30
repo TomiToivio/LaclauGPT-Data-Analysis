@@ -229,6 +229,9 @@ def run_phase1_text_record(
     # retained in configuration for compatibility, but media presence now decides
     # whether visual analysis runs.
     media_active = cfg.project_profile.casefold() != "ai26" or media_enabled(ctx)
+    if cfg.project_profile.casefold() == "ai26":
+        record.intermediate.frame_analysis.clear()
+        record.intermediate.stage_outputs.pop("video_analysis", None)
     if media_active:
         ensure_still_image_frames(record)
     modality_plan = build_modality_plan(record)

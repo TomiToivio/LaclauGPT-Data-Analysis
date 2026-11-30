@@ -18,13 +18,11 @@ def test_each_logical_step_is_inspectable_without_execution(number, capsys):
     assert payload["executed"] is False
     assert payload["claimed_tasks"] == 0
     if number == 3:
-        # The issue's optional whole-video evidence. #341 requires it to be
-        # machine-readable, so a stage is declared even though no module exists:
-        # inspection must report the declared stage and say it has no module.
+        # The dormant video module is inspectable without executing it.
         assert [s["id"] for s in payload["stages"]] == ["video"]
         assert payload["stages"][0]["phase_status"] == "phase_1_optional_media"
         assert payload["stages"][0]["requires_media"] is True
-        assert "no executable module" in payload["note"]
+        assert payload["stages"][0]["has_module"] is True
     else:
         assert payload["stages"]
     assert all("phase_status" in stage for stage in payload["stages"])
@@ -60,15 +58,15 @@ def test_number_outside_registry_is_rejected():
     assert exc.value.code == 2
 
 
-def test_a_declared_step_with_no_module_is_inspectable_and_says_so(capsys):
-    """Step 3 is the issue's optional whole-video evidence: no module, still inspectable."""
+def test_dormant_video_module_is_inspectable(capsys):
+    """Step 3 has an executable module, but inspection does not execute it."""
     result = ai26.main(["step", "3", "--dry-run", "--json"])
     assert result == 0
     payload = json.loads(capsys.readouterr().out)
-    # Declared, inspectable, and honest about the missing module.
+    # Declared and inspectable.
     assert [s["id"] for s in payload["stages"]] == ["video"]
-    assert payload["stages"][0]["module"] is None
-    assert "no executable module" in payload["note"]
+    assert payload["stages"][0]["module"] == "video"
+    assert payload["stages"][0]["has_module"] is True
 
 
 def test_a_step_outside_the_reading_order_is_rejected():

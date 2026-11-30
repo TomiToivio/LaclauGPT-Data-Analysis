@@ -203,5 +203,5 @@ def test_ep24_frame_opt_in_tolerates_text_only_record_and_ai26_stays_text_only()
         ),
     )
     assert len(provider.requests) == 1
-    assert "frame_analysis_skipped" not in record.intermediate.stage_outputs
+    assert record.intermediate.stage_outputs["frame_analysis_skipped"][-1]["status"] == "disabled"
     assert not record.intermediate.frame_analysis

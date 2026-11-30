@@ -105,7 +105,7 @@ def test_materialized_still_image_runs_visual_analysis_without_video_extraction(
     result = run_canonical_pipeline(
         record,
         provider=provider,
-        context=context(),
+        context=PipelineContext(project_config={"media_analysis_enabled": True}),
         model="fake",
         project_profile="ai26",
     )
