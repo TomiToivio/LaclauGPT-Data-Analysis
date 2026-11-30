@@ -6,7 +6,7 @@
 
 # Claude operation
 
-**Development workflow:** `main` is the active development branch. Research phases do not select branches and no `phase-N` synchronization is required; `phase-0` and `phase-1` remain historical baselines.
+**Development workflow:** `main` is the active development branch. the retired paper phases do not govern development and no `phase-N` synchronization is required; `phase-0` and `phase-1` remain historical baselines.
 
 Claude must follow `AGENTS.md` and `skills/laclaugpt-data-analysis/SKILL.md`.
 
