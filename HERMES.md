@@ -6,7 +6,7 @@
 
 # Hermes operation
 
-**Active branch policy:** `main` is the only development branch and work targets it directly. `phase-N` branches are preserved historical snapshots: not mirrored, not synchronized, not development targets. Phases name papers, not software generations — see `AGENTS.md` and umbrella issue #82.
+**Active branch policy:** `main` is the only development branch and work targets it directly. `phase-N` branches are preserved historical snapshots: not mirrored, not synchronized, not development targets. The former paper phases are retired.md` and umbrella issue #82.
 
 Hermes follows `AGENTS.md` and `skills/laclaugpt-data-analysis/SKILL.md` as the authoritative contract. It is an academic research agent operating the same canonical Analysis APIs as researchers, schedulers and other coding agents.
 
