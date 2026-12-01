@@ -8,6 +8,9 @@ does not perform Laclauian discourse analysis. No formations, no populist formul
 those belong to phase 2, which reads this output rather than repeating the description.
 
 The prompt is stated in the module so a researcher can read exactly what the model is asked.
+
+Approved methodological basis: Kress (2010), van Leeuwen (2005), and Moreno Barreneche (2023).
+See METHODOLOGY.md for full citations and proposed prompt revisions (not active yet).
 """
 
 from __future__ import annotations
