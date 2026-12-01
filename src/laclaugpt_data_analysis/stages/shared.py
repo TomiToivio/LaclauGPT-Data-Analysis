@@ -1,4 +1,4 @@
-"""Shared infrastructure for the Phase 1 analysis stages.
+"""Shared infrastructure for the active analysis stages.
 
 Everything in this module is *plumbing*, not research logic. A researcher reading
 `preprocess.py`, `frame.py`, `summary.py`, `laclau.py` or `postprocess.py` should
@@ -15,7 +15,7 @@ What lives here:
   stack documented in `prompts/README.md`) that every model-calling stage sends.
 * `model_run_metadata` — the provenance block attached to every model call, so a
   result can be traced back to the exact prompt, config revision and model.
-* Capability resolution (`enabled`, `effective_stage_set`, phase gating) — which
+* Capability resolution (`enabled`, `effective_stage_set`, legacy configuration gating) — which
   optional analysis capabilities a project has switched on.
 
 Nothing here calls a model or decides anything about the research method.
@@ -99,7 +99,7 @@ Preprocessor = Callable[[CanonicalRecord], dict[str, Any] | None]
 # ---------------------------------------------------------------------------
 
 # Maps a project capability flag (as written in a project's analysis config) to
-# the pipeline surface it switches on. Phase 2 methods are listed explicitly so
+# the pipeline surface it switches on. Optional methods are listed explicitly so
 # an unknown flag is reported rather than silently ignored.
 _AI26_CAPABILITIES = {
     "laclau": "discourse",
@@ -116,8 +116,9 @@ _AI26_CAPABILITIES = {
     "valueflows": "phase2_optional",
 }
 
-# Methods held back behind Phase 2. They must never enter the Phase 1 default
-# path: they are opt-in, and a project must declare analysis_phase >= 2.
+# Historical configuration contract: these optional methods require
+# analysis_phase >= 2. Keep the existing gate for compatibility; it is not
+# a publication phase or a roadmap for the current pipeline.
 _PHASE2_CAPABILITIES = frozenset(
     {"sna", "ant", "valueflows", "dna_statement_coding", "critical_ai"}
 )
@@ -130,7 +131,7 @@ def analysis_flags(context: PipelineContext) -> dict[str, Any]:
 
 
 def analysis_phase(context: PipelineContext) -> int:
-    """Return the project's declared analysis phase (default 1)."""
+    """Read the historical analysis_phase configuration value (default 1)."""
     value = context.project_config.get("analysis_phase", 1) if context.project_config else 1
     try:
         return int(value)
@@ -139,17 +140,16 @@ def analysis_phase(context: PipelineContext) -> int:
 
 
 def phase_allows(context: PipelineContext, key: str) -> bool:
-    """True when a capability is permitted at the project's declared phase."""
+    """Check whether the legacy configuration gate permits this capability."""
     return key not in _PHASE2_CAPABILITIES or analysis_phase(context) >= 2
 
 
 def enabled(context: PipelineContext, key: str, *, default: bool = True) -> bool:
     """Resolve whether a capability is switched on for this run.
 
-    A capability counts as enabled only when it is BOTH declared by the project
-    AND permitted at the current phase. Absence of configuration is never read
-    as activation for the expensive or theory-specific stages; callers pass
-    `default=False` for those.
+    Read an explicit flag first, then the legacy multimodal flag, then the
+    caller's default. The historical configuration gate still applies. Callers
+    pass `default=False` for capabilities that require explicit opt-in.
     """
     flags = analysis_flags(context)
     if key in flags:
@@ -161,15 +161,18 @@ def enabled(context: PipelineContext, key: str, *, default: bool = True) -> bool
         value = context.project_config[key]
     else:
         value = default
-    configured = bool(value.get("enabled", default)) if isinstance(value, dict) else bool(value)
+    if isinstance(value, dict):
+        configured = bool(value.get("enabled", default))
+    else:
+        configured = bool(value)
     return configured and phase_allows(context, key)
 
 
 def effective_stage_set(context: PipelineContext) -> list[str]:
-    """List the analysis stages this run will actually execute.
+    """List explicitly enabled analysis capabilities, in stable sorted order.
 
-    Recorded on every result so a downstream reader can tell which stages ran
-    without inferring it from the shape of the output.
+    Recorded on every result so readers can see which capabilities were configured.
+    This is not a completion log; stage outputs record what actually happened.
     """
     stages: list[str] = []
     for key, implementation in _AI26_CAPABILITIES.items():
@@ -212,7 +215,13 @@ def append_stage(record: CanonicalRecord, name: str, payload: dict[str, Any]) ->
     entry rather than overwriting the first, so a retry stays visible.
     """
     existing = record.intermediate.stage_outputs.get(name)
-    history = existing if isinstance(existing, list) else ([] if existing is None else [existing])
+    if isinstance(existing, list):
+        history = existing
+    elif existing is None:
+        history = []
+    else:
+        # Older records may store one payload instead of a list of attempts.
+        history = [existing]
     history.append(payload)
     record.intermediate.stage_outputs[name] = history
 
@@ -335,7 +344,7 @@ def codebook_context_audit(
     """Describe the codebook a run received, including "nothing was selected".
 
     ``analysis.codebook_refs`` lists the labels *selected for that item*, so it is
-    empty whenever no per-item selection ran -- which is the canonical Phase 1
+    empty whenever no per-item selection ran -- as in the canonical
     path, where the whole codebook is supplied as context. An empty list therefore
     cannot be told from "the codebook stage never ran", which is why the corpus had
     no record of whether a codebook was in force at all (issue #459).
