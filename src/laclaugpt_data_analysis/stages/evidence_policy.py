@@ -82,7 +82,6 @@ def verify_quotes(source_text: str, quotes: list[str]) -> tuple[list[str], list[
             locatable.append(text)
     return locatable, unlocatable
 
-
 def apply_verbatim_policy(
     source_text: str,
     quotes: list[str],
