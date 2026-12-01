@@ -124,28 +124,30 @@ def _locate_elided(normalised_source: str, normalised_quote: str,
     """Match a quote the model joined across a gap, e.g. "first words... last words".
 
     Models elide the middle of a long passage rather than quoting it whole. Treating that as a
-    fabrication understates grounding: 11.9 % of sampled quotations carry an ellipsis. Each segment
-    must still occur, in order, and be long enough not to match by chance — so this recovers real
+    fabrication understates grounding: 11.9 % of sampled quotations carry an ellipsis. At least two segments
+    must meet the length threshold. All such segments must occur in order — so this recovers real
     quotations without accepting paraphrase.
     """
-    segments = [segment for segment in _ELLIPSIS.split(normalised_quote)
-                if len(segment) >= _MIN_QUOTE_CHARS]
+    segments = [
+        segment for segment in _ELLIPSIS.split(normalised_quote)
+        if len(segment) >= _MIN_QUOTE_CHARS
+    ]
     if len(segments) < 2:
         return None, None
-    cursor = 0
-    first: int | None = None
-    last: int | None = None
-    for segment in segments:
-        found = normalised_source.find(segment, cursor)
-        if found < 0:
-            return None, None
-        if first is None:
-            first = found
-        last = found + len(segment) - 1
-        cursor = found + len(segment)
-    if first is None or last is None or last >= len(offsets):
+
+    first = normalised_source.find(segments[0])
+    if first < 0:
         return None, None
-    return offsets[first], offsets[last] + 1
+    end = first + len(segments[0])
+    for segment in segments[1:]:
+        start = normalised_source.find(segment, end)
+        if start < 0:
+            return None, None
+        end = start + len(segment)
+
+    if end > len(offsets):
+        return None, None
+    return offsets[first], offsets[end - 1] + 1
 
 
 # #458 / D6: the model may decline to quote; that is a result, not a citation.
