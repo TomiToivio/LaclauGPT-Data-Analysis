@@ -11,7 +11,7 @@ implemented.
 
 | Step | File | Does | Skips when |
 |---|---|---|---|
-| 1 | `step_1_preprocess.py` | joins title and body, asks for a transcript and a keyframe | there is neither text nor media |
+| 1 | `step_1_preprocess.py` | joins title and body, asks for a transcript and a keyframe | there is no text or source media |
 | 2 | `step_2_multimodal_analysis.py` | describes one keyframe or image | there is no image or keyframe |
 | 3 | `step_3_video_analysis.py` | describes a video | there is no video file |
 | 4 | `step_4_social_semiotics.py` | writes the human-readable analysis | there is no text, transcript or media description |
