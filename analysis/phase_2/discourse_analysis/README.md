@@ -90,3 +90,9 @@ authorized sample validation. Earlier checkpoints are not relabelled or
 overwritten; use a fresh evaluation database for v2 comparisons. Each new
 result stores the resource ID, version, path and SHA-256 of the exact
 system instructions. No PDFs or external retrieval are needed at runtime.
+
+## See also
+
+- [METHODOLOGY.md](METHODOLOGY.md) — theoretical boundary and references
+- [Phase 3 candidate theories](../../phase_3/extensions/CANDIDATE_THEORY.md) — optional extensions
+- [Phase 1 methodology](../../phase_1/social_semiotics/METHODOLOGY.md)

@@ -64,7 +64,17 @@ def test_the_prompt_applies_laclau_to_all_political_material() -> None:
     assert "Only Laclau and Mouffe" in prompt
     assert "optional Phase 3" in prompt
     for reference in (
-        "[HSS]", "[ES]", "[OPR]", "[EL]", "[SM]", "[TO]", "[ST]", "[AN]", "[HA]", "[MA]", "[GH]"
+        "[HSS]",
+        "[ES]",
+        "[OPR]",
+        "[EL]",
+        "[SM]",
+        "[TO]",
+        "[ST]",
+        "[AN]",
+        "[HA]",
+        "[MA]",
+        "[GH]",
     ):
         assert reference in prompt
     assert "12. EVIDENCE LIMITATIONS AND ALTERNATIVE READINGS" in prompt
@@ -134,6 +144,18 @@ def test_the_record_has_no_phase3_extension_fields(tmp_path) -> None:
         "prompt_sha256",
     }
     assert result.output["prompt_version"] == "phase2-discourse-draft-v2"
-    assert result.output["prompt_sha256"] == sha256(
-        step_1_discourse_analysis.PROMPT.encode("utf-8")
-    ).hexdigest()
+    assert (
+        result.output["prompt_sha256"]
+        == sha256(step_1_discourse_analysis.PROMPT.encode("utf-8")).hexdigest()
+    )
+
+
+def test_universal_lens_attribution_and_theory_boundary() -> None:
+    docstring = step_1_discourse_analysis.__doc__ or ""
+    prompt = step_1_discourse_analysis.PROMPT
+    assert "Toivio" in docstring and "Palonen" in docstring
+    assert "Palonen" not in prompt
+    analytical = prompt.split("ANALYTICAL PROCEDURE AND REQUIRED REPORT", 1)[1]
+    for forbidden in ("jouissance", "Lacanian", "Luhmann", "Žižek", "fantasmatic"):
+        assert forbidden not in analytical
+    assert "Concepts developed by Laclau and Mouffe themselves" in prompt

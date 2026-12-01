@@ -123,3 +123,5 @@ For video set `video_path`, `PHASE1_VIDEO_BASE_URL`, optionally `PHASE1_VIDEO_AP
 ## Approved methodological basis
 
 See [METHODOLOGY.md](METHODOLOGY.md) for the three mandatory sources, chapter-level rationale and proposed system prompts for steps 2–4. The proposals are not yet active; review and validate before replacing the current prompts.
+
+See [SOURCES.md](SOURCES.md) for the same three sources pinned to page numbers in the copies on disk, the concept-by-step mapping, and the one documented deviation: we do not use the populism book as a populism classifier, because the theory of populist reason is applied to all political material.

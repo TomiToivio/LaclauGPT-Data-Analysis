@@ -7,6 +7,8 @@ the same item exclusively through Laclau and Mouffe.
 The framework is applied to every political item, not to a subset that has
 already been classified as populist. There is no populist/non-populist gate and
 no ideology classifier here; the concepts are analytical lenses, not verdicts.
+This universal application is the consensus of Tomi Toivio and Emilia Palonen.
+See METHODOLOGY.md for the theoretical boundary.
 
 This module is intentionally not connected to the production pipeline yet. It
 is a small, independently testable package on the development branch.
