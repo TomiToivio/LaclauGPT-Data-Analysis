@@ -97,7 +97,9 @@ def summarize_record(
     """Run the descriptive pass and store it as the record's summary."""
     system_id, task_id = phase1_preanalysis_prompt_ids("summary")
     system_resource = load_prompt(system_id, version="v2")
-    task_resource = load_prompt(task_id, version="v3" if project_profile.casefold() == "ai26" else "v2")
+    # AI26 uses the newer verbatim-evidence instruction; other profiles retain v2.
+    task_version = "v3" if project_profile.casefold() == "ai26" else "v2"
+    task_resource = load_prompt(task_id, version=task_version)
     rendered_task = task_resource.render(
         project_note=f"{project_profile.upper()} source context only; remain descriptive."
     )
@@ -110,6 +112,7 @@ def summarize_record(
     )
     observations = visual_observations(record)
     if observations:
+        # Pixel observations are provisional previous analysis, not source quotations.
         envelope.previous_analysis.text = (
             "Provisional visual observations from sampled pixels:\n"
             + json.dumps(observations, ensure_ascii=False) + "\n" + envelope.previous_analysis.text
@@ -123,7 +126,9 @@ def summarize_record(
         user_prompt=user_prompt,
         allow_cloud_fallback=allow_cloud_fallback,
     )
-    assert_preanalysis_boundary(proposal.model_dump(mode="json"))
+    # Check the descriptive boundary before the record is changed.
+    description = proposal.model_dump(mode="json")
+    assert_preanalysis_boundary(description)
 
     prompt_meta = prompt_provenance(system_resource, task_resource, rendered=rendered_task)
     run_meta = model_run_metadata(
@@ -149,7 +154,7 @@ def summarize_record(
             **prompt_meta,
             "context_provenance": envelope.provenance_snapshot(),
             "prompt_budget": prompt_report,
-            "proposal": proposal.model_dump(mode="json"),
+            "proposal": description,
             "model_run": run_meta,
         },
     )
