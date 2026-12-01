@@ -11,10 +11,10 @@ implemented.
 
 | Step | File | Does | Skips when |
 |---|---|---|---|
-| 1 | `step_1_preprocess.py` | joins title and body, asks for a transcript and a keyframe | there is no text or media |
+| 1 | `step_1_preprocess.py` | joins title and body, asks for a transcript and a keyframe | there is no text or source media |
 | 2 | `step_2_multimodal_analysis.py` | describes one keyframe or image | there is no image or keyframe |
 | 3 | `step_3_video_analysis.py` | describes a video | there is no video file |
-| 4 | `step_4_social_semiotics.py` | writes the human-readable analysis | there is no text |
+| 4 | `step_4_social_semiotics.py` | writes the human-readable analysis | there is no text, transcript or media description |
 | 5 | `step_5_postprocess.py` | splits the analysis into a lead and sections, refuses a thin one | there is no analysis |
 
 Every skip is recorded with its reason. "No image to look at" and "we forgot to look" must never look the
