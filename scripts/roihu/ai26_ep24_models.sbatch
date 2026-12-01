@@ -32,6 +32,12 @@ export LACLAUGPT_LLM_MODE=local-ollama LLM_MODE=local LLM_ALLOW_CLOUD_FALLBACK=0
 export LACLAUGPT_LLM_MODEL=qwen3.8:27b LACLAUGPT_OLLAMA_MODEL=qwen3.8:27b OLLAMA_KEEP_ALIVE=0
 # Freeze only in a dedicated directory; never overwrite a production manifest.
 export LACLAUGPT_AI26_SHARED_LEASE=0
+if [[ "$LACLAUGPT_RUN_ID" == roihu-test-tiktok-pilot-* ]]; then
+    export LACLAUGPT_RUNTIME_PROFILE=roihu
+    export LACLAUGPT_HANDOFF_PLATFORM=tiktok
+    export LACLAUGPT_ROIHU_SEED_READY=1
+    export LACLAUGPT_AI26_SHARED_LEASE=1
+fi
 SEED=()
 if [[ "${LACLAUGPT_ROIHU_SEED_READY:-0}" == 1 ]]; then
     : "${LACLAUGPT_HANDOFF_PLATFORM:?explicit test source platform required for seeding}"
@@ -59,6 +65,9 @@ from pathlib import Path
 print(int(json.loads(Path(sys.argv[1]).read_text()).get("media_analysis_enabled") is True))
 PY
 )
+if [[ "$LACLAUGPT_RUN_ID" == roihu-test-tiktok-pilot-* && "$MEDIA" != 1 ]]; then
+    echo "Pilot requires media analysis enabled" >&2; exit 2
+fi
 if [[ "$MEDIA" == 1 ]]; then
     module load allas
     export LACLAUGPT_S3_ENDPOINT="${LACLAUGPT_S3_ENDPOINT:-https://a3s.fi}"
