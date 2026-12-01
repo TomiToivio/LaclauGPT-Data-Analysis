@@ -20,9 +20,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from social_semiotics import Phase1Store, SourceItem, run_phase_1  # noqa: E402
-from social_semiotics import step_2_multimodal_analysis, step_3_video_analysis  # noqa: E402
-from social_semiotics import step_4_social_semiotics  # noqa: E402
+from social_semiotics import (  # noqa: E402  # noqa: E402
+    Phase1Store,
+    SourceItem,
+    run_phase_1,
+    step_2_multimodal_analysis,
+    step_3_video_analysis,
+    step_4_social_semiotics,  # noqa: E402
+)
 
 ANALYSIS = (
     "The item frames a political dispute in the terms its speaker chose.\n\n"
