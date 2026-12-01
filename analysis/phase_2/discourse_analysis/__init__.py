@@ -1,7 +1,7 @@
 """Phase 2 — Laclauian discourse analysis (#675).
 
 The core intellectual step of LaclauGPT. It reads the persisted phase-1
-social-semiotic description and applies Laclau, Mouffe and Palonen to all
+social-semiotic description and applies Laclau and Mouffe to all
 political material, without a populism gate or an ideology classifier.
 
 The package is standalone: it imports no phase-1 or phase-3 module and takes
