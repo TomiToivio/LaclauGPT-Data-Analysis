@@ -80,7 +80,20 @@ uses Phase 1 and Phase 2 output as raw material but is built from relational evi
 is the only candidate that answers a question the current pipeline cannot: what a public fight was *about*,
 rather than how many documents took part.
 
-## 7. The rule for Phase 3
+## 7. Discourse Network Analysis
+
+Issue #675 has always listed `dna/dna.py` as an optional Phase 3 extension, and it now has its own method file:
+[dna/METHODOLOGY.md](dna/METHODOLOGY.md). DNA is a formal network method from the policy-process tradition
+(Leifeld 2017, 2020), not a Laclauian vocabulary: it codes statements as `actor → concept → stance → time` and
+projects them into congruence and conflict networks. The repository's existing boundary already governs the
+relationship — "actor congruence is not automatically a chain of equivalence; concept centrality is not
+automatically a nodal point" (`docs/DISCOURSE_NETWORK_ANALYSIS.md`).
+
+Proposed Phase 3 role: a **descriptive network layer** that compares with, or challenges, a Phase 2 reading, and
+never produces one. Its hard constraint is that the concept list is deduced in advance and refined by a
+researcher, not invented by the model that does the coding.
+
+## 8. The rule for Phase 3
 
 Every Phase 3 output must name the theory that produced it, per claim. A comparative module reports
 disagreement rather than resolving it. And Phase 3 remains optional: Phases 1 and 2 together are a complete

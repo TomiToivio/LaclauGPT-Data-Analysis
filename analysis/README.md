@@ -14,7 +14,7 @@ analysis/
 | --- | --- | --- | --- |
 | 1 — social semiotics | Kress 2010; van Leeuwen 2005; Moreno Barreneche 2023 | five steps, tested | — |
 | 2 — Laclauian discourse analysis | Laclau and Mouffe only | METHODOLOGY.md only | Phase 1 stable |
-| 3 — extensions | Luhmann, Lacan, Marchart, controversy mapping, rivals: comparative only | CANDIDATE_THEORY.md only | Phases 1 and 2 robust |
+| 3 — extensions | Luhmann, Lacan, Marchart, controversy mapping, DNA, rivals: comparative only | CANDIDATE_THEORY.md, dna/METHODOLOGY.md | Phases 1 and 2 robust |
 
 ## Rules for this tree
 
