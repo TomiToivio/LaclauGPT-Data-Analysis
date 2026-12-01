@@ -11,10 +11,10 @@ implemented.
 
 | Step | File | Does | Skips when |
 |---|---|---|---|
-| 1 | `step_1_preprocess.py` | joins title and body, asks for a transcript and a keyframe | there is no text |
+| 1 | `step_1_preprocess.py` | joins title and body, asks for a transcript and a keyframe | there is neither text nor media |
 | 2 | `step_2_multimodal_analysis.py` | describes one keyframe or image | there is no image or keyframe |
 | 3 | `step_3_video_analysis.py` | describes a video | there is no video file |
-| 4 | `step_4_social_semiotics.py` | writes the human-readable analysis | there is no text |
+| 4 | `step_4_social_semiotics.py` | writes the human-readable analysis | there is no text, transcript or media description |
 | 5 | `step_5_postprocess.py` | splits the analysis into a lead and sections, refuses a thin one | there is no analysis |
 
 Every skip is recorded with its reason. "No image to look at" and "we forgot to look" must never look the
@@ -31,7 +31,7 @@ def analyze(
 ) -> str: ...  # your model: a local Ollama endpoint, a cluster job, or a fake in a test
 
 
-store = Phase1Store("phase1.sqlite3")
+store = Phase1Store("data/phase1.sqlite3")
 result = run_phase_1(
     SourceItem(source_id="https://example.org/a/1", project_id="ai26", text="…", language="fi"),
     store,
