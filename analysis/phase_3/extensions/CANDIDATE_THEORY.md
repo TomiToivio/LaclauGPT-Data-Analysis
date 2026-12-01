@@ -93,7 +93,20 @@ Proposed Phase 3 role: a **descriptive network layer** that compares with, or ch
 never produces one. Its hard constraint is that the concept list is deduced in advance and refined by a
 researcher, not invented by the model that does the coding.
 
-## 8. The rule for Phase 3
+## 8. Social Network Analysis
+
+`sna/sna.py` is the other optional Phase 3 extension listed in issue #675, and it now has a method file:
+[sna/METHODOLOGY.md](sna/METHODOLOGY.md). The source is Harrison White's *Identity and Control* (2008), the
+theoretical foundation of relational sociology, and it says what a node and a tie are before any software counts
+them: identities are sources of action rather than persons, a tie is a relation carried by a story rather than a
+co-mention, ties are typed by the domain of activity they belong to (the netdom), and the coding rule itself
+makes the network.
+
+Proposed Phase 3 role: a **descriptive relational layer** with three prohibitions that an automated pipeline will
+otherwise break — no co-mention as a tie, no imposed boundary on a social formation, and no structural
+interpretation at coding time.
+
+## 9. The rule for Phase 3
 
 Every Phase 3 output must name the theory that produced it, per claim. A comparative module reports
 disagreement rather than resolving it. And Phase 3 remains optional: Phases 1 and 2 together are a complete
