@@ -1,4 +1,4 @@
-"""Stage 2b — summary: the descriptive first pass over the whole item.
+"""Stage 3 — summary: the descriptive first pass over the whole item.
 
 Purpose
 -------

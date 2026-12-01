@@ -1,4 +1,4 @@
-"""Stage 3 — laclau: the Laclau/Mouffe discourse analysis.
+"""Stage 4 — laclau: the Laclau/Mouffe discourse analysis.
 
 Purpose
 -------
@@ -17,10 +17,9 @@ summary stage. Nothing downstream of it may re-decide what the description was.
 Scientific boundary
 -------------------
 This stage may classify in the project's theoretical vocabulary (formations,
-imaginaries, populism). It must not invent evidence: no claim is accepted without
-a quotation that the code can point at in the source. See
-`stages/evidence.py` for how that is enforced — the check lives there rather than
-here so the rule applies to every stage that cites evidence.
+imaginaries, populism). The model proposes quotations. This stage checks them
+against the source text, allows one correction attempt, and records unresolved
+quotations or correction errors. Postprocessing links proposals to evidence.
 
 Inputs
 ------

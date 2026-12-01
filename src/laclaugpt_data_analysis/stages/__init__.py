@@ -1,4 +1,4 @@
-"""The Phase 1 analysis pipeline, one file per scientific step.
+"""The canonical analysis pipeline, one file per scientific step.
 
 Read these in order to understand what LaclauGPT does to one post:
 
@@ -6,11 +6,11 @@ Read these in order to understand what LaclauGPT does to one post:
     proposals.py    the schemas a model stage may return
     prompt_map.py   which prompt each stage uses
     preprocess.py   stage 1 — extract ASR/OCR/frames/translations
-    frame.py        stage 2a — per-frame multimodal evidence analysis
-    summary.py      stage 2b — descriptive first pass
-    laclau.py       stage 3 — Laclau/Mouffe discourse analysis
-    postprocess.py  stage 4 — write the canonical analysis record
-    graph.py        stage 5 — project for export/dashboard
+    frame.py        stage 2 — per-frame multimodal evidence analysis
+    summary.py      stage 3 — descriptive first pass
+    laclau.py       stage 4 — Laclau/Mouffe discourse analysis
+    postprocess.py  stage 5 — write the canonical analysis record
+    graph.py        stage 6 — project for export/dashboard
     evidence.py     evidence verification (the pipeline's integrity rule)
     runner.py       thin sequencing of the steps above
 

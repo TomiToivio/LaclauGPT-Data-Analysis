@@ -1,4 +1,4 @@
-"""Stage 2a — frame: per-image / per-frame multimodal evidence analysis.
+"""Stage 2 — frame: per-image / per-frame multimodal evidence analysis.
 
 Purpose
 -------
