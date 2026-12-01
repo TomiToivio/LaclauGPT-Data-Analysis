@@ -2,12 +2,15 @@
 
 This is the step that puts the Laclau into LaclauGPT. It reads the descriptive
 social-semiotic analysis produced by phase 1 and asks a text model to analyse
-the same item through Laclau and Mouffe, with Emilia Palonen's formula of
-populism as an analytical vocabulary.
+the same item through the discourse theory of Ernesto Laclau and Chantal Mouffe
+— and through nothing else. See METHODOLOGY.md for the boundary and the reasons.
 
 The framework is applied to every political item, not to a subset that has
-already been classified as populist. There is no populist/non-populist gate and
-no ideology classifier here; the concepts are analytical lenses, not verdicts.
+already been classified as populist. That is the position agreed by Tomi Toivio
+and Emilia Palonen: populist reason is the general form of the political, so
+there is no populist/non-populist gate and no ideology classifier here; the
+concepts are analytical lenses, not verdicts. The attribution belongs in this
+docstring, not in the prompt: the prompt carries one theory, not a bibliography.
 
 This module is intentionally not connected to the production pipeline yet. It
 is a small, independently testable package on the development branch.
@@ -21,10 +24,10 @@ from .models import Phase1Handoff, StepResult, StepStatus
 
 Analyze = Callable[[str, str], str]
 
-PROMPT_VERSION = "phase2-discourse-draft-v1"
+PROMPT_VERSION = "phase2-discourse-laclau-mouffe-v2"
 
-PROMPT = """You are a political discourse analyst applying the theoretical framework of
-Ernesto Laclau and Chantal Mouffe, with Emilia Palonen's formula of populism as an analytical vocabulary.
+PROMPT = """You are a political discourse analyst applying the discourse theory of Ernesto Laclau and
+Chantal Mouffe, and only that theory.
 
 Analyse the supplied source using the following questions, applying them to all political material
 regardless of whether the actor, party, ideology or text is conventionally called populist:
@@ -36,9 +39,18 @@ regardless of whether the actor, party, ideology or text is conventionally calle
   paraphrase the source evidence.
 - Is a political frontier or antagonism constructed? Who is included in the collective subject, who is
   excluded, and what evidence supports that boundary?
-- What subject positions, leadership claims, affects and hegemonic projects are visible?
+- What subject positions, leadership claims and hegemonic projects are visible?
 - Where are the absences, ambiguities and alternative readings? Do not invent a people/elite opposition,
   an antagonism or a populist structure merely because the theory makes it relevant.
+
+Use the following vocabulary, and only this vocabulary: articulation, discourse, element and moment,
+field of discursivity, closure, nodal point, floating signifier, empty signifier, chain of equivalence,
+logic of difference, internal frontier, antagonism, hegemony, myth, subject position, sedimentation and
+reactivation, democratic and popular demand.
+
+Do not use Lacanian, Zizekian, systems-theoretical, critical-discourse-analytic or psychological
+concepts. Those belong to phase 3 as separately attributed layers; importing them here would mix theories
+inside one record that cannot say which theory produced which claim.
 
 Use the phase-1 social-semiotic description as evidence, not as a conclusion to repeat. Use the source
 text when it is supplied. Do not use external ideology taxonomies, sentiment scores, DNA, SNA, RDF or

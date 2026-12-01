@@ -58,10 +58,70 @@ def test_the_prompt_applies_laclau_to_all_political_material() -> None:
     prompt = step_1_discourse_analysis.PROMPT
     assert "Laclau" in prompt
     assert "Mouffe" in prompt
-    assert "Palonen" in prompt
     assert "all political material" in prompt
     assert "regardless of whether" in prompt
     assert "Do not turn the analysis into a populism score" in prompt
+
+
+def test_the_universal_lens_is_attributed_in_the_docstring_not_the_prompt() -> None:
+    """The prompt carries one theory; who holds the position is documentation.
+
+    The earlier prompt cited Emilia Palonen's formula as "an analytical vocabulary". That is
+    an attribution, not a method step, and in a prompt it reads as a second theory to apply.
+    The position stays, and stays attributed — in the docstring, where a reader looks for it.
+    """
+    docstring = step_1_discourse_analysis.__doc__ or ""
+    assert "Toivio" in docstring and "Palonen" in docstring
+    assert "Palonen" not in step_1_discourse_analysis.PROMPT
+
+
+def _analytical_questions() -> str:
+    """Only the bullets that ask the model to look at something."""
+    return "\n".join(
+        line for line in step_1_discourse_analysis.PROMPT.splitlines() if line.startswith("- ")
+    ).lower()
+
+
+def test_the_analytical_questions_use_only_laclau_and_mouffe() -> None:
+    """A rival theory may be named to forbid it, never to ask for it.
+
+    This is the guard for the theory boundary in METHODOLOGY.md: phase 2 is Laclau and Mouffe,
+    and the Lacanian, systems-theoretical and rival discourse-analytic apparatus is phase 3.
+    """
+    questions = _analytical_questions()
+    assert questions, "the prompt must ask something"
+    for forbidden in (
+        "lacan",
+        "zizek",
+        "jouissance",
+        "luhmann",
+        "fantasmatic",
+        "fairclough",
+        "affect",
+        "psycholog",
+        "palonen",
+        "systems-theoretical",
+    ):
+        assert forbidden not in questions, f"{forbidden!r} is asked for in a phase-2 question"
+
+
+def test_the_prompt_states_the_theory_boundary_and_its_vocabulary() -> None:
+    prompt = step_1_discourse_analysis.PROMPT
+    assert "only that theory" in prompt
+    assert "phase 3" in prompt
+    assert "Do not use Lacanian" in prompt
+    for term in (
+        "nodal point",
+        "floating signifier",
+        "empty signifier",
+        "chain of equivalence",
+        "logic of difference",
+        "internal frontier",
+        "antagonism",
+        "hegemony",
+        "subject position",
+    ):
+        assert term in prompt, f"{term!r} missing from the approved vocabulary"
 
 
 def test_the_handoff_is_the_phase1_description_and_source_text(tmp_path) -> None:
