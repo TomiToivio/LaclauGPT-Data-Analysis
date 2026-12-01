@@ -1,0 +1,9 @@
+# Registry metadata only; not an executable deployment profile.
+project: fi27
+version: v1
+status: planned
+active: false
+dataset:
+  title: Finnish parliamentary election discourse
+  languages: [fi, sv, en]
+analysis: {}
