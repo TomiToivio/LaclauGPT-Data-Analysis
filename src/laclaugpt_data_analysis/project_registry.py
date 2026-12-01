@@ -20,6 +20,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+import re
+
 import yaml
 
 #: Where project profiles live in this repository.
@@ -42,6 +44,14 @@ class ProjectProfile:
     path: Path
     active: bool
     raw: dict[str, Any] = field(repr=False)
+
+    @property
+    def status(self) -> str:
+        return self.raw.get("status", "active" if self.active else "planned")
+
+    @property
+    def version(self) -> str:
+        return self.raw.get("version", "v1")
 
     #: Convenience accessors. They never invent a value: an absent key is None.
     @property
@@ -83,8 +93,8 @@ def _read_yaml(path: Path) -> dict[str, Any]:
 
 def load_project(project_id: str, *, projects_dir: Path | None = None) -> ProjectProfile:
     """Load one project profile by id, failing closed with a named error."""
-    if not project_id or not str(project_id).strip():
-        raise ProjectConfigError("project id is required")
+    if not isinstance(project_id, str) or not re.fullmatch(r"[a-z][a-z0-9_-]*", project_id):
+        raise ProjectConfigError("invalid project id")
     directory = Path(projects_dir) if projects_dir is not None else PROJECTS_DIR
     path = directory / f"{project_id}.yaml"
     if not path.is_file():
@@ -105,12 +115,25 @@ def load_project(project_id: str, *, projects_dir: Path | None = None) -> Projec
             f"project profile {project_id!r} is missing required key(s): {', '.join(missing)}"
         )
 
+    for key in ("dataset", "analysis"):
+        if not isinstance(raw[key], dict):
+            raise ProjectConfigError(f"{key} must be a mapping")
+    active = raw.get("active", True)
+    if type(active) is not bool:
+        raise ProjectConfigError("active must be a boolean")
+    status = raw.get("status", "active" if active else "planned")
+    if status not in ("active", "planned", "historical") or active != (status == "active"):
+        raise ProjectConfigError("project status and active flag disagree")
+    version = raw.get("version", "v1")
+    if not isinstance(version, str) or not version.strip():
+        raise ProjectConfigError("project version must be a nonempty string")
+
     title = str(raw.get("title") or (raw.get("dataset") or {}).get("title") or project_id)
     return ProjectProfile(
         id=project_id,
         title=title,
         path=path,
-        active=bool(raw.get("active", True)),
+        active=active,
         raw=raw,
     )
 

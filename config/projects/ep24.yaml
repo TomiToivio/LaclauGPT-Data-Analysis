@@ -1,0 +1,9 @@
+# Registry metadata only; not an executable deployment profile.
+project: ep24
+version: v1
+status: historical
+active: false
+dataset:
+  title: European Parliament elections 2024
+  languages: [en]
+analysis: {}
