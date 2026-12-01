@@ -11,7 +11,7 @@ implemented.
 
 | Step | File | Does | Skips when |
 |---|---|---|---|
-| 1 | `step_1_preprocess.py` | joins title and body, asks for a transcript and a keyframe | there is no text |
+| 1 | `step_1_preprocess.py` | joins title and body, asks for a transcript and a keyframe | there is no text or media |
 | 2 | `step_2_multimodal_analysis.py` | describes one keyframe or image | there is no image or keyframe |
 | 3 | `step_3_video_analysis.py` | describes a video | there is no video file |
 | 4 | `step_4_social_semiotics.py` | writes the human-readable analysis | there is no text |
@@ -58,10 +58,18 @@ something other than the source.
 No provider is imported: `analyze(prompt, media) -> str` is injected, so the same code runs against a local
 model on Laskin, a video model on Roihu, or a fake in a test.
 
+## Command-line running
+
+From the repository root, save a SourceItem JSON (e.g. `{"source_id":"1","project_id":"ai26","text":"Example source"}`) under `data/phase1/`. Set `PHASE1_BASE_URL` (including `/v1` where required) and optionally `PHASE1_API_KEY`.
+
+```bash
+python -m analysis.phase_1.social_semiotics data/phase1/source.json --model YOUR_MODEL
+```
+
+For video set `video_path`, `PHASE1_VIDEO_BASE_URL`, optionally `PHASE1_VIDEO_API_KEY`, and `--video-model`. The CLI uses ffmpeg/ffprobe and optional local Whisper (`--whisper-model`) for media extraction. Text-only inputs do not need those dependencies. Only use explicitly authorized endpoints. Use a fresh checkpoint database when inputs, prompts or models change.
+
 ## What is not implemented yet
 
-- Real transcript and keyframe extraction: the preprocess step accepts them as injected callables and
-  records their absence honestly rather than depending on ffmpeg or whisper in the core.
 - Phase 2, and any handoff format between the phases beyond this package's stored results.
 - Migration of legacy results into this store. The old pipeline is untouched.
 
