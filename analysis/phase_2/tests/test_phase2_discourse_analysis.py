@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import pathlib
 import sys
+from hashlib import sha256
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
@@ -58,10 +59,15 @@ def test_the_prompt_applies_laclau_to_all_political_material() -> None:
     prompt = step_1_discourse_analysis.PROMPT
     assert "Laclau" in prompt
     assert "Mouffe" in prompt
-    assert "Palonen" in prompt
-    assert "all political material" in prompt
-    assert "regardless of whether" in prompt
-    assert "Do not turn the analysis into a populism score" in prompt
+    assert "ALL political discourse" in prompt
+    assert "Never use a binary populism classifier" in prompt
+    assert "Only Laclau and Mouffe" in prompt
+    assert "optional Phase 3" in prompt
+    for reference in (
+        "[HSS]", "[ES]", "[OPR]", "[EL]", "[SM]", "[TO]", "[ST]", "[AN]", "[HA]", "[MA]", "[GH]"
+    ):
+        assert reference in prompt
+    assert "12. EVIDENCE LIMITATIONS AND ALTERNATIVE READINGS" in prompt
 
 
 def test_the_handoff_is_the_phase1_description_and_source_text(tmp_path) -> None:
@@ -70,6 +76,7 @@ def test_the_handoff_is_the_phase1_description_and_source_text(tmp_path) -> None
     assert result.done
     prompt, evidence = model.calls[0]
     assert "PHASE 1 SOCIAL-SEMIOTIC ANALYSIS:" in evidence
+    assert "SOURCE ID: s1" in evidence
     assert PHASE1 in evidence
     assert "SOURCE TEXT:" in evidence
     assert "MODES AVAILABLE IN PHASE 1: text" in evidence
@@ -118,4 +125,15 @@ def test_project_isolation_uses_the_same_source_id_without_collision(tmp_path) -
 
 def test_the_record_has_no_phase3_extension_fields(tmp_path) -> None:
     result = run_phase_2(item(), DiscourseStore(tmp_path / "phase2.sqlite3"), analyze=Recorder())
-    assert set(result.output) == {"analysis", "prompt_version", "evidence_modes"}
+    assert set(result.output) == {
+        "analysis",
+        "prompt_version",
+        "evidence_modes",
+        "prompt_id",
+        "prompt_path",
+        "prompt_sha256",
+    }
+    assert result.output["prompt_version"] == "phase2-discourse-draft-v2"
+    assert result.output["prompt_sha256"] == sha256(
+        step_1_discourse_analysis.PROMPT.encode("utf-8")
+    ).hexdigest()

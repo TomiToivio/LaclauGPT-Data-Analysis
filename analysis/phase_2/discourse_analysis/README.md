@@ -2,7 +2,8 @@
 
 Phase 2 is the core analytical step: it reads phase 1's social-semiotic
 description and analyses the same material through Ernesto Laclau and Chantal
-Mouffe, with Emilia Palonen's formula of populism as analytical vocabulary.
+Mouffe exclusively, following the Toivio–Palonen consensus that the same
+framework applies to all political discourse.
 
 It is deliberately a separate package. It imports no phase-1 code, needs no
 video model, and has its own SQLite store. Phase 1 writes the description;
@@ -80,5 +81,12 @@ never writes to phase 1 or legacy collections.
 
 This is the first phase-2 increment on the development branch. It is not wired
 into production Laskin/Roihu jobs and does not replace the legacy pipeline.
-The prompt is a draft until Tomi/Emilia approve the phase-2 methodology; the
-phase-1 prompt review decisions do not silently activate it.
+The detailed [v2 system prompt](system_prompt_v2.md) is the #675 candidate
+for isolated evaluation only. It implements the twelve report sections and
+fixed source citation keys in one text-model call. The preceding
+[v1 draft](system_prompt_v1.md) is retained for reproducibility.
+The prompt is not approved for production until researcher review and
+authorized sample validation. Earlier checkpoints are not relabelled or
+overwritten; use a fresh evaluation database for v2 comparisons. Each new
+result stores the resource ID, version, path and SHA-256 of the exact
+system instructions. No PDFs or external retrieval are needed at runtime.
