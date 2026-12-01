@@ -32,6 +32,7 @@ import mimetypes
 import os
 from pathlib import Path
 from typing import Callable
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 #: Localhost default, because the phase-1 deployment target is this machine first. A hosted endpoint is an
@@ -100,13 +101,37 @@ def analyze_endpoint(
     )
     try:
         with urlopen(request, timeout=timeout) as response:  # noqa: S310 - explicit user endpoint
-            choice = json.load(response)["choices"][0]
-    except (OSError, ValueError, KeyError, IndexError) as exc:
-        # Never persist provider response bodies or credentials in checkpoint errors.
-        raise RuntimeError(f"Model endpoint failed: {type(exc).__name__}") from None
-    answer = choice["message"]["content"]
-    if choice.get("finish_reason") == "length" or not isinstance(answer, str) or not answer.strip():
-        raise ValueError("Empty or truncated model response")
+            body = json.load(response)
+    except HTTPError as exc:
+        # The status and reason are diagnosis; the response body is not, because a provider may echo the
+        # prompt back in it, and a prompt contains corpus text. "HTTP 401 Unauthorized" is the whole fix.
+        raise RuntimeError(f"Model endpoint failed: HTTP {exc.code} {exc.reason}") from None
+    except (OSError, ValueError) as exc:
+        # A connection error's message carries the host and port ("[Errno 111] Connection refused"), which is
+        # how an operator learns the endpoint is down rather than slow. No response body reaches this branch.
+        raise RuntimeError(f"Model endpoint failed: {type(exc).__name__}: {exc}") from None
+
+    choices = body.get("choices") if isinstance(body, dict) else None
+    if not choices:
+        # Seen for real: a gateway answering 200 in Ollama's native /api/chat shape (`message`, `done`).
+        # Reporting "KeyError" sends the reader to the wrong place; the endpoint is the wrong one.
+        raise RuntimeError(
+            "Model endpoint returned no `choices`: it does not speak the OpenAI chat-completions shape "
+            "(an Ollama /api/chat reply looks like `message`/`done`). Point base_url at an "
+            "OpenAI-compatible endpoint."
+        )
+    choice = choices[0]
+    answer = (choice.get("message") or {}).get("content")
+    if choice.get("finish_reason") == "length":
+        raise ValueError(
+            "Model response was truncated at the token limit with no answer "
+            f"(finish_reason=length from {model}); a thinking model can spend the whole budget before "
+            "writing. Raise max_tokens or use a non-thinking model."
+        )
+    if not isinstance(answer, str) or not answer.strip():
+        raise ValueError(
+            f"The model returned an empty answer (finish_reason={choice.get('finish_reason')!r})"
+        )
     return answer
 
 
