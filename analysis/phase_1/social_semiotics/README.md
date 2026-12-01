@@ -58,9 +58,24 @@ something other than the source.
 No provider is imported: `analyze(prompt, media) -> str` is injected, so the same code runs against a local
 model on Laskin, a video model on Roihu, or a fake in a test.
 
+## Media and the command line
+
+```bash
+python -m social_semiotics.cli --db phase1.sqlite3 --source-json item.json \
+    --analyze-command "ollama run gemma4:e4b"
+```
+
+`--source-json` is one `SourceItem` or a list. The model is a **command**: the prompt goes to its stdin and
+the answer comes from its stdout, so the package imports no provider library and the same CLI works for a
+real model, a cluster job, or a stub in a test.
+
+`media.py` supplies the default probes — one midpoint keyframe via `ffmpeg`/`ffprobe`, a transcript via the
+optional `whisper` CLI — and both degrade to an empty string when the tool is absent, which step 1 records as
+`has_keyframe: false` / `has_transcript: false`. That is honest, and it is what lets AI26 run text-only on
+Laskin.
+
 ## What is not implemented yet
 
-- Real transcript and keyframe extraction: the preprocess step accepts them as injected callables and
-  records their absence honestly rather than depending on ffmpeg or whisper in the core.
+- Transcripts are only as good as the optional `whisper` binary; there is no built-in speech model.
 - Phase 2, and any handoff format between the phases beyond this package's stored results.
 - Migration of legacy results into this store. The old pipeline is untouched.
