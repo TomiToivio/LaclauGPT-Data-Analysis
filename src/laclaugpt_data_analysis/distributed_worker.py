@@ -22,6 +22,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Sequence
 
+from . import roihu_profile
 from .ai26_relevance import RelevanceLedger
 from .canonical import SCHEMA_VERSION, CanonicalRecord
 from .canonical_pipeline import PipelineContext, run_canonical_pipeline
@@ -267,8 +268,10 @@ class WorkerBinding:
             raise ValueError(
                 f"schema mismatch: manifest={manifest.schema_version} runtime={SCHEMA_VERSION}"
             )
-        if manifest.model != AI26_MODEL:
-            raise ValueError(f"AI26 distributed test requires model {AI26_MODEL}")
+        roihu_profile.validate_run(manifest.run_id)
+        expected_model = roihu_profile.model_for("discourse", AI26_MODEL)
+        if manifest.model != expected_model:
+            raise ValueError(f"AI26 distributed test requires model {expected_model}")
         if _sha256(self.private_config) != manifest.config_sha256:
             raise ValueError("private config hash does not match frozen run manifest")
         if _sha256(self.codebook) != manifest.codebook_sha256:
@@ -354,8 +357,10 @@ def enforce_local_model(manifest: FrozenRunManifest) -> None:
     turns one configuration error into a claimed-then-failed task (issue #372, upstream
     #292/#293: the preflight must name the missing dependency, not discover it mid-run).
     """
-    if manifest.model != AI26_MODEL:
-        raise ValueError(f"AI26 distributed test requires model {AI26_MODEL}")
+    roihu_profile.validate_run(manifest.run_id)
+    expected_model = roihu_profile.model_for("discourse", AI26_MODEL)
+    if manifest.model != expected_model:
+        raise ValueError(f"AI26 distributed test requires model {expected_model}")
     if importlib.util.find_spec("ollama") is None:
         raise ValueError(
             "the ollama package is required for the AI26 worker; "
@@ -373,15 +378,15 @@ def enforce_local_model(manifest: FrozenRunManifest) -> None:
         os.environ.get("LACLAUGPT_LLM_MODEL")
         or os.environ.get("LACLAUGPT_OLLAMA_MODEL")
         or os.environ.get("OLLAMA_MODEL")
-        or AI26_MODEL
+        or expected_model
     )
-    if configured_model != AI26_MODEL:
-        raise ValueError(f"configured Ollama model must be {AI26_MODEL}")
+    if configured_model != expected_model:
+        raise ValueError(f"configured Ollama model must be {expected_model}")
     os.environ["LLM_MODE"] = "local"
     os.environ["LACLAUGPT_LLM_MODE"] = "local-ollama"
     os.environ["LLM_ALLOW_CLOUD_FALLBACK"] = "0"
-    os.environ["LACLAUGPT_LLM_MODEL"] = AI26_MODEL
-    os.environ["LACLAUGPT_OLLAMA_MODEL"] = AI26_MODEL
+    os.environ["LACLAUGPT_LLM_MODEL"] = expected_model
+    os.environ["LACLAUGPT_OLLAMA_MODEL"] = expected_model
     endpoint = os.environ.get(LLM_ENDPOINT_ENV_ALIAS, "").strip()
     if endpoint and not os.environ.get(LLM_HOST_ENV, "").strip():
         os.environ[LLM_HOST_ENV] = endpoint
@@ -736,11 +741,22 @@ class AI26Handler:
         # stored `model_runs[].codebook_revision` in the AI26 corpus is "" and no
         # record can say which codebook produced it.
         self.context = _analysis_context(binding, self.project_config, self.codebook)
+        if roihu_profile.enabled() and media_enabled(self.context) and settings.object_backend != "s3":
+            raise ValueError("Roihu media processing requires Allas/S3")
         if media_enabled(self.context):
             self.stager = stager if stager is not None else build_media_stager(settings)
 
     def __call__(self, task: TaskEnvelope) -> dict[str, Any]:
         record = self.handoff.resolve(task.record_ref)
+        if roihu_profile.enabled():
+            from .modality_routing import build_modality_plan
+
+            if build_modality_plan(record).declared_videos and (
+                not media_enabled(self.context)
+                or self.project_config.get("frame_analysis_enabled", True) is not True
+                or self.project_config.get("video_analysis_enabled", True) is not True
+            ):
+                raise ValueError("video requires explicit Roihu frame and video opt-in")
         ledger = getattr(self.handoff, "relevance", None)
         if getattr(self.handoff, "step0_required", False):
             if ledger is None:
@@ -779,10 +795,17 @@ class AI26Handler:
             provider=self.provider,
             context=context,
             codebook_entries=self.codebook.entries,
-            model=AI26_MODEL,
+            model=roihu_profile.model_for("discourse", AI26_MODEL),
             project_profile="ai26",
             allow_cloud_fallback=False,
         )
+        if roihu_profile.enabled() and media_enabled(context):
+            for stage in ("ai26_frame", "ai26_video"):
+                if any(
+                    row.get("status") in {"failed", "missing_media"}
+                    for row in analyzed.intermediate.stage_outputs.get(stage, [])
+                ):
+                    raise ProviderError(f"Roihu {stage} incomplete; not publishing partial result")
         return analyzed.model_dump(mode="json")
 
 
@@ -1308,7 +1331,7 @@ def build_worker(
     durable = durable_store_from_settings(settings, run_id=binding.manifest.run_id)
     handoff = MongoCollectionHandoff(settings, not_before=policy.date_after)
     worker_provenance = {**binding.provenance(), **policy.provenance()}
-    fingerprint = ai26_generation_fingerprint()
+    fingerprint = ai26_generation_fingerprint(model=binding.manifest.model) if roihu_profile.enabled() else ai26_generation_fingerprint()
     worker_provenance = {**worker_provenance, "generation_fingerprint": fingerprint}
     worker = AI26TaskWorker(
         queue=queue,

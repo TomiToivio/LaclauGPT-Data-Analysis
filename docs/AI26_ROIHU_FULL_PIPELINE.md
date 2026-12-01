@@ -122,3 +122,9 @@ The submitter refuses rather than guesses:
 one, and only notes if one is set. `--concurrency` submits N independent workers for horizontal
 scaling; each claims durable tasks and exits at its own bound, so resubmission after a Slurm time
 limit continues from the same coordination state instead of restarting work.
+
+## EP24-model Roihu profile (#642)
+
+For the opt-in GH200 batch with native Qwen3-VL video and per-stage EP24 model
+selections, use [ROIHU_EP24_MODELS.md](ROIHU_EP24_MODELS.md). The existing
+Laskin and historical Roihu text-only commands remain unchanged.
