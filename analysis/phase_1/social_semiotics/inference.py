@@ -39,6 +39,11 @@ from urllib.request import Request, urlopen
 DEFAULT_BASE_URL = "http://127.0.0.1:8000/v1"
 DEFAULT_MODEL = "qwen3.8-flash"
 DEFAULT_TIMEOUT_SECONDS = 300
+#: Completion budget per call. The analysis step writes a long structured description, and 2 048 tokens
+#: is not enough for a 12 000-character source: measured on a real AI26 document the model produced
+#: 4 151 characters and stopped at ``finish_reason=length``, so the run failed with everything it had
+#: written thrown away. Raise it per deployment with ``LACLAUGPT_PHASE1_MAX_TOKENS``.
+DEFAULT_MAX_TOKENS = int(os.environ.get("LACLAUGPT_PHASE1_MAX_TOKENS", "4096"))
 #: 20 MiB of source video becomes ~27 MiB of base64 before the JSON envelope. Above that most gateways
 #: reject the request, and a clear error here beats a 413 after a long upload.
 DEFAULT_MAX_MEDIA_BYTES = 20 * 1024 * 1024
@@ -59,6 +64,7 @@ def analyze_endpoint(
     api_key: str = "",
     media_kind: str | None = None,
     timeout: int = DEFAULT_TIMEOUT_SECONDS,
+    max_tokens: int = DEFAULT_MAX_TOKENS,
     max_media_bytes: int = DEFAULT_MAX_MEDIA_BYTES,
 ) -> str:
     """Call only the configured endpoint; never fall back to another provider.
@@ -67,9 +73,15 @@ def analyze_endpoint(
     message's text for a text-only call, and as the text content part beside the media otherwise.
     """
     if media_kind is None:
+        # Text-only evidence goes as a plain string, not as a content-parts array. An array is the
+        # OpenAI multimodal shape and many otherwise OpenAI-compatible servers reject it outright:
+        # the local gpu-scheduler answers
+        #   400 json: cannot unmarshal array into Go struct field .ChatRequest.messages.content of type string
+        # so every text-only step failed against the very endpoint this deployment runs, while the
+        # fake-model tests stayed green. Measured on a real AI26 document (#675).
         messages = [
             {"role": "system", "content": prompt},
-            {"role": "user", "content": [{"type": "text", "text": evidence}]},
+            {"role": "user", "content": evidence},
         ]
     else:
         media_path = Path(evidence)
@@ -92,7 +104,7 @@ def analyze_endpoint(
             }
         ]
 
-    payload = {"model": model, "messages": messages, "temperature": 0.1, "max_tokens": 2048}
+    payload = {"model": model, "messages": messages, "temperature": 0.1, "max_tokens": max_tokens}
     request = Request(
         base_url.rstrip("/") + "/chat/completions",
         data=json.dumps(payload).encode(),
@@ -105,8 +117,16 @@ def analyze_endpoint(
         # Never persist provider response bodies or credentials in checkpoint errors.
         raise RuntimeError(f"Model endpoint failed: {type(exc).__name__}") from None
     answer = choice["message"]["content"]
-    if choice.get("finish_reason") == "length" or not isinstance(answer, str) or not answer.strip():
-        raise ValueError("Empty or truncated model response")
+    if not isinstance(answer, str) or not answer.strip():
+        raise ValueError("Empty model response")
+    if choice.get("finish_reason") == "length":
+        # Truncation is not the same failure as silence, and the remedy is different: the model did
+        # produce an analysis, it ran out of budget. Say so, name the budget, and say how to raise it
+        # rather than reporting a generic "empty or truncated" that reads like a provider problem.
+        raise ValueError(
+            f"Model response truncated at max_tokens={max_tokens}; "
+            "raise LACLAUGPT_PHASE1_MAX_TOKENS for a longer analysis"
+        )
     return answer
 
 

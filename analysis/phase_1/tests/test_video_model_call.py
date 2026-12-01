@@ -16,7 +16,11 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
-from analysis.phase_1.social_semiotics.inference import analyze_endpoint, endpoint_analyze_from_env
+from analysis.phase_1.social_semiotics.inference import (
+    DEFAULT_MAX_TOKENS,
+    analyze_endpoint,
+    endpoint_analyze_from_env,
+)
 
 REPLY = {"choices": [{"message": {"content": "observed"}, "finish_reason": "stop"}]}
 
@@ -81,13 +85,15 @@ class TestTheRequest:
 
         payload = json.loads(send.call_args.args[0].data)
         assert payload["messages"][0] == {"role": "system", "content": "Analyse this text."}
-        assert payload["messages"][1]["content"] == [{"type": "text", "text": "the source text"}]
+        # A plain string, not a parts array: see test_endpoint_adapter for why the array shape
+        # fails against an otherwise OpenAI-compatible server (#675).
+        assert payload["messages"][1] == {"role": "user", "content": "the source text"}
 
     def test_the_model_and_token_budget_are_sent(self, tmp_path):
         _answer, payload = call(tmp_path, kind="video")
 
         assert payload["model"] == "qwen3.8-flash"
-        assert payload["max_tokens"] == 2048
+        assert payload["max_tokens"] == DEFAULT_MAX_TOKENS
 
 
 class TestTheSizeGuard:
@@ -148,4 +154,4 @@ class TestEnvironmentWiring:
 
         payload = json.loads(send.call_args.args[0].data)
         assert "video_url" not in json.dumps(payload)
-        assert payload["messages"][1]["content"][0]["text"].startswith("the source text")
+        assert payload["messages"][1]["content"].startswith("the source text")
