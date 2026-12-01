@@ -35,7 +35,10 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "analysis" / "phase_1"))
 
 from social_semiotics import Phase1Store, SourceItem, run_phase_1  # noqa: E402
-from social_semiotics.inference import endpoint_analyze_from_env, endpoint_identity_from_env  # noqa: E402
+from social_semiotics.inference import (  # noqa: E402
+    endpoint_analyze_from_env,
+    endpoint_identity_from_env,
+)
 from social_semiotics.media import keyframe_probe  # noqa: E402
 
 sys.path.insert(0, str(REPO / "analysis" / "phase_1" / "tools"))
