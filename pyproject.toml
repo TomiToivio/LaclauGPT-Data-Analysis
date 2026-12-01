@@ -129,7 +129,7 @@ packages = ["src/laclaugpt_data_analysis"]
 [tool.pytest.ini_options]
 # The legacy suite lives in `tests/`; the new phase packages live beside it (#675), so the CI run collects
 # both. A package whose tests only run when someone remembers the path is a package without tests.
-testpaths = ["tests", "analysis/phase_1/tests"]
+testpaths = ["tests", "analysis/phase_1/tests", "analysis/phase_2/tests"]
 addopts = "-q --strict-markers"
 pythonpath = ["src", ".", "laclaugpt"]
 
