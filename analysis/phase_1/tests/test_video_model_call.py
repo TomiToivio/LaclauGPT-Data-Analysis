@@ -149,3 +149,28 @@ class TestEnvironmentWiring:
         payload = json.loads(send.call_args.args[0].data)
         assert "video_url" not in json.dumps(payload)
         assert payload["messages"][1]["content"][0]["text"].startswith("the source text")
+
+
+class TestTokenBudget:
+    def test_the_budget_is_sent_and_configurable(self, tmp_path):
+        _answer, payload = call(tmp_path, kind="video", max_tokens=6000)
+
+        assert payload["max_tokens"] == 6000
+
+    def test_a_truncated_reply_names_the_budget(self, tmp_path):
+        """A cut-off analysis is a configuration problem, and the error has to say so."""
+        media = tmp_path / "clip.mp4"
+        media.write_bytes(b"fixture")
+        truncated = {"choices": [{"message": {"content": "partial"}, "finish_reason": "length"}]}
+        with patch(
+            "analysis.phase_1.social_semiotics.inference.urlopen",
+            return_value=io.BytesIO(json.dumps(truncated).encode()),
+        ):
+            with pytest.raises(ValueError, match="cut off at the 2048-token limit"):
+                analyze_endpoint(
+                    "prompt",
+                    str(media),
+                    base_url="http://127.0.0.1:8000/v1",
+                    model="m",
+                    media_kind="video",
+                )

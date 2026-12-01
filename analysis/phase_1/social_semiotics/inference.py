@@ -39,6 +39,9 @@ from urllib.request import Request, urlopen
 DEFAULT_BASE_URL = "http://127.0.0.1:8000/v1"
 DEFAULT_MODEL = "qwen3.8-flash"
 DEFAULT_TIMEOUT_SECONDS = 300
+#: The analysis step is asked for a detailed, sectioned description; 2048 tokens cuts it off mid-sentence and
+#: the adapter then refuses the reply as truncated — correctly, but the budget was the cause, not the model.
+DEFAULT_MAX_TOKENS = 2048
 #: 20 MiB of source video becomes ~27 MiB of base64 before the JSON envelope. Above that most gateways
 #: reject the request, and a clear error here beats a 413 after a long upload.
 DEFAULT_MAX_MEDIA_BYTES = 20 * 1024 * 1024
@@ -58,6 +61,7 @@ def analyze_endpoint(
     model: str,
     api_key: str = "",
     media_kind: str | None = None,
+    max_tokens: int = DEFAULT_MAX_TOKENS,
     timeout: int = DEFAULT_TIMEOUT_SECONDS,
     max_media_bytes: int = DEFAULT_MAX_MEDIA_BYTES,
 ) -> str:
@@ -92,7 +96,7 @@ def analyze_endpoint(
             }
         ]
 
-    payload = {"model": model, "messages": messages, "temperature": 0.1, "max_tokens": 2048}
+    payload = {"model": model, "messages": messages, "temperature": 0.1, "max_tokens": max_tokens}
     request = Request(
         base_url.rstrip("/") + "/chat/completions",
         data=json.dumps(payload).encode(),
@@ -105,8 +109,14 @@ def analyze_endpoint(
         # Never persist provider response bodies or credentials in checkpoint errors.
         raise RuntimeError(f"Model endpoint failed: {type(exc).__name__}") from None
     answer = choice["message"]["content"]
-    if choice.get("finish_reason") == "length" or not isinstance(answer, str) or not answer.strip():
-        raise ValueError("Empty or truncated model response")
+    if choice.get("finish_reason") == "length":
+        # Naming the budget matters: "truncated" alone sends the reader looking at the prompt, when the fix is
+        # usually a token limit that was set for a short description and reused for a long analysis.
+        raise ValueError(
+            f"Model response was cut off at the {max_tokens}-token limit; raise LACLAUGPT_MAX_TOKENS for this step"
+        )
+    if not isinstance(answer, str) or not answer.strip():
+        raise ValueError("Model returned an empty response")
     return answer
 
 
@@ -135,6 +145,7 @@ def endpoint_analyze_from_env() -> Callable[[str, str], str]:
         * 1024
         * 1024
     )
+    max_tokens = int(os.environ.get("LACLAUGPT_MAX_TOKENS", DEFAULT_MAX_TOKENS))
 
     media_suffixes = {
         "video": {".mp4", ".mov", ".webm", ".mkv", ".avi"},
@@ -158,6 +169,7 @@ def endpoint_analyze_from_env() -> Callable[[str, str], str]:
             model=model,
             api_key=api_key,
             media_kind=kind,
+            max_tokens=max_tokens,
             timeout=timeout,
             max_media_bytes=max_bytes,
         )
