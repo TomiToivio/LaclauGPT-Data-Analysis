@@ -20,6 +20,7 @@ from .codebooks import CodebookEntry
 from .context_envelope import PromptEnvelope, build_prompt_envelope
 from .discourse_network.models import DiscourseStatement, EvidenceSpan, Stance, ValidationStatus
 from .llm.structured_output import chat_structured
+from .parliamentary_speech import is_parliamentary_speech, parliamentary_context, speaker_id
 from .prompt_library import load_prompt, prompt_provenance
 from .social_semiotic import TaxonomyToleranceMixin
 
@@ -62,6 +63,7 @@ class DNAStatementCandidate(TaxonomyToleranceMixin):
     confidence: float | None = Field(default=None, ge=0, le=1)
     uncertainty_reason: str | None = None
     notes: str | None = None
+    attribution: Literal["own", "reported", "quoted", "unknown"] = "unknown"
 
     @model_validator(mode="after")
     def validate_actor_and_agreement(self) -> "DNAStatementCandidate":
@@ -195,6 +197,8 @@ def _stable_id(prefix: str, label: str) -> str:
 
 
 def _record_id(record: CanonicalRecord) -> str:
+    if is_parliamentary_speech(record.source.model_dump()):
+        return record.source_url
     if record.source_native_ids:
         key = sorted(record.source_native_ids)[0]
         return f"{key}:{record.source_native_ids[key]}"
@@ -259,6 +263,31 @@ def _candidate_to_statement(
     span = _validated_span(record.content.text, candidate)
     validation = ValidationStatus.PROVISIONAL if span.exact else ValidationStatus.NEEDS_REVIEW
     agreement_value = candidate.agreement if candidate.agreement_status == "coded" else None
+    agreement_status = candidate.agreement_status
+    parliamentary = is_parliamentary_speech(record.source.model_dump())
+    attribution_metadata: dict[str, Any] = {}
+    if parliamentary:
+        context = parliamentary_context(record)
+        authoritative_id = speaker_id(record)
+        authoritative_name = str(context["speaker_name"] or "")
+        own = (
+            candidate.attribution == "own" and bool(authoritative_id and authoritative_name)
+            and person_label.casefold() == authoritative_name.casefold()
+            and span.exact and not org_label
+        )
+        if own:
+            actor_id, actor_label = authoritative_id, authoritative_name
+        else:
+            stance, abstained, agreement_value = Stance.UNKNOWN, True, None
+            agreement_status = "abstain"
+            validation = ValidationStatus.NEEDS_REVIEW
+        attribution_metadata = {
+            "parliamentary_speech": context,
+            "attribution": candidate.attribution,
+            "original_language_evidence": span.exact,
+            "attribution_verified": False,
+        }
+
     duplicate_key = "|".join(
         [
             _record_id(record),
@@ -267,8 +296,13 @@ def _candidate_to_statement(
             "true" if agreement_value is True else "false" if agreement_value is False else "null",
         ]
     )
+    # The same speech/actor/concept/span retains its identity when a translation
+    # or a revised run changes candidate ordering.
+    identity = duplicate_key + ":" + (
+        f"{span.start_char}:{span.end_char}" if parliamentary and span.exact else str(index)
+    )
     return DiscourseStatement(
-        statement_id=f"dna:{hashlib.sha256((duplicate_key + ':' + str(index)).encode()).hexdigest()[:20]}",
+        statement_id=f"dna:{hashlib.sha256(identity.encode()).hexdigest()[:20]}",
         source_url=record.source_url,
         source_record_id=_record_id(record),
         actor_id=actor_id,
@@ -282,6 +316,9 @@ def _candidate_to_statement(
         timestamp=record.source.created_at,
         evidence=span,
         platform=record.source.platform or None,
+        language=record.source.language if parliamentary else None,
+        person_id=actor_id if parliamentary and not abstained else None,
+        person_name=actor_label if parliamentary and not abstained else None,
         coder_type="llm",
         coder_id_or_model=model,
         model_provider=model_provider,
@@ -297,7 +334,8 @@ def _candidate_to_statement(
                 candidate.organization.model_dump(mode="json") if candidate.organization else None
             ),
             "agreement": agreement_value,
-            "agreement_status": candidate.agreement_status,
+            "agreement_status": agreement_status,
+            **attribution_metadata,
             "uncertainty_reason": candidate.uncertainty_reason,
             "concept_provisional": candidate.concept.provisional,
             "concept_mapping_confidence": candidate.concept.mapping_confidence,
@@ -393,6 +431,9 @@ def run_optional_dna_statement_coding(
         )
         for index, candidate in enumerate(batch.statements, start=1)
     ]
+
+    if is_parliamentary_speech(record.source.model_dump()):
+        statements = list({statement.statement_id: statement for statement in statements}.values())
 
     if config.require_binary_agreement:
         statements = [statement for statement in statements if not statement.abstained]
