@@ -9,11 +9,11 @@ from analysis.text_model import text_model
 
 from .controversy import controversy
 from .dna import dna
-from .evidence import read_corpus
+from .evidence import read_corpus, system_prompt
 from .rdf import rdf
 from .sna import sna
 
-METHODS = {"dna": dna.run, "sna": sna.run, "controversy": controversy.run, "rdf": rdf.run}
+METHODS = {"dna": dna, "sna": sna, "controversy": controversy, "rdf": rdf}
 
 
 def main() -> int:
@@ -52,13 +52,18 @@ def main() -> int:
     failed = False
     for name in dict.fromkeys(args.enable):
         try:
-            result = METHODS[name](corpus, analyze)
+            method = METHODS[name]
+            result = method.run(corpus, analyze)
             output = args.output / ("rdf.nt" if name == "rdf" else f"{name}.json")
             output.write_text(
                 result if name == "rdf" else json.dumps(result, ensure_ascii=False, indent=2),
                 encoding="utf-8",
             )
-            manifest["methods"][name] = {"status": "done", "file": output.name}
+            manifest["methods"][name] = {
+                "status": "done",
+                "file": output.name,
+                "prompt_sha256": sha256(system_prompt(method.PROMPT).encode()).hexdigest(),
+            }
             print(f"{name}: {output}")
         except Exception as exc:  # noqa: BLE001 - independent methods must continue
             failed = True
