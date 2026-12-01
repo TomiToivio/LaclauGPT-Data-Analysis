@@ -71,7 +71,11 @@ demo/no-text                 s s s s s   —
 Each step's result is stored in SQLite under `(project_id, source_id, step)`. A second call skips every step
 already `done`, so a run that failed at the analysis step retries the analysis and nothing else. A failed
 step stops the run — the next step would analyse an empty input — and **stays** in the store so the retry
-knows exactly where to start.
+knows exactly where to start. If a retried step changes its recorded output or status, the store
+atomically invalidates dependent checkpoints so the integrated analysis cannot silently retain
+obsolete evidence. An unchanged skip does not invalidate later work. Partial runs using `steps=` require
+recorded successful or skipped prerequisites; missing or failed prerequisites raise an error instead
+of producing a misleading skip or a partial synthesis.
 
 ## What is deliberately absent
 

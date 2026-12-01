@@ -20,7 +20,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterator
 
-from .models import Phase1Result, SourceItem, StepResult, StepStatus
+from .models import STEPS, Phase1Result, SourceItem, StepResult, StepStatus
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS step_results (
@@ -59,6 +59,29 @@ class Phase1Store:
     def save(self, item: SourceItem, result: StepResult, *, updated_at: str) -> None:
         """Write one step result, replacing any earlier result for the same source and step."""
         with self._connection() as db:
+            db.execute("BEGIN IMMEDIATE")
+            old = db.execute(
+                "SELECT status, output, error, reason FROM step_results"
+                " WHERE project_id = ? AND source_id = ? AND step = ?",
+                (item.project_id, item.source_id, result.step),
+            ).fetchone()
+            payload = json.dumps(result.output, ensure_ascii=False, sort_keys=True)
+            if old is None or tuple(old) != (
+                result.status.value,
+                payload,
+                result.error,
+                result.reason,
+            ):
+                # A changed upstream result makes dependent checkpoints stale. Keep the
+                # independent video description when only the still-image step changes.
+                downstream = STEPS[STEPS.index(result.step) + 1 :]
+                if result.step == "multimodal_analysis":
+                    downstream = ("social_semiotics", "postprocess")
+                for step in downstream:
+                    db.execute(
+                        "DELETE FROM step_results WHERE project_id = ? AND source_id = ? AND step = ?",
+                        (item.project_id, item.source_id, step),
+                    )
             db.execute(
                 "INSERT OR REPLACE INTO step_results"
                 " (project_id, source_id, step, status, output, error, reason, updated_at)"
@@ -68,7 +91,7 @@ class Phase1Store:
                     item.source_id,
                     result.step,
                     result.status.value,
-                    json.dumps(result.output, ensure_ascii=False, sort_keys=True),
+                    payload,
                     result.error,
                     result.reason,
                     updated_at,
