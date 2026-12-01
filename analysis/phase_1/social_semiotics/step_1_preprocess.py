@@ -49,6 +49,9 @@ def run(
     if item.has_video and extract_keyframe is not None:
         keyframe = extract_keyframe(item.video_path).strip()
 
+    # Prefer the extracted video frame, otherwise use the supplied still image.
+    image_for_analysis = keyframe or item.image_path
+
     return StepResult(
         step="preprocess",
         status=StepStatus.DONE,
@@ -56,8 +59,8 @@ def run(
             "text": body,
             "language": item.language,
             "transcript": transcript,
-            "keyframe_path": keyframe or item.image_path,
+            "keyframe_path": image_for_analysis,
             "has_transcript": bool(transcript),
-            "has_keyframe": bool(keyframe or item.image_path),
+            "has_keyframe": bool(image_for_analysis),
         },
     )

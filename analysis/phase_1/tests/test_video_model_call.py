@@ -16,7 +16,11 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
-from analysis.phase_1.social_semiotics.inference import analyze_endpoint, endpoint_analyze_from_env
+from analysis.phase_1.social_semiotics.inference import (
+    DEFAULT_MAX_TOKENS,
+    analyze_endpoint,
+    endpoint_analyze_from_env,
+)
 
 REPLY = {"choices": [{"message": {"content": "observed"}, "finish_reason": "stop"}]}
 
@@ -81,13 +85,15 @@ class TestTheRequest:
 
         payload = json.loads(send.call_args.args[0].data)
         assert payload["messages"][0] == {"role": "system", "content": "Analyse this text."}
-        assert payload["messages"][1]["content"] == [{"type": "text", "text": "the source text"}]
+        # A plain string, not a parts array: see test_endpoint_adapter for why the array shape
+        # fails against an otherwise OpenAI-compatible server (#675).
+        assert payload["messages"][1] == {"role": "user", "content": "the source text"}
 
     def test_the_model_and_token_budget_are_sent(self, tmp_path):
         _answer, payload = call(tmp_path, kind="video")
 
         assert payload["model"] == "qwen3.8-flash"
-        assert payload["max_tokens"] == 2048
+        assert payload["max_tokens"] == DEFAULT_MAX_TOKENS
 
 
 class TestTheSizeGuard:
@@ -148,29 +154,15 @@ class TestEnvironmentWiring:
 
         payload = json.loads(send.call_args.args[0].data)
         assert "video_url" not in json.dumps(payload)
-        assert payload["messages"][1]["content"][0]["text"].startswith("the source text")
+        assert payload["messages"][1]["content"].startswith("the source text")
 
 
-class TestTokenBudget:
-    def test_the_budget_is_sent_and_configurable(self, tmp_path):
-        _answer, payload = call(tmp_path, kind="video", max_tokens=6000)
-
-        assert payload["max_tokens"] == 6000
-
-    def test_a_truncated_reply_names_the_budget(self, tmp_path):
-        """A cut-off analysis is a configuration problem, and the error has to say so."""
-        media = tmp_path / "clip.mp4"
-        media.write_bytes(b"fixture")
-        truncated = {"choices": [{"message": {"content": "partial"}, "finish_reason": "length"}]}
-        with patch(
-            "analysis.phase_1.social_semiotics.inference.urlopen",
-            return_value=io.BytesIO(json.dumps(truncated).encode()),
-        ):
-            with pytest.raises(ValueError, match="cut off at the 2048-token limit"):
-                analyze_endpoint(
-                    "prompt",
-                    str(media),
-                    base_url="http://127.0.0.1:8000/v1",
-                    model="m",
-                    media_kind="video",
-                )
+def test_environment_token_budget(monkeypatch):
+    monkeypatch.delenv("LACLAUGPT_PHASE1_MAX_TOKENS", raising=False)
+    monkeypatch.setenv("LACLAUGPT_MAX_TOKENS", "8192")
+    with patch(
+        "analysis.phase_1.social_semiotics.inference.urlopen",
+        return_value=io.BytesIO(json.dumps(REPLY).encode()),
+    ) as send:
+        endpoint_analyze_from_env()("prompt", "source text")
+    assert json.loads(send.call_args.args[0].data)["max_tokens"] == 8192

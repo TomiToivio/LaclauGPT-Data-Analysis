@@ -13,7 +13,7 @@ It uses the model configured in the environment (`LACLAUGPT_VIDEO_*`), synthetic
 report says so in its own header: this is evidence that the pipeline and the prompts behave, **not** the
 AI26/EP24 inspection the issue requires before the revised prompts replace the active ones.
 
-    python analysis/phase_1/model_outputs.py --out analysis/phase_1/reports
+    python analysis/phase_1/model_outputs.py
 
 Video cases are the slow ones (one call per step, ~10 s each); `--cases` selects a subset.
 """
@@ -27,7 +27,7 @@ import re
 import subprocess
 import sys
 import tempfile
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -35,7 +35,8 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "analysis" / "phase_1"))
 
 from social_semiotics import Phase1Store, SourceItem, run_phase_1  # noqa: E402
-from social_semiotics.inference import endpoint_analyze_from_env  # noqa: E402
+from social_semiotics.inference import endpoint_analyze_from_env, endpoint_identity_from_env  # noqa: E402
+from social_semiotics.media import keyframe_probe  # noqa: E402
 
 sys.path.insert(0, str(REPO / "analysis" / "phase_1" / "tools"))
 from prompt_audit import audit as prompt_audit  # noqa: E402
@@ -171,7 +172,7 @@ def run_case(case: str, directory: Path, analyze) -> dict:
         store,
         analyze=analyze,
         extract_transcript=(lambda path: transcript) if transcript else None,
-        extract_keyframe=(lambda path: str(make_image(directory))),
+        extract_keyframe=keyframe_probe(directory / "frames"),
     )
     analysis = result.analysis
     return {
@@ -223,34 +224,38 @@ def render(payload: dict) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--out", type=Path, default=REPO / "analysis" / "phase_1" / "reports")
+    # Match Settings.data_dir without importing the legacy analysis pipeline.
+    data_dir = Path(os.environ.get("LACLAUGPT_DATA_DIR") or "./data").resolve()
+    parser.add_argument("--out", type=Path, default=data_dir / "exports" / "phase_1_reports")
     parser.add_argument("--cases", nargs="*", default=list(CASES), choices=CASES)
     parser.add_argument(
         "--require-pass", action="store_true", help="exit non-zero when a check fails"
     )
     args = parser.parse_args(argv)
 
-    analyze = endpoint_analyze_from_env()
-    endpoint = (
-        os.environ.get("LACLAUGPT_VIDEO_BASE_URL") or os.environ.get("LACLAUGPT_LLM_BASE_URL") or ""
-    )
-    model = os.environ.get("LACLAUGPT_VIDEO_MODEL") or os.environ.get("LACLAUGPT_LLM_MODEL") or ""
+    if not args.out.resolve().is_relative_to(data_dir):
+        parser.error("--out must be below the configured data directory")
+    identity = endpoint_identity_from_env()
+    endpoint, model = identity
+    analyze = endpoint_analyze_from_env(identity=identity)
 
     payload = {
-        "generated_at": datetime.now(tz=UTC).isoformat(timespec="seconds"),
+        "generated_at": datetime.now(tz=timezone.utc).isoformat(timespec="seconds"),
         "model": model,
         "endpoint_host": urlparse(endpoint).hostname or "",
         "prompt_digest": prompt_audit()["set_digest"],
         "cases": [],
     }
-    with tempfile.TemporaryDirectory() as workspace:
+    temporary_root = data_dir / "tmp"
+    temporary_root.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=temporary_root) as workspace:
         directory = Path(workspace)
         for case in args.cases:
             print(f"running {case} …", file=sys.stderr)
             payload["cases"].append(run_case(case, directory, analyze))
 
     args.out.mkdir(parents=True, exist_ok=True)
-    stamp = datetime.now(tz=UTC).strftime("%Y%m%dT%H%M%SZ")
+    stamp = datetime.now(tz=timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     target = args.out / f"MODEL_OUTPUTS_{stamp}.md"
     target.write_text(render(payload), encoding="utf-8")
     print(target)
@@ -259,7 +264,7 @@ def main(argv: list[str] | None = None) -> int:
         f"{case['case']}: {label}"
         for case in payload["cases"]
         for label, passed, _ in case["checks"]
-        if passed is False or (passed is None and case["failed"])
+        if passed is not True
     ]
     for failure in failures:
         print(f"CHECK FAILED {failure}", file=sys.stderr)

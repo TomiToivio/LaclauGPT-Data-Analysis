@@ -39,7 +39,55 @@ def test_endpoint_payload(tmp_path: Path, kind):
             assert content[1]["text"] == "prompt"
         else:
             assert payload["messages"][0] == {"role": "system", "content": "prompt"}
-            assert payload["messages"][1]["content"][0]["text"] == "source text"
+            # Text-only content must be a plain string. A content-parts array here is the OpenAI
+            # multimodal shape, and an otherwise OpenAI-compatible local server rejects it outright
+            # ("cannot unmarshal array into ... messages.content of type string"), which made every
+            # text-only step fail against the deployment's own endpoint while this test stayed green
+            # because it asserted the array (#675). Media calls still need the parts array below.
+            assert payload["messages"][1] == {"role": "user", "content": "source text"}
+
+
+def _reply(content: str, finish_reason: str) -> io.BytesIO:
+    return io.BytesIO(
+        json.dumps(
+            {"choices": [{"message": {"content": content}, "finish_reason": finish_reason}]}
+        ).encode()
+    )
+
+
+def test_a_truncated_answer_names_the_budget_instead_of_crying_provider_failure():
+    """A model that ran out of tokens wrote an analysis; saying "empty response" hides that (#675)."""
+    with patch(
+        "analysis.phase_1.social_semiotics.inference.urlopen",
+        return_value=_reply("a partial analysis", "length"),
+    ):
+        with pytest.raises(ValueError) as raised:
+            analyze_endpoint("prompt", "text", base_url="https://example.invalid/v1", model="m")
+
+    message = str(raised.value)
+    assert "truncated" in message
+    assert "max_tokens" in message
+    assert "LACLAUGPT_PHASE1_MAX_TOKENS" in message
+
+
+def test_an_empty_answer_is_still_a_different_failure():
+    with patch(
+        "analysis.phase_1.social_semiotics.inference.urlopen",
+        return_value=_reply("", "stop"),
+    ):
+        with pytest.raises(ValueError, match="Empty model response"):
+            analyze_endpoint("prompt", "text", base_url="https://example.invalid/v1", model="m")
+
+
+def test_the_budget_can_be_raised_per_call():
+    with patch(
+        "analysis.phase_1.social_semiotics.inference.urlopen",
+        return_value=_reply("fine", "stop"),
+    ) as send:
+        analyze_endpoint(
+            "prompt", "text", base_url="https://example.invalid/v1", model="m", max_tokens=9000
+        )
+    assert json.loads(send.call_args.args[0].data)["max_tokens"] == 9000
 
 
 def test_image_without_caption(tmp_path: Path):

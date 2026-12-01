@@ -32,6 +32,7 @@ import mimetypes
 import os
 from pathlib import Path
 from typing import Callable
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 #: Localhost default, because the phase-1 deployment target is this machine first. A hosted endpoint is an
@@ -39,9 +40,11 @@ from urllib.request import Request, urlopen
 DEFAULT_BASE_URL = "http://127.0.0.1:8000/v1"
 DEFAULT_MODEL = "qwen3.8-flash"
 DEFAULT_TIMEOUT_SECONDS = 300
-#: The analysis step is asked for a detailed, sectioned description; 2048 tokens cuts it off mid-sentence and
-#: the adapter then refuses the reply as truncated — correctly, but the budget was the cause, not the model.
-DEFAULT_MAX_TOKENS = 2048
+#: Completion budget per call. The analysis step writes a long structured description, and 2 048 tokens
+#: is not enough for a 12 000-character source: measured on a real AI26 document the model produced
+#: 4 151 characters and stopped at ``finish_reason=length``, so the run failed with everything it had
+#: written thrown away. Raise it per deployment with ``LACLAUGPT_PHASE1_MAX_TOKENS``.
+DEFAULT_MAX_TOKENS = 4096
 #: 20 MiB of source video becomes ~27 MiB of base64 before the JSON envelope. Above that most gateways
 #: reject the request, and a clear error here beats a 413 after a long upload.
 DEFAULT_MAX_MEDIA_BYTES = 20 * 1024 * 1024
@@ -61,8 +64,8 @@ def analyze_endpoint(
     model: str,
     api_key: str = "",
     media_kind: str | None = None,
-    max_tokens: int = DEFAULT_MAX_TOKENS,
     timeout: int = DEFAULT_TIMEOUT_SECONDS,
+    max_tokens: int = DEFAULT_MAX_TOKENS,
     max_media_bytes: int = DEFAULT_MAX_MEDIA_BYTES,
 ) -> str:
     """Call only the configured endpoint; never fall back to another provider.
@@ -71,9 +74,15 @@ def analyze_endpoint(
     message's text for a text-only call, and as the text content part beside the media otherwise.
     """
     if media_kind is None:
+        # Text-only evidence goes as a plain string, not as a content-parts array. An array is the
+        # OpenAI multimodal shape and many otherwise OpenAI-compatible servers reject it outright:
+        # the local gpu-scheduler answers
+        #   400 json: cannot unmarshal array into Go struct field .ChatRequest.messages.content of type string
+        # so every text-only step failed against the very endpoint this deployment runs, while the
+        # fake-model tests stayed green. Measured on a real AI26 document (#675).
         messages = [
             {"role": "system", "content": prompt},
-            {"role": "user", "content": [{"type": "text", "text": evidence}]},
+            {"role": "user", "content": evidence},
         ]
     else:
         media_path = Path(evidence)
@@ -104,28 +113,41 @@ def analyze_endpoint(
     )
     try:
         with urlopen(request, timeout=timeout) as response:  # noqa: S310 - explicit user endpoint
-            choice = json.load(response)["choices"][0]
-    except (OSError, ValueError, KeyError, IndexError) as exc:
-        # Never persist provider response bodies or credentials in checkpoint errors.
-        raise RuntimeError(f"Model endpoint failed: {type(exc).__name__}") from None
-    answer = choice["message"]["content"]
+            body = json.load(response)
+    except HTTPError as exc:
+        # The status and reason are diagnosis; the response body is not, because a provider may echo the
+        # prompt back in it, and a prompt contains corpus text. "HTTP 401 Unauthorized" is the whole fix.
+        raise RuntimeError(f"Model endpoint failed: HTTP {exc.code} {exc.reason}") from None
+    except (OSError, ValueError) as exc:
+        # A connection error's message carries the host and port ("[Errno 111] Connection refused"), which is
+        # how an operator learns the endpoint is down rather than slow. No response body reaches this branch.
+        raise RuntimeError(f"Model endpoint failed: {type(exc).__name__}: {exc}") from None
+
+    choices = body.get("choices") if isinstance(body, dict) else None
+    if not choices:
+        # Seen for real: a gateway answering 200 in Ollama's native /api/chat shape (`message`, `done`).
+        # Reporting "KeyError" sends the reader to the wrong place; the endpoint is the wrong one.
+        raise RuntimeError(
+            "Model endpoint returned no `choices`: it does not speak the OpenAI chat-completions shape "
+            "(an Ollama /api/chat reply looks like `message`/`done`). Point base_url at an "
+            "OpenAI-compatible endpoint."
+        )
+    choice = choices[0]
+    answer = (choice.get("message") or {}).get("content")
     if choice.get("finish_reason") == "length":
-        # Naming the budget matters: "truncated" alone sends the reader looking at the prompt, when the fix is
-        # usually a token limit that was set for a short description and reused for a long analysis.
         raise ValueError(
-            f"Model response was cut off at the {max_tokens}-token limit; raise LACLAUGPT_MAX_TOKENS for this step"
+            f"Model response truncated at max_tokens={max_tokens} (finish_reason=length); "
+            "raise LACLAUGPT_PHASE1_MAX_TOKENS (or LACLAUGPT_MAX_TOKENS) or use a non-thinking model."
         )
     if not isinstance(answer, str) or not answer.strip():
-        raise ValueError("Model returned an empty response")
+        raise ValueError(
+            f"Empty model response: empty answer (finish_reason={choice.get('finish_reason')!r})"
+        )
     return answer
 
 
-def endpoint_analyze_from_env() -> Callable[[str, str], str]:
-    """The pipeline's ``analyze(prompt, media) -> str``, configured from the environment.
-
-    ``media`` is a path to an image or a video, or a block of source text. The kind is decided by suffix,
-    which is the same rule step 1 uses when it materialises media; a text block never ends in ``.mp4``.
-    """
+def endpoint_identity_from_env() -> tuple[str, str]:
+    """Resolve the effective endpoint and model for inference and provenance."""
     base_url = (
         os.environ.get("LACLAUGPT_VIDEO_BASE_URL")
         or os.environ.get("LACLAUGPT_LLM_BASE_URL")
@@ -136,6 +158,23 @@ def endpoint_analyze_from_env() -> Callable[[str, str], str]:
         or os.environ.get("LACLAUGPT_LLM_MODEL")
         or DEFAULT_MODEL
     )
+    return base_url, model
+
+
+def endpoint_analyze_from_env(
+    *, identity: tuple[str, str] | None = None
+) -> Callable[[str, str], str]:
+    """The pipeline's ``analyze(prompt, media) -> str``, configured from the environment.
+
+    ``media`` is a path to an image or a video, or a block of source text. The kind is decided by suffix,
+    which is the same rule step 1 uses when it materialises media; a text block never ends in ``.mp4``.
+    """
+    base_url, model = identity or endpoint_identity_from_env()
+    max_tokens = int(
+        os.environ.get("LACLAUGPT_PHASE1_MAX_TOKENS")
+        or os.environ.get("LACLAUGPT_MAX_TOKENS")
+        or DEFAULT_MAX_TOKENS
+    )
     api_key = (
         os.environ.get("LACLAUGPT_VIDEO_API_KEY") or os.environ.get("LACLAUGPT_LLM_API_KEY") or ""
     )
@@ -145,7 +184,6 @@ def endpoint_analyze_from_env() -> Callable[[str, str], str]:
         * 1024
         * 1024
     )
-    max_tokens = int(os.environ.get("LACLAUGPT_MAX_TOKENS", DEFAULT_MAX_TOKENS))
 
     media_suffixes = {
         "video": {".mp4", ".mov", ".webm", ".mkv", ".avi"},
