@@ -127,14 +127,16 @@ all = [
 packages = ["src/laclaugpt_data_analysis"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+# The legacy suite lives in `tests/`; the new phase packages live beside it (#675), so the CI run collects
+# both. A package whose tests only run when someone remembers the path is a package without tests.
+testpaths = ["tests", "analysis/phase_1/tests"]
 addopts = "-q --strict-markers"
 pythonpath = ["src", ".", "laclaugpt"]
 
 [tool.ruff]
 target-version = "py311"
 line-length = 100
-src = ["src", "tests"]
+src = ["src", "tests", "analysis"]
 # Vendored upstream snapshots must stay byte-identical to the commit recorded in
 # docs/EP24_SOURCE_INVENTORY.json. Formatting them silently rewrites the science.
 extend-exclude = [
