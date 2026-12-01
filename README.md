@@ -22,6 +22,8 @@ One generic pipeline is the approved direction: projects are versioned configura
 | [Data Analysis](https://github.com/TomiToivio/LaclauGPT-Data-Analysis) | Evidence-linked LLM-assisted discourse analysis |
 | [Data Visualization](https://github.com/TomiToivio/LaclauGPT-Data-Visualization) | Explore, visualize and review analytical results |
 
+New to the code? Start with the **[architecture map](docs/ARCHITECTURE.md)** — where each step lives, which files implement it, and what not to touch.
+
 `Collection → Analysis → Visualization` · Shared [canonical data contract](https://github.com/TomiToivio/LaclauGPT/blob/main/docs/CANONICAL_DATA_CONTRACT.md).
 
 ## Research and methodology
