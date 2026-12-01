@@ -34,9 +34,7 @@ from urllib.parse import urlparse
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "analysis" / "phase_1"))
 
-from social_semiotics import Phase1Store, SourceItem, run_phase_1  # noqa: E402
-from social_semiotics.inference import endpoint_analyze_from_env, endpoint_identity_from_env  # noqa: E402
-from social_semiotics.media import keyframe_probe  # noqa: E402
+from social_semiotics import Phase1Store, SourceItem, inference, media, run_phase_1  # noqa: E402
 
 sys.path.insert(0, str(REPO / "analysis" / "phase_1" / "tools"))
 from prompt_audit import audit as prompt_audit  # noqa: E402
@@ -172,7 +170,7 @@ def run_case(case: str, directory: Path, analyze) -> dict:
         store,
         analyze=analyze,
         extract_transcript=(lambda path: transcript) if transcript else None,
-        extract_keyframe=keyframe_probe(directory / "frames"),
+        extract_keyframe=media.keyframe_probe(directory / "frames"),
     )
     analysis = result.analysis
     return {
@@ -235,9 +233,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if not args.out.resolve().is_relative_to(data_dir):
         parser.error("--out must be below the configured data directory")
-    identity = endpoint_identity_from_env()
+    identity = inference.endpoint_identity_from_env()
     endpoint, model = identity
-    analyze = endpoint_analyze_from_env(identity=identity)
+    analyze = inference.endpoint_analyze_from_env(identity=identity)
 
     payload = {
         "generated_at": datetime.now(tz=timezone.utc).isoformat(timespec="seconds"),
