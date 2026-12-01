@@ -71,6 +71,9 @@ def analyze_frames(
     AI26 replaces previous frame observations on rerun, but keeps past model
     runs for auditing. Missing local pixels are recorded, not interpreted.
     """
+    from ..tiktok_pilot import check_record
+
+    check_record(record)
     if not record.content.frames:
         append_stage(
             record,

@@ -276,6 +276,9 @@ def postprocess_record(
     context: PipelineContext | None = None,
 ) -> CanonicalRecord:
     """Write both proposals into the canonical analysis record."""
+    from ..tiktok_pilot import check_record
+
+    check_record(record)
     ctx = context or PipelineContext()
 
     # Evidence-first: a record with nothing to read is abstained, not interpreted.

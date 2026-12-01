@@ -368,6 +368,9 @@ def run_optional_dna_statement_coding(
     allow_cloud_fallback: bool | None = None,
 ) -> list[DiscourseStatement] | None:
     """Run DNA coding only when enabled and persist provisional canonical statements."""
+    from .tiktok_pilot import check_record
+
+    check_record(record)
     config = dna_statement_coding_config(context.project_config)
     if not config.enabled:
         return None

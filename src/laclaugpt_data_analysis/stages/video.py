@@ -115,6 +115,9 @@ class OrderedImagesProvider:
 def analyze_video(record, *, provider, context, model, allow_cloud_fallback=None):
     """Produce a distinct temporal proposal, retaining original source timestamps."""
     # Replace current observations on rerun; historical model runs stay intact.
+    from ..tiktok_pilot import check_record
+
+    check_record(record)
     record.intermediate.stage_outputs.pop("video_analysis", None)
     videos = [
         m for m in record.content.media_references if "video" in f"{m.kind} {m.media_type}".lower()

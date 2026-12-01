@@ -66,6 +66,9 @@ def _object_identity(obj: Any) -> tuple[str, str, str] | None:
 
 def build_discourse_graph(record: CanonicalRecord) -> dict[str, Any]:
     """Build the per-record evidence graph from the canonical analysis."""
+    from ..tiktok_pilot import check_record
+
+    check_record(record)
     nodes: list[dict[str, Any]] = [
         {
             "id": record.source_url,

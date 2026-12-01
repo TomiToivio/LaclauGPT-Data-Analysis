@@ -70,6 +70,9 @@ def discourse_analysis(
     allow_cloud_fallback: bool | None,
 ) -> DiscourseProposal:
     """Run the theory stage and record it as a proposal, not a finding."""
+    from ..tiktok_pilot import check_record
+
+    check_record(record)
     system_id, task_id = prompt_ids_for_stage(project_profile, "discourse")
     system_resource = load_prompt(system_id, version="v1")
     # Preserve the published prompt version for each supported study.
