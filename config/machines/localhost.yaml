@@ -1,0 +1,47 @@
+# Localhost machine layer (public-safe template) for #642.
+#
+# What this machine can do: text-only manual analysis, no frame/video stages.
+# The default production profile remains Laskin; selecting this file is explicit.
+# Credentials and the real model directory live in the private environment.
+
+machine: localhost
+machine_class: desktop
+
+capabilities:
+  gpu: false
+  local_inference: false       # cloud inference only; gemma4:e4b is the lone local exception
+  browser_capture: false
+  cron: false                  # manual development only, never a second production worker
+  frames: false                # frame/video work belongs to CSC Roihu
+  video: false
+
+llm:
+  mode: ollama-cloud
+  model: gemma4:31b-cloud      # most applicable text steps
+  step0_model: clef:27b-cloud  # the relevance gate's cheap model
+  lightweight_model: gemma4:e4b  # explicit low-cost local task only
+  endpoint: http://127.0.0.1:11434
+  allow_cloud_fallback: false  # cloud is selected explicitly, never as a fallback
+  think: false
+
+storage:
+  records: local
+  objects: local
+  cache: local
+  distributed: false
+
+paths:
+  data_root: data
+  artifact_root: data/artifacts
+  models: data/models/ollama
+  logs: data/logs
+  tmp: data/tmp
+
+concurrency:
+  mode: manual
+  max_tasks_per_run: 1
+  overlap_lock: flock
+  lock_name: localhost-analysis.lock
+
+provenance:
+  caller: human-cli

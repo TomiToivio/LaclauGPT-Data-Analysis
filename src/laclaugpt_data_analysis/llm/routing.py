@@ -3,6 +3,7 @@
 Deployment profiles may suggest a model, but operators can override them. Cloud
 models are never selected implicitly. No network call happens at import time.
 """
+
 from __future__ import annotations
 
 import json
@@ -97,6 +98,18 @@ def resolve_profile_model(
         stage_override = _stage_override(stage)
         if stage_override:
             model = stage_override
+    validate_model_for_profile(model, profile)
+    return model
+
+
+def resolve_step0_model(profile: DeploymentProfile, *, override: str | None = None) -> str:
+    """Resolve the cheap relevance-gate model, which may differ from the main one.
+
+    Localhost uses ``clef:27b-cloud`` for Step 0 while the substantive stages use
+    ``gemma4:31b-cloud``. The same cloud-permission checks apply: a cloud Step 0
+    model is never selected by a local-only profile.
+    """
+    model = (override or "").strip() or profile.step0_model.strip() or profile.model
     validate_model_for_profile(model, profile)
     return model
 
