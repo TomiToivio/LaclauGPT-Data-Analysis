@@ -268,3 +268,47 @@ def test_captionless_video_uses_transcript_and_keyframe(tmp_path):
     assert result.step("preprocess").output["transcript"] == "A transcript."
     assert result.step("multimodal_analysis").done
     assert result.step("social_semiotics").done
+
+
+def test_changed_image_checkpoint_invalidates_only_dependent_results(tmp_path):
+    store = Phase1Store(tmp_path / "p1.sqlite3")
+    item = text_item(video_path="/tmp/clip.mp4")
+    run(item, store)
+    assert store.results(item).step("multimodal_analysis").status is StepStatus.SKIPPED
+    # A recovered image result replaces a previously skipped checkpoint.
+    store.save(
+        item,
+        StepResult(
+            step="multimodal_analysis",
+            status=StepStatus.DONE,
+            output={"description": "A recovered frame."},
+        ),
+        updated_at="later",
+    )
+    checkpoint = store.results(item)
+    assert checkpoint.step("video_analysis").done
+    assert checkpoint.step("social_semiotics") is None
+    assert checkpoint.step("postprocess") is None
+
+    model = FakeModel()
+    result = run(item, store, model=model)
+    assert model.calls == ["analysis"]
+    assert result.step("postprocess").output["modes_available"] == ["text", "image", "video"]
+
+
+def test_unchanged_skip_does_not_invalidate_completed_analysis(tmp_path):
+    store = Phase1Store(tmp_path / "p1.sqlite3")
+    item = text_item()
+    run(item, store)
+    model = FakeModel()
+    result = run(item, store, model=model)
+    assert model.calls == []
+    assert result.step("postprocess").done
+
+
+def test_partial_run_order_is_validated_before_writes(tmp_path):
+    store = Phase1Store(tmp_path / "p1.sqlite3")
+    item = text_item()
+    with pytest.raises(ValueError, match="pipeline order"):
+        run(item, store, steps=("postprocess", "preprocess"))
+    assert not store.results(item).steps
