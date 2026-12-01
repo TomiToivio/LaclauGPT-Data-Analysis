@@ -312,3 +312,36 @@ def test_partial_run_order_is_validated_before_writes(tmp_path):
     with pytest.raises(ValueError, match="pipeline order"):
         run(item, store, steps=("postprocess", "preprocess"))
     assert not store.results(item).steps
+
+
+@pytest.mark.parametrize("step", STEPS[1:])
+def test_partial_run_requires_upstream_checkpoints(tmp_path, step):
+    store = Phase1Store(tmp_path / "p1.sqlite3")
+    item = text_item(image_path="/tmp/frame.jpg")
+    model = FakeModel()
+    with pytest.raises(ValueError, match="requires a completed or skipped"):
+        run(item, store, model=model, steps=(step,))
+    assert store.results(item).steps == []
+    assert model.calls == []
+
+
+def test_partial_analysis_cannot_bypass_a_failed_media_step(tmp_path):
+    store = Phase1Store(tmp_path / "p1.sqlite3")
+    item = text_item(image_path="/tmp/frame.jpg")
+    run(item, store, model=FakeModel(fail_on="image"))
+    model = FakeModel()
+    with pytest.raises(ValueError, match="multimodal_analysis"):
+        run(item, store, model=model, steps=("social_semiotics",))
+    assert store.results(item).step("social_semiotics") is None
+    assert model.calls == []
+
+
+def test_partial_runs_resume_with_recorded_media_skips(tmp_path):
+    store = Phase1Store(tmp_path / "p1.sqlite3")
+    item = text_item()
+    model = FakeModel()
+    run(item, store, model=model, steps=("preprocess", "video_analysis"))
+    run(item, store, model=model, steps=("multimodal_analysis",))
+    result = run(item, store, model=model, steps=("social_semiotics", "postprocess"))
+    assert result.step("postprocess").done
+    assert model.calls == ["analysis"]
