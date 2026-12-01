@@ -74,7 +74,11 @@ def _run_step(
         previous["media"] = _media_descriptions(result)
         return step_4_social_semiotics.run(item, previous, analyze=analyze)
     if name == "postprocess":
-        return step_5_postprocess.run(item, _previous(result, "social_semiotics"))
+        previous = dict(_previous(result, "social_semiotics"))
+        # Postprocess records what the analysis could and could not see, so the stored record carries its
+        # own limitations instead of leaving them to be reconstructed from the step log.
+        previous["modes"] = result.modes
+        return step_5_postprocess.run(item, previous)
     raise ValueError(f"unknown step {name!r}")
 
 

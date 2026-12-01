@@ -33,6 +33,12 @@ STEPS = (
 )
 
 
+#: The modes one item can have. Recorded per run, because an analysis of a silent video and an analysis
+#: of a video with sound are different claims, and a reader must be able to tell them apart without
+#: reading the logs.
+ALL_MODES = ("text", "transcript", "image", "video")
+
+
 class StepStatus(StrEnum):
     """How a step ended. `done` is the only status a resume may skip."""
 
@@ -116,6 +122,25 @@ class Phase1Result(BaseModel):
         """The human-readable analysis, or an empty string when the step did not produce one."""
         result = self.step("social_semiotics")
         return str(result.output.get("analysis", "")) if result and result.done else ""
+
+    @property
+    def modes(self) -> dict[str, bool]:
+        """Which modes this run actually had, derived from the steps rather than declared.
+
+        A mode is available when a step produced it: text from preprocess, a transcript from the same
+        step, an image from the image step, a video from the video step. Nothing here reads the source
+        item, so the record cannot claim a mode the pipeline never touched.
+        """
+        prepared = self.step("preprocess")
+        outputs = dict(prepared.output) if prepared is not None and prepared.done else {}
+        multimodal = self.step("multimodal_analysis")
+        video = self.step("video_analysis")
+        return {
+            "text": bool(outputs.get("text")),
+            "transcript": bool(outputs.get("has_transcript")),
+            "image": multimodal is not None and multimodal.done,
+            "video": video is not None and video.done,
+        }
 
     def record(self, result: StepResult) -> None:
         """Store a step result, replacing an earlier result for the same step.
