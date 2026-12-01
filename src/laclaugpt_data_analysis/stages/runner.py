@@ -1,4 +1,4 @@
-"""Run the canonical analysis stages in order for one source record.
+"""Pipeline runner: the thin orchestration that sequences the pipeline.
 
 This is the file to read first. It says, in order, what happens to one post:
 
@@ -66,7 +66,7 @@ def run_canonical_pipeline(
     allow_cloud_fallback: bool | None = None,
     require_resolving_evidence: bool | None = None,
 ) -> CanonicalRecord:
-    """Run the default analysis pipeline on one canonical record.
+    """Run the default analysis pipeline on one canonical record in place.
 
     `require_resolving_evidence` switches the evidence gate (#460): when true, a coded object or
     relation is stored only if one of its evidence spans resolves in the source text. `None` reads
@@ -104,7 +104,12 @@ def run_canonical_pipeline(
     # 1. Enrich: derived inputs (ASR, OCR, frames, translations).
     from .video import media_enabled
 
-    preprocess_record(record, preprocessor=preprocessor if not ai26 or media_enabled(ctx) else None)
+    # AI26 only extracts media when explicitly enabled. Other profiles retain
+    # their existing preprocessor behavior.
+    if ai26 and not media_enabled(ctx):
+        preprocess_record(record)
+    else:
+        preprocess_record(record, preprocessor=preprocessor)
 
     # 2. Decide modality routing from what the record actually carries. Frames are
     #    materialised first so a video-only record can still reach the visual path.
@@ -180,6 +185,7 @@ def run_canonical_pipeline(
         project_profile=project_profile,
         allow_cloud_fallback=allow_cloud_fallback,
     )
+    # AI26 can disable interpretation while retaining the descriptive summary.
     if enabled(ctx, "laclau") or not ai26:
         discourse = discourse_analysis(
             record,
@@ -198,7 +204,8 @@ def run_canonical_pipeline(
     postprocess_record(record, summary, discourse, ctx)
     record.legacy["multimodal_compatibility"] = legacy_multimodal_projection(record)
 
-    # Optional methods read the postprocessed record before graph projection.
+    # Optional methods run only after the canonical analysis. Preserve the
+    # existing precedence: critical AI takes priority over DNA statement coding.
     if enabled(ctx, "critical_ai", default=False):
         from ..critical_ai import run_optional_critical_ai
 

@@ -72,8 +72,14 @@ def discourse_analysis(
     """Run the theory stage and record it as a proposal, not a finding."""
     system_id, task_id = prompt_ids_for_stage(project_profile, "discourse")
     system_resource = load_prompt(system_id, version="v1")
+    # Preserve the published prompt version for each supported study.
     profile = project_profile.casefold()
-    task_version = {"ai26": "v3", "ep24": "v2"}.get(profile, "v1")
+    if profile == "ai26":
+        task_version = "v3"
+    elif profile == "ep24":
+        task_version = "v2"
+    else:
+        task_version = "v1"
     task_resource = load_prompt(task_id, version=task_version)
     rendered_task = task_resource.render(
         project_note="AI26 discourse analysis." if profile == "ai26" else "(none)"
