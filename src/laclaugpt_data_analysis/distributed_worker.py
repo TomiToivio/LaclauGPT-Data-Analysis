@@ -22,7 +22,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Sequence
 
-from . import roihu_profile
+from . import roihu_profile, tiktok_pilot
 from .ai26_relevance import RelevanceLedger
 from .canonical import SCHEMA_VERSION, CanonicalRecord
 from .canonical_pipeline import PipelineContext, run_canonical_pipeline
@@ -402,6 +402,7 @@ def _int_env(name: str, default: int) -> int:
         return default
 
 
+
 def build_media_stager(settings: Settings) -> MediaStager | None:
     if settings.object_backend != "s3":
         return None
@@ -522,15 +523,26 @@ class MongoCollectionHandoff:
             )
 
     def resolve(self, source_url: str) -> CanonicalRecord:
-        row = self.collection.find_one({"project_id": self.project_id, "source_url": source_url})
+        query = {"project_id": self.project_id, "source_url": source_url}
+        run_id = os.environ.get("LACLAUGPT_RUN_ID", "")
+        if tiktok_pilot.pilot_run(run_id):
+            query["collection_id"] = tiktok_pilot.SAMPLE
+        row = self.collection.find_one(query)
         if row is None:
             raise KeyError(f"canonical source not found: {source_url}")
         clean = {key: value for key, value in row.items() if key in CanonicalRecord.model_fields}
+        envelope = row.get("handoff") or {}
+        if envelope.get("collection_id") == tiktok_pilot.SAMPLE or row.get("collection_id") == tiktok_pilot.SAMPLE:
+            clean.setdefault("source", {}).setdefault("extensions", {})["collection_id"] = tiktok_pilot.SAMPLE
+            if envelope.get("status") != "ready" or envelope.get("reason") != "media_ready":
+                raise ValueError("Pilot handoff is not media-ready")
         # A producer may stamp provenance on ``source`` that this model does not declare
         # (Collection publishes source as an open object). Folding it into
         # ``source.extensions`` keeps the declared fields strict and the record loadable
         # instead of terminally rejecting it at seed (#426, the loader half of #352).
-        return CanonicalRecord.model_validate(preserve_undeclared_source_keys(clean))
+        record = CanonicalRecord.model_validate(preserve_undeclared_source_keys(clean))
+        tiktok_pilot.check_record(record, materialized=False)
+        return record
 
     def ready_handoffs(
         self, run_id: str, *, limit: int, offset: int = 0, platform: str | None = None
@@ -540,7 +552,7 @@ class MongoCollectionHandoff:
         platform = self.platform if platform is None else platform
         cursor = (
             self.collection.find(
-                ready_handoff_query(
+                tiktok_pilot.scoped_query(ready_handoff_query(
                     project_id=self.project_id,
                     run_id=run_id,
                     not_before=self.not_before,
@@ -550,7 +562,7 @@ class MongoCollectionHandoff:
                     # collection) never ran __init__, so the attribute may be absent; the default has
                     # to match __init__'s, which is off unless the deployment asked for the gate.
                     step0_required=getattr(self, "step0_required", False),
-                ),
+                ), run_id),
                 {"handoff": 1, "_id": 0},
             )
             .sort(
@@ -595,14 +607,14 @@ class MongoCollectionHandoff:
         platform = self.platform if platform is None else platform
         cursor = (
             self.collection.find(
-                ready_handoff_query(
+                tiktok_pilot.scoped_query(ready_handoff_query(
                     project_id=self.project_id,
                     run_id=run_id,
                     not_before=self.not_before,
                     platform=platform,
                     exclude_platforms=exclude_platforms,
                     step0_required=getattr(self, "step0_required", False),
-                ),
+                ), run_id),
                 {"handoff": 1, "_id": 0},
             )
             .sort(
@@ -748,6 +760,9 @@ class AI26Handler:
 
     def __call__(self, task: TaskEnvelope) -> dict[str, Any]:
         record = self.handoff.resolve(task.record_ref)
+        if tiktok_pilot.pilot_run(task.run_id) != tiktok_pilot.is_pilot(record):
+            raise ValueError("Pilot and normal records require separate run namespaces")
+        tiktok_pilot.check_record(record, materialized=False)
         if roihu_profile.enabled():
             from .modality_routing import build_modality_plan
 
@@ -790,6 +805,12 @@ class AI26Handler:
                     }
                 }
             )
+        tiktok_pilot.check_record(record)
+        if tiktok_pilot.is_pilot(record) and not all(
+            self.project_config.get(key) is True for key in
+            ("media_analysis_enabled", "frame_analysis_enabled", "video_analysis_enabled")
+        ):
+            raise ValueError("Pilot requires explicit media, frame and video opt-ins")
         analyzed = run_canonical_pipeline(
             record,
             provider=self.provider,
@@ -806,6 +827,13 @@ class AI26Handler:
                     for row in analyzed.intermediate.stage_outputs.get(stage, [])
                 ):
                     raise ProviderError(f"Roihu {stage} incomplete; not publishing partial result")
+        if tiktok_pilot.is_pilot(record):
+            for stage in ("ai26_frame", "ai26_video"):
+                rows = analyzed.intermediate.stage_outputs.get(stage, [])
+                if not rows or any(row.get("status") != "processed" for row in rows):
+                    raise ProviderError(f"Pilot {stage} incomplete")
+            for media in analyzed.content.media_references:
+                media.local_ref = None
         return analyzed.model_dump(mode="json")
 
 
@@ -877,6 +905,10 @@ class AI26TaskWorker(TaskWorker):
         if self.validator is not None:
             try:
                 self.validator(task)
+                if isinstance(self.handler, AI26Handler):
+                    selected = self.handler.handoff.resolve(task.record_ref)
+                    if tiktok_pilot.pilot_run(task.run_id) != tiktok_pilot.is_pilot(selected):
+                        raise ValueError("Pilot queue route mismatch")
             except Exception as exc:
                 # Validation failures are terminal for this immutable task envelope.
                 # Persist and quarantine them immediately so a stale revision cannot
@@ -1173,6 +1205,12 @@ def seed_ready_tasks(
             nonlocal rejections
             try:
                 task = binding.task_from_handoff(envelope)
+                if tiktok_pilot.pilot_run(getattr(task, "run_id", "")) or envelope.get("collection_id") == tiktok_pilot.SAMPLE:
+                    if not tiktok_pilot.pilot_run(getattr(task, "run_id", "")):
+                        raise ValueError("Pilot cannot enter the normal queue")
+                    record = handoff.resolve(task.record_ref)
+                    if not tiktok_pilot.is_pilot(record):
+                        raise ValueError("Non-pilot record in pilot queue")
             except (KeyError, TypeError, ValueError) as exc:
                 rejections += 1
                 record = {
@@ -1323,6 +1361,8 @@ def build_worker(
         raise ValueError("settings project_id does not match frozen run manifest")
     if settings.project_id != policy.study_id:
         raise ValueError("settings project_id does not match canonical Phase 1 AI26 profile")
+    if tiktok_pilot.pilot_run(binding.manifest.run_id):
+        tiktok_pilot.require_roihu()
     queue = redis_queue_from_settings(
         settings,
         run_id=binding.manifest.run_id,
