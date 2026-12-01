@@ -53,7 +53,8 @@ def run(item: SourceItem, previous: dict, *, analyze: Analyze) -> StepResult:
     text = str(previous.get("text") or "").strip()
     transcript = str(previous.get("transcript") or "").strip()
     media = previous.get("media", {})
-    if not (text or transcript or any(str(value).strip() for value in media.values())):
+    has_media_description = any(str(value).strip() for value in media.values())
+    if not (text or transcript or has_media_description):
         return StepResult(step="social_semiotics", status=StepStatus.SKIPPED, reason="no_evidence")
 
     analysis = analyze(PROMPT, _sources_block(item, previous, media)).strip()
