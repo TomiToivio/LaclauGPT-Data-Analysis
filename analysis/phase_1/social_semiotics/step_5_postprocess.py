@@ -18,7 +18,12 @@ from .models import ALL_MODES, SourceItem, StepResult, StepStatus
 #: An analysis shorter than this cannot describe a source item; it is a failure, not a short answer.
 MIN_ANALYSIS_CHARS = 120
 
-_SECTION = re.compile(r"^\s*(?:#{1,6}\s+|[-*]\s+)?([A-Z][^:\n]{2,60}):\s*(.*)$")
+#: ``Genre and Format: the item is…`` — the prose form, and the one the tests were written against.
+_SECTION = re.compile(r"^\s*(?:(?:[-*]|#{1,6})\s+)?([A-Z][^:\n]{2,60}):\s*(.*)$", re.S)
+#: ``### Genre and Format`` followed by its body — the markdown form, which is what a real model
+#: actually writes. The colon-only pattern silently produced ``sections: {}`` on a real document
+#: whose analysis had three headings and a 5 130-character body (#675).
+_HEADING = re.compile(r"^\s*#{1,6}\s+(?P<title>[^\n]{2,80})\s*\n(?P<body>.*)$", re.S)
 
 
 def run(item: SourceItem, previous: dict) -> StepResult:
@@ -36,9 +41,14 @@ def run(item: SourceItem, previous: dict) -> StepResult:
     paragraphs = [block.strip() for block in re.split(r"\n\s*\n", analysis) if block.strip()]
     sections: dict[str, str] = {}
     for paragraph in paragraphs:
-        match = _SECTION.match(paragraph)
-        if match:
-            sections[match.group(1).strip()] = match.group(2).strip()
+        heading = _HEADING.match(paragraph)
+        prose = _SECTION.match(paragraph) if heading is None else None
+        found = heading or prose
+        if found:
+            title = (found.group("title") if heading else found.group(1)).strip()
+            body = (found.group("body") if heading else found.group(2)).strip()
+            if body:
+                sections[title] = body
 
     # What the analysis could see. A record that does not say "no transcript, no video" invites a reader
     # to assume the analysis considered them, and the analysis cannot consider what was never extracted.

@@ -67,5 +67,8 @@ def run(item: SourceItem, previous: dict, *, analyze: Analyze) -> StepResult:
     return StepResult(
         step="social_semiotics",
         status=StepStatus.DONE,
-        output={"analysis": analysis, "language": item.language},
+        # `language` is the SOURCE language (the item's); the analysis itself is written in English
+        # because the prompt says so, and a record that stored `fi` beside an English analysis would
+        # mislabel its own text as Finnish (#675).
+        output={"analysis": analysis, "language": item.language, "analysis_language": "en"},
     )

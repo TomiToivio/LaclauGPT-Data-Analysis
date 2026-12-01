@@ -128,6 +128,33 @@ def test_the_analysis_is_the_human_readable_output(tmp_path: Path) -> None:
     assert result.step("postprocess").output["sections"]["Actors"].startswith("two ministers")
 
 
+def test_markdown_headings_become_sections_too():
+    """A real model writes `### Genre and Format`, not `Genre and Format: …` (#675).
+
+    The colon-only pattern matched nothing on a real document: a 5 130-character analysis with three
+    headings produced `sections: {}`, so the structured record claimed the analysis had no structure.
+    """
+    from analysis.phase_1.social_semiotics.step_5_postprocess import run as postprocess
+
+    analysis = (
+        "A lead paragraph describing the item.\n\n"
+        "### Genre and Format\nThe item is a digital blog post.\n\n"
+        "### Actors and Positioning\nCompanies and states appear as actors.\n\n"
+        "### Claims: Two ministers address the public."
+    )
+
+    result = postprocess(
+        SourceItem(source_id="https://example.invalid/a", project_id="ai26", text="x"),
+        {"analysis": analysis, "modes": {"text": True}},
+    )
+
+    sections = result.output["sections"]
+    assert set(sections) == {"Genre and Format", "Actors and Positioning", "Claims"}
+    assert sections["Genre and Format"].startswith("The item is a digital blog post")
+    assert sections["Claims"] == "Two ministers address the public."
+    assert result.output["summary"].startswith("A lead paragraph")
+
+
 # --------------------------------------------------------------------------------------------- resume
 
 
