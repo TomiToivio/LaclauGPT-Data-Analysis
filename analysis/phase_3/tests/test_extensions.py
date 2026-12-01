@@ -148,3 +148,13 @@ def test_only_selected_methods_run_and_fail_independently(monkeypatch, tmp_path)
     assert (tmp_path / "sna.json").is_file()
     assert not (tmp_path / "dna.json").exists()
     assert not (tmp_path / "rdf.nt").exists()
+
+
+def test_prompt_document_matches_code():
+    from hashlib import sha256
+    from pathlib import Path
+
+    document = (Path(__file__).resolve().parents[2] / "prompts/PHASE_3_PROMPTS.md").read_text()
+    for module in (dna, sna, controversy, rdf):
+        assert sha256(module.PROMPT.encode()).hexdigest() in document
+        assert module.PROMPT in document
