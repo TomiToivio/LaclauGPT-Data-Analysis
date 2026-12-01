@@ -44,7 +44,7 @@ DEFAULT_TIMEOUT_SECONDS = 300
 #: is not enough for a 12 000-character source: measured on a real AI26 document the model produced
 #: 4 151 characters and stopped at ``finish_reason=length``, so the run failed with everything it had
 #: written thrown away. Raise it per deployment with ``LACLAUGPT_PHASE1_MAX_TOKENS``.
-DEFAULT_MAX_TOKENS = int(os.environ.get("LACLAUGPT_PHASE1_MAX_TOKENS", "4096"))
+DEFAULT_MAX_TOKENS = 4096
 #: 20 MiB of source video becomes ~27 MiB of base64 before the JSON envelope. Above that most gateways
 #: reject the request, and a clear error here beats a 413 after a long upload.
 DEFAULT_MAX_MEDIA_BYTES = 20 * 1024 * 1024
@@ -137,7 +137,7 @@ def analyze_endpoint(
     if choice.get("finish_reason") == "length":
         raise ValueError(
             f"Model response truncated at max_tokens={max_tokens} (finish_reason=length); "
-            "raise LACLAUGPT_PHASE1_MAX_TOKENS or use a non-thinking model."
+            "raise LACLAUGPT_PHASE1_MAX_TOKENS (or LACLAUGPT_MAX_TOKENS) or use a non-thinking model."
         )
     if not isinstance(answer, str) or not answer.strip():
         raise ValueError(
@@ -146,12 +146,8 @@ def analyze_endpoint(
     return answer
 
 
-def endpoint_analyze_from_env() -> Callable[[str, str], str]:
-    """The pipeline's ``analyze(prompt, media) -> str``, configured from the environment.
-
-    ``media`` is a path to an image or a video, or a block of source text. The kind is decided by suffix,
-    which is the same rule step 1 uses when it materialises media; a text block never ends in ``.mp4``.
-    """
+def endpoint_identity_from_env() -> tuple[str, str]:
+    """Resolve the effective endpoint and model for inference and provenance."""
     base_url = (
         os.environ.get("LACLAUGPT_VIDEO_BASE_URL")
         or os.environ.get("LACLAUGPT_LLM_BASE_URL")
@@ -161,6 +157,23 @@ def endpoint_analyze_from_env() -> Callable[[str, str], str]:
         os.environ.get("LACLAUGPT_VIDEO_MODEL")
         or os.environ.get("LACLAUGPT_LLM_MODEL")
         or DEFAULT_MODEL
+    )
+    return base_url, model
+
+
+def endpoint_analyze_from_env(
+    *, identity: tuple[str, str] | None = None
+) -> Callable[[str, str], str]:
+    """The pipeline's ``analyze(prompt, media) -> str``, configured from the environment.
+
+    ``media`` is a path to an image or a video, or a block of source text. The kind is decided by suffix,
+    which is the same rule step 1 uses when it materialises media; a text block never ends in ``.mp4``.
+    """
+    base_url, model = identity or endpoint_identity_from_env()
+    max_tokens = int(
+        os.environ.get("LACLAUGPT_PHASE1_MAX_TOKENS")
+        or os.environ.get("LACLAUGPT_MAX_TOKENS")
+        or DEFAULT_MAX_TOKENS
     )
     api_key = (
         os.environ.get("LACLAUGPT_VIDEO_API_KEY") or os.environ.get("LACLAUGPT_LLM_API_KEY") or ""
@@ -194,6 +207,7 @@ def endpoint_analyze_from_env() -> Callable[[str, str], str]:
             model=model,
             api_key=api_key,
             media_kind=kind,
+            max_tokens=max_tokens,
             timeout=timeout,
             max_media_bytes=max_bytes,
         )

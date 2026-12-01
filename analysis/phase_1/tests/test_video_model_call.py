@@ -155,3 +155,14 @@ class TestEnvironmentWiring:
         payload = json.loads(send.call_args.args[0].data)
         assert "video_url" not in json.dumps(payload)
         assert payload["messages"][1]["content"].startswith("the source text")
+
+
+def test_environment_token_budget(monkeypatch):
+    monkeypatch.delenv("LACLAUGPT_PHASE1_MAX_TOKENS", raising=False)
+    monkeypatch.setenv("LACLAUGPT_MAX_TOKENS", "8192")
+    with patch(
+        "analysis.phase_1.social_semiotics.inference.urlopen",
+        return_value=io.BytesIO(json.dumps(REPLY).encode()),
+    ) as send:
+        endpoint_analyze_from_env()("prompt", "source text")
+    assert json.loads(send.call_args.args[0].data)["max_tokens"] == 8192
