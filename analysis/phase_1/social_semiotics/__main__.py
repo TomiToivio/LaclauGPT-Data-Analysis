@@ -1,13 +1,13 @@
 """Run one source JSON through the existing five-step pipeline."""
 
 import argparse
-import hashlib
 import json
 import os
 import subprocess
 from pathlib import Path
 
 from .inference import analyze_endpoint
+from .media import keyframe_probe
 from .models import SourceItem
 from .pipeline import run_phase_1
 from .step_2_multimodal_analysis import PROMPT as IMAGE_PROMPT
@@ -39,17 +39,9 @@ def main() -> int:
             media_kind="video" if video else "image" if prompt == IMAGE_PROMPT else None,
         )
 
-    def keyframe(path: str) -> str:
-        media_dir = args.db.parent / "media"
-        media_dir.mkdir(parents=True, exist_ok=True)
-        name = hashlib.sha256(path.encode()).hexdigest()
-        frame = media_dir / f"{name}.jpg"
-        subprocess.run(
-            ["ffmpeg", "-y", "-i", path, "-frames:v", "1", str(frame)],
-            check=True,
-            capture_output=True,
-        )
-        return str(frame)
+    # The default probe takes the midpoint frame and degrades to "" when ffmpeg is absent, instead of
+    # aborting a batch on a missing or broken tool. `media.py` explains both choices.
+    keyframe = keyframe_probe(args.db.parent / "media")
 
     def transcript(path: str) -> str:
         probe = subprocess.run(
