@@ -17,7 +17,7 @@ family_id: national_elections
 scope: campaigns, substantive party and candidate policy debates, and mobilisation
 dataset:
   title: Finnish parliamentary election discourse
-  languages: [fi, sv]
+  languages: [fi, sv, en]
   # The window is an open researcher decision; null is explicit, not a placeholder to guess past.
   window: null
   relevance:

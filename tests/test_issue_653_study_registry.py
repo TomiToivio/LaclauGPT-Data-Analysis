@@ -188,3 +188,15 @@ def test_version_pointers_are_exposed_and_must_name_something(tmp_path: Path) ->
     )
     with pytest.raises(ProjectConfigError, match="invalid codebook_version"):
         load_project("beta", projects_dir=tmp_path)
+
+
+@pytest.mark.parametrize("flag", ["null", "'false'", "1"])
+def test_legacy_active_must_be_boolean(tmp_path: Path, flag: str) -> None:
+    write_project(tmp_path, "alpha.yaml", study("alpha", active=flag))
+    with pytest.raises(ProjectConfigError, match="active must be a boolean"):
+        load_project("alpha", projects_dir=tmp_path)
+
+
+def test_legacy_version_normalizes_to_integer(tmp_path: Path) -> None:
+    write_project(tmp_path, "alpha.yaml", study("alpha", version="v1"))
+    assert load_project("alpha", projects_dir=tmp_path).version == 1

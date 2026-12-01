@@ -23,7 +23,11 @@ A profile is YAML with at least these keys:
 | `dataset` | yes | what is being studied: `title`, `languages`, optional `window`, `relevance` mode |
 | `analysis` | yes | which analysis capabilities this project switches on |
 | `title` | no | human-readable name; falls back to `dataset.title` |
-| `active` | no | `false` declares a project that is not run yet; defaults to `true` |
+| `status` | no | `active`, `planned`, or `historical`; only active studies are schedulable |
+| `active` | no | legacy boolean, must agree with status if both are supplied |
+| `version` | no | positive study definition integer (default 1; legacy `v1` normalizes to 1) |
+| `family_id`, `scope` | no | study grouping and scope |
+| `*_policy_version`, `question_set_version`, `codebook_version` | no | nonempty policy version pointers |
 | `contexts` | no | project/theory context files fed into the prompt |
 | `codebook` | no | public codebook plus optional private overlay |
 | `questions` | no | the project's own additive question pack (see below) |
@@ -32,7 +36,7 @@ A profile is YAML with at least these keys:
 
 ```python
 from laclaugpt_data_analysis.project_registry import (
-    active_projects, list_projects, load_project, project_ids,
+    active_projects, list_projects, load_project, project_ids, schedulable,
 )
 
 load_project("ai26").languages        # ['en', 'fi']
@@ -52,6 +56,9 @@ rubric:
 - a **non-project YAML** in the directory raises rather than being skipped;
 - a **malformed YAML** raises rather than being skipped.
 
+Call `schedulable(project_id)` before starting a live run; it rejects planned and historical studies.
+Profiles without status retain the legacy active default unless explicitly flagged inactive.
+
 An inactive project appears in `list_projects()` but not in `active_projects()`: declaring a future
 study is not the same as running it.
 
@@ -68,18 +75,18 @@ study is not the same as running it.
 Nothing in the stage code changes. If adding a project requires a new branch inside a stage, the
 generic-pipeline claim is false and the design should be fixed instead.
 
-## What this does not do yet
+## Opt-in extensions (#653)
 
-This is the registry only. Still to come, in separate increments:
+AI26 remains active. FI27 is planned and disabled; EP24 is historical and disabled.
+`study_extensions.py` provides immutable versioned relevance proposals, context
+snapshots, core fingerprints and question answers. `study_shadow.py` calls the
+existing provider protocol only with explicit shadow opt-in; its prompts are separate
+from the core and its outputs never mutate canonical records. Pending media returns
+not_yet_assessed without a model call. Context is date-filtered and never source evidence.
+Question answers require a completed registered core stage and evidence IDs.
 
-- per-project relevance verdicts (`yes / no / uncertain / not_assessed`, missing ≠ negative);
-- source-context memory — time-valid roles such as "candidate in the 2027 election", resolved at
-  the record's timestamp and rendered as context, never as evidence;
-- composable prompt bundles (base + project questions + source context + codebook) with one hash in
-  provenance;
-- a core/project split in result identity, so a record has one shared analysis and thin project
-  addenda rather than one full analysis per project;
-- a dashboard switch for concurrent projects with explicit denominators.
-
-Until those land, AI26 runs exactly as before: this change adds a loader and its tests, and does not
-alter any live analysis behaviour.
+Synthetic fake-provider tests exercise contracts, not actual screening accuracy.
+Reported call timings and character counts are instrumentation, not token or model
+performance measurements. No live routing, data backfill or production configuration
+has changed. Integration with actual canonical evidence extraction, review persistence,
+live shadow measurements and verified EP24 codebook mapping remain subsequent work.

@@ -19,6 +19,7 @@ Two rules are worth stating where they can be read:
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -129,6 +130,10 @@ def _validation_status(raw: dict[str, Any], path: Path, project_id: str) -> str:
     """
     declared = raw.get("status")
     legacy_active = raw.get("active")
+    if "active" in raw and not isinstance(legacy_active, bool):
+        raise ProjectConfigError(
+            f"project profile {project_id!r}: active must be a boolean: {path}"
+        )
     if declared is None and "status" not in raw:
         if legacy_active is None:
             # Profiles written before #653 declared nothing and were treated as active. Keeping that
@@ -159,6 +164,9 @@ def _validation_status(raw: dict[str, Any], path: Path, project_id: str) -> str:
 def _study_version(raw: dict[str, Any], path: Path, project_id: str) -> int:
     """A study definition is versioned; a version that is not a positive integer is a typo."""
     value = raw.get("version", 1)
+    # The first shadow-study profiles used v-prefixed versions; normalize that spelling.
+    if isinstance(value, str) and re.fullmatch(r"v[1-9][0-9]*", value):
+        value = int(value[1:])
     if isinstance(value, bool) or not isinstance(value, int) or value < 1:
         raise ProjectConfigError(
             f"project profile {project_id!r} has invalid version {value!r} "

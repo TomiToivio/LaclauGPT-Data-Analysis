@@ -36,8 +36,8 @@ This repository owns reusable analysis code: analytical contracts, NLP/embedding
 
 **This repository's `main` branch contains the continuous AI26 implementation.**
 
-- AI26 is the only active/default study in this repository. New code, configuration, tests, examples, documentation, commands and agent work MUST assume AI26 unless Tomi explicitly says otherwise.
-- EP24, Hungary26 and Brazil26 are out of scope here. They will live in separate project repositories. Do not add new EP24/Hungary26/Brazil26 pipelines, codebooks, launchers, dashboards, adapters, deployment documentation or project-specific defaults here.
+- AI26 is the active/default study. The approved architecture is a generic multi-project analysis pipeline; FI27 is planned and disabled, EP24 historical. Opt-in synthetic shadow development is authorized under #653; no live activation or migration.
+- Do not create study-specific pipeline forks or expose restricted historical data. Keep historical compatibility and active deployment settings unchanged.
 - Historical compatibility code may remain temporarily when removing it would create unnecessary risk, but agents must treat it as dormant legacy. Do not extend, polish, modernize or use it as an architectural target.
 - The human-readable publication/researcher-facing versions belong in the legacy EP24 repositories or other project-specific repositories. Keep Python source and developer navigation readable according to [CODING_STYLE.md](CODING_STYLE.md).
 - Prefer machine-readable canonical records, provenance, evidence, reproducible current-pipeline processing and operational correctness over prose reports, human-readable summaries, researcher workbenches, exhibition views or legacy dashboards.
