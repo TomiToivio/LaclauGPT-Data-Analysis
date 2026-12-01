@@ -29,6 +29,7 @@ Outputs
 * a plain dict `{"schema", "source_url", "nodes", "edges"}` suitable for
   GraphML/GEXF export; the caller decides where it is persisted.
 """
+
 from __future__ import annotations
 
 from typing import Any
@@ -36,6 +37,31 @@ from typing import Any
 from ..canonical import CanonicalRecord
 
 SCHEMA = "laclaugpt-discourse-graph-v1"
+
+
+def _object_identity(obj: Any) -> tuple[str, str, str] | None:
+    """Return the canonical ``(id, label, type)`` of one analytical object.
+
+    The canonical models use different field names for the same idea: an
+    ``Entity`` has ``entity_id`` while a discourse object has ``object_id``.
+    A label is the last-resort identity so a model-produced object is not lost
+    merely because it arrived without an id. Returning ``None`` means the object
+    has no usable identity and must not become a node.
+
+    This is deliberately a tiny helper: the graph is a projection of canonical
+    ids, and a second identity scheme would make the two drift.
+    """
+    object_id = (
+        getattr(obj, "object_id", None)
+        or getattr(obj, "entity_id", None)
+        or getattr(obj, "topic_id", None)
+        or getattr(obj, "label", None)
+    )
+    if object_id is None:
+        return None
+    label = getattr(obj, "label", None) or getattr(obj, "name", None) or str(object_id)
+    kind = getattr(obj, "kind", None) or getattr(obj, "entity_type", None) or "topic"
+    return str(object_id), str(label), str(kind)
 
 
 def build_discourse_graph(record: CanonicalRecord) -> dict[str, Any]:
@@ -85,20 +111,17 @@ def build_discourse_graph(record: CanonicalRecord) -> dict[str, Any]:
     ]
     for group in object_groups:
         for obj in group:
-            object_id = getattr(obj, "object_id", None) or getattr(obj, "entity_id", None)
-            if object_id is None:
-                object_id = getattr(obj, "topic_id", None) or getattr(obj, "label", None)
-            if object_id is None:
+            identity = _object_identity(obj)
+            if identity is None:
                 continue
-            label = getattr(obj, "label", None) or getattr(obj, "name", None) or str(object_id)
-            kind = getattr(obj, "kind", None) or getattr(obj, "entity_type", None) or "topic"
+            object_id, label, kind = identity
             review_status = getattr(obj, "review_status", "PROVISIONAL")
             provenance_id = getattr(obj, "provenance_id", "")
             nodes.append(
                 {
-                    "id": str(object_id),
-                    "type": str(kind),
-                    "label": str(label),
+                    "id": object_id,
+                    "type": kind,
+                    "label": label,
                     "review_status": str(review_status),
                     "provenance_id": str(provenance_id),
                 }
@@ -107,7 +130,7 @@ def build_discourse_graph(record: CanonicalRecord) -> dict[str, Any]:
                 {
                     "id": f"candidate-in:{object_id}",
                     "source": record.source_url,
-                    "target": str(object_id),
+                    "target": object_id,
                     "type": "CANDIDATE_IN",
                 }
             )
@@ -116,7 +139,7 @@ def build_discourse_graph(record: CanonicalRecord) -> dict[str, Any]:
                     {
                         "id": f"evidence-for:{evidence_id}:{object_id}",
                         "source": str(evidence_id),
-                        "target": str(object_id),
+                        "target": object_id,
                         "type": "EVIDENCE_FOR",
                     }
                 )
