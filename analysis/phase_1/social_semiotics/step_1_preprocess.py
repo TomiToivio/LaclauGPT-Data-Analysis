@@ -34,7 +34,7 @@ def run(
 ) -> StepResult:
     """Prepare the text and any available media for the following steps."""
     body = _WHITESPACE.sub(" ", f"{item.title} {item.text}").strip()
-    if not body:
+    if not body and not item.has_image and not item.has_video:
         return StepResult(
             step="preprocess",
             status=StepStatus.SKIPPED,
