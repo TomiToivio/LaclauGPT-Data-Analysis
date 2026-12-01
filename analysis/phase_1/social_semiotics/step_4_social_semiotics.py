@@ -51,9 +51,10 @@ def _sources_block(item: SourceItem, previous: dict, media: dict[str, str]) -> s
 def run(item: SourceItem, previous: dict, *, analyze: Analyze) -> StepResult:
     """Produce the human-readable social-semiotic analysis."""
     text = str(previous.get("text") or "").strip()
+    transcript = str(previous.get("transcript") or "").strip()
     media = previous.get("media", {})
-    if not (text or previous.get("transcript") or any(media.values())):
-        return StepResult(step="social_semiotics", status=StepStatus.SKIPPED, reason="no_text")
+    if not (text or transcript or any(str(value).strip() for value in media.values())):
+        return StepResult(step="social_semiotics", status=StepStatus.SKIPPED, reason="no_evidence")
 
     analysis = analyze(PROMPT, _sources_block(item, previous, media)).strip()
     if not analysis:

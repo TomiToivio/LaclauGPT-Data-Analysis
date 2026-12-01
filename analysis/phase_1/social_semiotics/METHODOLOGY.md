@@ -50,3 +50,11 @@ Use the following common instruction in each model-facing step (2–4). Source c
 ### Running a review
 
 Use `review_prompts.for_review(analyze)` as the injected model in `run_phase_1`. Create a fresh SQLite file for each prompt revision and model revision. Record the model ID, revision, prompt version, enabled media inputs and database filename in the private review notes. Resume only within that same run. Compare claims, quotations, scene references, unavailable audio and ambiguous identities against the original item before adopting the wording. Keep authorized samples and outputs private.
+
+### Acceptance criteria for prompt implementation
+
+- [ ] Keep bibliographic references and chapter mapping adjacent to the new Phase 1 code and proposed prompts; no PDFs or copyrighted book text committed.
+- [ ] Review and approve the proposed prompt wording before replacing active prompts. Keep the existing five-step architecture and injected model interface; no new dependencies or database fields solely to implement this methodology.
+- [ ] Test with synthetic text-only, still-image and video inputs: explicit claims vs inference, missing audio, modality skips, ambiguous group labels, ordinary left/right policy analyzed with the same semiotic framework as explicitly populist discourse, and conflicting text/image evidence. Test that Phase 2 classifications are not requested.
+- [ ] Inspect real model outputs manually on small authorized AI26/EP24 samples before adopting prompts; document model/prompt version and evidence limitations. Existing results generated with older prompts must not be passed off as results of the approved revised methodology.
+- [ ] Work on a feature branch targeting development; do not change legacy pipeline, main, production jobs, Phase 2 or Phase 3.

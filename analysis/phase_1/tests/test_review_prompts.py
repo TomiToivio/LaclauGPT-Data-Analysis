@@ -1,7 +1,6 @@
 """Synthetic review runs check the evidence and instructions sent to each model."""
 
 import pytest
-
 from analysis.phase_1.social_semiotics import Phase1Store, SourceItem, run_phase_1
 from analysis.phase_1.social_semiotics import review_prompts as prompts
 

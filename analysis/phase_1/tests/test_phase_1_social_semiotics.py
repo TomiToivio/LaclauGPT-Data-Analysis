@@ -234,3 +234,37 @@ def test_an_unknown_step_name_is_refused() -> None:
 def test_a_source_item_requires_an_id_and_a_project() -> None:
     with pytest.raises(ValueError):
         SourceItem(source_id="", project_id="ai26")
+
+
+@pytest.mark.parametrize(
+    ("paths", "expected_calls"),
+    [
+        ({"image_path": "/tmp/image.jpg"}, ["image", "analysis"]),
+        ({"video_path": "/tmp/video.mp4"}, ["video", "analysis"]),
+    ],
+)
+def test_media_only_sources_reach_integrated_analysis(tmp_path, paths, expected_calls):
+    item = text_item(title="", text="", **paths)
+    store = Phase1Store(tmp_path / "p1.sqlite3")
+    model = FakeModel()
+    result = run(item, store, model=model)
+
+    assert result.step("preprocess").status is StepStatus.DONE
+    assert result.step("social_semiotics").status is StepStatus.DONE
+    assert result.step("postprocess").status is StepStatus.DONE
+    assert model.calls == expected_calls
+    assert store.results(item).analysis == LONG_ANALYSIS
+    run(item, store, model=model)
+    assert model.calls == expected_calls
+
+
+def test_captionless_video_uses_transcript_and_keyframe(tmp_path):
+    result = run(
+        text_item(title="", text="", video_path="/tmp/clip.mp4"),
+        Phase1Store(tmp_path / "p1.sqlite3"),
+        extract_transcript=lambda path: "A transcript.",
+        extract_keyframe=lambda path: "/tmp/frame.jpg",
+    )
+    assert result.step("preprocess").output["transcript"] == "A transcript."
+    assert result.step("multimodal_analysis").done
+    assert result.step("social_semiotics").done
