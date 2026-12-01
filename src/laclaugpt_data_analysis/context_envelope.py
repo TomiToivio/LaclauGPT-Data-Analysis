@@ -126,6 +126,18 @@ def _json(value: Any) -> str:
 
 def source_item_text(record: CanonicalRecord) -> str:
     """Losslessly expose canonical source material plus raw collector payload."""
+    from .parliamentary_speech import is_parliamentary_speech
+
+    if is_parliamentary_speech(record.source.model_dump()):
+        # Raw captures may contain a second person's procedural utterance.
+        # Keep only the authored text and its translation in the evidence block.
+        return _json({
+            "source_url": record.source_url,
+            "source_native_ids": record.source_native_ids,
+            "content": {"text": record.content.text, "translated_text": record.content.translated_text,
+                        "language": record.content.language},
+            "speaker": record.source.author or record.source.author_fullname,
+        })
     source = record.source.model_dump(mode="json", exclude_none=False)
     content = record.content.model_dump(mode="json", exclude_none=False)
     raw_capture = record.raw_capture.model_dump(mode="json", exclude_none=False)
@@ -181,7 +193,18 @@ def build_prompt_envelope(
     # Keep earlier interpretations and retrieved material distinguishable from the
     # source item so a prior model proposal cannot serve as its own evidence.
     total, reserve_output, reserve_schema = resolve_budget(budget)
-    provenance = context_provenance or {}
+    provenance = dict(context_provenance or {})
+    from .parliamentary_speech import is_parliamentary_speech, parliamentary_context
+
+    if is_parliamentary_speech(record.source.model_dump()):
+        from .prompt_library import load_prompt
+
+        rule = load_prompt("parliamentary.evidence", version="v1")
+        task = rule.text + "\n\n" + task
+        source_context = source_context + "\n\nInstitutional context (NOT source evidence):\n" + _json(
+            parliamentary_context(record)
+        )
+        provenance["task"] = [*provenance.get("task", []), f"{rule.ref}:{rule.sha256}"]
     return PromptEnvelope(
         project=ContextFragment(text=project_context, provenance=provenance.get("project", [])),
         source=ContextFragment(text=source_context, provenance=provenance.get("source", [])),
