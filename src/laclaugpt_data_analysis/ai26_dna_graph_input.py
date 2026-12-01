@@ -14,6 +14,7 @@ from laclaugpt_data_analysis.discourse_network.models import (
     DiscourseStatement as NativeStatement,
 )
 from laclaugpt_data_analysis.interoperability import DiscourseStatement
+from laclaugpt_data_analysis.parliamentary_speech import eligible_statement
 
 
 def _digest(value):
@@ -38,8 +39,14 @@ def convert_coded_record(record, identities):
     text = record.get("content", {}).get("text", "")
     source_url = record["source_url"]
     statements = []
+    seen: set[str] = set()
     for raw in payload.get("proposal", {}).get("statements", []):
+        if not eligible_statement(record, raw):
+            continue
         native = NativeStatement.model_validate(raw)
+        if native.statement_id in seen:
+            continue
+        seen.add(native.statement_id)
         if native.source_url != source_url:
             raise ValueError("DNA coding belongs to another source")
         if native.abstained or native.agreement is None:
