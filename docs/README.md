@@ -8,6 +8,7 @@ title, so it cannot drift from what the file says about itself. Start with
 [ARCHITECTURE.md](ARCHITECTURE.md) if you are new to the repository.
 
 - [Research method: source evidence to human review](AI26_PHASE1_METHOD.md)
+- [One AI26 record through the analysis](RESEARCHER_WALKTHROUGH.md) — the five active stages, the file and function for each, and what a researcher can check afterwards
 
 - [AI26 agent output review (#602)](AI26_AGENT_REVIEW.md)
 ## AI26 operations and runtime
