@@ -29,13 +29,17 @@ def test_endpoint_payload(tmp_path: Path, kind):
         )
         request = send.call_args.args[0]
         payload = json.loads(request.data)
-        content = payload["messages"][1]["content"]
         assert request.full_url == "https://example.invalid/v1/chat/completions"
-        assert len(content) == (2 if kind else 1)
         if kind:
-            assert content[1]["type"] == f"{kind}_url"
+            # Media and instruction share one user message, media first: a video endpoint that reads a
+            # single user turn must still receive the prompt. The old shape put the prompt in `system`
+            # and sent the literal text "Describe the media." beside the file.
+            content = payload["messages"][0]["content"]
+            assert [part["type"] for part in content] == [f"{kind}_url", "text"]
+            assert content[1]["text"] == "prompt"
         else:
-            assert content[0]["text"] == "source text"
+            assert payload["messages"][0] == {"role": "system", "content": "prompt"}
+            assert payload["messages"][1]["content"][0]["text"] == "source text"
 
 
 def test_image_without_caption(tmp_path: Path):
