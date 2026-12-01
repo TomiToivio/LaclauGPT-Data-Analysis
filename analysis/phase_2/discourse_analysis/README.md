@@ -1,15 +1,13 @@
 # Phase 2 — Laclauian discourse analysis (#675)
 
 Phase 2 is the core analytical step: it reads phase 1's social-semiotic
-description and analyses the same material through the discourse theory of
-Ernesto Laclau and Chantal Mouffe — and only that theory. [METHODOLOGY.md](METHODOLOGY.md)
-is the governing statement of the boundary, the page-cited vocabulary and the
-acceptance criteria; this file is the package's orientation.
+description and analyses the same material through Ernesto Laclau and Chantal
+Mouffe exclusively, following the Toivio–Palonen consensus that the same
+framework applies to all political discourse.
 
 It is deliberately a separate package. It imports no phase-1 code, needs no
 video model, and has its own SQLite store. Phase 1 writes the description;
-phase 2 interprets it. Phase 3 (DNA/SNA/RDF, and the theories kept out of
-phase 2) is optional and not implemented.
+phase 2 interprets it. Phase 3 (DNA/SNA/RDF) is optional and not implemented.
 
 ## The step
 
@@ -19,19 +17,8 @@ phase 2) is optional and not implemented.
 - nodal, floating and empty signifiers, with evidence;
 - chains of equivalence and difference;
 - frontiers, antagonisms and collective subject positions;
-- leadership claims and hegemonic projects;
+- affects, leadership claims and hegemonic projects;
 - absences, ambiguities and limitations.
-
-## Theory boundary
-
-Laclau and Mouffe only. The prompt names the exact vocabulary it may use —
-articulation, discourse, element and moment, field of discursivity, closure,
-nodal point, floating signifier, empty signifier, chain of equivalence, logic of
-difference, internal frontier, antagonism, hegemony, myth, subject position,
-sedimentation and reactivation, democratic and popular demand — and forbids the
-Lacanian, Zizekian, systems-theoretical, critical-discourse-analytic and
-psychological apparatus, which belongs to phase 3 as separately attributed
-layers. A test fails if a rival theory appears in an analytical question.
 
 The framework is applied to **all political material**, not only to material
 already classified as populist. There is no populist/non-populist gate, no
@@ -94,11 +81,18 @@ never writes to phase 1 or legacy collections.
 
 This is the first phase-2 increment on the development branch. It is not wired
 into production Laskin/Roihu jobs and does not replace the legacy pipeline.
-The prompt is a draft until Tomi/Emilia approve the phase-2 methodology; the
-phase-1 prompt review decisions do not silently activate it.
+The detailed [v2 system prompt](system_prompt_v2.md) is the #675 candidate
+for isolated evaluation only. It implements the twelve report sections and
+fixed source citation keys in one text-model call. The preceding
+[v1 draft](system_prompt_v1.md) is retained for reproducibility.
+The prompt is not approved for production until researcher review and
+authorized sample validation. Earlier checkpoints are not relabelled or
+overwritten; use a fresh evaluation database for v2 comparisons. Each new
+result stores the resource ID, version, path and SHA-256 of the exact
+system instructions. No PDFs or external retrieval are needed at runtime.
 
 ## See also
 
-- [METHODOLOGY.md](METHODOLOGY.md) — theory boundary, page-cited references, proposed prompt sequence, acceptance criteria
-- [../../phase_3/extensions/CANDIDATE_THEORY.md](../../phase_3/extensions/CANDIDATE_THEORY.md) — where the excluded theories are proposed
-- [../../phase_1/social_semiotics/METHODOLOGY.md](../../phase_1/social_semiotics/METHODOLOGY.md) — the method whose output this step reads
+- [METHODOLOGY.md](METHODOLOGY.md) — theoretical boundary and references
+- [Phase 3 candidate theories](../../phase_3/extensions/CANDIDATE_THEORY.md) — optional extensions
+- [Phase 1 methodology](../../phase_1/social_semiotics/METHODOLOGY.md)

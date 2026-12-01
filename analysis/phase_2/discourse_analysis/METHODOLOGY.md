@@ -5,8 +5,8 @@ discourse-theoretical reading of the same source. This file states the approved 
 vocabulary, the proposed prompts and the acceptance criteria the implementation must satisfy.
 
 Status: a single `step_1_discourse_analysis.py` and a phase-1 handoff exist on `development`, not wired into
-production, with `PROMPT_VERSION = phase2-discourse-laclau-mouffe-v2`. §7 records the audit that produced that
-version: the first draft prompt cited an external formula and asked for affects, both outside this boundary.
+production, with `PROMPT_VERSION = phase2-discourse-draft-v2`. §7 records the audit that produced that
+version: the first draft prompt cited an external formula and asked for unspecified affects. The detailed v2 candidate retains affective investment as developed by Laclau in On Populist Reason, not an independent Lacanian framework.
 
 **Page citations are PDF pages of the copies in `Sources/`**, so every claim can be checked against the file
 rather than trusted as a chapter range. Quotations are short and fix terminology only; no book text is
@@ -199,3 +199,7 @@ The prompt now names the exact vocabulary it may use and forbids the rival appar
 question. The earlier test asserted `"Palonen" in prompt`, which tested that an attribution was present — the
 opposite of the requirement — and has been replaced by a test of the behaviour plus a test that the
 attribution lives in the docstring.
+
+### Integration note
+
+The active evaluation candidate is [system_prompt_v2.md](system_prompt_v2.md), with exact resource provenance. The short audit prompt was superseded by the detailed #675 candidate. Its treatment of affective investment is limited to Laclau’s own account in *On Populist Reason*; independent Lacanian or fantasmatic analysis remains deferred.

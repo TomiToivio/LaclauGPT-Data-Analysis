@@ -21,6 +21,7 @@ Video cases are the slow ones (one call per step, ~10 s each); `--cases` selects
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -127,6 +128,75 @@ def make_video(directory: Path, *, audio: bool) -> Path:
     return target
 
 
+def fixture_problem(case: str, directory: Path) -> str | None:
+    """Whether this host can build the case's fixtures, and why not when it cannot.
+
+    ffmpeg is a deployment dependency, not a certainty: a host without the lavfi demuxer cannot generate
+    a synthetic clip, and the honest answer is "this host cannot run the video cases" rather than a
+    traceback halfway through a model run.
+    """
+    try:
+        if case == "image":
+            make_image(directory)
+        elif case in {"video", "silent_video"}:
+            make_video(directory, audio=case == "video")
+    except FileNotFoundError:
+        return "ffmpeg is not installed"
+    except subprocess.CalledProcessError as exc:
+        return f"ffmpeg failed (exit {exc.returncode}); the lavfi demuxer may be missing"
+    return None
+
+
+def fixture_fault(
+    case: str, *, video_path: str, keyframe: str, keyframe_source: str, still_fixture: str
+) -> str | None:
+    """Why this video case's evidence would be invalid, or ``None`` when it is sound.
+
+    This exists because it already happened once: a video case was given an unrelated still as its
+    keyframe, and the report's visual findings were garbage for a reason no check could see. Fixture
+    provenance is not a detail of the harness — it is what makes a "the model described the clip"
+    claim true or false.
+    """
+    if case not in {"video", "silent_video"}:
+        return None
+    if not video_path:
+        return "the video case has no video file"
+    if not keyframe:
+        return "no keyframe was extracted, so an image claim would have nothing behind it"
+    if keyframe_source and keyframe_source != video_path:
+        return f"the keyframe came from {keyframe_source!r}, not from {video_path!r}"
+    if still_fixture and pathlib_equivalent(keyframe, still_fixture):
+        return "the keyframe is the still-image fixture, so the visual findings would describe another item"
+    return None
+
+
+def pathlib_equivalent(left: str, right: str) -> bool:
+    """Compare two fixture paths without requiring either to exist."""
+    try:
+        return Path(left).resolve() == Path(right).resolve()
+    except OSError:  # pragma: no cover - resolve() on a broken path
+        return left == right
+
+
+def provenance(path: str | Path | None) -> dict[str, object] | None:
+    """What a media file was, in a form the report can be audited against years later.
+
+    A path alone is not evidence: the historical run in this repository reported visual findings for video
+    cases whose "keyframe" was an unrelated still, and nothing in the report showed it. A digest of the file
+    that actually reached the model does show it — and it survives the temporary directory being deleted.
+    """
+    if not path:
+        return None
+    file = Path(path)
+    if not file.is_file():
+        return None
+    return {
+        "name": file.name,
+        "bytes": file.stat().st_size,
+        "sha256": hashlib.sha256(file.read_bytes()).hexdigest(),
+    }
+
+
 def checks(case: str, analysis: str, modes: dict[str, bool]) -> list[tuple[str, bool | None, str]]:
     """Properties a script can decide, each with the sentence that decided it.
 
@@ -190,14 +260,47 @@ def run_case(case: str, directory: Path, analyze) -> dict:
             else ""
         )
 
+    probe = package["keyframe_probe"](directory / "frames")
+    seen: dict[str, str] = {}
+
+    def recording_probe(path: str) -> str:
+        """Remember which video the keyframe came from; the report has to be able to prove it."""
+        produced = probe(path)
+        seen["source"] = path
+        seen["keyframe"] = produced
+        return produced
+
     store = package["Phase1Store"](directory / f"{case}.sqlite")
     result = package["run_phase_1"](
         item,
         store,
         analyze=analyze,
         extract_transcript=(lambda path: transcript) if transcript else None,
-        extract_keyframe=package["keyframe_probe"](directory / "frames"),
+        extract_keyframe=recording_probe if item.video_path else None,
     )
+    fault = fixture_fault(
+        case,
+        video_path=item.video_path,
+        keyframe=seen.get("keyframe", ""),
+        keyframe_source=seen.get("source", ""),
+        still_fixture=str(directory / "frame.jpg"),
+    )
+    if fault:
+        return {
+            "case": case,
+            "steps": {step.step: step.status.value for step in result.steps},
+            "modes": result.modes,
+            "analysis": "",
+            "checks": [("fixture provenance", False, fault)],
+            "failed": [fault],
+            "fixtures": {"keyframe": seen.get("keyframe", ""), "source": seen.get("source", "")},
+            "provenance": {
+                "image": provenance(item.image_path),
+                "video": provenance(item.video_path),
+                "keyframe": provenance(seen.get("keyframe", "")),
+                "transcript": {"synthetic": bool(transcript), "characters": len(transcript)},
+            },
+        }
     analysis = result.analysis
     return {
         "case": case,
@@ -206,7 +309,51 @@ def run_case(case: str, directory: Path, analyze) -> dict:
         "analysis": analysis,
         "checks": checks(case, analysis, result.modes),
         "failed": [step.error for step in result.failed],
+        "fixtures": {"keyframe": seen.get("keyframe", ""), "source": seen.get("source", "")},
+        "provenance": {
+            "image": provenance(item.image_path),
+            "video": provenance(item.video_path),
+            "keyframe": provenance(seen.get("keyframe", "")),
+            "transcript": {"synthetic": bool(transcript), "characters": len(transcript)},
+        },
     }
+
+
+def verdict_lines(cases: list[dict]) -> list[str]:
+    """Whether this run's own evidence supports it, computed rather than asserted in prose.
+
+    The header used to say "It is evidence that the pipeline and the prompts behave" unconditionally — including
+    for the historical run whose video cases described an unrelated still. A sentence that is true of a good run
+    and false of a bad one is not evidence, it is decoration. So the verdict is derived from the cases:
+
+    * any case whose checks contain a failure (fixture provenance, or a failed step) makes the run **not**
+      evidence, and names the cases;
+    * a run whose every case passed says so, and points at the digests it is resting on.
+    """
+    broken = [
+        case["case"]
+        for case in cases
+        if case.get("failed") or any(passed is False for _, passed, _ in case["checks"])
+    ]
+    if broken:
+        return [
+            f"**NOT acceptance evidence:** {len(broken)} of {len(cases)} cases failed their own checks "
+            f"({', '.join(broken)}). Read the failing lines below before using any analysis here.",
+        ]
+    not_run = [
+        case["case"] for case in cases if any(passed is None for _, passed, _ in case["checks"])
+    ]
+    if not_run:
+        # "Not run" is neither a pass nor a fault. A run whose model produced nothing has no findings to
+        # verify, and calling that "fixtures verified" would be the vacuous green this harness exists to avoid.
+        return [
+            f"**Incomplete:** {len(not_run)} of {len(cases)} cases did not run their checks "
+            f"({', '.join(not_run)}); nothing here is evidence yet.",
+        ]
+    return [
+        f"**Fixtures verified:** all {len(cases)} cases passed their checks, and each video case's frame came "
+        "from its own clip — see the provenance digests under each case.",
+    ]
 
 
 def render(payload: dict) -> str:
@@ -219,7 +366,9 @@ def render(payload: dict) -> str:
         f"- prompt set digest: `{payload['prompt_digest']}` (active prompts, per `tools/prompt_audit.py`)",
         "",
         "**What this is:** the five phase-1 steps run against the configured model over synthetic text, a",
-        "generated still and generated clips. It is evidence that the pipeline and the prompts behave.",
+        "generated still and generated clips.",
+        "",
+        *verdict_lines(payload["cases"]),
         "",
         "**What this is not:** the AI26/EP24 inspection the issue requires before the revised prompts replace",
         "the active ones. These inputs are synthetic; no corpus material was used, and no conclusion about",
@@ -233,6 +382,21 @@ def render(payload: dict) -> str:
             f"- steps: `{json.dumps(case['steps'])}`",
             f"- modes: `{json.dumps(case['modes'])}`",
             f"- failed: `{case['failed'] or 'none'}`",
+            f"- fixtures: `{json.dumps(case.get('fixtures') or {})}`",
+            "- provenance: "
+            + " · ".join(
+                f"{name}=`{value['sha256'][:12]}` ({value['bytes']} B)"
+                if isinstance(value, dict) and "sha256" in value
+                else f"{name}=none"
+                for name, value in case.get("provenance", {}).items()
+                if name != "transcript"
+            )
+            + f" · transcript={case.get('provenance', {}).get('transcript', {}).get('characters', 0)} chars"
+            + (
+                " (synthetic)"
+                if case.get("provenance", {}).get("transcript", {}).get("synthetic")
+                else ""
+            ),
             "",
         ]
         for label, passed, evidence in case["checks"]:
@@ -255,10 +419,28 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--require-pass", action="store_true", help="exit non-zero when a check fails"
     )
+    parser.add_argument(
+        "--check-fixtures",
+        action="store_true",
+        help="build the synthetic fixtures only, with no model call, and report what this host can do",
+    )
     args = parser.parse_args(argv)
 
     if not args.out.resolve().is_relative_to(data_dir):
         parser.error("--out must be below the configured data directory")
+
+    if args.check_fixtures:
+        # No endpoint is touched: this answers "can this host run these cases at all?" before a run
+        # spends model time discovering that it cannot.
+        temporary_root = data_dir / "tmp"
+        temporary_root.mkdir(parents=True, exist_ok=True)
+        problems = 0
+        with tempfile.TemporaryDirectory(dir=temporary_root) as workspace:
+            for case in args.cases:
+                problem = fixture_problem(case, Path(workspace))
+                print(f"{case:14} {'ok' if problem is None else 'UNAVAILABLE: ' + problem}")
+                problems += problem is not None
+        return 1 if problems else 0
     package = _package()
     identity = package["endpoint_identity_from_env"]()
     endpoint, model = identity

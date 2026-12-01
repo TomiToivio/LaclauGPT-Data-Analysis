@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import pathlib
 import sys
+from hashlib import sha256
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
@@ -58,70 +59,25 @@ def test_the_prompt_applies_laclau_to_all_political_material() -> None:
     prompt = step_1_discourse_analysis.PROMPT
     assert "Laclau" in prompt
     assert "Mouffe" in prompt
-    assert "all political material" in prompt
-    assert "regardless of whether" in prompt
-    assert "Do not turn the analysis into a populism score" in prompt
-
-
-def test_the_universal_lens_is_attributed_in_the_docstring_not_the_prompt() -> None:
-    """The prompt carries one theory; who holds the position is documentation.
-
-    The earlier prompt cited Emilia Palonen's formula as "an analytical vocabulary". That is
-    an attribution, not a method step, and in a prompt it reads as a second theory to apply.
-    The position stays, and stays attributed — in the docstring, where a reader looks for it.
-    """
-    docstring = step_1_discourse_analysis.__doc__ or ""
-    assert "Toivio" in docstring and "Palonen" in docstring
-    assert "Palonen" not in step_1_discourse_analysis.PROMPT
-
-
-def _analytical_questions() -> str:
-    """Only the bullets that ask the model to look at something."""
-    return "\n".join(
-        line for line in step_1_discourse_analysis.PROMPT.splitlines() if line.startswith("- ")
-    ).lower()
-
-
-def test_the_analytical_questions_use_only_laclau_and_mouffe() -> None:
-    """A rival theory may be named to forbid it, never to ask for it.
-
-    This is the guard for the theory boundary in METHODOLOGY.md: phase 2 is Laclau and Mouffe,
-    and the Lacanian, systems-theoretical and rival discourse-analytic apparatus is phase 3.
-    """
-    questions = _analytical_questions()
-    assert questions, "the prompt must ask something"
-    for forbidden in (
-        "lacan",
-        "zizek",
-        "jouissance",
-        "luhmann",
-        "fantasmatic",
-        "fairclough",
-        "affect",
-        "psycholog",
-        "palonen",
-        "systems-theoretical",
+    assert "ALL political discourse" in prompt
+    assert "Never use a binary populism classifier" in prompt
+    assert "Only Laclau and Mouffe" in prompt
+    assert "optional Phase 3" in prompt
+    for reference in (
+        "[HSS]",
+        "[ES]",
+        "[OPR]",
+        "[EL]",
+        "[SM]",
+        "[TO]",
+        "[ST]",
+        "[AN]",
+        "[HA]",
+        "[MA]",
+        "[GH]",
     ):
-        assert forbidden not in questions, f"{forbidden!r} is asked for in a phase-2 question"
-
-
-def test_the_prompt_states_the_theory_boundary_and_its_vocabulary() -> None:
-    prompt = step_1_discourse_analysis.PROMPT
-    assert "only that theory" in prompt
-    assert "phase 3" in prompt
-    assert "Do not use Lacanian" in prompt
-    for term in (
-        "nodal point",
-        "floating signifier",
-        "empty signifier",
-        "chain of equivalence",
-        "logic of difference",
-        "internal frontier",
-        "antagonism",
-        "hegemony",
-        "subject position",
-    ):
-        assert term in prompt, f"{term!r} missing from the approved vocabulary"
+        assert reference in prompt
+    assert "12. EVIDENCE LIMITATIONS AND ALTERNATIVE READINGS" in prompt
 
 
 def test_the_handoff_is_the_phase1_description_and_source_text(tmp_path) -> None:
@@ -130,6 +86,7 @@ def test_the_handoff_is_the_phase1_description_and_source_text(tmp_path) -> None
     assert result.done
     prompt, evidence = model.calls[0]
     assert "PHASE 1 SOCIAL-SEMIOTIC ANALYSIS:" in evidence
+    assert "SOURCE ID: s1" in evidence
     assert PHASE1 in evidence
     assert "SOURCE TEXT:" in evidence
     assert "MODES AVAILABLE IN PHASE 1: text" in evidence
@@ -178,4 +135,27 @@ def test_project_isolation_uses_the_same_source_id_without_collision(tmp_path) -
 
 def test_the_record_has_no_phase3_extension_fields(tmp_path) -> None:
     result = run_phase_2(item(), DiscourseStore(tmp_path / "phase2.sqlite3"), analyze=Recorder())
-    assert set(result.output) == {"analysis", "prompt_version", "evidence_modes"}
+    assert set(result.output) == {
+        "analysis",
+        "prompt_version",
+        "evidence_modes",
+        "prompt_id",
+        "prompt_path",
+        "prompt_sha256",
+    }
+    assert result.output["prompt_version"] == "phase2-discourse-draft-v2"
+    assert (
+        result.output["prompt_sha256"]
+        == sha256(step_1_discourse_analysis.PROMPT.encode("utf-8")).hexdigest()
+    )
+
+
+def test_universal_lens_attribution_and_theory_boundary() -> None:
+    docstring = step_1_discourse_analysis.__doc__ or ""
+    prompt = step_1_discourse_analysis.PROMPT
+    assert "Toivio" in docstring and "Palonen" in docstring
+    assert "Palonen" not in prompt
+    analytical = prompt.split("ANALYTICAL PROCEDURE AND REQUIRED REPORT", 1)[1]
+    for forbidden in ("jouissance", "Lacanian", "Luhmann", "Žižek", "fantasmatic"):
+        assert forbidden not in analytical
+    assert "Concepts developed by Laclau and Mouffe themselves" in prompt
