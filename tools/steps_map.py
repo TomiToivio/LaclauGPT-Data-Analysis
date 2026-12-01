@@ -53,6 +53,12 @@ STEPS = (
         " and ",
     ),
     (
+        "2b. whole-video evidence (optional, media only)",
+        "Read a whole video when the record carries one; text-only records record it as not_applicable",
+        (("src/laclaugpt_data_analysis/stages/video.py", "stages/video.py"),),
+        "",
+    ),
+    (
         "3. summary",
         "Write the descriptive first pass the theory stage will consume",
         (("src/laclaugpt_data_analysis/stages/summary.py", "stages/summary.py"),),
@@ -68,6 +74,12 @@ STEPS = (
         "5. postprocess",
         "Validate and write the canonical, evidence-linked analysis record",
         (("src/laclaugpt_data_analysis/stages/postprocess.py", "stages/postprocess.py"),),
+        "",
+    ),
+    (
+        "5b. evidence integrity",
+        "Check that every quotation the analysis cites exists in the source text, and flag or drop what does not",
+        (("src/laclaugpt_data_analysis/stages/evidence.py", "stages/evidence.py"),),
         "",
     ),
     (
