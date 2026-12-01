@@ -20,6 +20,7 @@ Usage::
     python -m laclaugpt_data_analysis.deploy_drift --threshold 5    # allow five commits of lag
     python -m laclaugpt_data_analysis.deploy_drift --no-fetch       # offline, use existing refs
 """
+
 from __future__ import annotations
 
 import argparse
@@ -97,7 +98,13 @@ def checkout_drift(
     report["branch"] = branch.splitlines()[0] if code == 0 else ""
 
     if fetch:
-        code, detail = _git(["fetch", "--quiet", "origin", "+refs/heads/main:refs/remotes/origin/main"] if reference == DEFAULT_REFERENCE else ["fetch", "--quiet", "origin"], checkout, timeout)
+        code, detail = _git(
+            ["fetch", "--quiet", "origin", "+refs/heads/main:refs/remotes/origin/main"]
+            if reference == DEFAULT_REFERENCE
+            else ["fetch", "--quiet", "origin"],
+            checkout,
+            timeout,
+        )
         if code != 0:
             report["detail"] = "fetch from origin failed"
             return report
@@ -128,6 +135,14 @@ def checkout_drift(
         report["state"] = AHEAD
     else:
         report["state"] = CURRENT
+    # #674: a branch that is only behind is a leftover, not work. Telling an operator to
+    # "inspect git status" on a checkout whose HEAD is a strict ancestor of origin/main sends
+    # them looking for a conflict that does not exist; the remedy is one deterministic command.
+    report["leftover_branch"] = bool(
+        report["branch"] not in (DEFAULT_REFERENCE.split("/")[-1], "HEAD", "")
+        and ahead == 0
+        and behind > 0
+    )
     return report
 
 
@@ -166,11 +181,17 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--path", action="append", default=[], help="a checkout to check (repeatable)"
     )
-    parser.add_argument("--reference", default=DEFAULT_REFERENCE, help="the upstream ref to compare")
+    parser.add_argument(
+        "--reference", default=DEFAULT_REFERENCE, help="the upstream ref to compare"
+    )
     parser.add_argument("--threshold", type=int, default=0, help="commits of lag to tolerate")
     parser.add_argument("--no-fetch", action="store_true", help="do not contact the remote")
     parser.add_argument("--json", action="store_true", help="machine-readable output")
-    parser.add_argument("--strict", action="store_true", help="require clean main checkouts matching freshly fetched origin/main")
+    parser.add_argument(
+        "--strict",
+        action="store_true",
+        help="require clean main checkouts matching freshly fetched origin/main",
+    )
     parser.add_argument("--quiet", action="store_true", help="print nothing when all are current")
     return parser
 
@@ -178,7 +199,9 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.strict and (args.no_fetch or args.threshold or args.reference != DEFAULT_REFERENCE):
-        print("strict mode requires freshly fetched origin/main and zero tolerance", file=sys.stderr)
+        print(
+            "strict mode requires freshly fetched origin/main and zero tolerance", file=sys.stderr
+        )
         return 2
     if args.threshold < 0:
         print("error: --threshold must be zero or greater", file=sys.stderr)
@@ -187,7 +210,11 @@ def main(argv: list[str] | None = None) -> int:
     paths = [Path(p) for p in args.path]
     if not paths:
         here = Path(__file__).resolve().parents[2]
-        paths = [here, *(here.parent / name for name in SIBLING_NAMES)] if args.strict else [here, *sibling_checkouts(here)]
+        paths = (
+            [here, *(here.parent / name for name in SIBLING_NAMES)]
+            if args.strict
+            else [here, *sibling_checkouts(here)]
+        )
 
     reports = drift_report(paths, reference=args.reference, fetch=not args.no_fetch)
     flagged = [r for r in reports if _needs_attention(r, args.threshold)]
@@ -197,15 +224,29 @@ def main(argv: list[str] | None = None) -> int:
         for path, report in zip(paths, reports, strict=True):
             code, changes = _git(["status", "--porcelain", "--untracked-files=normal"], path)
             if code or changes:
-                report["detail"] = "could not verify clean working tree" if code else "working tree has local changes"
+                report["detail"] = (
+                    "could not verify clean working tree"
+                    if code
+                    else "working tree has local changes"
+                )
             if report["state"] != CURRENT or report["branch"] != "main" or report["detail"]:
                 flagged.append(report)
+                if report.get("leftover_branch"):
+                    remedy = (
+                        "remedy: this branch carries no commits of its own, so "
+                        "`git switch main && git merge --ff-only origin/main` loses nothing; "
+                        "the wrapper does it automatically unless LACLAUGPT_AI26_AUTO_UPDATE=0"
+                    )
+                else:
+                    remedy = (
+                        "remedy: inspect git status, fetch origin/main, and only "
+                        "fast-forward when no cron job is active"
+                    )
                 print(
                     f"deployment rejected: path={path} branch={report['branch']} "
                     f"expected_branch=main state={report['state']} "
                     f"detail={report['detail'] or 'checkout differs from origin/main'}; "
-                    "remedy: inspect git status, fetch origin/main, and only "
-                    "fast-forward when no cron job is active",
+                    f"{remedy}",
                     file=sys.stderr,
                 )
 
@@ -230,9 +271,7 @@ def main(argv: list[str] | None = None) -> int:
 
     for report in reports:
         if report["behind"] is None:
-            print(
-                f"  drift {report['name']:<32} {report['state']:<9} {report['detail']}".rstrip()
-            )
+            print(f"  drift {report['name']:<32} {report['state']:<9} {report['detail']}".rstrip())
         else:
             print(
                 f"  drift {report['name']:<32} {report['state']:<9} "
