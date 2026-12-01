@@ -2,6 +2,15 @@
 
 [![tests](https://github.com/TomiToivio/LaclauGPT-Data-Analysis/actions/workflows/tests.yml/badge.svg)](https://github.com/TomiToivio/LaclauGPT-Data-Analysis/actions/workflows/tests.yml)
 
+[![DOI](https://zenodo.org/badge/github/1231051170.svg)](https://doi.org/10.5281/zenodo.24714992)
+
+## Software citation and archival
+
+LaclauGPT releases are archived in Zenodo.
+
+- Software DOI: https://doi.org/10.5281/zenodo.24714992
+- Citation metadata: [CITATION.cff](CITATION.cff)
+
 Transform canonical source records into evidence-linked analytical proposals using textual and multimodal LLM methods and Laclaudian discourse theory. Optional network methods remain separate from the default runner.
 
 ## Research projects
