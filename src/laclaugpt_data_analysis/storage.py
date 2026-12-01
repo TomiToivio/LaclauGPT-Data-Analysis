@@ -197,7 +197,7 @@ class LocalArtifactStore:
             path.unlink()
 
 
-def _s3_timeout_env(name: str, default: float) -> float:
+def _positive_timeout_env(name: str, default: float) -> float:
     """Read a positive float timeout from the environment, falling back safely.
 
     A malformed or non-positive value must never disable the bound — a timeout of
@@ -216,7 +216,7 @@ def _s3_timeout_env(name: str, default: float) -> float:
 
 def _s3_connect_timeout_seconds() -> float:
     """Seconds allowed to establish the TCP/TLS connection to the object store."""
-    return _s3_timeout_env("S3_CONNECT_TIMEOUT_SECONDS", 10.0)
+    return _positive_timeout_env("S3_CONNECT_TIMEOUT_SECONDS", 10.0)
 
 
 def _s3_read_timeout_seconds() -> float:
@@ -225,7 +225,7 @@ def _s3_read_timeout_seconds() -> float:
     Generous by design: this bounds a *stalled* socket, not a legitimately slow
     upload. It only needs to be far below the cycle's wall-clock ceiling (#332).
     """
-    return _s3_timeout_env("S3_READ_TIMEOUT_SECONDS", 60.0)
+    return _positive_timeout_env("S3_READ_TIMEOUT_SECONDS", 60.0)
 
 
 def _s3_max_attempts() -> int:
@@ -361,21 +361,6 @@ class S3ArtifactStore:
         self.client.delete_object(Bucket=self.bucket, Key=self._key(key))
 
 
-def _redis_timeout_seconds(name: str, default: float) -> float:
-    """Positive float from the environment, or the default.
-
-    Never returns 0: a zero socket timeout would restore the indefinite block that
-    held the AI26 cycle lock (issue #332).
-    """
-    raw = os.getenv(f"LACLAUGPT_{name}", "").strip()
-    if not raw:
-        return default
-    try:
-        value = float(raw)
-    except ValueError:
-        return default
-    return value if value > 0 else default
-
 
 def mongo_client(url: str, *, server_selection_timeout_ms: float | None = None):
     """Build a MongoClient with a FINITE server-selection budget.
@@ -392,7 +377,7 @@ def mongo_client(url: str, *, server_selection_timeout_ms: float | None = None):
     if server_selection_timeout_ms is not None and server_selection_timeout_ms > 0:
         budget = server_selection_timeout_ms
     else:
-        budget = _redis_timeout_seconds("MONGO_SERVER_SELECTION_TIMEOUT_MS", 5000.0)
+        budget = _positive_timeout_env("MONGO_SERVER_SELECTION_TIMEOUT_MS", 5000.0)
     return MongoClient(url, serverSelectionTimeoutMS=budget)
 
 
@@ -418,12 +403,12 @@ def redis_client(
     connect = (
         connect_timeout
         if connect_timeout is not None and connect_timeout > 0
-        else _redis_timeout_seconds("REDIS_CONNECT_TIMEOUT_SECONDS", 10.0)
+        else _positive_timeout_env("REDIS_CONNECT_TIMEOUT_SECONDS", 10.0)
     )
     read = (
         socket_timeout
         if socket_timeout is not None and socket_timeout > 0
-        else _redis_timeout_seconds("REDIS_SOCKET_TIMEOUT_SECONDS", 30.0)
+        else _positive_timeout_env("REDIS_SOCKET_TIMEOUT_SECONDS", 30.0)
     )
     return redis.Redis.from_url(
         url,

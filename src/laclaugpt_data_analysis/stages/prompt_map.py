@@ -5,7 +5,7 @@ being asked to do?" in one place, and so adding a corpus does not mean editing
 every stage.
 
 Prompt *text* lives in `../prompts/` as markdown; this module only maps a
-(stage, project profile) to the prompt id and version. Prompt files are the
+(stage, project profile) to prompt IDs. Each stage selects its resource versions. Prompt files are the
 research instrument — they are versioned, hashed and recorded in the model-run
 provenance for every call, so a stored result can always be traced to the exact
 wording that produced it.
@@ -33,27 +33,14 @@ def prompt_ids_for_stage(project_profile: str, stage: str) -> tuple[str, str]:
     """
     profile = project_profile.casefold()
 
-    if profile == "ep24":
-        ep24_tasks = {
-            "frame": ("laclau.system", "ep24.frame_analysis"),
-            "summary": ("laclau.system", "ep24.summary_analysis"),
-            "discourse": ("laclau.system", "ep24.laclau_analysis"),
-        }
-        if stage in ep24_tasks:
-            return ep24_tasks[stage]
+    if profile == "ep24" and stage in {"frame", "summary", "discourse"}:
+        task = "laclau" if stage == "discourse" else stage
+        return "laclau.system", f"ep24.{task}_analysis"
 
-    if stage == "frame":
-        return (
-            ("multimodal.system", "multimodal.frame_analysis")
-            if profile == "ai26"
-            else ("laclau.system", "laclau.frame_analysis")
-        )
-    if stage == "summary":
-        return (
-            ("multimodal.system", "multimodal.summary_analysis")
-            if profile == "ai26"
-            else ("laclau.system", "laclau.summary_analysis")
-        )
+    if stage in _PREANALYSIS_PROMPTS:
+        if profile == "ai26":
+            return _PREANALYSIS_PROMPTS[stage]
+        return "laclau.system", f"laclau.{stage}_analysis"
     if stage == "discourse":
         return "laclau.system", "laclau.discourse_analysis"
     raise ValueError(f"unsupported canonical pipeline stage: {stage}")
