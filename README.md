@@ -33,7 +33,9 @@ compatibility surface; some still raise `NotImplementedError`. They are not the 
 edit, rename or move them without Tomi’s explicit authorization for that step.
 
 The detailed, stage-by-stage description is
-[`docs/DATA_ANALYSIS_PIPELINE.md`](docs/DATA_ANALYSIS_PIPELINE.md).
+[`docs/DATA_ANALYSIS_PIPELINE.md`](docs/DATA_ANALYSIS_PIPELINE.md). For one record followed through
+every stage, with the exact file to open at each point, read
+[`docs/ACTIVE_PIPELINE_WALKTHROUGH.md`](docs/ACTIVE_PIPELINE_WALKTHROUGH.md).
 
 ### Repository directory guide
 
