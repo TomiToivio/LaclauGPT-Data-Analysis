@@ -42,6 +42,30 @@ print(result.analysis)
 
 Add this directory to `sys.path` (or install it as a package) before importing `social_semiotics`.
 
+## What the record says about its own limits
+
+Postprocess stores `modes_available` and `modes_unavailable`, derived from what the steps actually
+produced rather than declared by the source. An analysis of a silent video says `text,image,video` and
+lists `transcript` as unavailable, so nobody can read it as an analysis that heard the speaker.
+
+## See it run
+
+```bash
+python analysis/phase_1/demo.py            # five synthetic items, deterministic stand-in model
+python analysis/phase_1/demo.py --full     # plus the first full analysis
+```
+
+```
+source                       steps       modes
+demo/text-only               d s s d d   text
+demo/still-image             d d s d d   text,image
+demo/video-no-transcript     d d d d d   text,image,video
+demo/too-thin                d s s d F   —        failed: postprocess — analysis is 27 characters
+demo/no-text                 s s s s s   —
+```
+
+`d` is done, `s` is a skip with a reason, `F` is an error. The demo uses no network and no corpus.
+
 ## Resumability
 
 Each step's result is stored in SQLite under `(project_id, source_id, step)`. A second call skips every step

@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import re
 
-from .models import SourceItem, StepResult, StepStatus
+from .models import ALL_MODES, SourceItem, StepResult, StepStatus
 
 #: An analysis shorter than this cannot describe a source item; it is a failure, not a short answer.
 MIN_ANALYSIS_CHARS = 120
@@ -40,6 +40,9 @@ def run(item: SourceItem, previous: dict) -> StepResult:
         if match:
             sections[match.group(1).strip()] = match.group(2).strip()
 
+    # What the analysis could see. A record that does not say "no transcript, no video" invites a reader
+    # to assume the analysis considered them, and the analysis cannot consider what was never extracted.
+    modes = {mode: bool((previous.get("modes") or {}).get(mode)) for mode in ALL_MODES}
     return StepResult(
         step="postprocess",
         status=StepStatus.DONE,
@@ -48,5 +51,7 @@ def run(item: SourceItem, previous: dict) -> StepResult:
             "sections": sections,
             "paragraphs": len(paragraphs),
             "characters": len(analysis),
+            "modes_available": [mode for mode, present in modes.items() if present],
+            "modes_unavailable": [mode for mode, present in modes.items() if not present],
         },
     )
