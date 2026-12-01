@@ -76,6 +76,8 @@ title, so it cannot drift from what the file says about itself. Start with
 
 - [CSC Allas S3 write verification](ALLAS_S3_WRITE_VERIFICATION.md)
 - [Canonical analysis record](CANONICAL_RECORD.md)
+- [AI26 parliamentary evidence (#635)](AI26_PARLIAMENTARY_EVIDENCE.md) — what a plenary speech record must carry, and how its Finnish spans and translation are kept apart
+
 - [Distributed project storage](DISTRIBUTED_PROJECT_STORAGE.md)
 - [Four-layer research record in Data Analysis](FOUR_LAYER_RESEARCH_RECORD.md)
 - [Analysis interoperability: DATS, DNA/rDNA, Python and R](INTEROPERABILITY_ANALYSIS.md)

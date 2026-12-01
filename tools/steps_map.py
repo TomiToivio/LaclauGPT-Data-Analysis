@@ -24,21 +24,57 @@ README = REPO / "README.md"
 BEGIN = "<!-- steps-map:begin -->"
 END = "<!-- steps-map:end -->"
 
-#: The active stages in the order the pipeline runs them. The order is the one `run_canonical_pipeline` uses;
-#: it is written here because a reader needs it before the code, and a test below proves it matches.
-STEP_ORDER = (
-    ("1", "preprocess", "Clean and enrich the source before any model sees it."),
-    ("2", "summary", "One descriptive summary per record; the first model pass."),
+#: The active stages in the order the pipeline runs them, with the file(s) each one owns. The order is the one
+#: `run_canonical_pipeline` uses; a test below proves the README and the runner agree. A stage may own two files
+#: when a media path and a text path are genuinely different code (frame / visual).
+STEPS = (
     (
-        "3",
-        "laclau",
-        "Laclau/Mouffe discourse analysis: articulation, Us/them, frontiers, signifiers.",
+        "0. relevance gate (optional, **off by default**)",
+        "Decide whether the collected item contains meaningful AI discourse before steps 1–6",
+        (
+            ("src/laclaugpt_data_analysis/relevance_gate.py", "relevance_gate.py"),
+            ("src/laclaugpt_data_analysis/distributed_worker.py", "distributed_worker.py"),
+        ),
+        "; worker wiring in ",
     ),
-    ("4", "postprocess", "Turn model proposals into the canonical analysis record, with evidence."),
     (
-        "5",
-        "graph",
-        "Project the analysis into the portable evidence graph used by the network views.",
+        "1. preprocess",
+        "Extract the material needed for analysis: text, transcript, OCR, frames, translations",
+        (("src/laclaugpt_data_analysis/stages/preprocess.py", "stages/preprocess.py"),),
+        "",
+    ),
+    (
+        "2. frame / visual",
+        "Describe usable still images or video frames; AI26 media is opt-in and text-only is the default",
+        (
+            ("src/laclaugpt_data_analysis/stages/frame.py", "stages/frame.py"),
+            ("src/laclaugpt_data_analysis/stages/ai26_visual.py", "stages/ai26_visual.py"),
+        ),
+        " and ",
+    ),
+    (
+        "3. summary",
+        "Write the descriptive first pass the theory stage will consume",
+        (("src/laclaugpt_data_analysis/stages/summary.py", "stages/summary.py"),),
+        "",
+    ),
+    (
+        "4. Laclau",
+        "Analyse articulation: demands, nodal points, signifiers, subjects, frontiers",
+        (("src/laclaugpt_data_analysis/stages/laclau.py", "stages/laclau.py"),),
+        "",
+    ),
+    (
+        "5. postprocess",
+        "Validate and write the canonical, evidence-linked analysis record",
+        (("src/laclaugpt_data_analysis/stages/postprocess.py", "stages/postprocess.py"),),
+        "",
+    ),
+    (
+        "6. discourse graph",
+        "Project the result for export, dashboard and optional graph sinks",
+        (("src/laclaugpt_data_analysis/stages/graph.py", "stages/graph.py"),),
+        "",
     ),
 )
 
@@ -63,52 +99,26 @@ def _public_functions(path: Path) -> list[str]:
     return [name for name in _functions(path) if not name.startswith("_")]
 
 
-def build_rows() -> list[dict[str, str]]:
-    rows: list[dict[str, str]] = []
-    for number, name, purpose in STEP_ORDER:
-        path = STAGES / f"{name}.py"
-        if not path.exists():
-            raise SystemExit(
-                f"step {number} names a module that does not exist: {path.relative_to(REPO)}"
-            )
-        functions = _public_functions(path)
-        rows.append(
-            {
-                "number": number,
-                "module": path.relative_to(REPO).as_posix(),
-                "name": name,
-                "purpose": purpose,
-                "entry": functions[0] if functions else "(no public function)",
-                "lines": str(len(path.read_text(encoding="utf-8").splitlines())),
-            }
-        )
+def build_rows() -> list[dict[str, object]]:
+    """One row per active stage, with the files it owns proven to exist."""
+    rows: list[dict[str, object]] = []
+    for label, purpose, files, joiner in STEPS:
+        for repo_path, _shown in files:
+            if not (REPO / repo_path).is_file():
+                raise SystemExit(f"step {label!r} names a file that does not exist: {repo_path}")
+        rows.append({"label": label, "purpose": purpose, "files": files, "joiner": joiner})
     return rows
 
 
 def render() -> str:
-    rows = build_rows()
-    lines = [
-        "| Step | Main file | What it does | Entry point |",
-        "| --- | --- | --- | --- |",
-    ]
-    for row in rows:
-        lines.append(
-            f"| {row['number']} | [`{row['module']}`]({row['module']}) | {row['purpose']} | "
-            f"`{row['entry']}()` |"
-        )
-    lines += [
-        "",
-        "The order above is the order `run_canonical_pipeline` uses "
-        "([`stages/runner.py`](src/laclaugpt_data_analysis/stages/runner.py)). "
-        "Shared infrastructure is separate: the record model is in "
-        "[`canonical.py`](src/laclaugpt_data_analysis/canonical.py), the store adapters in "
-        "[`storage.py`](src/laclaugpt_data_analysis/storage.py), and the prompt text in "
-        "[`stages/prompt_map.py`](src/laclaugpt_data_analysis/stages/prompt_map.py).",
-        "",
-        "The seven files in [`laclaugpt/step_0*.py`](laclaugpt/) are Tomi's hand-coding stubs, not the running "
-        "pipeline: each says `NotImplementedError` where a human-authored analysis belongs. They are listed here "
-        "so nobody follows them expecting the production path.",
-    ]
+    """The README table, built from the rows above."""
+    lines = ["| Step | What happens to one record | Main Python file |", "| --- | --- | --- |"]
+    for row in build_rows():
+        links = []
+        for repo_path, shown in row["files"]:  # type: ignore[union-attr]
+            links.append(f"[`{shown}`]({repo_path})")
+        joiner = row["joiner"] or "; "
+        lines.append(f"| {row['label']} | {row['purpose']} | {joiner.join(links)} |")
     return "\n".join(lines)
 
 

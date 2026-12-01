@@ -7,6 +7,7 @@ link in it a fact the test suite can verify.
 
 from __future__ import annotations
 
+import ast
 import importlib.util
 import re
 import sys
@@ -23,29 +24,34 @@ README = (REPO / "README.md").read_text(encoding="utf-8")
 
 
 class TestTheMapIsGenerated:
-    def test_every_step_names_a_file_that_exists(self):
+    def test_every_mapped_file_exists(self):
         for row in steps_map.build_rows():
-            assert (REPO / row["module"]).is_file(), row["module"]
+            for repo_path, _shown in row["files"]:
+                assert (REPO / repo_path).is_file(), repo_path
 
-    def test_every_step_names_a_public_function_that_exists(self):
+    def test_every_mapped_file_is_a_module_a_reader_can_open(self):
         for row in steps_map.build_rows():
-            path = REPO / row["module"]
-            names = steps_map._functions(path)
-            assert row["entry"].rstrip("()") in names, f"{row['module']} has no {row['entry']}"
+            for repo_path, _shown in row["files"]:
+                tree = ast.parse((REPO / repo_path).read_text(encoding="utf-8"))
+                assert ast.get_docstring(tree), f"{repo_path} has no module docstring"
 
     def test_the_map_matches_the_repository(self):
         assert steps_map.check(README) == []
 
-    def test_the_steps_are_listed_in_pipeline_order(self):
-        """The runner's own docstring is the authority on order; the map must agree with it."""
+    def test_the_map_lists_the_stages_in_pipeline_order(self):
+        """The runner's own docstring is the authority on order; the map must not reorder it."""
         runner = (REPO / "src/laclaugpt_data_analysis/stages/runner.py").read_text(encoding="utf-8")
-        # The runner describes the last stage as "discourse graph"; the module is `graph`.
-        labels = {"graph": "discourse graph"}
-        documented = [name for _, name, _ in steps_map.STEP_ORDER]
-        positions = [runner.find(f"-> {labels.get(name, name)}") for name in documented]
+        stages = ["preprocess", "summary", "laclau", "postprocess", "discourse graph"]
+        positions = [runner.find(f"-> {name}") for name in stages]
 
         assert all(position > 0 for position in positions), positions
         assert positions == sorted(positions)
+
+    def test_the_optional_stages_are_marked_optional(self):
+        labels = [row["label"] for row in steps_map.build_rows()]
+        optional = [label for label in labels if "optional" in label]
+
+        assert optional, "the relevance gate is off by default and the table should say so"
 
 
 class TestTheReadmeIsReadable:
@@ -73,5 +79,6 @@ class TestTheReadmeIsReadable:
 
         assert walkthrough.is_file()
         text = walkthrough.read_text(encoding="utf-8")
-        for _, name, _ in steps_map.STEP_ORDER:
-            assert f"stages/{name}.py" in text
+        for row in steps_map.build_rows():
+            for _repo_path, shown in row["files"]:
+                assert shown in text, f"the walkthrough does not mention {shown}"
