@@ -19,7 +19,7 @@ from .models import ALL_MODES, SourceItem, StepResult, StepStatus
 MIN_ANALYSIS_CHARS = 120
 
 #: ``Genre and Format: the item is…`` — the prose form, and the one the tests were written against.
-_SECTION = re.compile(r"^\s*(?:[-*]\s+)?([A-Z][^:\n]{2,60}):\s*(.*)$", re.S)
+_SECTION = re.compile(r"^\s*(?:(?:[-*]|#{1,6})\s+)?([A-Z][^:\n]{2,60}):\s*(.*)$", re.S)
 #: ``### Genre and Format`` followed by its body — the markdown form, which is what a real model
 #: actually writes. The colon-only pattern silently produced ``sections: {}`` on a real document
 #: whose analysis had three headings and a 5 130-character body (#675).

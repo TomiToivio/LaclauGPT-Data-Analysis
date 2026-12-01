@@ -139,7 +139,8 @@ def test_markdown_headings_become_sections_too():
     analysis = (
         "A lead paragraph describing the item.\n\n"
         "### Genre and Format\nThe item is a digital blog post.\n\n"
-        "### Actors and Positioning\nCompanies and states appear as actors."
+        "### Actors and Positioning\nCompanies and states appear as actors.\n\n"
+        "### Claims: Two ministers address the public."
     )
 
     result = postprocess(
@@ -148,8 +149,9 @@ def test_markdown_headings_become_sections_too():
     )
 
     sections = result.output["sections"]
-    assert set(sections) == {"Genre and Format", "Actors and Positioning"}
+    assert set(sections) == {"Genre and Format", "Actors and Positioning", "Claims"}
     assert sections["Genre and Format"].startswith("The item is a digital blog post")
+    assert sections["Claims"] == "Two ministers address the public."
     assert result.output["summary"].startswith("A lead paragraph")
 
 
