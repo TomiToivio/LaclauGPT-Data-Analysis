@@ -20,6 +20,7 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
+from tempfile import NamedTemporaryFile
 from pathlib import Path
 from typing import Callable
 
@@ -64,9 +65,11 @@ def keyframe_probe(cache_dir: str | Path, *, at_fraction: float = 0.5) -> Callab
         if not source.is_file():
             return ""
         directory.mkdir(parents=True, exist_ok=True)
-        target = directory / f"{source.stem}.jpg"
+        target = None
         try:
             at = video_duration(source) * fraction
+            with NamedTemporaryFile(dir=directory, suffix=".jpg", delete=False) as frame:
+                target = Path(frame.name)
             subprocess.run(
                 [
                     "ffmpeg",
@@ -90,8 +93,12 @@ def keyframe_probe(cache_dir: str | Path, *, at_fraction: float = 0.5) -> Callab
                 check=True,
                 timeout=PROBE_TIMEOUT,
             )
+            if target.stat().st_size:
+                return str(target)
         except (subprocess.SubprocessError, ValueError, OSError):
-            return ""
-        return str(target) if target.is_file() and target.stat().st_size else ""
+            pass
+        if target is not None:
+            target.unlink(missing_ok=True)
+        return ""
 
     return extract

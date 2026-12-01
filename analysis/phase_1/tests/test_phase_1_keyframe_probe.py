@@ -110,3 +110,16 @@ def test_a_broken_ffmpeg_does_not_raise_out_of_the_probe(tmp_path, monkeypatch):
     video.write_bytes(b"x")
 
     assert keyframe_probe(tmp_path / "frames")(str(video)) == ""
+
+
+def test_same_named_videos_keep_independent_frames(tmp_path, monkeypatch):
+    monkeypatch.setenv("PATH", f"{fake_binaries(tmp_path / 'bin')}:{os.environ['PATH']}")
+    extract = keyframe_probe(tmp_path / "frames")
+    paths = []
+    for folder in ("first", "second"):
+        video = tmp_path / folder / "clip.mp4"
+        video.parent.mkdir()
+        video.write_bytes(b"video")
+        paths.append(Path(extract(str(video))))
+    assert paths[0] != paths[1]
+    assert all(path.read_bytes() == b"jpeg-bytes" for path in paths)
