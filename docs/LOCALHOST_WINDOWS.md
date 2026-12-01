@@ -24,52 +24,51 @@ The machine template is [`config/machines/localhost.yaml`](../config/machines/lo
 declares `frames: false` and `video: false`. Unsupported video work must be rejected or left pending
 for CSC Roihu, never marked complete.
 
-## Install Ollama on Windows
+## Use the WSL Ollama instance
 
-The Windows Ollama binary is installed under `%LOCALAPPDATA%\Programs\Ollama`; model metadata is
-kept in this repository's untracked `data\models\ollama` directory so the model identity is easy to
-inspect while debugging.
+Ollama runs **inside WSL**, not as a separate Windows installation. The Windows-side repository
+uses the WSL Ollama endpoint. Do not install a second Ollama binary under Windows.
+
+Verify from PowerShell that the WSL endpoint is reachable:
 
 ```powershell
-$repo = "C:\Users\totoivio\OneDrive - University of Helsinki\LaclauGPT-Data-Analysis"
-New-Item -ItemType Directory -Force "$repo\data\models\ollama" | Out-Null
-
-# Persist the model directory for the user, then restart Ollama from the tray
-# (or run the serve command below in a separate PowerShell window).
-[Environment]::SetEnvironmentVariable(
-  "OLLAMA_MODELS",
-  "$repo\data\models\ollama",
-  "User"
-)
-$env:OLLAMA_MODELS = "$repo\data\models\ollama"
+Invoke-RestMethod http://127.0.0.1:11434/api/tags | Select-Object -ExpandProperty models
 ```
 
-Ollama Cloud needs an explicit sign-in. Run this once in an interactive terminal:
+If that fails, start Ollama in WSL with the repository model directory and bind it on all WSL
+interfaces so Windows can reach it:
 
-```powershell
-& "$env:LOCALAPPDATA\Programs\Ollama\ollama.exe" signin
+```bash
+cd "/mnt/c/Users/totoivio/OneDrive - University of Helsinki/LaclauGPT-Data-Analysis"
+mkdir -p data/models/ollama
+OLLAMA_MODELS="$PWD/data/models/ollama" OLLAMA_HOST=0.0.0.0:11434 ollama serve
+```
+
+The model directory is the repository's untracked `data/models/ollama` directory. Cloud model
+metadata is small; local model weights belong there only if you explicitly choose
+`gemma4:e4b`. If Ollama is already running with another model directory, do not kill an active
+inference job just to move it; cloud models are already available through the running WSL server.
+
+Ollama Cloud needs an explicit sign-in inside WSL. Run this once in an interactive WSL terminal:
+
+```bash
+ollama signin
 ```
 
 Then pull the exact models:
 
-```powershell
-& "$env:LOCALAPPDATA\Programs\Ollama\ollama.exe" pull clef:27b-cloud
-& "$env:LOCALAPPDATA\Programs\Ollama\ollama.exe" pull gemma4:31b-cloud
+```bash
+ollama pull clef:27b-cloud
+ollama pull gemma4:31b-cloud
 # Optional; only if you have space and explicitly want the local lightweight model:
-& "$env:LOCALAPPDATA\Programs\Ollama\ollama.exe" pull gemma4:e4b
+ollama pull gemma4:e4b
 ```
 
-Cloud model pulls are metadata-small; inference runs remotely. They still require Ollama Cloud
-authentication, and no model call happens during `git pull`, import or tests.
+Cloud model pulls are metadata-small; inference runs remotely. No model call happens during
+`git pull`, import or tests.
 
-If Ollama is not running, start a foreground server from the repository root:
-
-```powershell
-& "$env:LOCALAPPDATA\Programs\Ollama\ollama.exe" serve
-```
-
-The repository helper [`scripts/windows/start_ollama.ps1`](../scripts/windows/start_ollama.ps1)
-does the same with the repository model directory already set.
+The repository helper [`scripts/windows/check_ollama.ps1`](../scripts/windows/check_ollama.ps1)
+checks the Windows-to-WSL endpoint and prints the exact WSL start command if it is not reachable.
 
 ## Select the Localhost profile
 
