@@ -40,6 +40,36 @@ from ..canonical import CanonicalRecord, Evidence
 from .proposals import _MIN_QUOTE_CHARS
 
 
+def _normalised_with_offsets(text: str) -> tuple[str, list[int]]:
+    """Collapse whitespace and lower-case `text`, remembering where each character came from.
+
+    Returns the normalised string and, for each of its characters, the offset in `text` that it
+    occupies. That mapping is the reason a whitespace-tolerant match can still report a span that
+    slices the source *as written*: models re-wrap and re-indent quotations, so matching has to
+    ignore whitespace, but evidence is stored against the original text and offsets into a
+    normalised copy would point at characters that no longer exist.
+
+    A run of whitespace becomes a single space that maps to the first character of the run, and
+    non-whitespace characters are lower-cased so the comparison is case-insensitive. The two
+    choices are what make `"  The   claim"` and `"the claim"` the same span.
+    """
+    characters: list[str] = []
+    offsets: list[int] = []
+    inside_whitespace = False
+    for index, char in enumerate(text):
+        if char.isspace():
+            if inside_whitespace:
+                continue
+            characters.append(" ")
+            offsets.append(index)
+            inside_whitespace = True
+        else:
+            characters.append(char.lower())
+            offsets.append(index)
+            inside_whitespace = False
+    return "".join(characters), offsets
+
+
 def locate_quote(source_text: str, quote: str) -> tuple[int | None, int | None]:
     """Locate `quote` in `source_text`, tolerant of whitespace differences.
 
@@ -69,21 +99,7 @@ def locate_quote(source_text: str, quote: str) -> tuple[int | None, int | None]:
     if exact_start >= 0:
         return exact_start, exact_start + len(quote)
 
-    normalised_chars: list[str] = []
-    positions: list[int] = []
-    previous_space = False
-    for index, char in enumerate(source_text):
-        if char.isspace():
-            if previous_space:
-                continue
-            normalised_chars.append(" ")
-            positions.append(index)
-            previous_space = True
-        else:
-            normalised_chars.append(char.lower())
-            positions.append(index)
-            previous_space = False
-    normalised_source = "".join(normalised_chars)
+    normalised_source, offsets = _normalised_with_offsets(source_text)
     normalised_quote = " ".join(quote.split()).lower()
     if not normalised_quote:
         return None, None
@@ -91,18 +107,20 @@ def locate_quote(source_text: str, quote: str) -> tuple[int | None, int | None]:
     start = normalised_source.find(normalised_quote)
     if start >= 0:
         end = start + len(normalised_quote) - 1
-        if end >= len(positions):
+        if end >= len(offsets):
+            # A span that runs past the mapping cannot be reported: there is no original offset for
+            # its last character, and a half-mapped span would cite the wrong part of the source.
             return None, None
-        return positions[start], positions[end] + 1
+        return offsets[start], offsets[end] + 1
 
-    return _locate_elided(normalised_source, normalised_quote, positions)
+    return _locate_elided(normalised_source, normalised_quote, offsets)
 
 
 _ELLIPSIS = re.compile(r"\s*(?:\.\.\.|\u2026)\s*")
 
 
 def _locate_elided(normalised_source: str, normalised_quote: str,
-                   positions: list[int]) -> tuple[int | None, int | None]:
+                   offsets: list[int]) -> tuple[int | None, int | None]:
     """Match a quote the model joined across a gap, e.g. "first words... last words".
 
     Models elide the middle of a long passage rather than quoting it whole. Treating that as a
@@ -125,9 +143,9 @@ def _locate_elided(normalised_source: str, normalised_quote: str,
             first = found
         last = found + len(segment) - 1
         cursor = found + len(segment)
-    if first is None or last is None or last >= len(positions):
+    if first is None or last is None or last >= len(offsets):
         return None, None
-    return positions[first], positions[last] + 1
+    return offsets[first], offsets[last] + 1
 
 
 # #458 / D6: the model may decline to quote; that is a result, not a citation.
