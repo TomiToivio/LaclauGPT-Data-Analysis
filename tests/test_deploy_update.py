@@ -24,6 +24,7 @@ from pathlib import Path
 import pytest
 
 from laclaugpt_data_analysis.deploy_update import (
+    ADOPTED,
     AHEAD,
     CURRENT,
     DIRTY,
@@ -128,16 +129,98 @@ def test_a_local_commit_ahead_is_refused(repos: tuple[Path, Path, Path]) -> None
     assert head(work) == before
 
 
-def test_a_wrong_branch_is_refused(repos: tuple[Path, Path, Path]) -> None:
+def test_a_branch_with_its_own_commit_is_refused(repos: tuple[Path, Path, Path]) -> None:
+    """Somebody's work is not a leftover, whatever the branch is called."""
     _, work, other = repos
     advance(other)
-    git(work, "checkout", "-b", "fix/some-work")
+    git(work, "checkout", "-b", "feat/653-studyd-definition-bridge")
+    (work / "feature.txt").write_text("mine\n", encoding="utf-8")
+    git(work, "add", "feature.txt")
+    git(work, "commit", "-m", "work in progress")
     before = head(work)
 
     decision = fast_forward_checkout(work)
 
     assert decision.reason == WRONG_BRANCH
+    assert decision.previous_branch == "feat/653-studyd-definition-bridge"
+    assert decision.ahead == 1  # its own commit; the advance is what it is missing
+    assert decision.behind == 1
     assert head(work) == before
+
+
+def test_a_leftover_branch_is_adopted_and_fast_forwarded(repos: tuple[Path, Path, Path]) -> None:
+    """#674: the stalled checkout was on a branch with no commits of its own, five behind."""
+    _, work, other = repos
+    advance(other)
+    advance(other, name="second.txt", text="three\n")
+    git(work, "checkout", "-b", "feat/653-studyd-definition-bridge")
+    before = head(work)
+
+    decision = fast_forward_checkout(work)
+
+    assert decision.reason == ADOPTED
+    assert decision.ok and decision.updated
+    assert decision.previous_branch == "feat/653-studyd-definition-bridge"
+    assert decision.behind == 2 and decision.ahead == 0
+    assert git(work, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip() == "main"
+    assert head(work) != before
+    assert head(work) == git(work, "rev-parse", "origin/main").stdout.strip()
+    assert (work / "second.txt").read_text(encoding="utf-8") == "three\n"
+
+
+def test_a_detached_head_on_an_old_commit_is_adopted(repos: tuple[Path, Path, Path]) -> None:
+    """A deployed checkout is often detached; refusing it by name would be the same stall."""
+    _, work, other = repos
+    advance(other)
+    git(work, "checkout", "--detach")
+
+    decision = fast_forward_checkout(work)
+
+    assert decision.reason == ADOPTED
+    assert git(work, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip() == "main"
+    assert head(work) == git(work, "rev-parse", "origin/main").stdout.strip()
+
+
+def test_a_leftover_branch_that_is_current_is_only_switched(repos: tuple[Path, Path, Path]) -> None:
+    _, work, _ = repos
+    git(work, "checkout", "-b", "fix/leftover")
+    before = head(work)
+
+    decision = fast_forward_checkout(work)
+
+    assert decision.reason == ADOPTED
+    assert decision.behind == 0 and decision.ahead == 0
+    assert head(work) == before
+    assert git(work, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip() == "main"
+
+
+def test_a_dirty_leftover_branch_is_never_switched(repos: tuple[Path, Path, Path]) -> None:
+    _, work, other = repos
+    advance(other)
+    git(work, "checkout", "-b", "fix/leftover")
+    (work / "file.txt").write_text("uncommitted\n", encoding="utf-8")
+
+    decision = fast_forward_checkout(work)
+
+    assert decision.reason == DIRTY
+    assert git(work, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip() == "fix/leftover"
+    assert (work / "file.txt").read_text(encoding="utf-8") == "uncommitted\n"
+
+
+def test_a_held_lock_blocks_an_adoption(repos: tuple[Path, Path, Path], tmp_path: Path) -> None:
+    _, work, other = repos
+    advance(other)
+    git(work, "checkout", "-b", "fix/leftover")
+    lock = tmp_path / "analysis.lock"
+    lock.touch()
+
+    with lock.open("a+") as holder:
+        fcntl.flock(holder, fcntl.LOCK_EX)
+        decision = fast_forward_checkout(work, lock_file=lock)
+        fcntl.flock(holder, fcntl.LOCK_UN)
+
+    assert decision.reason == LOCKED
+    assert git(work, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip() == "fix/leftover"
 
 
 def test_a_held_lock_is_refused(repos: tuple[Path, Path, Path], tmp_path: Path) -> None:

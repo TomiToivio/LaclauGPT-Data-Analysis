@@ -23,18 +23,32 @@ The three cron lines run their checkouts directly, and the Analysis venv is an *
 install pointing at the checkout's `src/`. There is no build step and no copy: **whatever the
 checkout contains is what runs**, which cuts both ways.
 
-**Analysis refreshes itself (#564).** Before the strict deployment gate, preflight runs
+**Analysis refreshes itself (#564, #674).** Before the strict deployment gate, preflight runs
 `python -m laclaugpt_data_analysis.deploy_update`, which performs the same
 `git merge --ff-only origin/main` an operator would — but only when nothing can be lost: the
-branch is `main`, the tree is clean, there are no commits ahead, and no cycle holds the lock.
-Anything else is refused with a stable reason (`dirty-tree`, `commits-ahead`, `wrong-branch`,
-`lock-held`) and the gate below keeps its remedy text. Set `LACLAUGPT_AI26_AUTO_UPDATE=0` to
-turn it off. A refusal is not a failure: it prints why and exits 0, leaving the decision to the
-strict gate.
+tree is clean, there are no commits ahead, and no cycle holds the lock. Anything else is
+refused with a stable reason (`dirty-tree`, `commits-ahead`, `wrong-branch`, `lock-held`) and
+the gate below keeps its remedy text. Set `LACLAUGPT_AI26_AUTO_UPDATE=0` to turn it off. A
+refusal is not a failure: it prints why and exits 0, leaving the decision to the strict gate.
+
+**A leftover branch is not a reason to stall (#674).** The rule is about content, not branch
+labels. A checkout on `feat/653-studyd-definition-bridge` whose `HEAD` is a strict ancestor of
+`origin/main` carries no commits of its own, so the wrapper *adopts* it — `git switch main`
+(creating the local branch from the compared remote ref when there is none) and fast-forward —
+and logs `checkout switched-to-branch behind=5 ahead=0 from=feat/…`. A detached `HEAD` at such
+a commit is treated the same way, because that is the usual shape of a deployed checkout. A
+branch with commits of its own is still refused as `wrong-branch`, with the branch named in the
+log: that is somebody's work, not residue.
 
 Measured on 2026-10-15: Analysis was nine commits behind and three merged fixes were silently
 not in effect, so every measurement taken from the live log that day described *pre-fix*
 behaviour. One cause had been filed as four separate bugs.
+
+Measured on 2026-12-01 (#674): four hourly ticks were rejected with
+`state=behind detail=checkout differs from origin/main` while `head=4791db8` was an ancestor of
+`origin/main` with nothing ahead — the checkout was clean and five commits stale, and no work
+was at risk. Reproduced and cleared in a scratch clone: the gate exits 2 before the update and
+0 after, `0 0` against `origin/main`.
 
 ### Check it
 

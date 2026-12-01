@@ -176,3 +176,25 @@ def test_strict_preflight_rejects_dirty_and_unreachable_remote(repo):
     change.unlink()
     _git(checkout, "remote", "set-url", "origin", str(checkout / "absent"))
     assert deploy_drift.main(args) == 2
+
+
+def test_a_leftover_branch_behind_is_flagged_with_the_real_remedy(repo, capsys):
+    """#674: the stall was a leftover branch with no commits of its own, five behind.
+
+    The gate must still refuse (it is the check-only truth), but the message must not send an
+    operator hunting for a conflict: HEAD is an ancestor of origin/main and switching loses nothing.
+    """
+    checkout = repo["clone"]
+    other = repo["other"]
+    (other / "new.txt").write_text("x\n", encoding="utf-8")
+    _git(other, "add", "new.txt")
+    _git(other, "commit", "-m", "ahead")
+    _git(other, "push", "origin", "main")
+    _git(checkout, "checkout", "-b", "feat/653-studyd-definition-bridge")
+
+    assert deploy_drift.main(["--strict", "--path", str(checkout)]) == 2
+    err = capsys.readouterr().err
+
+    assert "branch=feat/653-studyd-definition-bridge" in err
+    assert "carries no commits of its own" in err
+    assert "inspect git status" not in err

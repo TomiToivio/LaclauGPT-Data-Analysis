@@ -1,4 +1,4 @@
-"""Fast-forward a deployed checkout when that is provably safe (#564).
+"""Fast-forward a deployed checkout when that is provably safe (#564, #674).
 
 The AI26 runner used to reject every cycle whose checkout was not exactly at
 ``origin/main``. On a repository where several agents push to ``main``, a checkout is
@@ -9,15 +9,27 @@ stall loud; it did not give the runner a way to clear it).
 Option 2 from that issue — run the older tree and record it — contradicts the rule this
 deployment is built on: the checkout *is* the runtime, and merged fixes are not in effect
 until it is refreshed. So this module does the human's ``git merge --ff-only origin/main``
-deterministically, and only when nothing can be lost:
+deterministically, and only when nothing can be lost.
 
-* the branch is the expected one (``main``);
+#674 added the case that actually stalled the worker: the checkout sat on a leftover branch
+(``feat/653-studyd-definition-bridge``) whose ``HEAD`` was a *strict ancestor* of
+``origin/main``. That branch carries no commits of its own — switching to ``main`` discards
+nothing — yet the first version refused on the branch name alone, and the tick never ran.
+A detached ``HEAD`` at such a commit is the same situation, and it is the usual shape of a
+deployed checkout.
+
+So the rule is about content, not labels:
+
 * the working tree is clean;
-* there are no local commits ahead of the remote;
+* ``HEAD`` has nothing that ``origin/<expected>`` lacks (nothing ahead);
 * no run holds the wrapper's lock (a live cycle must not have files changed under it).
 
-Anything else is refused with a reason, and the caller's existing strict deployment gate
-reports it. A refusal here is never silent: the reason is printed and returned.
+Given those, a stale ``main`` is fast-forwarded, and a leftover branch or detached ``HEAD``
+is *adopted*: moved onto the expected branch and fast-forwarded. A branch with commits of
+its own is somebody's work and is still refused, with the reason naming it.
+
+Anything refused is refused with a reason, and the caller's strict deployment gate reports
+it. A refusal here is never silent: the reason is printed and returned.
 """
 
 from __future__ import annotations
@@ -34,12 +46,17 @@ __all__ = ["UpdateDecision", "fast_forward_checkout"]
 #: Reasons, in the order they are checked.
 CURRENT = "current"
 UPDATED = "fast-forwarded"
+ADOPTED = "switched-to-branch"  # leftover branch, or detached HEAD, moved onto the expected branch
 DIRTY = "dirty-tree"
 AHEAD = "commits-ahead"
-WRONG_BRANCH = "wrong-branch"
+WRONG_BRANCH = "wrong-branch"  # a branch with its own commits: refused, never adopted
 LOCKED = "lock-held"
 NOT_A_REPO = "not-a-git-checkout"
 FF_FAILED = "fast-forward-failed"
+SWITCH_FAILED = "switch-failed"
+
+#: What ``git rev-parse --abbrev-ref HEAD`` prints on a detached HEAD.
+DETACHED = "HEAD"
 
 
 @dataclass(frozen=True)
@@ -52,17 +69,20 @@ class UpdateDecision:
     after: str
     behind: int = 0
     ahead: int = 0
+    #: The branch left behind by an adoption, so the log says what the checkout was on.
+    previous_branch: str = ""
 
     @property
     def ok(self) -> bool:
-        return self.reason in (CURRENT, UPDATED)
+        return self.reason in (CURRENT, UPDATED, ADOPTED)
 
     def describe(self) -> str:
         detail = f"head={self.before}"
         if self.updated:
             detail = f"{self.before}->{self.after}"
         counts = f" behind={self.behind} ahead={self.ahead}" if self.behind or self.ahead else ""
-        return f"checkout {self.reason}{counts} {detail}"
+        was = f" from={self.previous_branch}" if self.previous_branch else ""
+        return f"checkout {self.reason}{counts}{was} {detail}"
 
 
 def _git(path: Path, *args: str) -> subprocess.CompletedProcess[str]:
@@ -98,6 +118,17 @@ def _lock_is_held(lock_file: Path | None) -> bool:
     return False
 
 
+def _switch_to(path: Path, branch: str, remote_ref: str) -> subprocess.CompletedProcess[str]:
+    """Move onto ``branch``, creating it from the compared remote ref when there is no local one.
+
+    ``--no-guess`` matters: git's DWIM guess will happily create ``main`` from *another*
+    remote's branch, and the whole point is to land on exactly the ref that was compared.
+    """
+    if _git(path, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}").returncode == 0:
+        return _git(path, "switch", "--quiet", branch)
+    return _git(path, "switch", "--quiet", "--create", branch, "--track", remote_ref, "--no-guess")
+
+
 def fast_forward_checkout(
     path: str | Path,
     *,
@@ -105,17 +136,19 @@ def fast_forward_checkout(
     lock_file: str | Path | None = None,
     fetch: bool = True,
 ) -> UpdateDecision:
-    """Fast-forward ``path`` to ``origin/<expected_branch>`` if nothing can be lost."""
+    """Move ``path`` onto ``origin/<expected_branch>`` if nothing can be lost."""
     root = Path(path)
     if _git(root, "rev-parse", "--git-dir").returncode != 0:
         return UpdateDecision(NOT_A_REPO, False, "", "")
 
+    before = _rev(root, "HEAD")
     branch = _git(root, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
-    if branch != expected_branch:
-        return UpdateDecision(WRONG_BRANCH, False, _rev(root, "HEAD"), "")
+    on_expected = branch == expected_branch
 
+    # The tree is checked before anything else touches it: a dirty tree is the one state where a
+    # switch could carry uncommitted work onto another branch.
     if _git(root, "status", "--porcelain").stdout.strip():
-        return UpdateDecision(DIRTY, False, _rev(root, "HEAD"), "")
+        return UpdateDecision(DIRTY, False, before, "")
 
     if fetch:
         # Best effort: a cron host without network still gets the last known origin/main,
@@ -124,21 +157,25 @@ def fast_forward_checkout(
 
     remote_ref = f"origin/{expected_branch}"
     if _rev(root, remote_ref) == "":
-        return UpdateDecision(NOT_A_REPO, False, _rev(root, "HEAD"), "")
+        return UpdateDecision(NOT_A_REPO, False, before, "")
 
     counts = _git(root, "rev-list", "--left-right", "--count", f"HEAD...{remote_ref}")
     if counts.returncode != 0:
-        return UpdateDecision(NOT_A_REPO, False, _rev(root, "HEAD"), "")
+        return UpdateDecision(NOT_A_REPO, False, before, "")
     # `--left-right` prints the left side first: commits only in HEAD (ahead), then commits
     # only in the remote (behind).
     ahead_text, _, behind_text = counts.stdout.strip().partition("\t")
     ahead = int(ahead_text or 0)
     behind = int(behind_text or 0)
-    before = _rev(root, "HEAD")
 
     if ahead:
-        return UpdateDecision(AHEAD, False, before, before, behind, ahead)
-    if behind == 0:
+        # Commits exist only here. On the expected branch that is unpushed work; on any other
+        # branch it is that branch's reason to exist. Either way it is not ours to discard.
+        if on_expected:
+            return UpdateDecision(AHEAD, False, before, before, behind, ahead)
+        return UpdateDecision(WRONG_BRANCH, False, before, before, behind, ahead, branch)
+
+    if on_expected and behind == 0:
         return UpdateDecision(CURRENT, False, before, before, behind, ahead)
 
     if _lock_is_held(Path(lock_file) if lock_file else None):
@@ -146,17 +183,42 @@ def fast_forward_checkout(
         # the same drift and update once the lock is free.
         return UpdateDecision(LOCKED, False, before, before, behind, ahead)
 
-    merged = _git(root, "merge", "--ff-only", remote_ref)
-    if merged.returncode != 0:
-        tail = (merged.stderr or merged.stdout).strip().splitlines()[-1:] or [""]
-        return UpdateDecision(f"{FF_FAILED}: {tail[0]}", False, before, before, behind, ahead)
+    if not on_expected:
+        switched = _switch_to(root, expected_branch, remote_ref)
+        if switched.returncode != 0:
+            tail = (switched.stderr or switched.stdout).strip().splitlines()[-1:] or [""]
+            return UpdateDecision(
+                f"{SWITCH_FAILED}: {tail[0]}", False, before, before, behind, ahead
+            )
 
-    return UpdateDecision(UPDATED, True, before, _rev(root, "HEAD"), behind, ahead)
+    if behind:
+        merged = _git(root, "merge", "--ff-only", remote_ref)
+        if merged.returncode != 0:
+            tail = (merged.stderr or merged.stdout).strip().splitlines()[-1:] or [""]
+            return UpdateDecision(f"{FF_FAILED}: {tail[0]}", False, before, before, behind, ahead)
+
+    after = _rev(root, "HEAD")
+    expected = _rev(root, remote_ref)
+    if after != expected:
+        # Verify rather than trust: an update that does not land on the compared ref has not done
+        # what this function claims, and the gate must not be told otherwise.
+        return UpdateDecision(
+            f"{FF_FAILED}: head {after} does not match {remote_ref} {expected}",
+            False,
+            before,
+            after,
+            behind,
+            ahead,
+        )
+
+    if on_expected:
+        return UpdateDecision(UPDATED, True, before, after, behind, ahead)
+    return UpdateDecision(ADOPTED, True, before, after, behind, ahead, branch)
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Fast-forward the AI26 analysis checkout when that is provably safe (#564)"
+        description="Fast-forward the AI26 analysis checkout when that is provably safe (#564, #674)"
     )
     parser.add_argument("--path", required=True, type=Path)
     parser.add_argument("--branch", default="main")
