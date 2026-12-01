@@ -8,9 +8,21 @@ stays easy to find and change.
 
 from __future__ import annotations
 
-from laclaugpt_data_analysis.canonical import CanonicalRecord, ContentSection
-from laclaugpt_data_analysis.stages.postprocess import _evidence_backed_themes
-from laclaugpt_data_analysis.stages.proposals import DiscursiveElement
+from laclaugpt_data_analysis.canonical import (
+    CanonicalRecord,
+    ContentSection,
+    DiscourseObject,
+)
+from laclaugpt_data_analysis.stages.postprocess import (
+    _evidence_backed_themes,
+    _merged_uncertainty,
+    _reserved_theme_labels,
+)
+from laclaugpt_data_analysis.stages.proposals import (
+    DiscourseProposal,
+    DiscursiveElement,
+    SummaryProposal,
+)
 
 
 def _record(
@@ -78,3 +90,42 @@ def test_only_quotes_that_resolve_are_retained() -> None:
         set(),
     )
     assert themes[0].evidence == ["AI should serve democratic society."]
+
+
+def test_reserved_labels_cover_canonical_and_raw_formation_labels() -> None:
+    record = _record()
+    record.analysis.signifiers = [
+        DiscourseObject(
+            object_id="signifier:1",
+            label="  AI Governance ",
+            kind="signifier",
+        )
+    ]
+    record.analysis.formations = [
+        DiscourseObject(
+            object_id="formation:1",
+            label="Green Deal",
+            kind="formation",
+        )
+    ]
+    discourse = DiscourseProposal(
+        formation_candidates=[DiscursiveElement(label="  Digital Sovereignty  ")]
+    )
+
+    reserved = _reserved_theme_labels(record, discourse)
+
+    assert reserved == {"ai governance", "green deal", "digital sovereignty"}
+
+
+def test_merged_uncertainty_keeps_first_stage_order_and_removes_duplicates() -> None:
+    summary = SummaryProposal(
+        summary="A synthetic description.",
+        uncertainty=["shared limitation", "summary-only limitation"],
+    )
+    discourse = DiscourseProposal(uncertainty=["shared limitation", "discourse-only limitation"])
+
+    assert _merged_uncertainty(summary, discourse) == [
+        "shared limitation",
+        "summary-only limitation",
+        "discourse-only limitation",
+    ]
