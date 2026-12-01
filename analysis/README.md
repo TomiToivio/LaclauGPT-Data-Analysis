@@ -43,3 +43,22 @@ python -m analysis.phase_3.extensions \
 Remove any flag to disable its method; no flags means no inference or writes.
 Nothing automatically uploads data, changes production or combines projects.
 For each rerun, use a fresh output directory when comparing methods or models.
+
+## Alternative: the researcher-declared vocabulary switchboard (#711)
+
+`analysis/run.py` also provides a single configuration dictionary for the
+three phases. Its separate Phase 3 modules under `analysis/phase_3/` perform
+deterministic co-mention screening using researcher-declared signifiers and
+actors, rather than the evidence extraction methods under `extensions/`.
+
+```bash
+python analysis/run.py --config
+python analysis/run.py --items items.json --workdir data/analysis
+```
+
+Edit `CONFIG` in that file to turn its methods on and off and declare the
+vocabulary. Co-mentions are not social ties or agreement; contrast markers
+are not proof of controversy. Its graph is a vocabulary graph. For
+actor–concept–stance coding, evidenced directed ties, mapped claims and
+cross-step entity candidates, use the separate evidence-based extension CLI
+above. Keep the two outputs distinct. Neither path changes legacy production.
