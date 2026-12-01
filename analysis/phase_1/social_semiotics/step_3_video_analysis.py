@@ -6,6 +6,10 @@ This step skips itself for every source without a video file, which is most of A
 step 2 because the two have different costs and different hardware: an image can be described anywhere, a
 video model needs Roihu. Keeping them apart is what lets phase 1 run on Laskin without GPU dependencies
 while the same package runs the video step on the cluster.
+
+Approved methodological basis: Kress (2010), chapters 5–8; van Leeuwen (2005), chapters 5–12;
+Moreno Barreneche (2023), chapters 3–6.
+See METHODOLOGY.md for full citations and proposed prompt revisions (not active yet).
 """
 
 from __future__ import annotations

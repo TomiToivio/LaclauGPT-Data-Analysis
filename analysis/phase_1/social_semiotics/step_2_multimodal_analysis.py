@@ -9,6 +9,10 @@ to see" for "the description was dropped".
 The model call is injected (`analyze(prompt, image_path) -> str`), which keeps this module free of any
 provider, endpoint or credential — the same function is called with a fake in the tests and with a real
 model on Roihu or Laskin.
+
+Approved methodological basis: Kress (2010), chapters 4–5 and 7–8; van Leeuwen (2005), chapters 1, 4–5, 7–8, 10–11;
+Moreno Barreneche (2023), chapters 4–6.
+See METHODOLOGY.md for full citations and proposed prompt revisions (not active yet).
 """
 
 from __future__ import annotations
