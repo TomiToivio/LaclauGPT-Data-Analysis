@@ -187,7 +187,7 @@ def test_hermes_launch_and_export_use_injected_canonical_runner() -> None:
     assert runner.last_profile.caller == "hermes-agent"
     assert runner.last_profile.execution == "agent"
     exported = export_results("synthetic-run", "data/exports/result.jsonl", runner)
-    assert exported["destination"] == "data/exports/result.jsonl"
+    assert Path(exported["destination"]) == Path("data/exports/result.jsonl")
     with pytest.raises(ValueError):
         export_results("synthetic-run", "/tmp/result.jsonl", runner)
 
