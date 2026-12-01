@@ -20,8 +20,8 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
-from tempfile import NamedTemporaryFile
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from typing import Callable
 
 #: Seconds a single probe may take. A hung ffmpeg must not hold a batch.
