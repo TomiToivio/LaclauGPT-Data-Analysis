@@ -319,6 +319,43 @@ def run_case(case: str, directory: Path, analyze) -> dict:
     }
 
 
+def verdict_lines(cases: list[dict]) -> list[str]:
+    """Whether this run's own evidence supports it, computed rather than asserted in prose.
+
+    The header used to say "It is evidence that the pipeline and the prompts behave" unconditionally — including
+    for the historical run whose video cases described an unrelated still. A sentence that is true of a good run
+    and false of a bad one is not evidence, it is decoration. So the verdict is derived from the cases:
+
+    * any case whose checks contain a failure (fixture provenance, or a failed step) makes the run **not**
+      evidence, and names the cases;
+    * a run whose every case passed says so, and points at the digests it is resting on.
+    """
+    broken = [
+        case["case"]
+        for case in cases
+        if case.get("failed") or any(passed is False for _, passed, _ in case["checks"])
+    ]
+    if broken:
+        return [
+            f"**NOT acceptance evidence:** {len(broken)} of {len(cases)} cases failed their own checks "
+            f"({', '.join(broken)}). Read the failing lines below before using any analysis here.",
+        ]
+    not_run = [
+        case["case"] for case in cases if any(passed is None for _, passed, _ in case["checks"])
+    ]
+    if not_run:
+        # "Not run" is neither a pass nor a fault. A run whose model produced nothing has no findings to
+        # verify, and calling that "fixtures verified" would be the vacuous green this harness exists to avoid.
+        return [
+            f"**Incomplete:** {len(not_run)} of {len(cases)} cases did not run their checks "
+            f"({', '.join(not_run)}); nothing here is evidence yet.",
+        ]
+    return [
+        f"**Fixtures verified:** all {len(cases)} cases passed their checks, and each video case's frame came "
+        "from its own clip — see the provenance digests under each case.",
+    ]
+
+
 def render(payload: dict) -> str:
     lines = [
         "# Phase 1 model outputs — synthetic inputs, real model",
@@ -329,7 +366,9 @@ def render(payload: dict) -> str:
         f"- prompt set digest: `{payload['prompt_digest']}` (active prompts, per `tools/prompt_audit.py`)",
         "",
         "**What this is:** the five phase-1 steps run against the configured model over synthetic text, a",
-        "generated still and generated clips. It is evidence that the pipeline and the prompts behave.",
+        "generated still and generated clips.",
+        "",
+        *verdict_lines(payload["cases"]),
         "",
         "**What this is not:** the AI26/EP24 inspection the issue requires before the revised prompts replace",
         "the active ones. These inputs are synthetic; no corpus material was used, and no conclusion about",
