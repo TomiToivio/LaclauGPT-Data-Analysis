@@ -1,4 +1,4 @@
-"""Stage 3 — laclau: the Laclau/Mouffe discourse analysis.
+"""Stage 4 — laclau: the Laclau/Mouffe discourse analysis.
 
 Purpose
 -------
@@ -17,10 +17,9 @@ summary stage. Nothing downstream of it may re-decide what the description was.
 Scientific boundary
 -------------------
 This stage may classify in the project's theoretical vocabulary (formations,
-imaginaries, populism). It must not invent evidence: no claim is accepted without
-a quotation that the code can point at in the source. See
-`stages/evidence.py` for how that is enforced — the check lives there rather than
-here so the rule applies to every stage that cites evidence.
+imaginaries, populism). The model proposes quotations. This stage checks them
+against the source text, allows one correction attempt, and records unresolved
+quotations or correction errors. Postprocessing links proposals to evidence.
 
 Inputs
 ------
@@ -73,12 +72,11 @@ def discourse_analysis(
     """Run the theory stage and record it as a proposal, not a finding."""
     system_id, task_id = prompt_ids_for_stage(project_profile, "discourse")
     system_resource = load_prompt(system_id, version="v1")
-    task_resource = load_prompt(
-        task_id,
-        version=("v3" if project_profile.casefold() == "ai26" else "v2" if project_profile.casefold() == "ep24" else "v1"),
-    )
+    profile = project_profile.casefold()
+    task_version = {"ai26": "v3", "ep24": "v2"}.get(profile, "v1")
+    task_resource = load_prompt(task_id, version=task_version)
     rendered_task = task_resource.render(
-        project_note="AI26 discourse analysis." if project_profile.casefold() == "ai26" else "(none)"
+        project_note="AI26 discourse analysis." if profile == "ai26" else "(none)"
     )
     envelope = envelope_for_stage(
         record,

@@ -1,4 +1,4 @@
-"""Stage 4 — postprocess: turn proposals into the canonical analysis record.
+"""Stage 5 — postprocess: turn proposals into the canonical analysis record.
 
 Purpose
 -------

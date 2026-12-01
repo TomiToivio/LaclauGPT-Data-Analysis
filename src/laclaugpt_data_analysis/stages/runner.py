@@ -1,4 +1,4 @@
-"""Stage 5 — runner: the thin orchestration that sequences the pipeline.
+"""Run the canonical analysis stages in order for one source record.
 
 This is the file to read first. It says, in order, what happens to one post:
 
@@ -66,14 +66,15 @@ def run_canonical_pipeline(
     allow_cloud_fallback: bool | None = None,
     require_resolving_evidence: bool | None = None,
 ) -> CanonicalRecord:
-    """Run the complete default Phase 1 pipeline on one canonical record.
+    """Run the default analysis pipeline on one canonical record.
 
     `require_resolving_evidence` switches the evidence gate (#460): when true, a coded object or
     relation is stored only if one of its evidence spans resolves in the source text. `None` reads
     `LACLAUGPT_AI26_REQUIRE_EVIDENCE`, and the gate is off when that is unset.
     """
     ctx = context or PipelineContext()
-    if project_profile.casefold() == "ai26":
+    ai26 = project_profile.casefold() == "ai26"
+    if ai26:
         validate_project_analysis_config(ctx)
     entries = codebook_entries or []
     revision_source = codebook_revision_source(ctx, entries)
@@ -103,7 +104,6 @@ def run_canonical_pipeline(
     # 1. Enrich: derived inputs (ASR, OCR, frames, translations).
     from .video import media_enabled
 
-    ai26 = project_profile.casefold() == "ai26"
     preprocess_record(record, preprocessor=preprocessor if not ai26 or media_enabled(ctx) else None)
 
     # 2. Decide modality routing from what the record actually carries. Frames are
@@ -180,8 +180,8 @@ def run_canonical_pipeline(
         project_profile=project_profile,
         allow_cloud_fallback=allow_cloud_fallback,
     )
-    discourse = (
-        discourse_analysis(
+    if enabled(ctx, "laclau") or not ai26:
+        discourse = discourse_analysis(
             record,
             provider=provider,
             context=ctx,
@@ -191,16 +191,14 @@ def run_canonical_pipeline(
             project_profile=project_profile,
             allow_cloud_fallback=allow_cloud_fallback,
         )
-        if enabled(ctx, "laclau") or project_profile.casefold() != "ai26"
-        else DiscourseProposal()
-    )
+    else:
+        discourse = DiscourseProposal()
 
     # 5. Write the canonical analysis record.
     postprocess_record(record, summary, discourse, ctx)
     record.legacy["multimodal_compatibility"] = legacy_multimodal_projection(record)
 
-    # Phase 2 / experimental methods remain explicit opt-ins and never enter the
-    # Phase 1 default path. They run only after the five canonical Phase 1 stages.
+    # Optional methods read the postprocessed record before graph projection.
     if enabled(ctx, "critical_ai", default=False):
         from ..critical_ai import run_optional_critical_ai
 

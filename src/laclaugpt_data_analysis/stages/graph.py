@@ -1,4 +1,4 @@
-"""Stage 5 — graph: project the canonical analysis into a portable evidence graph.
+"""Stage 6 — graph: project the canonical analysis into a portable evidence graph.
 
 Purpose
 -------
