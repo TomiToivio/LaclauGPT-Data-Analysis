@@ -173,6 +173,35 @@ def _relation_list(
     ]
 
 
+def _evidence_backed_themes(
+    record: CanonicalRecord,
+    themes: list[DiscursiveElement],
+    reserved_labels: set[str],
+) -> list[DiscursiveElement]:
+    """Keep distinct themes that point at text a reader can find.
+
+    Themes are descriptive labels, but they must not duplicate a signifier or a
+    formation, and at least one proposed quotation must resolve in the source.
+    The first proposal wins for each normalized label; later duplicates are
+    dropped. ``reserved_labels`` is updated so the caller can use it while
+    building the next field.
+    """
+    selected: list[DiscursiveElement] = []
+    for theme in themes:
+        label = theme.label.strip().casefold()
+        if not label or label in reserved_labels:
+            continue
+        quotes = [
+            quote
+            for quote in theme.evidence
+            if locate_quote(record.content.text or "", quote.strip())[0] is not None
+        ]
+        if quotes:
+            selected.append(theme.model_copy(update={"evidence": quotes}))
+            reserved_labels.add(label)
+    return selected
+
+
 def _project_summary_capabilities(
     record: CanonicalRecord, summary: SummaryResult, context: PipelineContext
 ) -> None:
@@ -252,19 +281,7 @@ def postprocess_record(
             *discourse.formation_candidates,
         ]
     }
-    themes = []
-    for theme in discourse.themes:
-        label = theme.label.strip().casefold()
-        if not label or label in reserved_labels:
-            continue
-        quotes = [
-            quote
-            for quote in theme.evidence
-            if locate_quote(record.content.text or "", quote.strip())[0] is not None
-        ]
-        if quotes:
-            themes.append(theme.model_copy(update={"evidence": quotes}))
-            reserved_labels.add(label)
+    themes = _evidence_backed_themes(record, discourse.themes, reserved_labels)
     record.analysis.themes = _objects(record, themes, "theme")
     record.analysis.imaginaries = (
         _objects(record, discourse.imaginary_candidates, "imaginary")
