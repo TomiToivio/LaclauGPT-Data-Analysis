@@ -13,6 +13,7 @@ Start with [`src/laclaugpt_data_analysis/stages/runner.py`](src/laclaugpt_data_a
 which sequences the steps but contains no research logic. Each substantive stage has one obvious
 main file:
 
+<!-- steps-map:begin -->
 | Step | What happens to one record | Main Python file |
 | --- | --- | --- |
 | 0. relevance gate (optional, **off by default**) | Decide whether the collected item contains meaningful AI discourse before steps 1–6 | [`relevance_gate.py`](src/laclaugpt_data_analysis/relevance_gate.py); worker wiring in [`distributed_worker.py`](src/laclaugpt_data_analysis/distributed_worker.py) |
@@ -22,6 +23,7 @@ main file:
 | 4. Laclau | Analyse articulation: demands, nodal points, signifiers, subjects, frontiers | [`stages/laclau.py`](src/laclaugpt_data_analysis/stages/laclau.py) |
 | 5. postprocess | Validate and write the canonical, evidence-linked analysis record | [`stages/postprocess.py`](src/laclaugpt_data_analysis/stages/postprocess.py) |
 | 6. discourse graph | Project the result for export, dashboard and optional graph sinks | [`stages/graph.py`](src/laclaugpt_data_analysis/stages/graph.py) |
+<!-- steps-map:end -->
 
 Optional DNA/SNA and other advanced methods are **not** part of the default runner. Read
 [`dna_statement_coding.py`](src/laclaugpt_data_analysis/dna_statement_coding.py) and

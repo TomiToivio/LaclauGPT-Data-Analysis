@@ -20,7 +20,16 @@ A canonical AI26 record (`src/laclaugpt_data_analysis/canonical.py`) is one docu
 | `analysis` | proposals produced by the model, each with evidence ids | what the pipeline asserts, not what it assumed |
 | `provenance` | one entry per processing act | shows which model, prompt and date produced the analysis |
 
-## Step 1 — preprocess
+## Before step 1, if it is switched on: the relevance gate
+
+`src/laclaugpt_data_analysis/relevance_gate.py`, wired into the worker by
+`src/laclaugpt_data_analysis/distributed_worker.py`.
+
+Off by default. When enabled it decides whether a collected item contains enough AI discourse to be worth the
+model passes at all. It is a gate, not an analysis: a record it refuses is not analysed, and the refusal is
+recorded rather than silently dropped.
+
+## Step 2 — preprocess
 
 `src/laclaugpt_data_analysis/stages/preprocess.py`, function `preprocess_record`.
 
@@ -28,14 +37,22 @@ Cleans the record before any model sees it: normalises whitespace, records the l
 — extracts what later stages need. Nothing here interprets the text; a stage that did would make its errors
 invisible inside the analysis.
 
-## Step 2 — summary
+## Step 2b — frame / visual, only when media is present
+
+`src/laclaugpt_data_analysis/stages/frame.py` and `src/laclaugpt_data_analysis/stages/ai26_visual.py`.
+
+AI26 is text-only by default, so most records never reach these files. When a record does carry media, `frame.py`
+describes still images and video frames and `ai26_visual.py` holds the AI26-specific visual prompt. Keeping them
+separate means the text path has no media dependency at all.
+
+## Step 3 — summary
 
 `src/laclaugpt_data_analysis/stages/summary.py`, function `summarize_record`.
 
 One descriptive pass over the whole document. The prompt asks for description, not evaluation, because this output
 becomes context for the discourse analysis and an evaluative summary would pre-empt it.
 
-## Step 3 — Laclau
+## Step 4 — Laclau
 
 `src/laclaugpt_data_analysis/stages/laclau.py`, function `discourse_analysis`.
 
@@ -43,7 +60,7 @@ The Laclau/Mouffe reading: articulation, the construction of an "us" and a "them
 nodal points, floating and tendentially empty signifiers, demands and affects. Each element must arrive with the
 evidence it rests on; an element without evidence is a proposal a reviewer can reject, and the prompt says so.
 
-## Step 4 — postprocess
+## Step 5 — postprocess
 
 `src/laclaugpt_data_analysis/stages/postprocess.py`, function `postprocess_record`.
 
@@ -51,7 +68,7 @@ Turns the model's proposals into the canonical `analysis` record: it resolves ev
 record, drops proposals whose evidence does not resolve, and writes the uncertainty that survives. This is where a
 plausible sentence becomes a citable finding — or does not.
 
-## Step 5 — the evidence graph
+## Step 6 — the evidence graph
 
 `src/laclaugpt_data_analysis/stages/graph.py`, function `build_discourse_graph`.
 
