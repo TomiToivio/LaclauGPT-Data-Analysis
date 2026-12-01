@@ -11,19 +11,38 @@ implemented.
 
 | Step | File | Does | Skips when |
 |---|---|---|---|
-| 1 | `step_1_preprocess.py` | joins title and body, asks for a transcript and a keyframe | there is no text or source media |
-| 2 | `step_2_multimodal_analysis.py` | describes one keyframe or image | there is no image or keyframe |
-| 3 | `step_3_video_analysis.py` | describes a video | there is no video file |
-| 4 | `step_4_social_semiotics.py` | writes the human-readable analysis | there is no text, transcript or media description |
-| 5 | `step_5_postprocess.py` | splits the analysis into a lead and sections, refuses a thin one | there is no analysis |
+| 1 | [`step_1_preprocess.py`](step_1_preprocess.py) | joins title and body, asks for a transcript and a keyframe | there is no text or source media |
+| 2 | [`step_2_multimodal_analysis.py`](step_2_multimodal_analysis.py) | describes one keyframe or image | there is no image or keyframe |
+| 3 | [`step_3_video_analysis.py`](step_3_video_analysis.py) | describes a video | there is no video file |
+| 4 | [`step_4_social_semiotics.py`](step_4_social_semiotics.py) | writes the human-readable analysis | there is no text, transcript or media description |
+| 5 | [`step_5_postprocess.py`](step_5_postprocess.py) | splits the analysis into a lead and sections, refuses a thin one | there is no analysis |
 
 Every skip is recorded with its reason. "No image to look at" and "we forgot to look" must never look the
 same in the data.
 
+## Where the supporting code lives
+
+- [pipeline.py](pipeline.py): calls the five step functions in order; records skips and failures.
+- [models.py](models.py): source identity, step results and available modes.
+- [store.py](store.py): isolated SQLite checkpoints, not the legacy production database.
+- [inference.py](inference.py): model requests and endpoint errors; no scientific classification.
+- [media.py](media.py): optional keyframe extraction.
+- [__main__.py](__main__.py): CLI configuration and model/transcript wiring.
+- [review_prompts.py](review_prompts.py): candidate methodology prompts for review, not production defaults.
+
+## Follow one text-only record
+
+A post enters step 1 with its source and project IDs, title and text. Steps 2 and 3 record skips
+because there is no image or video. Step 4 sends source text to the injected model with its
+visible in-file prompt. Step 5 retains the human-readable analysis in the earlier step and
+derives a summary, sections and modality limitations without another model call. The runner
+persists each outcome; if a model fails, a later run reuses completed checkpoints. Inspect the
+step files above to see the scientific logic directly.
+
 ## Running it
 
 ```python
-from social_semiotics import Phase1Store, SourceItem, run_phase_1
+from analysis.phase_1.social_semiotics import Phase1Store, SourceItem, run_phase_1
 
 
 def analyze(
@@ -40,7 +59,7 @@ result = run_phase_1(
 print(result.analysis)
 ```
 
-Add this directory to `sys.path` (or install it as a package) before importing `social_semiotics`.
+Run the example from the repository root.
 
 ## What the record says about its own limits
 
