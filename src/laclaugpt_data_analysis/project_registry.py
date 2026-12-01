@@ -110,6 +110,48 @@ class ProjectProfile:
         value = (self.raw.get("questions") or {}).get("pack")
         return str(value) if value else None
 
+    def as_study_definition(self, *, relevance_policy_version: str = ""):
+        """Build the versioned definition a membership verdict must cite (#653).
+
+        The registry knows *what* a study is; `StudyDefinition` needs the *versions* that make a verdict
+        reproducible. Most come straight from the profile. One is never guessed: the relevance policy the
+        verdict was produced under. A study that retains everything still has a relevance policy, and a
+        verdict citing a version nobody selected looks complete while being impossible to re-check.
+
+        So the caller either declares it in the profile or passes it here, and two different answers are
+        a contradiction rather than a preference.
+
+        `StudyDefinition` is imported lazily: the membership contract is a downstream consumer, and this
+        module must stay importable on its own.
+        """
+        from .study_membership import StudyDefinition
+
+        declared = str(self.raw.get("relevance_policy_version") or "").strip()
+        supplied = str(relevance_policy_version or "").strip()
+        if declared and supplied and declared != supplied:
+            raise ProjectConfigError(
+                f"study {self.id!r} disagrees about its relevance policy version: "
+                f"profile declares {declared!r}, caller supplied {supplied!r}"
+            )
+        policy_version = declared or supplied
+        if not policy_version:
+            raise ProjectConfigError(
+                f"study {self.id!r} has no relevance policy version: declare "
+                f"'relevance_policy_version' in {self.path.name} or pass one; a verdict must cite the "
+                f"policy it was produced under"
+            )
+        return StudyDefinition(
+            study_id=self.id,
+            version=self.version,
+            status=self.status,
+            relevance_policy_version=policy_version,
+            scope=self.scope,
+            family_id=self.family_id or None,
+            question_set_version=self.raw.get("question_set_version"),
+            codebook_version=self.raw.get("codebook_version"),
+            context_policy_version=self.raw.get("context_policy_version"),
+        )
+
 
 def _read_yaml(path: Path) -> dict[str, Any]:
     try:
