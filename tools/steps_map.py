@@ -29,9 +29,17 @@ END = "<!-- steps-map:end -->"
 STEP_ORDER = (
     ("1", "preprocess", "Clean and enrich the source before any model sees it."),
     ("2", "summary", "One descriptive summary per record; the first model pass."),
-    ("3", "laclau", "Laclau/Mouffe discourse analysis: articulation, Us/them, frontiers, signifiers."),
+    (
+        "3",
+        "laclau",
+        "Laclau/Mouffe discourse analysis: articulation, Us/them, frontiers, signifiers.",
+    ),
     ("4", "postprocess", "Turn model proposals into the canonical analysis record, with evidence."),
-    ("5", "graph", "Project the analysis into the portable evidence graph used by the network views."),
+    (
+        "5",
+        "graph",
+        "Project the analysis into the portable evidence graph used by the network views.",
+    ),
 )
 
 #: The hand-coding stubs that live beside the pipeline and are intentionally unfinished.
@@ -46,7 +54,9 @@ def _first_docstring_line(path: Path) -> str:
 
 def _functions(path: Path) -> list[str]:
     tree = ast.parse(path.read_text(encoding="utf-8"))
-    return [node.name for node in tree.body if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)]
+    return [
+        node.name for node in tree.body if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)
+    ]
 
 
 def _public_functions(path: Path) -> list[str]:
@@ -58,7 +68,9 @@ def build_rows() -> list[dict[str, str]]:
     for number, name, purpose in STEP_ORDER:
         path = STAGES / f"{name}.py"
         if not path.exists():
-            raise SystemExit(f"step {number} names a module that does not exist: {path.relative_to(REPO)}")
+            raise SystemExit(
+                f"step {number} names a module that does not exist: {path.relative_to(REPO)}"
+            )
         functions = _public_functions(path)
         rows.append(
             {
@@ -119,7 +131,9 @@ def check(readme_text: str) -> list[str]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--write", action="store_true", help="replace the map block in README.md")
-    parser.add_argument("--check", action="store_true", help="fail when README disagrees with the code")
+    parser.add_argument(
+        "--check", action="store_true", help="fail when README disagrees with the code"
+    )
     parser.add_argument("--print", dest="show", action="store_true", help="print the generated map")
     args = parser.parse_args(argv)
 
@@ -131,7 +145,9 @@ def main(argv: list[str] | None = None) -> int:
         if BEGIN not in text or END not in text:
             print(f"README is missing the {BEGIN} … {END} block", file=sys.stderr)
             return 2
-        updated = text.split(BEGIN, 1)[0] + BEGIN + "\n" + render() + "\n" + END + text.split(END, 1)[1]
+        updated = (
+            text.split(BEGIN, 1)[0] + BEGIN + "\n" + render() + "\n" + END + text.split(END, 1)[1]
+        )
         README.write_text(updated, encoding="utf-8")
         print("README step map updated")
         return 0
