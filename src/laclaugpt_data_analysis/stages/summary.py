@@ -95,6 +95,9 @@ def summarize_record(
     allow_cloud_fallback: bool | None,
 ) -> SummaryResult:
     """Run the descriptive pass and store it as the record's summary."""
+    from ..tiktok_pilot import check_record
+
+    check_record(record)
     system_id, task_id = phase1_preanalysis_prompt_ids("summary")
     system_resource = load_prompt(system_id, version="v2")
     # AI26 uses the newer verbatim-evidence instruction; other profiles retain v2.
