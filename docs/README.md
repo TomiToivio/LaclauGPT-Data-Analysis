@@ -13,6 +13,7 @@ title, so it cannot drift from what the file says about itself. Start with
 - [AI26 agent output review (#602)](AI26_AGENT_REVIEW.md)
 - [Projects: one pipeline, several studies (#140)](PROJECT_REGISTRY.md) — project profiles, the fail-closed registry rules and how a new study is added
 - [Study membership: four states per study (#653)](STUDY_MEMBERSHIP.md) — yes / no / uncertain / not_assessed, review that supersedes without erasing, and why missing is never negative
+- [Runtime profiles: Laskin, Roihu, Localhost (#642)](RUNTIME_PROFILES.md) — the profile/model matrix, selection order, and why a video job is refused outside Roihu
 ## AI26 operations and runtime
 
 - [AI26 AUTHOR/DAY pilot (#594)](AI26_AUTHOR_DAY_PILOT.md)
