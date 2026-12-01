@@ -13,8 +13,8 @@ from dataclasses import replace
 from typing import Any, Callable, Mapping
 
 from ..config import Settings
-from .models import DurableTaskStore, TaskEnvelope, TaskQueue
 from .leased_queue import LeasedRedisStreamQueue
+from .models import DurableTaskStore, TaskEnvelope, TaskQueue
 from .mongo_store import MongoTaskStore
 from .redis_queue import RedisStreamQueue
 
@@ -131,6 +131,10 @@ def redis_queue_from_settings(
     """Build a run-scoped Redis Streams queue from the active settings."""
     if not settings.redis_url:
         raise ValueError("LACLAUGPT_REDIS_URL is required for Redis task mode")
+    from ..tiktok_pilot import pilot_run, require_roihu
+
+    if pilot_run(run_id):
+        require_roihu()
     namespace = settings.distributed_namespace
     queue_type = (
         LeasedRedisStreamQueue
