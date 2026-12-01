@@ -25,8 +25,8 @@ def run_phase_2(
         return StepResult(step=step, status=StepStatus.SKIPPED, reason="already_completed")
     try:
         result = step_1_discourse_analysis.run(item, analyze=analyze)
-    except Exception as exc:  # noqa: BLE001 - record failure for retry
-        result = StepResult(step=step, status=StepStatus.FAILED, error=type(exc).__name__)
+    except Exception as exc:  # noqa: BLE001 - persist the failure for retry
+        result = StepResult(status=StepStatus.FAILED, error=type(exc).__name__)
     store.save(item, result, updated_at=(now or _now)())
     return result
 

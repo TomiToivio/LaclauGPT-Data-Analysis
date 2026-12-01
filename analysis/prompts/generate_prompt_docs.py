@@ -204,19 +204,27 @@ def phase_2() -> str:
 def phase_3() -> str:
     from analysis.phase_3.extensions.controversy import controversy
     from analysis.phase_3.extensions.dna import dna
-    from analysis.phase_3.extensions.evidence import system_prompt
     from analysis.phase_3.extensions.rdf import rdf
     from analysis.phase_3.extensions.sna import sna
 
     lines = [
         "# Phase 3 system prompts",
         "",
-        "Four independent opt-in candidate extraction methods. None is required by the core.",
+        "These four draft instruments are independently opt-in and not scientifically validated.",
+        "They never modify core results. See the Phase 3 README for method references and limitations.",
         "",
     ]
     for name, module in (("DNA", dna), ("SNA", sna), ("Controversy", controversy), ("RDF", rdf)):
-        prompt = system_prompt(module.PROMPT)
-        lines.extend([f"## {name}", "", f"SHA-256: {full_digest(prompt)}", "", fence(prompt), ""])
+        lines.extend(
+            [
+                f"## {name}",
+                "",
+                f"SHA-256: `{full_digest(module.PROMPT)}`",
+                "",
+                fence(module.PROMPT),
+                "",
+            ]
+        )
     return "\n".join(lines).rstrip() + "\n"
 
 

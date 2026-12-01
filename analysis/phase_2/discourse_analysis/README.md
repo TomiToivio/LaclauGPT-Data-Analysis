@@ -7,7 +7,7 @@ framework applies to all political discourse.
 
 It is deliberately a separate package. It imports no phase-1 code, needs no
 video model, and has its own SQLite store. Phase 1 writes the description;
-phase 2 interprets it. Phase 3 (DNA/SNA/controversy/RDF) is optional and separately runnable.
+phase 2 interprets it. Phase 3 is optional and runs separately.
 
 ## The step
 
@@ -99,8 +99,4 @@ system instructions. No PDFs or external retrieval are needed at runtime.
 
 ## Command line
 
-```bash
-export PHASE2_BASE_URL=http://localhost:11434/v1
-python -m analysis.phase_2.discourse_analysis --phase1-db data/phase1/results.sqlite \
-  --project ai26 --source https://example.org/post/1 --model YOUR_TEXT_MODEL
-```
+See [the analysis run instructions](../../README.md). The handoff includes source text, transcript, and available image and video descriptions; generated descriptions remain provisional.

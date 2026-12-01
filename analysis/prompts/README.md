@@ -8,7 +8,7 @@ the corpus can contain.
 | --- | --- |
 | [PHASE_1_PROMPTS.md](PHASE_1_PROMPTS.md) | The three active social-semiotic prompts, verbatim, with digests; the longer candidate wording marked as **not active** |
 | [PHASE_2_PROMPTS.md](PHASE_2_PROMPTS.md) | The active Laclauian prompt (v2, 264 lines) and the retained v1, verbatim |
-| [PHASE_3_PROMPTS.md](PHASE_3_PROMPTS.md) | Why phase 3 has no prompt, and what one would have to satisfy first |
+| [PHASE_3_PROMPTS.md](PHASE_3_PROMPTS.md) | The four independently enabled Phase 3 draft prompts, verbatim with digests |
 | [CRITIQUE.md](CRITIQUE.md) | A detailed critique of all of them against five stated criteria |
 | [DEBATE.md](DEBATE.md) | Four positions argued by separate agents — semiotic fidelity, Laclauian fidelity, measurement, instruction design — with their exchanges and the synthesis |
 | [debate/](debate/) | The eight papers the debate is built from: four opening positions, four cross-examination rebuttals, verbatim |

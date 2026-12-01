@@ -80,4 +80,7 @@ def from_phase1(
         social_semiotics=analysis,
         text=str(preprocess.get("text") or ""),
         modes_available=[str(mode) for mode in modes],
+        transcript=str(preprocess.get("transcript") or ""),
+        image_description=str((outputs.get("multimodal_analysis") or {}).get("description") or ""),
+        video_description=str((outputs.get("video_analysis") or {}).get("description") or ""),
     )

@@ -1,75 +1,110 @@
-"""Run only explicitly selected Phase 3 methods on completed core records."""
+"""Run explicitly selected Phase 3 methods on completed core records."""
 
 import argparse
 import json
+import os
 from hashlib import sha256
 from pathlib import Path
 
 from analysis.text_model import text_model
 
-from .controversy import controversy
-from .dna import dna
-from .evidence import read_corpus, system_prompt
-from .rdf import rdf
-from .sna import sna
-
-METHODS = {"dna": dna, "sna": sna, "controversy": controversy, "rdf": rdf}
+from .evidence import read_core
 
 
-def main() -> int:
+def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--phase1-db", type=Path, required=True)
-    parser.add_argument("--phase2-db", type=Path, required=True)
+    parser.add_argument("--phase1-db", required=True)
+    parser.add_argument("--phase2-db", required=True)
     parser.add_argument("--project", required=True)
-    parser.add_argument("--model", required=True)
+    parser.add_argument("--model")
     parser.add_argument("--output", type=Path, default=Path("data/phase3"))
-    parser.add_argument("--enable", nargs="+", choices=METHODS, required=True)
+    for name in ("dna", "sna", "controversy", "rdf"):
+        parser.add_argument("--" + name, action="store_true")
     parser.add_argument(
-        "--source",
-        action="append",
-        required=True,
-        help="Source ID in the bounded corpus; repeat for more sources",
+        "--enable", nargs="+", choices=("dna", "sna", "controversy", "rdf"), default=[]
     )
+    parser.add_argument("--source", action="append", help="Limit to these source IDs")
     args = parser.parse_args()
-    corpus = read_corpus(args.phase1_db, args.phase2_db, args.project)
-    missing = set(args.source) - corpus.keys()
-    if missing:
-        parser.error("Some selected sources have no completed core analysis")
-    corpus = {source: corpus[source] for source in args.source}
-    analyze = text_model(3, args.model)
+    selected = [
+        name
+        for name in ("dna", "sna", "controversy", "rdf")
+        if getattr(args, name) or name in args.enable
+    ]
+    if not selected:
+        return 0
+    if not args.model:
+        parser.error("--model is required when a method is enabled")
+    evidence = read_core(args.phase1_db, args.phase2_db, args.project)
+    if args.source:
+        if set(args.source) - {item.source_id for item in evidence}:
+            parser.error("Some selected sources have no completed core analysis")
+        evidence = [item for item in evidence if item.source_id in args.source]
+    if not evidence:
+        parser.error("No completed core records for this project")
+    analyze = text_model(
+        os.environ["PHASE3_BASE_URL"],
+        args.model,
+        os.getenv("PHASE3_API_KEY", ""),
+        int(os.getenv("PHASE3_MAX_TOKENS", "8192")),
+    )
+    from .controversy import controversy
+    from .dna import dna
+    from .rdf import rdf
+    from .sna import sna
+
+    methods = {"dna": dna, "sna": sna, "controversy": controversy, "rdf": rdf}
     args.output.mkdir(parents=True, exist_ok=True)
-    manifest_path = args.output / "run.json"
-    if manifest_path.exists():
-        parser.error("Choose a fresh output directory for each run")
     manifest = {
         "project": args.project,
-        "sources": args.source,
         "model": args.model,
-        "input_sha256": sha256(json.dumps(corpus, sort_keys=True).encode()).hexdigest(),
+        "sources": sorted({item.source_id for item in evidence}),
+        "input_sha256": sha256(
+            json.dumps([item.model_dump() for item in evidence], sort_keys=True).encode()
+        ).hexdigest(),
         "methods": {},
     }
-    manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     failed = False
-    for name in dict.fromkeys(args.enable):
+    for name in selected:
         try:
-            method = METHODS[name]
-            result = method.run(corpus, analyze)
-            output = args.output / ("rdf.nt" if name == "rdf" else f"{name}.json")
-            output.write_text(
-                result if name == "rdf" else json.dumps(result, ensure_ascii=False, indent=2),
-                encoding="utf-8",
+            result = methods[name].run(evidence, analyze)
+            path = args.output / (name + (".nt" if name == "rdf" else ".json"))
+            payload = (
+                result
+                if name == "rdf"
+                else json.dumps(
+                    {
+                        "project": args.project,
+                        "model": args.model,
+                        "prompt_sha256": sha256(methods[name].PROMPT.encode()).hexdigest(),
+                        "findings": result,
+                    },
+                    ensure_ascii=False,
+                    indent=2,
+                )
             )
+            temporary = path.with_suffix(".tmp")
+            temporary.write_text(payload, encoding="utf-8")
+            temporary.replace(path)
+            if name == "rdf":
+                metadata = {
+                    "project": args.project,
+                    "model": args.model,
+                    "prompt_sha256": sha256(methods[name].PROMPT.encode()).hexdigest(),
+                }
+                path.with_suffix(".json").write_text(
+                    json.dumps(metadata, indent=2), encoding="utf-8"
+                )
             manifest["methods"][name] = {
                 "status": "done",
-                "file": output.name,
-                "prompt_sha256": sha256(system_prompt(method.PROMPT).encode()).hexdigest(),
+                "file": path.name,
+                "prompt_sha256": sha256(methods[name].PROMPT.encode()).hexdigest(),
             }
-            print(f"{name}: {output}")
-        except Exception as exc:  # noqa: BLE001 - independent methods must continue
+            print(f"{name}: {path}")
+        except Exception as exc:  # noqa: BLE001 - one optional method must not block others
+            print(f"{name} failed: {type(exc).__name__}")
             failed = True
             manifest["methods"][name] = {"status": "failed", "error": type(exc).__name__}
-            print(f"{name}: failed ({type(exc).__name__})")
-        manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    (args.output / "run.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     return int(failed)
 
 

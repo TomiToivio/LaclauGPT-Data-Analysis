@@ -1,52 +1,48 @@
-# Phase 3 — optional research methods
+# Phase 3 — optional extensions
 
-Phase 1 (social semiotics) and Phase 2 (Laclau and Mouffe discourse analysis)
-are the complete core. Neither imports this package.
+Each method has its own file, prompt, evidence contract and on/off CLI flag.
+None is imported or called by either core phase.
 
-Run only selected methods against a deliberately bounded corpus of completed
-core results. All outputs are provisional evidence-linked candidates for human
-review, not validated findings. The source and step identify where a quotation
-came from; generated analyses are not independent corroboration.
-
-| Switch | File | Output |
+| Flag | File | Result |
 | --- | --- | --- |
-| dna | dna/dna.py | Actor–claim–stance statements (Leifeld) |
-| sna | sna/sna.py | Directed observed actor ties (White) |
-| controversy | controversy/controversy.py | Issue–actor–claim relations (Venturini & Munk) |
-| rdf | rdf/rdf.py | N-Triples, with cross-step possible matches |
+| `--dna` | [dna/dna.py](dna/dna.py) | Actor–concept–stance statements and actor agreement/disagreement edges (Leifeld) |
+| `--sna` | [sna/sna.py](sna/sna.py) | Explicit directed ties and unique-neighbor in/out degree (White) |
+| `--controversy` | [controversy/controversy.py](controversy/controversy.py) | Issues, rival claims and human/nonhuman mediators (Venturini & Munk) |
+| `--rdf` | [rdf/rdf.py](rdf/rdf.py) | N-Triples graph of step-specific mentions and cross-step candidate links |
 
-Each file holds its own prompt and small schema. RDF is independent: it extracts
-entities from individual core steps, including source text, and links matching
-Unicode-normalized labels of the same kind across different steps. Matches are
-candidates, never owl:sameAs or automatic identity merges. Different spellings,
-translations and homonyms require human review. DNA and SNA outputs are edge
-lists, not precomputed centrality or community measures.
+See [the run commands](../../README.md). Each selected method reads the same
+project's completed Phase 1 and Phase 2 checkpoints read-only. The first three
+code source text, transcript and available media descriptions; RDF additionally
+extracts mentions independently from the integrated Phase 1 and Phase 2 outputs.
+Each row retains its source ID, exact quoted evidence and step name. Generated
+descriptions are not independent confirmation. Every finding is provisional.
+No corpus-size, public-opinion, actual alliance or causal claim is inferred.
 
-```bash
-export PHASE3_BASE_URL=http://localhost:11434/v1
-python -m analysis.phase_3.extensions \
-  --phase1-db data/phase1/results.sqlite \
-  --phase2-db data/phase2/results.sqlite \
-  --project ai26 --source https://example.org/post/1 \
-  --source https://example.org/post/2 \
-  --model YOUR_TEXT_MODEL --enable dna sna controversy rdf \
-  --output data/phase3/pilot
-```
+The RDF graph links mentions with the same Unicode-normalized, case-insensitive
+label and kind across different steps using `candidateSameLabel`, not `owl:sameAs`.
+It intentionally does not merge entities or guess synonyms. The label, step,
+source ID and exact passage are attached to each mention; use the companion JSON
+for model and prompt provenance. This is a conservative first candidate graph,
+not entity resolution. RDF and the other methods do not depend on one another.
 
-Omit any method from --enable to disable it. Use a fresh output directory for
-each corpus/model comparison; each method writes its own file. Both input
-databases are opened read-only; results from different projects are not mixed.
-No GPU dependencies, RAG, codebooks, or legacy production changes.
+The JSON files are readable research artifacts, not validated findings. Use a
+separate output directory for each project/model/run; rerunning a selected
+method replaces its file only on success. A failed method returns a nonzero
+exit status and does not stop the other selected methods. Phase 3 is corpus-level
+and reruns the selected methods; the core checkpoints are unaffected.
 
-For controversy mapping, record the issue, time window, platforms, sampling
-criteria and researcher positionality separately before selecting source IDs.
-The output supports mapping; it is not an ANT ethnography or a representative
-map of the entire controversy. See [method proposal](CONTROVERSY_MAPPING.md).
+## Method references
 
-References:
-- Leifeld, P. (2017). Discourse Network Analysis: Policy Debates as Dynamic
-  Networks. In *The Oxford Handbook of Political Networks*.
-- White, H. C. (2008). *Identity and Control*, 2nd edition. Princeton University Press.
-- Venturini, T. & Munk, A. K. (2022). *Controversy Mapping: A Field Guide*. Polity.
+- Philip Leifeld (2017), Discourse Network Analysis: Policy Debates as Dynamic
+  Networks, in *The Oxford Handbook of Political Networks*.
+- Harrison C. White (2008), *Identity and Control*, 2nd edition.
+- Tommaso Venturini and Anders Kristian Munk (2022), *Controversy Mapping:
+  A Field Guide*. See [detailed proposal](CONTROVERSY_MAPPING.md).
 
-Validate on synthetic and authorized real samples before production release.
+These are initial coding instruments, not full implementations of the authors'
+theories. Review real samples manually before adopting them for research.
+
+Use `--enable dna sna controversy rdf` as an alternative to the individual flags.
+Repeat `--source SOURCE_ID` to limit the corpus; otherwise all completed project records are selected.
+The `run.json` manifest records the input digest, selected source IDs, prompt hashes and method outcomes.
+For controversy mapping, record the issue, time window, platforms, sampling criteria and positionality before selecting sources.
