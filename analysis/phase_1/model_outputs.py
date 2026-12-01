@@ -28,18 +28,39 @@ import subprocess
 import sys
 import tempfile
 from datetime import datetime, timezone
+from functools import lru_cache
 from pathlib import Path
 from urllib.parse import urlparse
 
 REPO = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(REPO / "analysis" / "phase_1"))
 
-from social_semiotics import Phase1Store, SourceItem, run_phase_1  # noqa: E402
-from social_semiotics.inference import endpoint_analyze_from_env, endpoint_identity_from_env  # noqa: E402
-from social_semiotics.media import keyframe_probe  # noqa: E402
 
-sys.path.insert(0, str(REPO / "analysis" / "phase_1" / "tools"))
-from prompt_audit import audit as prompt_audit  # noqa: E402
+@lru_cache(maxsize=1)
+def _package() -> dict[str, object]:
+    """Import the package after putting its directory on the path.
+
+    The imports live in a function rather than at module level because a script run by path does not have the
+    repository on `sys.path`, and a block of imports after `sys.path.insert` is an isort violation — which the
+    lint gate caught. Silencing that with `# noqa` would have hidden the next real import problem too.
+    """
+    for directory in (REPO / "analysis" / "phase_1", REPO / "analysis" / "phase_1" / "tools"):
+        if str(directory) not in sys.path:
+            sys.path.insert(0, str(directory))
+    from prompt_audit import audit as prompt_audit_impl
+    from social_semiotics import Phase1Store, SourceItem, run_phase_1
+    from social_semiotics.inference import endpoint_analyze_from_env, endpoint_identity_from_env
+    from social_semiotics.media import keyframe_probe
+
+    return {
+        "Phase1Store": Phase1Store,
+        "SourceItem": SourceItem,
+        "run_phase_1": run_phase_1,
+        "endpoint_analyze_from_env": endpoint_analyze_from_env,
+        "endpoint_identity_from_env": endpoint_identity_from_env,
+        "keyframe_probe": keyframe_probe,
+        "prompt_audit": prompt_audit_impl,
+    }
+
 
 #: Phase-2 vocabulary: if it appears here, the boundary moved.
 PHASE_TWO = re.compile(
@@ -150,7 +171,10 @@ def run_case(case: str, directory: Path, analyze) -> dict:
         "Hallitus esittää tekoälyä koskevaa lakia. Opposition mukaan valvonta jää liian ohueksi, ja "
         "kansalaisjärjestöt vaativat riippumatonta viranomaista. Ministeri perustelee esitystä kilpailukyvyllä."
     )
-    item = SourceItem(source_id=f"synthetic-{case}", project_id="ai26", text=text, language="fi")
+    package = _package()
+    item = package["SourceItem"](
+        source_id=f"synthetic-{case}", project_id="ai26", text=text, language="fi"
+    )
     transcript = ""
     if case == "image":
         item = item.model_copy(update={"image_path": str(make_image(directory))})
@@ -166,13 +190,13 @@ def run_case(case: str, directory: Path, analyze) -> dict:
             else ""
         )
 
-    store = Phase1Store(directory / f"{case}.sqlite")
-    result = run_phase_1(
+    store = package["Phase1Store"](directory / f"{case}.sqlite")
+    result = package["run_phase_1"](
         item,
         store,
         analyze=analyze,
         extract_transcript=(lambda path: transcript) if transcript else None,
-        extract_keyframe=keyframe_probe(directory / "frames"),
+        extract_keyframe=package["keyframe_probe"](directory / "frames"),
     )
     analysis = result.analysis
     return {
@@ -235,15 +259,16 @@ def main(argv: list[str] | None = None) -> int:
 
     if not args.out.resolve().is_relative_to(data_dir):
         parser.error("--out must be below the configured data directory")
-    identity = endpoint_identity_from_env()
+    package = _package()
+    identity = package["endpoint_identity_from_env"]()
     endpoint, model = identity
-    analyze = endpoint_analyze_from_env(identity=identity)
+    analyze = package["endpoint_analyze_from_env"](identity=identity)
 
     payload = {
         "generated_at": datetime.now(tz=timezone.utc).isoformat(timespec="seconds"),
         "model": model,
         "endpoint_host": urlparse(endpoint).hostname or "",
-        "prompt_digest": prompt_audit()["set_digest"],
+        "prompt_digest": package["prompt_audit"]()["set_digest"],
         "cases": [],
     }
     temporary_root = data_dir / "tmp"
