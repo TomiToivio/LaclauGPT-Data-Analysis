@@ -66,7 +66,11 @@ def analyze_frames(
     project_profile: str,
     allow_cloud_fallback: bool | None,
 ) -> CanonicalRecord:
-    """Describe every frame in the record; no-op when there are none."""
+    """Describe usable frames and retain their prompt and model provenance.
+
+    AI26 replaces previous frame observations on rerun, but keeps past model
+    runs for auditing. Missing local pixels are recorded, not interpreted.
+    """
     if not record.content.frames:
         append_stage(
             record,
@@ -80,26 +84,26 @@ def analyze_frames(
         )
         return record
 
-    # Phase 1 is capability-driven: the presence of canonical visual units is
-    # the activation gate. Text-only records have already returned above.
+    # Canonical visual units activate this stage; text-only records returned above.
     system_id, task_id = phase1_preanalysis_prompt_ids("frame")
     system_resource = load_prompt(system_id, version="v2")
     task_resource = load_prompt(task_id, version="v2")
 
-    if project_profile.casefold() == "ai26":
+    is_ai26 = project_profile.casefold() == "ai26"
+    if is_ai26:
         # Replace the current evidence, not the historical model-run provenance.
         record.intermediate.frame_analysis.clear()
 
     for frame in record.content.frames:
-        if project_profile.casefold() == "ai26" and not (
-            getattr(provider, "has_local_frame", lambda _: False)(frame.id)
-        ):
+        # A reference to a frame is not itself visual evidence.
+        if is_ai26 and not getattr(provider, "has_local_frame", lambda _: False)(frame.id):
             append_stage(record, "frame_analysis_skipped", {
                 "frame_id": frame.id,
                 "status": "missing_media",
                 "reason": "no_local_frame_pixels",
             })
             continue
+        # Describe each frame independently before the item-level synthesis.
         rendered_task = task_resource.render(
             frame_id=frame.id,
             timestamp_seconds=frame.timestamp_seconds,
@@ -123,7 +127,9 @@ def analyze_frames(
             user_prompt=user_prompt,
             allow_cloud_fallback=allow_cloud_fallback,
         )
-        assert_preanalysis_boundary(proposal.model_dump(mode="json"))
+        # Validate before saving: early description must not become interpretation.
+        analysis = proposal.model_dump(mode="json")
+        assert_preanalysis_boundary(analysis)
 
         prompt_meta = prompt_provenance(system_resource, task_resource, rendered=rendered_task)
         run_meta = model_run_metadata(
@@ -138,7 +144,7 @@ def analyze_frames(
             {
                 "frame_id": frame.id,
                 "timestamp_seconds": frame.timestamp_seconds,
-                "analysis": proposal.model_dump(mode="json"),
+                "analysis": analysis,
                 "prompt_version": prompt_version,
                 **prompt_meta,
                 "context_provenance": envelope.provenance_snapshot(),
