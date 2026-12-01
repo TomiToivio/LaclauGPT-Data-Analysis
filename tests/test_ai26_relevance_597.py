@@ -96,7 +96,11 @@ def test_worker_opt_in(monkeypatch, enabled, label, expected):
         "run_canonical_pipeline",
         lambda *a, **kw: SimpleNamespace(model_dump=lambda **_: {"analyzed": True}),
     )
-    assert handler(SimpleNamespace(record_ref="https://example.org/item")) == expected
+    # The worker now routes by run namespace (#650): a pilot run must not mix with a normal one,
+    # so its task carries a run_id. This test is about the relevance gate, and its record belongs
+    # to an ordinary run.
+    task = SimpleNamespace(record_ref="https://example.org/item", run_id="ai26-20261201T120000Z")
+    assert handler(task) == expected
     assert ledger.decide.call_count == int(enabled)
     assert decision_provider.call_count == int(enabled)
     if enabled:
