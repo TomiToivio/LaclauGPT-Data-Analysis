@@ -49,6 +49,9 @@ def preprocess_record(
     record: CanonicalRecord, *, preprocessor: Preprocessor | None = None
 ) -> CanonicalRecord:
     """Apply the (optional) preprocessor and record the preservation contract."""
+    from ..tiktok_pilot import check_record
+
+    check_record(record)
     payload = preprocessor(record) if preprocessor else None
     if payload:
         # Only these four derived representations may be extended here.
