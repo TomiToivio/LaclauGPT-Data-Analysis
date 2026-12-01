@@ -242,6 +242,8 @@ def postprocess_record(
     )
     record.analysis.nodal_points = _objects(record, discourse.nodal_point_candidates, "nodal_point")
     record.analysis.formations = _objects(record, discourse.formation_candidates, "formation")
+    # Themes must be distinct from signifiers/formations and grounded in source
+    # text. Keep the first evidence-backed proposal for each normalized label.
     reserved_labels = {
         item.label.strip().casefold()
         for item in [

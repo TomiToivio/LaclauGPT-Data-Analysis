@@ -62,11 +62,11 @@ def observe_ai26_media(record, provider, model, context, entries=None):
     if not enabled["frame"]:
         return
 
-    def add(ref, samples, frame_id=None):
+    def observe_frame(ref, time, path, frame_id=None):
+        """Analyze one sampled image and append its observation or failure."""
         rows = outputs["ai26_frame"]
         selected_model = os.getenv("LACLAUGPT_AI26_FRAME_MODEL") or model
         try:
-            time, path = samples[0]
             frame = FrameReference(
                 id=frame_id or f"{ref}@{time:g}", timestamp_seconds=time, media_ref=ref
             )
@@ -128,8 +128,8 @@ def observe_ai26_media(record, provider, model, context, entries=None):
             continue
         try:
             with TemporaryDirectory() as directory:
-                for sample in sample_video(path.resolve(), Path(directory)):
-                    add(ref, [sample])
+                for time, sample_path in sample_video(path.resolve(), Path(directory)):
+                    observe_frame(ref, time, sample_path)
         except (OSError, ValueError, KeyError, subprocess.SubprocessError) as exc:
             outputs["ai26_frame"].append(
                 {"media_ref": ref, "status": "failed", "error": type(exc).__name__}
@@ -149,7 +149,7 @@ def observe_ai26_media(record, provider, model, context, entries=None):
                 {"media_ref": ref, "status": "failed", "error": type(exc).__name__}
             )
             continue
-        add(ref, [(time, path)], frame_id)
+        observe_frame(ref, time, path, frame_id)
     skipped = [row for row in outputs["ai26_frame"] if row["status"] != "processed"]
     if skipped:
         outputs["frame_analysis_skipped"] = skipped
@@ -159,6 +159,7 @@ def observe_ai26_media(record, provider, model, context, entries=None):
 
 
 def visual_observations(record):
+    """Return only successful observations as context for the summary model."""
     return [
         {
             "stage": stage,
