@@ -43,6 +43,26 @@ load_project("ai26").languages        # ['en', 'fi']
 [p.id for p in active_projects()]     # projects the pipeline may analyse today
 ```
 
+## From a profile to a versioned study definition
+
+A verdict has to cite the policy it was produced under. `ProjectProfile.as_study_definition()` builds the
+versioned definition the membership contract uses, reading what the profile declares — `status`,
+`version`, `family_id`, `scope`, and the optional `question_set_version`, `codebook_version` and
+`context_policy_version`.
+
+One field is never defaulted: **`relevance_policy_version`**. A study that retains everything still has a
+relevance policy, and a verdict attached to a version nobody selected looks complete while being
+impossible to re-check. The builder refuses, names the field and the file, and the caller either declares
+it in the profile or passes it explicitly. Two *different* answers are an error, not a preference.
+
+```python
+definition = load_project("ai26").as_study_definition(relevance_policy_version="rel-v1")
+definition.schedulable   # True only for status: active
+```
+
+No profile pins a relevance policy version today, so the call refuses for all three studies until one is
+named — the gap is visible instead of papered over with `v1`.
+
 ## Fail-closed rules
 
 The registry refuses to guess, because a guessed project means a corpus analysed with the wrong
