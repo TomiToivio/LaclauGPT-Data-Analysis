@@ -79,3 +79,7 @@ Laskin.
 - Transcripts are only as good as the optional `whisper` binary; there is no built-in speech model.
 - Phase 2, and any handoff format between the phases beyond this package's stored results.
 - Migration of legacy results into this store. The old pipeline is untouched.
+
+## Approved methodological basis
+
+See [METHODOLOGY.md](METHODOLOGY.md) for the three mandatory sources, chapter-level rationale and proposed system prompts for steps 2–4. The proposals are not yet active; review and validate before replacing the current prompts.
