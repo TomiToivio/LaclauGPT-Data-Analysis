@@ -73,6 +73,9 @@ def run_canonical_pipeline(
     relation is stored only if one of its evidence spans resolves in the source text. `None` reads
     `LACLAUGPT_AI26_REQUIRE_EVIDENCE`, and the gate is off when that is unset.
     """
+    from ..tiktok_pilot import check_record
+
+    check_record(record)
     ctx = context or PipelineContext()
     ai26 = project_profile.casefold() == "ai26"
     if ai26:
