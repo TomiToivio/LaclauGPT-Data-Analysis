@@ -46,7 +46,9 @@ class EvidenceVerification:
         """Machine-readable evidence status for the coded object."""
         if self.accepted:
             return "verified"
-        return "abstained_unlocatable" if self.abstained or self.unlocatable else "no_evidence"
+        if self.abstained or self.unlocatable:
+            return "abstained_unlocatable"
+        return "no_evidence"
 
     def telemetry(self) -> dict[str, int | bool | str]:
         """Attributable per-run provenance: what was attempted and what it achieved."""
@@ -66,7 +68,7 @@ def verify_quotes(source_text: str, quotes: list[str]) -> tuple[list[str], list[
 
     A locatable quotation establishes textual presence, not speaker attribution,
     endorsement, or interpretive relevance. These remain for contextual human review
-    under Phase 1; see docs/methods/phase1_researcher_guide.md.
+    during human review; see docs/methods/phase1_researcher_guide.md (historical filename).
     """
     locatable: list[str] = []
     unlocatable: list[str] = []
@@ -133,9 +135,11 @@ def proposal_quotes(proposal: object) -> list[str]:
     quotes: list[str] = []
     for name in type(proposal).model_fields:
         value = getattr(proposal, name, None)
-        if isinstance(value, list):
-            for item in value:
-                quotes.extend(getattr(item, "evidence", None) or [])
+        if not isinstance(value, list):
+            continue
+        for item in value:
+            quotes.extend(getattr(item, "evidence", None) or [])
+    # Preserve the first occurrence so correction prompts have a stable order.
     seen: dict[str, None] = {}
     for quote in quotes:
         text = quote.strip()
