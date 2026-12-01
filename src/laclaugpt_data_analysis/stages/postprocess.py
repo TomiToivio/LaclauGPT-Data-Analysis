@@ -238,6 +238,37 @@ def _project_summary_capabilities(
         ]
 
 
+def _reserved_theme_labels(record: CanonicalRecord, discourse: DiscourseProposal) -> set[str]:
+    """Labels that a proposed theme must not repeat.
+
+    A theme is a descriptive label, not a second copy of a signifier or a
+    formation. We reserve both the canonical objects already written to the
+    record and the raw formation proposals: a formation label may have been
+    normalised (or left unresolved) between proposal and storage, and either
+    spelling should still prevent a duplicate theme.
+
+    Labels are compared case-insensitively after trimming, because the model
+    often varies capitalisation between two references to the same phrase.
+    """
+    labels = [
+        *record.analysis.signifiers,
+        *record.analysis.formations,
+        *discourse.formation_candidates,
+    ]
+    return {item.label.strip().casefold() for item in labels if item.label.strip()}
+
+
+def _merged_uncertainty(summary: SummaryResult, discourse: DiscourseProposal) -> list[str]:
+    """Combine both stages' uncertainty notes without duplicates.
+
+    The descriptive stage and the theory stage can notice the same limitation.
+    Keeping one copy preserves the evidence without making the record look as if
+    two independent checks agreed. Insertion order is retained so a reader can
+    still see which stage raised the note first.
+    """
+    return list(dict.fromkeys(_summary_uncertainty(summary) + discourse.uncertainty))
+
+
 def postprocess_record(
     record: CanonicalRecord,
     summary: SummaryResult,
@@ -273,14 +304,7 @@ def postprocess_record(
     record.analysis.formations = _objects(record, discourse.formation_candidates, "formation")
     # Themes must be distinct from signifiers/formations and grounded in source
     # text. Keep the first evidence-backed proposal for each normalized label.
-    reserved_labels = {
-        item.label.strip().casefold()
-        for item in [
-            *record.analysis.signifiers,
-            *record.analysis.formations,
-            *discourse.formation_candidates,
-        ]
-    }
+    reserved_labels = _reserved_theme_labels(record, discourse)
     themes = _evidence_backed_themes(record, discourse.themes, reserved_labels)
     record.analysis.themes = _objects(record, themes, "theme")
     record.analysis.imaginaries = (
@@ -298,9 +322,7 @@ def postprocess_record(
         "non_populist_reason": discourse.non_populist_reason,
         **discourse.formula_of_populism,
     }
-    record.analysis.uncertainty = list(
-        dict.fromkeys(_summary_uncertainty(summary) + discourse.uncertainty)
-    )
+    record.analysis.uncertainty = _merged_uncertainty(summary, discourse)
     record.analysis.abstentions = discourse.abstentions
     record.analysis.equivalence_chains = _relation_chains(
         record, discourse.equivalences, "equivalence"

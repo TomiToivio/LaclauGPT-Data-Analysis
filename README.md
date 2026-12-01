@@ -37,6 +37,7 @@ New to the code? Start with the **[architecture map](docs/ARCHITECTURE.md)** —
 
 ## Research and methodology
 
+- [Architecture map](docs/ARCHITECTURE.md) — where the package, stages, tests, prompts and runtime data live.
 - [Current paper draft](https://github.com/TomiToivio/LaclauGPT/blob/main/PAPER_DRAFT.md) — unpublished, written and edited only by Tomi Toivio.
 - [Theory and methodology](https://github.com/TomiToivio/LaclauGPT/blob/main/THEORY.md) — Ernesto Laclau and Chantal Mouffe, supported by computational social science.
 - [Research website](https://tomitoivio.github.io/LaclauGPT/) · [Roadmap](https://github.com/TomiToivio/LaclauGPT/blob/main/docs/ROADMAP.md).
