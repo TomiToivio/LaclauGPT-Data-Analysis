@@ -21,6 +21,7 @@ Video cases are the slow ones (one call per step, ~10 s each); `--cases` selects
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -177,6 +178,25 @@ def pathlib_equivalent(left: str, right: str) -> bool:
         return left == right
 
 
+def provenance(path: str | Path | None) -> dict[str, object] | None:
+    """What a media file was, in a form the report can be audited against years later.
+
+    A path alone is not evidence: the historical run in this repository reported visual findings for video
+    cases whose "keyframe" was an unrelated still, and nothing in the report showed it. A digest of the file
+    that actually reached the model does show it — and it survives the temporary directory being deleted.
+    """
+    if not path:
+        return None
+    file = Path(path)
+    if not file.is_file():
+        return None
+    return {
+        "name": file.name,
+        "bytes": file.stat().st_size,
+        "sha256": hashlib.sha256(file.read_bytes()).hexdigest(),
+    }
+
+
 def checks(case: str, analysis: str, modes: dict[str, bool]) -> list[tuple[str, bool | None, str]]:
     """Properties a script can decide, each with the sentence that decided it.
 
@@ -256,7 +276,7 @@ def run_case(case: str, directory: Path, analyze) -> dict:
         store,
         analyze=analyze,
         extract_transcript=(lambda path: transcript) if transcript else None,
-        extract_keyframe=recording_probe,
+        extract_keyframe=recording_probe if item.video_path else None,
     )
     fault = fixture_fault(
         case,
@@ -274,6 +294,12 @@ def run_case(case: str, directory: Path, analyze) -> dict:
             "checks": [("fixture provenance", False, fault)],
             "failed": [fault],
             "fixtures": {"keyframe": seen.get("keyframe", ""), "source": seen.get("source", "")},
+            "provenance": {
+                "image": provenance(item.image_path),
+                "video": provenance(item.video_path),
+                "keyframe": provenance(seen.get("keyframe", "")),
+                "transcript": {"synthetic": bool(transcript), "characters": len(transcript)},
+            },
         }
     analysis = result.analysis
     return {
@@ -284,6 +310,12 @@ def run_case(case: str, directory: Path, analyze) -> dict:
         "checks": checks(case, analysis, result.modes),
         "failed": [step.error for step in result.failed],
         "fixtures": {"keyframe": seen.get("keyframe", ""), "source": seen.get("source", "")},
+        "provenance": {
+            "image": provenance(item.image_path),
+            "video": provenance(item.video_path),
+            "keyframe": provenance(seen.get("keyframe", "")),
+            "transcript": {"synthetic": bool(transcript), "characters": len(transcript)},
+        },
     }
 
 
@@ -312,6 +344,20 @@ def render(payload: dict) -> str:
             f"- modes: `{json.dumps(case['modes'])}`",
             f"- failed: `{case['failed'] or 'none'}`",
             f"- fixtures: `{json.dumps(case.get('fixtures') or {})}`",
+            "- provenance: "
+            + " · ".join(
+                f"{name}=`{value['sha256'][:12]}` ({value['bytes']} B)"
+                if isinstance(value, dict) and "sha256" in value
+                else f"{name}=none"
+                for name, value in case.get("provenance", {}).items()
+                if name != "transcript"
+            )
+            + f" · transcript={case.get('provenance', {}).get('transcript', {}).get('characters', 0)} chars"
+            + (
+                " (synthetic)"
+                if case.get("provenance", {}).get("transcript", {}).get("synthetic")
+                else ""
+            ),
             "",
         ]
         for label, passed, evidence in case["checks"]:
