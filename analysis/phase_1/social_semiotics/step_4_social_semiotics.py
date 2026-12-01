@@ -1,27 +1,68 @@
-"""Combine the available evidence into one readable descriptive analysis."""
+"""Step 4 — social semiotic analysis: the human-readable description (#675).
 
-import json
+Input: the source text and whatever the media steps produced. Output: the analysis a researcher reads.
 
-from .inference import analyze
-from .models import Record, Step
+This is the step the package is named after, and its boundary is the one that matters: it describes
+**representations, actors, events and meaning-making**, including political and ideological content, but it
+does not perform Laclauian discourse analysis. No formations, no populist formula, no antagonism coding —
+those belong to phase 2, which reads this output rather than repeating the description.
 
-PROMPT = (
-    "Write a human-readable social semiotic analysis. Describe participants, events, "
-    "representations, signs, composition and meaning-making across available modalities. "
-    "Describe political and ideological content actually expressed, with exact source wording "
-    "where possible. Separate observed evidence, cautious inference and uncertainties. "
-    "Distinguish contradictions and missing modalities. Do not perform Laclauian discourse analysis."
-)
+The prompt is stated in the module so a researcher can read exactly what the model is asked.
+
+Approved methodological basis: Kress (2010), van Leeuwen (2005), and Moreno Barreneche (2023).
+See METHODOLOGY.md for full citations and proposed prompt revisions (not active yet).
+"""
+
+from __future__ import annotations
+
+from typing import Callable
+
+from .models import SourceItem, StepResult, StepStatus
+
+Analyze = Callable[[str, str], str]
+
+PROMPT = """You are writing a social-semiotic description of one item of public discourse.
+
+Describe:
+- what the item represents and how (genre, format, visual style if any);
+- the actors and groups it names or shows, and how they are positioned;
+- the events, claims and demands it reports or makes;
+- how meaning is made: which oppositions, metaphors, images and value-laden words do the work;
+- any explicitly political or ideological content, described faithfully and without interpreting it
+  through a theory.
+
+Write in English, referring to original-language wording where it matters. Say plainly when something is
+unclear or absent. Do not classify ideology, populism or discourse formations, and do not speculate about
+intentions."""
 
 
-def run(record: Record, provider, model: str) -> Step:
-    evidence = {
-        "source_text": record.source.text,
-        "transcript": record.steps["1"].output["transcript"],
-        "image_description": record.steps["2"].output.get("text"),
-        "video_description": record.steps["3"].output.get("text"),
-    }
-    return Step(
-        status="complete",
-        output=analyze(provider, model, PROMPT, json.dumps(evidence, ensure_ascii=False)),
+def _sources_block(item: SourceItem, previous: dict, media: dict[str, str]) -> str:
+    """Assemble the material the model describes, labelled so it cannot mistake one for another."""
+    lines = [f"SOURCE TEXT ({item.language}):", str(previous.get("text") or "")]
+    transcript = str(previous.get("transcript") or "")
+    if transcript:
+        lines += ["", "TRANSCRIPT:", transcript]
+    for label, text in media.items():
+        if text:
+            lines += ["", f"{label.upper()} DESCRIPTION:", text]
+    return "\n".join(lines)
+
+
+def run(item: SourceItem, previous: dict, *, analyze: Analyze) -> StepResult:
+    """Produce the human-readable social-semiotic analysis."""
+    text = str(previous.get("text") or "").strip()
+    if not text and not previous.get("transcript") and not previous.get("media"):
+        return StepResult(step="social_semiotics", status=StepStatus.SKIPPED, reason="no_text")
+
+    analysis = analyze(PROMPT, _sources_block(item, previous, previous.get("media", {}))).strip()
+    if not analysis:
+        return StepResult(
+            step="social_semiotics",
+            status=StepStatus.FAILED,
+            error="the model returned an empty analysis",
+        )
+    return StepResult(
+        step="social_semiotics",
+        status=StepStatus.DONE,
+        output={"analysis": analysis, "language": item.language},
     )

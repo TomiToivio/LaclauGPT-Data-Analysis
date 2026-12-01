@@ -1,19 +1,52 @@
-"""Validate machine-readable descriptive results while preserving the original prose."""
+"""Step 5 — postprocess: make the analysis checkable (#675).
 
-import json
+Input: the social-semiotic analysis. Output: the same analysis split into a lead paragraph and sections,
+with counts a reader can audit.
 
-from .inference import analyze
-from .models import Record, SocialSemiotics, Step
+This step adds no meaning. Its job is to turn prose into something a researcher (and phase 2) can navigate
+without re-reading the whole text, and to fail when the analysis is too thin to be useful — an empty or
+one-line "analysis" of a long post is not a result, and passing it on silently would make phase 2 look
+productive when it has nothing to read.
+"""
 
-PROMPT = (
-    "Convert the supplied analysis into JSON only, without adding facts. "
-    "Use empty lists where evidence is absent. Schema: "
-    + json.dumps(SocialSemiotics.model_json_schema())
-)
+from __future__ import annotations
+
+import re
+
+from .models import SourceItem, StepResult, StepStatus
+
+#: An analysis shorter than this cannot describe a source item; it is a failure, not a short answer.
+MIN_ANALYSIS_CHARS = 120
+
+_SECTION = re.compile(r"^\s*(?:#{1,6}\s+|[-*]\s+)?([A-Z][^:\n]{2,60}):\s*(.*)$")
 
 
-def run(record: Record, provider, model: str) -> Step:
-    output = analyze(provider, model, PROMPT, record.steps["4"].output["text"])
-    payload = SocialSemiotics.model_validate_json(output["text"])
-    output["structured"] = payload.model_dump(mode="json")
-    return Step(status="complete", output=output)
+def run(item: SourceItem, previous: dict) -> StepResult:
+    """Split the analysis into a lead and named sections, and refuse an empty one."""
+    analysis = str(previous.get("analysis") or "").strip()
+    if not analysis:
+        return StepResult(step="postprocess", status=StepStatus.SKIPPED, reason="no_analysis")
+    if len(analysis) < MIN_ANALYSIS_CHARS:
+        return StepResult(
+            step="postprocess",
+            status=StepStatus.FAILED,
+            error=f"analysis is {len(analysis)} characters; at least {MIN_ANALYSIS_CHARS} are required",
+        )
+
+    paragraphs = [block.strip() for block in re.split(r"\n\s*\n", analysis) if block.strip()]
+    sections: dict[str, str] = {}
+    for paragraph in paragraphs:
+        match = _SECTION.match(paragraph)
+        if match:
+            sections[match.group(1).strip()] = match.group(2).strip()
+
+    return StepResult(
+        step="postprocess",
+        status=StepStatus.DONE,
+        output={
+            "summary": paragraphs[0] if paragraphs else analysis,
+            "sections": sections,
+            "paragraphs": len(paragraphs),
+            "characters": len(analysis),
+        },
+    )
