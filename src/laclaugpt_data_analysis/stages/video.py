@@ -1,4 +1,5 @@
 """Dormant AI26 temporal evidence from ordered, locally decoded video samples."""
+
 from __future__ import annotations
 
 import json
@@ -20,36 +21,76 @@ from .shared import append_stage, model_run_metadata
 
 class VideoProposal(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    temporal_observations: list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]] = Field(min_length=1)
+    temporal_observations: list[
+        Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+    ] = Field(min_length=1)
     limitations: list[str]
 
 
 def media_enabled(context) -> bool:
     """Only a literal boolean opt-in enables expensive AI26 media processing."""
     config = context.project_config
-    return config.get("media_analysis_enabled") is True and any(
-        config.get(key, True) is True for key in ("frame_analysis_enabled", "video_analysis_enabled")
+    if config.get("media_analysis_enabled") is not True:
+        return False
+    # The per-stage flags default to enabled only after overall media opt-in.
+    return any(
+        config.get(key, True) is True
+        for key in ("frame_analysis_enabled", "video_analysis_enabled")
     )
 
 
 def sample_video(path: Path, directory: Path) -> list[tuple[float, str]]:
     """Sample across the entire clip; never apply EP24's feed-scroll trim."""
+    # Restrict the decoder to local files and the supported container formats.
     inputs = ["-protocol_whitelist", "file", "-format_whitelist", "mov,matroska,webm,avi"]
     probe = subprocess.run(
-        ["ffprobe", "-v", "error", *inputs, "-show_entries", "format=duration",
-         "-of", "json", str(path)], capture_output=True, text=True, check=True, timeout=30,
+        [
+            "ffprobe",
+            "-v",
+            "error",
+            *inputs,
+            "-show_entries",
+            "format=duration",
+            "-of",
+            "json",
+            str(path),
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=30,
     )
     duration = float(json.loads(probe.stdout).get("format", {}).get("duration", 0))
     if not math.isfinite(duration) or duration <= 0:
         raise ValueError("invalid video duration")
     samples = []
+    # Six evenly spaced samples cover the clip without claiming audio coverage.
     for index in range(6):
         timestamp = duration * index / 6
         image = directory / f"sample-{index}.jpg"
         subprocess.run(
-            ["ffmpeg", "-nostdin", "-v", "error", "-ss", str(timestamp), *inputs, "-i", str(path), "-map", "0:v:0",
-             "-frames:v", "1", "-vf", "scale=768:-2", "-y", str(image)],
-            capture_output=True, check=True, timeout=30,
+            [
+                "ffmpeg",
+                "-nostdin",
+                "-v",
+                "error",
+                "-ss",
+                str(timestamp),
+                *inputs,
+                "-i",
+                str(path),
+                "-map",
+                "0:v:0",
+                "-frames:v",
+                "1",
+                "-vf",
+                "scale=768:-2",
+                "-y",
+                str(image),
+            ],
+            capture_output=True,
+            check=True,
+            timeout=30,
         )
         if not image.is_file() or not image.stat().st_size:
             raise ValueError("video sample missing")
@@ -71,9 +112,11 @@ class OrderedImagesProvider:
 
 def analyze_video(record, *, provider, context, model, allow_cloud_fallback=None):
     """Produce a distinct temporal proposal, retaining original source timestamps."""
+    # Replace current observations on rerun; historical model runs stay intact.
     record.intermediate.stage_outputs.pop("video_analysis", None)
-    videos = [m for m in record.content.media_references
-              if "video" in f"{m.kind} {m.media_type}".lower()]
+    videos = [
+        m for m in record.content.media_references if "video" in f"{m.kind} {m.media_type}".lower()
+    ]
     if not videos:
         append_stage(record, "video_analysis", {"status": "not_applicable"})
         return
@@ -82,7 +125,9 @@ def analyze_video(record, *, provider, context, model, allow_cloud_fallback=None
     for media in videos:
         path = Path(media.local_ref or "")
         if not path.is_file():
-            append_stage(record, "video_analysis", {"status": "missing_media", "media_ref": media.ref})
+            append_stage(
+                record, "video_analysis", {"status": "missing_media", "media_ref": media.ref}
+            )
             continue
         try:
             with tempfile.TemporaryDirectory(prefix="ai26-video-") as tmp:
@@ -91,17 +136,33 @@ def analyze_video(record, *, provider, context, model, allow_cloud_fallback=None
                 rendered = task.render(timestamps=json.dumps(times))
                 proposal, response = chat_structured(
                     OrderedImagesProvider(provider, [image for _, image in samples]),
-                    VideoProposal, model=model, system_prompt=system.text,
-                    user_prompt=rendered.text, allow_cloud_fallback=allow_cloud_fallback,
+                    VideoProposal,
+                    model=model,
+                    system_prompt=system.text,
+                    user_prompt=rendered.text,
+                    allow_cloud_fallback=allow_cloud_fallback,
                 )
                 meta = prompt_provenance(system, task, rendered=rendered)
-                run = model_run_metadata(context, response, meta,
-                                         prompt_version="video:v1", stage="video_analysis")
+                run = model_run_metadata(
+                    context, response, meta, prompt_version="video:v1", stage="video_analysis"
+                )
                 record.analysis.model_runs.append(run)
-                append_stage(record, "video_analysis", {
-                    "status": "processed", "media_ref": media.ref, "timestamps_seconds": times,
-                    "coverage": "sampled_visual_only_no_audio", "proposal": proposal.model_dump(),
-                    "model_run": run, **meta,
-                })
+                append_stage(
+                    record,
+                    "video_analysis",
+                    {
+                        "status": "processed",
+                        "media_ref": media.ref,
+                        "timestamps_seconds": times,
+                        "coverage": "sampled_visual_only_no_audio",
+                        "proposal": proposal.model_dump(),
+                        "model_run": run,
+                        **meta,
+                    },
+                )
         except (OSError, ValueError, ProviderError, subprocess.SubprocessError) as exc:
-            append_stage(record, "video_analysis", {"status": "failed", "media_ref": media.ref, "error_type": type(exc).__name__})
+            append_stage(
+                record,
+                "video_analysis",
+                {"status": "failed", "media_ref": media.ref, "error_type": type(exc).__name__},
+            )
