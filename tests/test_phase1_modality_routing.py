@@ -235,3 +235,49 @@ def test_legacy_projection_is_adapter_not_source_evidence() -> None:
     assert legacy["transcript_language"] == "fi"
     assert legacy["translated_transcript"] == "Translated transcript"
     assert legacy["compatibility_status"] == "derived_from_phase1_canonical"
+
+
+def test_ai26_frame_rerun_replaces_observations_but_keeps_model_history() -> None:
+    from laclaugpt_data_analysis.stages.frame import analyze_frames
+
+    class LocalFrameProvider(SequencedProvider):
+        def has_local_frame(self, frame_id):
+            return frame_id == "available"
+
+    provider = LocalFrameProvider(
+        [
+            MultimodalFrameProposal(denotation=["First observation."]),
+            MultimodalFrameProposal(denotation=["Second observation."]),
+        ]
+    )
+    record = CanonicalRecord(
+        source_url="https://example.invalid/frames",
+        content={
+            "text": "Caption",
+            "frames": [
+                {"id": "missing", "timestamp_seconds": 0},
+                {"id": "available", "timestamp_seconds": 1},
+            ],
+        },
+    )
+    for _ in range(2):
+        analyze_frames(
+            record,
+            provider=provider,
+            context=context(),
+            codebook_entries=[],
+            model="fake",
+            prompt_version="test",
+            project_profile="AI26",
+            allow_cloud_fallback=False,
+        )
+
+    assert len(provider.requests) == 2
+    assert len(record.analysis.model_runs) == 2
+    assert len(record.intermediate.frame_analysis) == 1
+    observation = record.intermediate.frame_analysis[0]
+    assert observation["frame_id"] == "available"
+    assert observation["analysis"]["denotation"] == ["Second observation."]
+    skipped = record.intermediate.stage_outputs["frame_analysis_skipped"]
+    assert [entry["frame_id"] for entry in skipped] == ["missing", "missing"]
+    assert all(entry["status"] == "missing_media" for entry in skipped)
