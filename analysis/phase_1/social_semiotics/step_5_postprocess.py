@@ -42,7 +42,8 @@ def run(item: SourceItem, previous: dict) -> StepResult:
 
     # What the analysis could see. A record that does not say "no transcript, no video" invites a reader
     # to assume the analysis considered them, and the analysis cannot consider what was never extracted.
-    modes = {mode: bool((previous.get("modes") or {}).get(mode)) for mode in ALL_MODES}
+    observed_modes = previous.get("modes") or {}
+    modes = {mode: bool(observed_modes.get(mode)) for mode in ALL_MODES}
     return StepResult(
         step="postprocess",
         status=StepStatus.DONE,
