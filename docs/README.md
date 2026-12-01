@@ -11,6 +11,7 @@ title, so it cannot drift from what the file says about itself. Start with
 - [One AI26 record through the analysis](RESEARCHER_WALKTHROUGH.md) — the five active stages, the file and function for each, and what a researcher can check afterwards
 
 - [AI26 agent output review (#602)](AI26_AGENT_REVIEW.md)
+- [Projects: one pipeline, several studies (#140)](PROJECT_REGISTRY.md) — project profiles, the fail-closed registry rules and how a new study is added
 ## AI26 operations and runtime
 
 - [AI26 AUTHOR/DAY pilot (#594)](AI26_AUTHOR_DAY_PILOT.md)
