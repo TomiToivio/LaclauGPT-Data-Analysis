@@ -15,6 +15,25 @@ Runtime shape, in one sentence: **MongoDB holds canonical records and analysis r
 coordinates workers and queues, CSC Allas holds files and large artifacts, and everything
 runtime-generated lands under the untracked `data/` directory.**
 
+## Studies: one pipeline, three lifecycles
+
+`config/projects/*.yaml` declares the research studies, and `project_registry.py` is the only place
+that decides what they are. A study declares a **lifecycle**, and only one state may be scheduled:
+
+| Study | Status | What it means |
+|---|---|---|
+| `ai26` | `active` | The running study. The only profile `active_projects()` returns. |
+| `fi27` | `planned` | A written intention. Loaded and validated; `schedulable("fi27")` refuses it. |
+| `ep24` | `historical` | Reproducibility case, restricted data, executed through the vendored adapter. |
+
+The registry fails closed: an unknown project id, an unknown status, a profile that disagrees with its
+own `active` flag, or an empty `status:` is an error that names the file and the offending value.
+Profiles written before #653 declare no lifecycle at all and keep their previous meaning (active), so
+adding the field changed nothing that was already running.
+
+Adding a study must not add a branch to a stage. If it does, the "one pipeline" claim is false — and
+that, rather than the config format, is what the registry is protecting.
+
 ## The tree
 
 | Path | What lives there |

@@ -20,6 +20,12 @@
 # Context is never promoted to source evidence merely by appearing in the prompt.
 
 project: ai26
+# Study definition (#653): the lifecycle state is the declaration of record; `active` is derived
+# from it, so this study cannot be flagged active in one place and planned in another.
+version: 1
+status: active
+family_id: ai_longitudinal
+scope: ideological contestation over artificial intelligence
 media_analysis_enabled: false  # Explicit future opt-in; no live media staging or inference.
 analysis_phase: 1  # Phase 2 modules remain hard-gated until this becomes 2.
 dataset:

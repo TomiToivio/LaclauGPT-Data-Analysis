@@ -1,0 +1,23 @@
+# EP24 project layer — HISTORICAL reproducibility case (#653, #140).
+#
+# The European Parliament 2024 study is the published methodological case (Palonen et al., 2026).
+# It is not scheduled: its data are restricted, its executable path is the vendored adapter under
+# `pipelines/ep24/`, and re-running it from the live pipeline would be a different study wearing the
+# same name.
+#
+# Nothing here authorises public exposure of restricted EP24 material: this profile is a descriptor,
+# and the storage boundary stays where it was.
+
+project: ep24
+version: 1
+status: historical
+title: European Parliament elections 2024 — methodological case
+family_id: ep_elections
+scope: restricted methodological case; reuse through versioned adapters, never merged with AI26
+dataset:
+  title: European Parliament elections 2024
+  languages: [en, fi, sv]
+  note: restricted source material remains outside this repository
+analysis:
+  laclau: true
+  palonen: true

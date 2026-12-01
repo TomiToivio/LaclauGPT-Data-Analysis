@@ -12,6 +12,9 @@ Two rules are worth stating where they can be read:
   branch to a stage; if it does, the generic claim is false.
 * **Unknown and malformed fail closed.** A typo in a project id must raise, not silently analyse a
   corpus with another project's rubric.
+* **A profile declares a lifecycle, not just a switch.** `status` says whether a study is active,
+  planned or historical (#653). Only `active` studies are schedulable; a planned study is a written
+  intention, and a historical one is a reproducibility case — neither may be picked up by a run.
 """
 
 from __future__ import annotations
@@ -28,6 +31,21 @@ PROJECTS_DIR = Path(__file__).resolve().parents[2] / "config" / "projects"
 #: A profile must declare at least these keys. Everything else is project-specific.
 REQUIRED_KEYS = ("project", "dataset", "analysis")
 
+#: The lifecycle states a study can declare (#653). Only `active` may be scheduled.
+#:
+#: `planned` is a written intention that a later run must not pick up by accident; `historical` is a
+#: reproducibility case whose data are usually restricted. Both are loaded, listed and validated — they
+#: are simply not candidates for scheduling.
+STUDY_STATUSES = ("active", "planned", "historical")
+
+#: Version pointers a study may pin, so a rerun can name the exact policies it used (#653).
+POLICY_VERSION_KEYS = (
+    "relevance_policy_version",
+    "question_set_version",
+    "codebook_version",
+    "context_policy_version",
+)
+
 
 class ProjectConfigError(ValueError):
     """A project profile is missing, malformed, or ambiguous."""
@@ -40,8 +58,29 @@ class ProjectProfile:
     id: str
     title: str
     path: Path
-    active: bool
+    status: str
+    version: int
+    family_id: str
+    scope: str
     raw: dict[str, Any] = field(repr=False)
+
+    @property
+    def active(self) -> bool:
+        """True only for a study the pipeline may schedule.
+
+        Kept as a property rather than a stored flag so `active` and `status` cannot disagree: the
+        registry derives the boolean from the lifecycle state, which is the declaration of record.
+        """
+        return self.status == "active"
+
+    @property
+    def policy_versions(self) -> dict[str, str]:
+        """The version pointers this study pinned, e.g. its codebook and question-set versions."""
+        return {
+            key: str(self.raw[key])
+            for key in POLICY_VERSION_KEYS
+            if self.raw.get(key) not in (None, "")
+        }
 
     #: Convenience accessors. They never invent a value: an absent key is None.
     @property
@@ -81,6 +120,66 @@ def _read_yaml(path: Path) -> dict[str, Any]:
     return payload
 
 
+def _validation_status(raw: dict[str, Any], path: Path, project_id: str) -> str:
+    """Resolve the study's lifecycle state, refusing anything ambiguous (#653).
+
+    A profile may still carry the older `active: true|false` flag. It is accepted only as a
+    *consistency check*: when both are present they must agree, because a study that is `planned` but
+    flagged active would be scheduled by one reader of the config and skipped by the next.
+    """
+    declared = raw.get("status")
+    legacy_active = raw.get("active")
+    if declared is None and "status" not in raw:
+        if legacy_active is None:
+            # Profiles written before #653 declared nothing and were treated as active. Keeping that
+            # default is what makes this change additive: a missing field must not silently stop a
+            # study that has been running for months.
+            return "active"
+        return "active" if bool(legacy_active) else "planned"
+    status = "" if declared is None else str(declared).strip()
+    if not status:
+        # Present but empty (`status:` or `status: null`) is a mistake, not a default.
+        raise ProjectConfigError(
+            f"project profile {project_id!r} declares an empty 'status' "
+            f"(expected one of: {', '.join(STUDY_STATUSES)}): {path}"
+        )
+    if status not in STUDY_STATUSES:
+        raise ProjectConfigError(
+            f"project profile {project_id!r} declares unknown status {status!r} "
+            f"(expected one of: {', '.join(STUDY_STATUSES)}): {path}"
+        )
+    if legacy_active is not None and bool(legacy_active) != (status == "active"):
+        raise ProjectConfigError(
+            f"project profile {project_id!r} disagrees with itself: "
+            f"status={status!r} but active={bool(legacy_active)}: {path}"
+        )
+    return status
+
+
+def _study_version(raw: dict[str, Any], path: Path, project_id: str) -> int:
+    """A study definition is versioned; a version that is not a positive integer is a typo."""
+    value = raw.get("version", 1)
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        raise ProjectConfigError(
+            f"project profile {project_id!r} has invalid version {value!r} "
+            f"(expected a positive integer): {path}"
+        )
+    return value
+
+
+def _validate_policy_versions(raw: dict[str, Any], path: Path, project_id: str) -> None:
+    """Version pointers must name something: an empty pointer is a promise the pipeline cannot keep."""
+    for key in POLICY_VERSION_KEYS:
+        if key not in raw:
+            continue
+        value = raw[key]
+        if not isinstance(value, str) or not value.strip():
+            raise ProjectConfigError(
+                f"project profile {project_id!r} has invalid {key}={value!r} "
+                f"(expected a non-empty string): {path}"
+            )
+
+
 def load_project(project_id: str, *, projects_dir: Path | None = None) -> ProjectProfile:
     """Load one project profile by id, failing closed with a named error."""
     if not project_id or not str(project_id).strip():
@@ -106,11 +205,17 @@ def load_project(project_id: str, *, projects_dir: Path | None = None) -> Projec
         )
 
     title = str(raw.get("title") or (raw.get("dataset") or {}).get("title") or project_id)
+    status = _validation_status(raw, path, project_id)
+    version = _study_version(raw, path, project_id)
+    _validate_policy_versions(raw, path, project_id)
     return ProjectProfile(
         id=project_id,
         title=title,
         path=path,
-        active=bool(raw.get("active", True)),
+        status=status,
+        version=version,
+        family_id=str(raw.get("family_id") or ""),
+        scope=str(raw.get("scope") or ""),
         raw=raw,
     )
 
@@ -142,8 +247,23 @@ def list_projects(*, projects_dir: Path | None = None) -> list[ProjectProfile]:
 
 
 def active_projects(*, projects_dir: Path | None = None) -> list[ProjectProfile]:
-    """The projects the pipeline may analyse for today."""
+    """The studies the pipeline may analyse today: `status: active` only (#653)."""
     return [profile for profile in list_projects(projects_dir=projects_dir) if profile.active]
+
+
+def schedulable(project_id: str, *, projects_dir: Path | None = None) -> ProjectProfile:
+    """Load a study and refuse it unless it is active.
+
+    Callers that are about to spend money or write results ask this rather than `load_project`:
+    a planned study is a written intention and a historical one is a reproducibility case, and a run
+    that picks either up is a mistake that produces plausible output for the wrong corpus.
+    """
+    profile = load_project(project_id, projects_dir=projects_dir)
+    if not profile.active:
+        raise ProjectConfigError(
+            f"study {project_id!r} is {profile.status!r}, not 'active'; it cannot be scheduled"
+        )
+    return profile
 
 
 def project_ids(*, projects_dir: Path | None = None) -> list[str]:
