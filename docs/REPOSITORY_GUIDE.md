@@ -9,8 +9,9 @@ piece of analysis happen?" For the actual execution order, see
 
 | Location | Responsibility | Reader's entry point |
 | --- | --- | --- |
-| `laclaugpt/step_01_preprocess.py` through `step_07_sna.py` | Seven researcher-owned scientific step entry points | [Human pipeline](../laclaugpt/HUMAN_PIPELINE.md) |
-| `laclaugpt/pipeline_runner.py` | Human-pipeline orchestration | [Human pipeline](../laclaugpt/HUMAN_PIPELINE.md) |
+| `src/laclaugpt_data_analysis/stages/` | **Active analysis pipeline**: one main file per stage, plus runner, evidence and shared helpers | [README step map](../README.md#active-analysis-pipeline--one-main-file-per-step) and [Data Analysis Pipeline](DATA_ANALYSIS_PIPELINE.md) |
+| `laclaugpt/step_01_preprocess.py` through `step_07_sna.py` | Tomi's human-owned readable scaffold and compatibility surface; some steps still raise `NotImplementedError` and this is not the active runtime | [Human pipeline](../laclaugpt/HUMAN_PIPELINE.md) |
+| `laclaugpt/pipeline_runner.py` | Human-scaffold orchestration, separate from the active `stages/runner.py` | [Human pipeline](../laclaugpt/HUMAN_PIPELINE.md) |
 | `laclaugpt/pipeline_*.py`, `laclaugpt/laclaugpt_*.py` | Supporting I/O, storage, models, prompts, provider helpers | [Coding style](../CODING_STYLE.md) |
 | `src/laclaugpt_data_analysis/` | Installable Python package, shared contracts, operational integrations | [Data Analysis Pipeline](DATA_ANALYSIS_PIPELINE.md) |
 | `src/laclaugpt_data_analysis/analysis/` | Optional and complementary analytical backends | [Methods](methods/) |
@@ -24,15 +25,19 @@ piece of analysis happen?" For the actual execution order, see
 
 ## Current layout and safe migration policy
 
-The repository deliberately has **two surfaces**, not two interchangeable copies
+The repository deliberately has **separate surfaces**, not interchangeable copies
 of the same research code:
 
-1. The `laclaugpt/` directory exposes the readable scientific workflow.
-   Its seven `step_*.py` files are **TOMI-LOCKED**. Do not edit, rename, move
-   or replace them without explicit step-specific authorization.
-2. The `src/laclaugpt_data_analysis/` directory is an installable library used
-   for contracts, runtime and reusable infrastructure. Its import path and
-   declared console scripts are public compatibility surfaces.
+1. `src/laclaugpt_data_analysis/stages/` is the active analysis pipeline. Its
+   `runner.py` sequences preprocess, visual/frame, summary, Laclau, postprocess and graph; each stage
+   has its own main file and the README map links them directly.
+2. The `laclaugpt/` directory is Tomi's human-owned readable scaffold and a
+   compatibility surface. Its seven `step_*.py` files are **TOMI-LOCKED** and
+   some still raise `NotImplementedError`; do not edit, rename, move or replace
+   them without explicit step-specific authorization. They are not the active
+   runtime and must not be described as such.
+3. The rest of `src/laclaugpt_data_analysis/` provides shared contracts, runtime,
+   storage, LLM and operational infrastructure.
 
 Some legacy study and EP24 artifacts are intentionally present. Do not delete
 them merely because their names look old. First establish callers, contracts

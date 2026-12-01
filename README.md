@@ -7,40 +7,60 @@
 
 ## Find and run the analysis
 
-| Research or development task | Start here |
+### Active analysis pipeline — one main file per step
+
+Start with [`src/laclaugpt_data_analysis/stages/runner.py`](src/laclaugpt_data_analysis/stages/runner.py),
+which sequences the steps but contains no research logic. Each substantive stage has one obvious
+main file:
+
+| Step | What happens to one record | Main Python file |
+| --- | --- | --- |
+| 0. relevance gate (optional, **off by default**) | Decide whether the collected item contains meaningful AI discourse before steps 1–6 | [`relevance_gate.py`](src/laclaugpt_data_analysis/relevance_gate.py); worker wiring in [`distributed_worker.py`](src/laclaugpt_data_analysis/distributed_worker.py) |
+| 1. preprocess | Extract the material needed for analysis: text, transcript, OCR, frames, translations | [`stages/preprocess.py`](src/laclaugpt_data_analysis/stages/preprocess.py) |
+| 2. frame / visual | Describe usable still images or video frames; AI26 media is opt-in and text-only is the default | [`stages/frame.py`](src/laclaugpt_data_analysis/stages/frame.py) and [`stages/ai26_visual.py`](src/laclaugpt_data_analysis/stages/ai26_visual.py) |
+| 3. summary | Write the descriptive first pass the theory stage will consume | [`stages/summary.py`](src/laclaugpt_data_analysis/stages/summary.py) |
+| 4. Laclau | Analyse articulation: demands, nodal points, signifiers, subjects, frontiers | [`stages/laclau.py`](src/laclaugpt_data_analysis/stages/laclau.py) |
+| 5. postprocess | Validate and write the canonical, evidence-linked analysis record | [`stages/postprocess.py`](src/laclaugpt_data_analysis/stages/postprocess.py) |
+| 6. discourse graph | Project the result for export, dashboard and optional graph sinks | [`stages/graph.py`](src/laclaugpt_data_analysis/stages/graph.py) |
+
+Optional DNA/SNA and other advanced methods are **not** part of the default runner. Read
+[`dna_statement_coding.py`](src/laclaugpt_data_analysis/dna_statement_coding.py) and
+[`discourse_network/network.py`](src/laclaugpt_data_analysis/discourse_network/network.py) only when
+those methods are explicitly enabled.
+
+The files under [`laclaugpt/step_*.py`](laclaugpt/) are Tomi’s human-owned readable scaffold and a
+compatibility surface; some still raise `NotImplementedError`. They are not the active runtime. Do not
+edit, rename or move them without Tomi’s explicit authorization for that step.
+
+The detailed, stage-by-stage description is
+[`docs/DATA_ANALYSIS_PIPELINE.md`](docs/DATA_ANALYSIS_PIPELINE.md). For one record followed through
+every stage, with the exact file to open at each point, read
+[`docs/ACTIVE_PIPELINE_WALKTHROUGH.md`](docs/ACTIVE_PIPELINE_WALKTHROUGH.md).
+
+### Repository directory guide
+
+| Path | Responsibility |
 | --- | --- |
-| Follow an AI26 item from preprocessing through discourse and network analysis | The step map below, then [the human-coding pipeline](laclaugpt/HUMAN_PIPELINE.md) |
-| Find package modules and installed commands | [Repository guide](docs/REPOSITORY_GUIDE.md) and `[project.scripts]` in [pyproject.toml](pyproject.toml) |
-| Inspect the study design and public coding guidance | [AI26 reference case](docs/AI26_REFERENCE_CASE.md) and [public codebooks](codebooks/public/) |
-| Trace source identity, evidence and provenance through storage | [Canonical record contract](docs/CANONICAL_RECORD.md) and [Python model](src/laclaugpt_data_analysis/canonical.py) |
-| Find the implementation behind an installed command | Read `[project.scripts]` in [pyproject.toml](pyproject.toml), then open the named module under [src/laclaugpt_data_analysis](src/laclaugpt_data_analysis/) |
-| Inspect deployment or reproduce a regression | [Deployment files](deployment/), [operator scripts](scripts/) and [synthetic fixtures](tests/fixtures/) |
+| `src/laclaugpt_data_analysis/stages/` | Active analysis pipeline: one main file per stage, plus runner and evidence checks |
+| `src/laclaugpt_data_analysis/` | Shared contracts, LLM providers, codebooks, storage, MongoDB/Redis integrations and operational helpers |
+| `laclaugpt/` | Human-owned seven-step scaffold, prompt/IO support and legacy readability references |
+| `scripts/` | Operator scripts and cron/batch entry points |
+| `deployment/` | Deployment templates and service definitions |
+| `tests/` | Unit, integration and regression tests; synthetic fixtures live here |
+| `docs/` | Researcher guides, contracts, operations and architecture documentation |
+| `codebooks/`, `contexts/`, `config/`, `schemas/` | Study inputs and machine-readable contracts |
+
+### Run it
 
 From the repository root, use Python 3.11 or later in a virtual environment:
 
 ```bash
 python -m pip install -e '.[dev]'
 laclaugpt-analysis --help
-python -m pytest tests/test_cross_module_parity_fixture.py
+python -m pytest
+python -m ruff check src tests
 ```
 
-### The analysis in five steps
-
-<!-- steps-map:begin -->
-| Step | Main file | What it does | Entry point |
-| --- | --- | --- | --- |
-| 1 | [`src/laclaugpt_data_analysis/stages/preprocess.py`](src/laclaugpt_data_analysis/stages/preprocess.py) | Clean and enrich the source before any model sees it. | `preprocess_record()` |
-| 2 | [`src/laclaugpt_data_analysis/stages/summary.py`](src/laclaugpt_data_analysis/stages/summary.py) | One descriptive summary per record; the first model pass. | `summarize_record()` |
-| 3 | [`src/laclaugpt_data_analysis/stages/laclau.py`](src/laclaugpt_data_analysis/stages/laclau.py) | Laclau/Mouffe discourse analysis: articulation, Us/them, frontiers, signifiers. | `discourse_analysis()` |
-| 4 | [`src/laclaugpt_data_analysis/stages/postprocess.py`](src/laclaugpt_data_analysis/stages/postprocess.py) | Turn model proposals into the canonical analysis record, with evidence. | `postprocess_record()` |
-| 5 | [`src/laclaugpt_data_analysis/stages/graph.py`](src/laclaugpt_data_analysis/stages/graph.py) | Project the analysis into the portable evidence graph used by the network views. | `build_discourse_graph()` |
-
-The order above is the order `run_canonical_pipeline` uses ([`stages/runner.py`](src/laclaugpt_data_analysis/stages/runner.py)). Shared infrastructure is separate: the record model is in [`canonical.py`](src/laclaugpt_data_analysis/canonical.py), the store adapters in [`storage.py`](src/laclaugpt_data_analysis/storage.py), and the prompt text in [`stages/prompt_map.py`](src/laclaugpt_data_analysis/stages/prompt_map.py).
-
-The seven files in [`laclaugpt/step_0*.py`](laclaugpt/) are Tomi's hand-coding stubs, not the running pipeline: each says `NotImplementedError` where a human-authored analysis belongs. They are listed here so nobody follows them expecting the production path.
-<!-- steps-map:end -->
-
-*Generated from the code by [`tools/steps_map.py`](tools/steps_map.py): `--write` refreshes it, `--check` fails when it drifts. One record's path through these files is walked in [the researcher walkthrough](docs/RESEARCHER_WALKTHROUGH.md).*
 
 [Reading an AI26 record as social-science evidence](docs/AI26_PHASE1_METHOD.md) maps the earlier methodological design to the code and follows one quoted claim through human review.
 
@@ -60,10 +80,6 @@ The seven files in [`laclaugpt/step_0*.py`](laclaugpt/) are Tomi's hand-coding s
 **Researcher-facing method guide:** [Follow source evidence through provisional discourse codes and human review](docs/methods/phase1_researcher_guide.md). It maps the six operations in the [Tomi-owned draft](https://github.com/TomiToivio/LaclauGPT/blob/main/PAPER_DRAFT.md) to code, includes a synthetic attribution example, and distinguishes implementation from proposed validation.
 
 **New to the codebase?** Start with the [repository navigation guide](docs/REPOSITORY_GUIDE.md) and the [architecture map](docs/ARCHITECTURE.md).
-
-**New to the codebase?** [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) maps the tree, the
-pipelines and where each feature lives; [docs/README.md](docs/README.md) indexes every topical
-document in `docs/`.
 
 **Researcher?** Start with **[docs/methods/RESEARCH_METHOD_GUIDE.md](docs/methods/RESEARCH_METHOD_GUIDE.md)**.
 It follows one record from retained source, through the model's provisional interpretation, to the human
