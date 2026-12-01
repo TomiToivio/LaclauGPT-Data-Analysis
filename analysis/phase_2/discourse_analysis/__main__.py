@@ -20,7 +20,12 @@ def main():
     if args.db.resolve() == args.phase1_db.resolve():
         parser.error("Use a separate Phase 2 database")
     item = from_phase1(args.phase1_db, project_id=args.project, source_id=args.source)
-    analyze = text_model(os.environ["PHASE2_BASE_URL"], args.model, os.getenv("PHASE2_API_KEY", ""))
+    analyze = text_model(
+        os.environ["PHASE2_BASE_URL"],
+        args.model,
+        os.getenv("PHASE2_API_KEY", ""),
+        int(os.getenv("PHASE2_MAX_TOKENS", "8192")),
+    )
     result = run_phase_2(item, DiscourseStore(args.db), analyze=analyze)
     print(result.model_dump_json(indent=2))
     return int(result.status == "failed")

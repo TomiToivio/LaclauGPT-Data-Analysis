@@ -19,7 +19,7 @@ descriptions are not independent confirmation. Every finding is provisional.
 No corpus-size, public-opinion, actual alliance or causal claim is inferred.
 
 The RDF graph links mentions with the same Unicode-normalized, case-insensitive
-label across different steps using `candidateSameLabel`, not `owl:sameAs`.
+label and kind across different steps using `candidateSameLabel`, not `owl:sameAs`.
 It intentionally does not merge entities or guess synonyms. The label, step,
 source ID and exact passage are attached to each mention; use the companion JSON
 for model and prompt provenance. This is a conservative first candidate graph,
@@ -41,3 +41,8 @@ and reruns the selected methods; the core checkpoints are unaffected.
 
 These are initial coding instruments, not full implementations of the authors'
 theories. Review real samples manually before adopting them for research.
+
+Use `--enable dna sna controversy rdf` as an alternative to the individual flags.
+Repeat `--source SOURCE_ID` to limit the corpus; otherwise all completed project records are selected.
+The `run.json` manifest records the input digest, selected source IDs, prompt hashes and method outcomes.
+For controversy mapping, record the issue, time window, platforms, sampling criteria and positionality before selecting sources.

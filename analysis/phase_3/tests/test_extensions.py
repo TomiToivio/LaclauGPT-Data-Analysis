@@ -158,3 +158,57 @@ def test_prompt_document_matches_code():
     for module in (dna, sna, controversy, rdf):
         assert sha256(module.PROMPT.encode()).hexdigest() in document
         assert module.PROMPT in document
+
+
+def test_rdf_different_kinds_do_not_link():
+    items = [
+        evidence.Evidence(source_id="s1", step="preprocess.text", text="Mercury"),
+        evidence.Evidence(source_id="s1", step="discourse_analysis.analysis", text="MERCURY"),
+    ]
+    graph = rdf.run(
+        items,
+        lambda p, t: json.dumps(
+            [dict(label=t, quote=t, kind="place" if t == "Mercury" else "other")]
+        ),
+    )
+    assert "candidateSameLabel" not in graph
+
+
+def test_enable_and_source_selection(monkeypatch, tmp_path):
+    items = [
+        evidence.Evidence(source_id="s1", step="preprocess.text", text="Alice"),
+        evidence.Evidence(source_id="s2", step="preprocess.text", text="Bob"),
+    ]
+    monkeypatch.setattr(__main__, "read_core", lambda *args: items)
+    monkeypatch.setattr(__main__, "text_model", lambda *args: object())
+    monkeypatch.setenv("PHASE3_BASE_URL", "http://localhost:8000/v1")
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "phase3",
+            "--phase1-db",
+            "p1",
+            "--phase2-db",
+            "p2",
+            "--project",
+            "test",
+            "--model",
+            "fake",
+            "--output",
+            str(tmp_path),
+            "--enable",
+            "dna",
+            "--source",
+            "s1",
+        ],
+    )
+
+    def run(selected, analyze):
+        assert [item.source_id for item in selected] == ["s1"]
+        return {"statements": [], "actor_edges": []}
+
+    monkeypatch.setattr(dna, "run", run)
+    assert __main__.main() == 0
+    manifest = json.loads((tmp_path / "run.json").read_text())
+    assert manifest["sources"] == ["s1"]
+    assert manifest["methods"]["dna"]["status"] == "done"

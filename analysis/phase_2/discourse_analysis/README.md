@@ -96,3 +96,7 @@ system instructions. No PDFs or external retrieval are needed at runtime.
 - [METHODOLOGY.md](METHODOLOGY.md) — theoretical boundary and references
 - [Phase 3 candidate theories](../../phase_3/extensions/CANDIDATE_THEORY.md) — optional extensions
 - [Phase 1 methodology](../../phase_1/social_semiotics/METHODOLOGY.md)
+
+## Command line
+
+See [the analysis run instructions](../../README.md). The handoff includes source text, transcript, and available image and video descriptions; generated descriptions remain provisional.
