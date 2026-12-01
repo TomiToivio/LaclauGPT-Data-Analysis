@@ -7,24 +7,22 @@ Three independently runnable packages, built alongside — not on top of — the
 analysis/
   run.py                        the switchboard: which phases and optional methods run
   phase_1/social_semiotics/     implemented: five steps, text/image/video -> analysis + record
-  phase_2/discourse_analysis/   implemented: Laclau and Mouffe, reads phase 1's persisted output
-  phase_3/                      implemented, optional: dna/, sna/, controversy/, rdf/, extensions/
-  tests/                        the three-phase chain, run with a fake model
+  phase_2/discourse_analysis/   implemented: Laclau and Mouffe
+  phase_3/extensions/           optional: DNA, SNA, controversy mapping, RDF
 ```
 
-The rule for everything below: **phase 1 describes, phase 2 interprets, phase 3 derives.** A phase never
-re-does another phase's work, and a broken optional method cannot damage a core run.
-
-| Phase | Theory | Status |
-| --- | --- | --- |
-| 1 — social semiotics | Kress 2010; van Leeuwen 2005; Moreno Barreneche 2023 | five steps, tested |
-| 2 — discourse analysis | Laclau and Mouffe only | one step, tested, reads phase 1 |
-| 3 — optional methods | DNA, SNA, controversy, RDF; further theory in `extensions/` | four methods, tested, switchable |
+| Phase | Theory | Status | Gate |
+| --- | --- | --- | --- |
+| 1 — social semiotics | Kress 2010; van Leeuwen 2005; Moreno Barreneche 2023 | five steps, tested | — |
+| 2 — Laclauian discourse analysis | Laclau and Mouffe only | one text-model step | completed Phase 1 output |
+| 3 — extensions | Leifeld, White, Venturini & Munk, RDF | four opt-in methods | completed core output |
 
 ## Rules for this tree
 
 - **Phases 1 and 2 are the core.** They are a complete run. Phase 3 is optional and may never become a
   prerequisite for either.
+- **Phase 2 consumes Phase 1's persisted output, and uses text models
+  only — it must run on a machine with no GPU, video or web stack installed.
 - **One theory per phase, named in the record.** Phase 2 is Laclau and Mouffe; the Lacanian layer, systems
   theory and the rival discourse-analytic traditions are deferred to `phase_3/extensions/` so that no record
   mixes theories it cannot attribute.
@@ -120,7 +118,25 @@ resumable: a step recorded as `done` is not called again, so a failed run costs 
 
 ## Status
 
-Phase 1 and phase 2 are implemented and tested on `development`; phase 3's four methods are implemented and
-tested. Prompts: phase 1's approved wording in `METHODOLOGY.md` is **not active** — it awaits Tomi's review;
-phase 2's prompt is a draft for the same reason. Results produced with older prompts must not be presented as
-results of the revised methodology.
+- Phase 1: [phase_1/social_semiotics/README.md](phase_1/social_semiotics/README.md), method and proposed
+  prompts in [METHODOLOGY.md](phase_1/social_semiotics/METHODOLOGY.md), page-cited basis in
+  [SOURCES.md](phase_1/social_semiotics/SOURCES.md)
+- Phase 2: [phase_2/discourse_analysis/METHODOLOGY.md](phase_2/discourse_analysis/METHODOLOGY.md)
+- Phase 3: [phase_3/extensions/CANDIDATE_THEORY.md](phase_3/extensions/CANDIDATE_THEORY.md)
+
+## Run independently
+
+From the repository root, use the existing Phase 1 CLI and the new Phase 2 and
+Phase 3 CLIs. Each phase has its own model endpoint and checkpoints/output.
+
+```bash
+export PHASE1_BASE_URL=http://localhost:8000/v1
+export PHASE2_BASE_URL=http://localhost:11434/v1
+python -m analysis.phase_1.social_semiotics data/source.json --model YOUR_MODEL
+python -m analysis.phase_2.discourse_analysis --phase1-db data/phase1/results.sqlite \
+  --project ai26 --source https://example.org/post/1 --model YOUR_TEXT_MODEL
+```
+
+Stop here for a complete core run. For optional methods, see
+[Phase 3 instructions](phase_3/extensions/README.md).
+These are isolated development packages, not a production migration.
