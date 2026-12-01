@@ -7,7 +7,7 @@ framework applies to all political discourse.
 
 It is deliberately a separate package. It imports no phase-1 code, needs no
 video model, and has its own SQLite store. Phase 1 writes the description;
-phase 2 interprets it. Phase 3 (DNA/SNA/RDF) is optional and not implemented.
+phase 2 interprets it. Phase 3 is optional and runs separately.
 
 ## The step
 
