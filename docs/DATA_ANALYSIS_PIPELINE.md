@@ -42,17 +42,19 @@ The pipeline is one module per step. Read them in this order:
 
 ```text
 src/laclaugpt_data_analysis/stages/
-  runner.py        <- START HERE: thin sequencing of everything below
-  shared.py        plumbing: context, prompt envelope, provenance, capabilities
-  proposals.py     the schemas a model stage may return
-  prompt_map.py    which prompt each stage uses
-  preprocess.py    stage 1
-  frame.py         stage 2a
-  summary.py       stage 2b
-  laclau.py        stage 3
-  postprocess.py   stage 4
-  graph.py         stage 5
-  evidence.py      evidence verification (the integrity rule)
+  runner.py         <- START HERE: thin sequencing of everything below
+  shared.py         plumbing: context, prompt envelope, provenance, capabilities
+  proposals.py      the schemas a model stage may return
+  prompt_map.py     which prompt each stage uses
+  preprocess.py     step 1  clean the record, extract what later steps need
+  frame.py          step 2  describe stored images / video frames (media only)
+  ai26_visual.py    step 2  the AI26 visual prompt used by frame.py
+  video.py          step 2b whole-video sampling (optional; media only)
+  summary.py        step 3  descriptive first pass
+  laclau.py         step 4  articulation, nodal points, frontier, affects
+  postprocess.py    step 5  validate and write the canonical record
+  evidence.py       step 5b evidence verification (the integrity rule)
+  graph.py          step 6  project the analysis for export and network views
 ```
 
 `canonical_pipeline.py` at the package root is a **compatibility facade**: it

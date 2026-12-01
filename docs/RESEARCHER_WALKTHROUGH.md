@@ -45,6 +45,15 @@ AI26 is text-only by default, so most records never reach these files. When a re
 describes still images and video frames and `ai26_visual.py` holds the AI26-specific visual prompt. Keeping them
 separate means the text path has no media dependency at all.
 
+## Step 3b — whole-video evidence, only when the record carries video
+
+`src/laclaugpt_data_analysis/stages/video.py`, function `analyze_video`.
+
+AI26 collects text. A record with video is the exception, and this module is what makes the exception
+inspectable: it decodes the file locally, samples ordered frames at intervals, and asks the model about
+the sequence rather than about a single still. Records without video are recorded as `not_applicable` and
+are never blocked by this stage — the default path does not depend on a media toolchain being installed.
+
 ## Step 3 — summary
 
 `src/laclaugpt_data_analysis/stages/summary.py`, function `summarize_record`.
@@ -67,6 +76,20 @@ evidence it rests on; an element without evidence is a proposal a reviewer can r
 Turns the model's proposals into the canonical `analysis` record: it resolves evidence ids against the stored
 record, drops proposals whose evidence does not resolve, and writes the uncertainty that survives. This is where a
 plausible sentence becomes a citable finding — or does not.
+
+## Step 5b — evidence integrity
+
+`src/laclaugpt_data_analysis/stages/evidence.py`, functions `locate_quote` and `evidence_ids`.
+
+This is the pipeline's central rule, and it is deliberately one small file: **a model-proposed quotation
+counts as evidence only when the code can point at it in the source text.** `locate_quote` searches the
+stored text (including elided quotations joined with an ellipsis) and returns real character offsets when
+it finds the words.
+
+When it does not find them, the evidence is kept with `exact=False` rather than deleted. That is a
+methodological choice: silently dropping non-verbatim quotes would hide the rate at which the model
+paraphrases instead of quoting, and that rate is itself a finding about the model's reliability. A
+reviewer can therefore see both what was verified and what was not.
 
 ## Step 6 — the evidence graph
 

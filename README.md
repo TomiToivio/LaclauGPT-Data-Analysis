@@ -19,9 +19,11 @@ main file:
 | 0. relevance gate (optional, **off by default**) | Decide whether the collected item contains meaningful AI discourse before steps 1–6 | [`relevance_gate.py`](src/laclaugpt_data_analysis/relevance_gate.py); worker wiring in [`distributed_worker.py`](src/laclaugpt_data_analysis/distributed_worker.py) |
 | 1. preprocess | Extract the material needed for analysis: text, transcript, OCR, frames, translations | [`stages/preprocess.py`](src/laclaugpt_data_analysis/stages/preprocess.py) |
 | 2. frame / visual | Describe usable still images or video frames; AI26 media is opt-in and text-only is the default | [`stages/frame.py`](src/laclaugpt_data_analysis/stages/frame.py) and [`stages/ai26_visual.py`](src/laclaugpt_data_analysis/stages/ai26_visual.py) |
+| 2b. whole-video evidence (optional, media only) | Read a whole video when the record carries one; text-only records record it as not_applicable | [`stages/video.py`](src/laclaugpt_data_analysis/stages/video.py) |
 | 3. summary | Write the descriptive first pass the theory stage will consume | [`stages/summary.py`](src/laclaugpt_data_analysis/stages/summary.py) |
 | 4. Laclau | Analyse articulation: demands, nodal points, signifiers, subjects, frontiers | [`stages/laclau.py`](src/laclaugpt_data_analysis/stages/laclau.py) |
 | 5. postprocess | Validate and write the canonical, evidence-linked analysis record | [`stages/postprocess.py`](src/laclaugpt_data_analysis/stages/postprocess.py) |
+| 5b. evidence integrity | Check that every quotation the analysis cites exists in the source text, and flag or drop what does not | [`stages/evidence.py`](src/laclaugpt_data_analysis/stages/evidence.py) |
 | 6. discourse graph | Project the result for export, dashboard and optional graph sinks | [`stages/graph.py`](src/laclaugpt_data_analysis/stages/graph.py) |
 <!-- steps-map:end -->
 

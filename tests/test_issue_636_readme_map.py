@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import ast
 import importlib.util
+import json
 import re
 import sys
 from pathlib import Path
@@ -82,3 +83,80 @@ class TestTheReadmeIsReadable:
         for row in steps_map.build_rows():
             for _repo_path, shown in row["files"]:
                 assert shown in text, f"the walkthrough does not mention {shown}"
+
+
+REGISTRY = json.loads(
+    (REPO / "src" / "laclaugpt_data_analysis" / "stages" / "registry.json").read_text(
+        encoding="utf-8"
+    )
+)
+
+
+class TestTheMapCoversEveryRegisteredStage:
+    """The registry is the project's single source of truth for the step list.
+
+    The map was a hand-written list beside it, and it had already lost two real stages: `evidence`
+    (which verifies that cited quotations exist — the project's central integrity claim) and
+    `video`. A researcher following the map would never have found either. These tests make the
+    registry the authority so a newly registered stage cannot go missing again.
+    """
+
+    def test_every_canonical_stage_with_a_module_is_in_the_map(self):
+        mapped = {repo_path for row in steps_map.build_rows() for repo_path, _ in row["files"]}
+        missing = [
+            (stage["id"], stage["module"])
+            for stage in REGISTRY["canonical_stages"]
+            if stage.get("module")
+            and f"src/laclaugpt_data_analysis/stages/{stage['module']}.py" not in mapped
+        ]
+        assert not missing, f"registered stages absent from the README map: {missing}"
+
+    def test_every_row_owns_a_registered_stage_module(self):
+        """The other direction: a row must not be invented beside the pipeline.
+
+        A row may name a companion file (the AI26 visual prompt beside `frame.py`), so the rule is
+        that at least one file per row is a registered stage module. The relevance gate is the one
+        deliberate exception: it runs before the registry's step list, by design.
+        """
+        registered = {
+            f"src/laclaugpt_data_analysis/stages/{stage['module']}.py"
+            for stage in REGISTRY["canonical_stages"]
+            if stage.get("module")
+        }
+        offenders = [
+            row["label"]
+            for row in steps_map.build_rows()
+            if not row["label"].startswith("0.")
+            and not ({path for path, _ in row["files"]} & registered)
+        ]
+
+        assert not offenders, f"map rows with no registered stage module: {offenders}"
+
+    def test_a_media_only_stage_says_it_is_optional(self):
+        labels = " ".join(row["label"].lower() for row in steps_map.build_rows())
+        assert "whole-video" in labels and "optional" in labels
+
+    def test_the_experimental_dna_and_sna_stages_are_not_presented_as_default(self):
+        labels = " ".join(row["label"].lower() for row in steps_map.build_rows())
+        assert "dna" not in labels and "sna" not in labels
+
+
+class TestThePipelineDocIsNotStale:
+    """The narrative pipeline doc is the second place a researcher looks; it must not disagree."""
+
+    def test_the_pipeline_doc_lists_every_stage_file(self):
+        doc = (REPO / "docs" / "DATA_ANALYSIS_PIPELINE.md").read_text(encoding="utf-8")
+        stage_files = {
+            path.rsplit("/", 1)[-1]
+            for row in steps_map.build_rows()
+            for path, _ in row["files"]
+            if "/stages/" in path
+        }
+
+        missing = sorted(name for name in stage_files if name not in doc)
+        assert not missing, f"stages missing from docs/DATA_ANALYSIS_PIPELINE.md: {missing}"
+
+    def test_the_pipeline_doc_numbers_the_steps_the_way_the_runner_does(self):
+        doc = (REPO / "docs" / "DATA_ANALYSIS_PIPELINE.md").read_text(encoding="utf-8")
+        for expected in ("step 1", "step 2", "step 3", "step 4", "step 5", "step 6"):
+            assert expected in doc, expected
