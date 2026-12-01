@@ -99,6 +99,10 @@ python -m pip install -e '.[dev]'
 pytest
 ```
 
+For the manual Windows debugging profile (`clef:27b-cloud` + `gemma4:31b-cloud`), see
+[Localhost on Windows](docs/LOCALHOST_WINDOWS.md). The repository default remains Laskin; the
+Localhost profile is opt-in and text-only.
+
 Optional extras:
 
 ```bash
