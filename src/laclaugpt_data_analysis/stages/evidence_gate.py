@@ -44,6 +44,10 @@ def _text_items(record: CanonicalRecord) -> dict[str, list[str]]:
     never transcribed, cannot substantiate a quotation.
     """
     content = record.content
+    from ..parliamentary_speech import is_parliamentary_speech
+
+    if is_parliamentary_speech(record.source.model_dump()):
+        return {"text": [(content.text or "").strip()]}
     return {
         "text": [(content.text or "").strip()],
         "sampled_visual_observations": [text for row in visual_observations(record)
