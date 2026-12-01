@@ -186,6 +186,9 @@ def _statement(
             "coder_type": _text(raw.get("coder_type")),
             "validation_status": _text(raw.get("validation_status")),
             "abstained": raw.get("abstained") is True,
+            **({"attribution": metadata.get("attribution"),
+                "language": raw.get("language"),
+                "evidence_span": dict(evidence)} if metadata.get("parliamentary_speech") else {}),
         },
         producer=Producer(type="model", id=model, version=prompt_version),
         confidence=_confidence(raw.get("confidence")),
@@ -205,14 +208,29 @@ def statements_from_results(documents: Iterable[Mapping[str, Any]]) -> StoredSta
     stored = StoredStatements()
     by_id: set[str] = set()
     pending: list[tuple[DiscourseStatement, Mapping[str, Any]]] = []
-    for document in documents:
+    from .parliamentary_speech import eligible_statement, is_parliamentary_speech
+
+    rows = list(documents)
+    latest_speech: dict[str, int] = {}
+    for index, document in enumerate(rows):
         result = _mapping(document.get("result")) or document
+        if is_parliamentary_speech(_mapping(result.get("source"))):
+            latest_speech[_text(result.get("source_url"))] = index
+    for index, document in enumerate(rows):
+        result = _mapping(document.get("result")) or document
+        if is_parliamentary_speech(_mapping(result.get("source"))) and latest_speech.get(
+            _text(result.get("source_url"))
+        ) != index:
+            continue
         run_id = _text(document.get("run_id")) or _text(result.get("run_id"))
         if run_id:
             stored.run_ids[run_id] += 1
         coding = _coding(document)
         fallback_source = _text(result.get("source_url")) or _text(document.get("source_url"))
         for raw in _rows(_mapping(coding.get("proposal")).get("statements")):
+            if not eligible_statement(result, _mapping(raw)):
+                stored.invalid += 1
+                continue
             try:
                 statement = _statement(
                     _mapping(raw), coding, _text(raw.get("source_url")) or fallback_source
