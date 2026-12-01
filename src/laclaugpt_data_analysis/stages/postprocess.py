@@ -35,6 +35,7 @@ The record's `analysis` surface, populated and marked analysed; stage outputs
 `postprocess` and `effective_analysis_stages`; research layers ensured. Returns
 the record.
 """
+
 from __future__ import annotations
 
 from datetime import UTC, datetime
@@ -97,11 +98,13 @@ def _objects(
         metadata: dict[str, object] = {"corpus_validation_required": corpus_required}
         if kind == "formation":
             label, resolved = normalize_formation_label(item.label)
-            metadata.update({
-                "formation_vocabulary_version": FORMATION_VOCABULARY_VERSION,
-                "formation_label_resolved": resolved,
-                "original_formation_label": item.label,
-            })
+            metadata.update(
+                {
+                    "formation_vocabulary_version": FORMATION_VOCABULARY_VERSION,
+                    "formation_label_resolved": resolved,
+                    "original_formation_label": item.label,
+                }
+            )
             if not resolved:
                 # Preserve novel prose without assigning an invented ideology.
                 description = item.label
@@ -142,6 +145,31 @@ def _relation_chains(
         )
         for index, item in enumerate(relations, start=1)
         if item.source and item.target and item.source != item.target
+    ]
+
+
+def _relation_list(
+    record: CanonicalRecord,
+    relations: list[DiscursiveRelation],
+    *,
+    id_prefix: str,
+) -> list[Relation]:
+    """Turn proposed relations into canonical relations with evidence.
+
+    The same conversion is used for the per-kind antagonism view and for the combined
+    relation list. Keeping one function means the two lists cannot drift in how they attach
+    evidence or mark review status.
+    """
+    return [
+        Relation(
+            relation_id=f"{id_prefix}:{index}",
+            relation_type=item.relation_type,
+            source_ref=item.source,
+            target_ref=item.target,
+            evidence_ids=evidence_ids(record, item.evidence, f"{id_prefix}:{index}"),
+            review_status="PROVISIONAL",
+        )
+        for index, item in enumerate(relations, start=1)
     ]
 
 
@@ -216,15 +244,22 @@ def postprocess_record(
     record.analysis.formations = _objects(record, discourse.formation_candidates, "formation")
     reserved_labels = {
         item.label.strip().casefold()
-        for item in [*record.analysis.signifiers, *record.analysis.formations, *discourse.formation_candidates]
+        for item in [
+            *record.analysis.signifiers,
+            *record.analysis.formations,
+            *discourse.formation_candidates,
+        ]
     }
     themes = []
     for theme in discourse.themes:
         label = theme.label.strip().casefold()
         if not label or label in reserved_labels:
             continue
-        quotes = [quote for quote in theme.evidence
-                  if locate_quote(record.content.text or "", quote.strip())[0] is not None]
+        quotes = [
+            quote
+            for quote in theme.evidence
+            if locate_quote(record.content.text or "", quote.strip())[0] is not None
+        ]
         if quotes:
             themes.append(theme.model_copy(update={"evidence": quotes}))
             reserved_labels.add(label)
@@ -254,17 +289,9 @@ def postprocess_record(
     record.analysis.difference_chains = _relation_chains(
         record, discourse.differences, "difference"
     )
-    record.analysis.antagonisms = [
-        Relation(
-            relation_id=f"antagonism:{i}",
-            relation_type=item.relation_type,
-            source_ref=item.source,
-            target_ref=item.target,
-            evidence_ids=evidence_ids(record, item.evidence, f"antagonism:{i}"),
-            review_status="PROVISIONAL",
-        )
-        for i, item in enumerate(discourse.antagonisms, start=1)
-    ]
+    record.analysis.antagonisms = _relation_list(
+        record, discourse.antagonisms, id_prefix="antagonism"
+    )
 
     # The combined relation list keeps every relation kind together for export and
     # graphing; the per-kind lists above remain the authoritative typed views.
@@ -274,17 +301,7 @@ def postprocess_record(
         + discourse.differences
         + discourse.antagonisms
     )
-    record.analysis.relations = [
-        Relation(
-            relation_id=f"relation:{i}",
-            relation_type=item.relation_type,
-            source_ref=item.source,
-            target_ref=item.target,
-            evidence_ids=evidence_ids(record, item.evidence, f"relation:{i}"),
-            review_status="PROVISIONAL",
-        )
-        for i, item in enumerate(relations, start=1)
-    ]
+    record.analysis.relations = _relation_list(record, relations, id_prefix="relation")
 
     append_stage(
         record,
