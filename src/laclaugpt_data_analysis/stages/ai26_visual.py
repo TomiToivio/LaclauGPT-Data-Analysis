@@ -10,6 +10,7 @@ from tempfile import TemporaryDirectory
 from ..canonical import FrameReference, MediaReference
 from ..llm.multimodal import FrameAwareProvider
 from ..modality_routing import _media_family
+from ..roihu_profile import model_for
 from .frame import analyze_frames
 from .video import analyze_video, media_enabled, sample_video
 
@@ -38,7 +39,7 @@ def observe_ai26_media(record, provider, model, context, entries=None):
             record,
             provider=provider,
             context=context,
-            model=os.getenv("LACLAUGPT_AI26_VIDEO_MODEL") or model,
+            model=model_for("video", os.getenv("LACLAUGPT_AI26_VIDEO_MODEL") or model),
             allow_cloud_fallback=False,
         )
         outputs["ai26_video"] = [
@@ -48,6 +49,7 @@ def observe_ai26_media(record, provider, model, context, entries=None):
                 **(
                     {
                         "sample_seconds": row["timestamps_seconds"],
+                        **({"coverage": row["coverage"]} if row.get("coverage") == "native_video_decoder_no_audio" else {}),
                         "observation": {
                             "visible_change": " ".join(row["proposal"]["temporal_observations"])
                         },
@@ -65,7 +67,7 @@ def observe_ai26_media(record, provider, model, context, entries=None):
     def observe_frame(ref, time, path, frame_id=None):
         """Analyze one sampled image and append its observation or failure."""
         rows = outputs["ai26_frame"]
-        selected_model = os.getenv("LACLAUGPT_AI26_FRAME_MODEL") or model
+        selected_model = model_for("frame", os.getenv("LACLAUGPT_AI26_FRAME_MODEL") or model)
         try:
             frame = FrameReference(
                 id=frame_id or f"{ref}@{time:g}", timestamp_seconds=time, media_ref=ref

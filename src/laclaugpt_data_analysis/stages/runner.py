@@ -28,6 +28,7 @@ from ..modality_routing import (
     ensure_still_image_frames,
     legacy_multimodal_projection,
 )
+from ..roihu_profile import model_for
 from .evidence import evidence_ids as _evidence_ids_impl
 from .evidence_gate import abstain_without_source_evidence
 from .frame import analyze_frames
@@ -180,7 +181,7 @@ def run_canonical_pipeline(
         provider=provider,
         context=ctx,
         codebook_entries=entries,
-        model=model,
+        model=model_for("summary", model),
         prompt_version=f"{prompt_version}:summary",
         project_profile=project_profile,
         allow_cloud_fallback=allow_cloud_fallback,
@@ -192,7 +193,7 @@ def run_canonical_pipeline(
             provider=provider,
             context=ctx,
             codebook_entries=entries,
-            model=model,
+            model=model_for("discourse", model),
             prompt_version=f"{prompt_version}:discourse",
             project_profile=project_profile,
             allow_cloud_fallback=allow_cloud_fallback,
@@ -225,7 +226,7 @@ def run_canonical_pipeline(
             provider=provider,
             context=ctx,
             codebook_entries=entries,
-            model=model,
+            model=model_for("dna", model),
             allow_cloud_fallback=allow_cloud_fallback,
         )
 

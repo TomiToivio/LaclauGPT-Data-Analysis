@@ -13,8 +13,10 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from ..llm.base import ProviderError
 from ..llm.multimodal import OllamaProvider, _ollama_chat_with_images
+from ..llm.roihu_video import RoihuVideoProvider
 from ..llm.structured_output import chat_structured
 from ..prompt_library import load_prompt, prompt_provenance
+from ..roihu_profile import enabled as roihu_enabled
 from .shared import append_stage, model_run_metadata
 
 
@@ -78,7 +80,9 @@ def analyze_video(record, *, provider, context, model, allow_cloud_fallback=None
         append_stage(record, "video_analysis", {"status": "not_applicable"})
         return
     system = load_prompt("multimodal.system", version="v2")
-    task = load_prompt("multimodal.video_analysis", version="v1")
+    native = roihu_enabled()
+    version = "v2" if native else "v1"
+    task = load_prompt("multimodal.video_analysis", version=version)
     for media in videos:
         path = Path(media.local_ref or "")
         if not path.is_file():
@@ -86,21 +90,27 @@ def analyze_video(record, *, provider, context, model, allow_cloud_fallback=None
             continue
         try:
             with tempfile.TemporaryDirectory(prefix="ai26-video-") as tmp:
-                samples = sample_video(path, Path(tmp))
-                times = [time for time, _ in samples]
-                rendered = task.render(timestamps=json.dumps(times))
+                if native:
+                    times = []  # Native decoder sampling does not supply audited timestamps.
+                    rendered = task.render()
+                    video_provider = RoihuVideoProvider(path)
+                else:
+                    samples = sample_video(path, Path(tmp))
+                    times = [time for time, _ in samples]
+                    rendered = task.render(timestamps=json.dumps(times))
+                    video_provider = OrderedImagesProvider(provider, [image for _, image in samples])
                 proposal, response = chat_structured(
-                    OrderedImagesProvider(provider, [image for _, image in samples]),
+                    video_provider,
                     VideoProposal, model=model, system_prompt=system.text,
                     user_prompt=rendered.text, allow_cloud_fallback=allow_cloud_fallback,
                 )
                 meta = prompt_provenance(system, task, rendered=rendered)
                 run = model_run_metadata(context, response, meta,
-                                         prompt_version="video:v1", stage="video_analysis")
+                                         prompt_version=f"video:{version}", stage="video_analysis")
                 record.analysis.model_runs.append(run)
                 append_stage(record, "video_analysis", {
                     "status": "processed", "media_ref": media.ref, "timestamps_seconds": times,
-                    "coverage": "sampled_visual_only_no_audio", "proposal": proposal.model_dump(),
+                    "coverage": "native_video_decoder_no_audio" if native else "sampled_visual_only_no_audio", "proposal": proposal.model_dump(),
                     "model_run": run, **meta,
                 })
         except (OSError, ValueError, ProviderError, subprocess.SubprocessError) as exc:
