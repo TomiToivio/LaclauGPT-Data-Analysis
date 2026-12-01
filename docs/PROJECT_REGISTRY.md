@@ -23,7 +23,11 @@ A profile is YAML with at least these keys:
 | `dataset` | yes | what is being studied: `title`, `languages`, optional `window`, `relevance` mode |
 | `analysis` | yes | which analysis capabilities this project switches on |
 | `title` | no | human-readable name; falls back to `dataset.title` |
-| `active` | no | `false` declares a project that is not run yet; defaults to `true` |
+| `status` | no | `active`, `planned`, or `historical`; only active studies are schedulable |
+| `active` | no | legacy boolean, must agree with status if both are supplied |
+| `version` | no | positive study definition integer (default 1; legacy `v1` normalizes to 1) |
+| `family_id`, `scope` | no | study grouping and scope |
+| `*_policy_version`, `question_set_version`, `codebook_version` | no | nonempty policy version pointers |
 | `contexts` | no | project/theory context files fed into the prompt |
 | `codebook` | no | public codebook plus optional private overlay |
 | `questions` | no | the project's own additive question pack (see below) |
@@ -32,7 +36,7 @@ A profile is YAML with at least these keys:
 
 ```python
 from laclaugpt_data_analysis.project_registry import (
-    active_projects, list_projects, load_project, project_ids,
+    active_projects, list_projects, load_project, project_ids, schedulable,
 )
 
 load_project("ai26").languages        # ['en', 'fi']
@@ -51,6 +55,9 @@ rubric:
 - **two files declaring the same id** raise;
 - a **non-project YAML** in the directory raises rather than being skipped;
 - a **malformed YAML** raises rather than being skipped.
+
+Call `schedulable(project_id)` before starting a live run; it rejects planned and historical studies.
+Profiles without status retain the legacy active default unless explicitly flagged inactive.
 
 An inactive project appears in `list_projects()` but not in `active_projects()`: declaring a future
 study is not the same as running it.

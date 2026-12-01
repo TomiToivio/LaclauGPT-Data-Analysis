@@ -1,9 +1,30 @@
-# Registry metadata only; not an executable deployment profile.
+# FI27 project layer — PLANNED, never scheduled (#653, #140).
+#
+# A planned study is a written intention. It is loaded and validated so the registry can show what
+# comes next, but `active_projects()` does not return it and `schedulable("fi27")` refuses it: a run
+# that picked it up would produce plausible output for a corpus nobody has authorised yet.
+#
+# Open decisions (design §"Open decisions", LaclauGPT docs/architecture/MULTI_PROJECT_RESEARCH.md):
+# exact window, sampling frame, retention, source access, and the codebook that defines the
+# Green Left / Centre Right / Far Right orientations. Those labels must be verified against
+# publication-safe EP24 sources before use, and must never be inferred from party or membership.
+
 project: fi27
-version: v1
+version: 1
 status: planned
-active: false
+title: Finnish parliamentary election discourse
+family_id: national_elections
+scope: campaigns, substantive party and candidate policy debates, and mobilisation
 dataset:
   title: Finnish parliamentary election discourse
   languages: [fi, sv, en]
-analysis: {}
+  # The window is an open researcher decision; null is explicit, not a placeholder to guess past.
+  window: null
+  relevance:
+    mode: retain_unjudged
+analysis:
+  # Only capabilities whose meaning is already fixed by the shared core are declared here.
+  # The orientation codebook and any populism-formula application are researcher decisions that
+  # have not been made for FI27; declaring them now would turn an intention into a method.
+  laclau: true
+  context_memory: true
