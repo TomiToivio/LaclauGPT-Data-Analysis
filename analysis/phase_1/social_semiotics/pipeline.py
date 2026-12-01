@@ -104,7 +104,9 @@ def run_phase_1(
     step would otherwise analyse an empty input. The failure stays in the store, so a later call retries
     exactly that step.
     """
-    order = steps or STEPS
+    order = STEPS if steps is None else steps
+    if tuple(name for name in STEPS if name in order) != order:
+        raise ValueError("steps must be unique known steps in pipeline order")
     result = store.results(item)
     for name in order:
         if store.completed(item, name):
@@ -122,8 +124,9 @@ def run_phase_1(
             outcome = StepResult(
                 step=name, status=StepStatus.FAILED, error=f"{type(exc).__name__}: {exc}"
             )
-        result.record(outcome)
         store.save(item, outcome, updated_at=now())
+        # Saving may invalidate downstream results; never keep stale outputs in memory.
+        result = store.results(item)
         if outcome.status is StepStatus.FAILED:
             break
     return result
