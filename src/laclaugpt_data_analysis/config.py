@@ -47,6 +47,7 @@ class Settings:
     storage: str = "local"
     llm_mode: str = "local-ollama"
     llm_model: str = "gemma4:e4b"
+    step0_model: str = ""
     llm_endpoint: str = "http://127.0.0.1:11434"
     cloud_allowed: bool = False
     caller: str = "human-cli"
@@ -122,7 +123,7 @@ class Settings:
 
     @property
     def deployment_profile(self) -> DeploymentProfile:
-        return DeploymentProfile(machine=self.machine, execution=self.execution, storage=self.storage, llm=self.llm_mode, model=self.llm_model, cloud_allowed=self.cloud_allowed, data_dir=self.data_dir, scratch_dir=self.scratch_dir, collection_data_dir=self.collection_data_dir, ollama_endpoint=self.llm_endpoint, caller=self.caller)
+        return DeploymentProfile(machine=self.machine, execution=self.execution, storage=self.storage, llm=self.llm_mode, model=self.llm_model, step0_model=self.step0_model, cloud_allowed=self.cloud_allowed, data_dir=self.data_dir, scratch_dir=self.scratch_dir, collection_data_dir=self.collection_data_dir, ollama_endpoint=self.llm_endpoint, caller=self.caller)
 
     def data_path(self, *parts: str) -> Path:
         return self.data_dir.joinpath(*parts)
@@ -144,6 +145,7 @@ def load_settings() -> Settings:
         storage=_env("STORAGE", "local") or "local",
         llm_mode=_env("LLM_MODE", "local-ollama") or "local-ollama",
         llm_model=_env("LLM_MODEL", "gemma4:e4b") or "gemma4:e4b",
+        step0_model=_env("STEP0_MODEL", "") or "",
         llm_endpoint=_env("LLM_ENDPOINT", "http://127.0.0.1:11434") or "http://127.0.0.1:11434",
         cloud_allowed=_bool_env("CLOUD_ALLOWED", False),
         caller=_env("CALLER", "human-cli") or "human-cli",

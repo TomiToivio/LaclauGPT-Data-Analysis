@@ -3,11 +3,13 @@ from pathlib import Path
 import pytest
 
 from laclaugpt_data_analysis.canonical import CanonicalRecord
+from laclaugpt_data_analysis.config import load_settings
 from laclaugpt_data_analysis.deployment import (
     DeploymentProfile,
     laptop_cloud,
     laptop_local,
     linux_server,
+    localhost_cloud,
     render_cron,
     render_slurm,
     render_systemd,
@@ -22,7 +24,7 @@ from laclaugpt_data_analysis.integrations.hermes import (
     stamp_agent_provenance,
     validate_environment,
 )
-from laclaugpt_data_analysis.llm.routing import resolve_profile_model
+from laclaugpt_data_analysis.llm.routing import resolve_profile_model, resolve_step0_model
 
 
 class FakeRunner:
@@ -75,11 +77,66 @@ def test_cloud_is_explicit_and_never_a_silent_fallback() -> None:
     assert forbidden.validate()
     with pytest.raises(ValueError):
         resolve_profile_model(forbidden)
+    with pytest.raises(ValueError):
+        resolve_step0_model(forbidden)
 
     allowed = laptop_cloud()
     assert allowed.cloud_allowed is True
     assert resolve_profile_model(allowed) == "gemma4:31b-cloud"
+    assert resolve_step0_model(allowed) == "clef:27b-cloud"
     assert resolve_profile_model(laptop_local()) != "gemma4:31b-cloud"
+
+
+def test_localhost_profile_has_the_documented_step_models() -> None:
+    profile = localhost_cloud()
+
+    assert (profile.machine, profile.execution, profile.storage) == (
+        "localhost",
+        "cli",
+        "local",
+    )
+    assert profile.llm == "ollama-cloud"
+    assert resolve_profile_model(profile) == "gemma4:31b-cloud"
+    assert resolve_step0_model(profile) == "clef:27b-cloud"
+    assert profile.validate() == []
+    assert profile.provenance_metadata()["step0_model"] == "clef:27b-cloud"
+
+
+def test_clef_is_cloud_only_even_as_a_step0_model() -> None:
+    local = DeploymentProfile(
+        llm="local-ollama",
+        model="gemma4:e4b",
+        step0_model="clef:27b-cloud",
+    )
+    assert any("cloud Step 0" in error for error in local.validate())
+    with pytest.raises(ValueError):
+        resolve_step0_model(local)
+
+
+def test_localhost_machine_template_is_text_only_and_explicit() -> None:
+    template = (
+        Path(__file__).resolve().parents[1] / "config" / "machines" / "localhost.yaml"
+    ).read_text(encoding="utf-8")
+    assert "mode: ollama-cloud" in template
+    assert "model: gemma4:31b-cloud" in template
+    assert "step0_model: clef:27b-cloud" in template
+    assert "lightweight_model: gemma4:e4b" in template
+    assert "frames: false" in template and "video: false" in template
+
+
+def test_localhost_settings_expose_the_cloud_profile(monkeypatch, tmp_path: Path) -> None:
+    monkeypatch.setenv("LACLAUGPT_MACHINE", "localhost")
+    monkeypatch.setenv("LACLAUGPT_LLM_MODE", "ollama-cloud")
+    monkeypatch.setenv("LACLAUGPT_LLM_MODEL", "gemma4:31b-cloud")
+    monkeypatch.setenv("LACLAUGPT_STEP0_MODEL", "clef:27b-cloud")
+    monkeypatch.setenv("LACLAUGPT_CLOUD_ALLOWED", "1")
+    monkeypatch.setenv("LACLAUGPT_DATA_DIR", str(tmp_path / "data"))
+
+    settings = load_settings()
+
+    assert settings.step0_model == "clef:27b-cloud"
+    assert settings.deployment_profile.validate() == []
+    assert settings.deployment_profile.provenance_metadata()["step0_model"] == "clef:27b-cloud"
 
 
 def test_all_documented_gemma4_tags_can_be_selected_explicitly() -> None:

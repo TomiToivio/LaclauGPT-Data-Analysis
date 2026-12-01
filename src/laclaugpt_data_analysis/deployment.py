@@ -1,4 +1,5 @@
 """Composable execution, storage and LLM deployment profiles for Analysis."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
@@ -11,7 +12,7 @@ LOCAL_MODELS = {
     "gemma4:26b",
     "gemma4:31b",
 }
-CLOUD_MODELS = {"gemma4:31b-cloud"}
+CLOUD_MODELS = {"clef:27b-cloud", "gemma4:31b-cloud"}
 
 
 @dataclass(frozen=True)
@@ -21,6 +22,7 @@ class DeploymentProfile:
     storage: str = "local"
     llm: str = "local-ollama"
     model: str = "gemma4:e4b"
+    step0_model: str = ""
     cloud_allowed: bool = False
     data_dir: Path = Path("data")
     scratch_dir: Path | None = None
@@ -51,12 +53,18 @@ class DeploymentProfile:
             errors.append("llm mode must not be empty")
         if self.model in CLOUD_MODELS and not self.cloud_allowed:
             errors.append("cloud model requires explicit cloud_allowed=True")
+        if self.step0_model in CLOUD_MODELS and not self.cloud_allowed:
+            errors.append("cloud Step 0 model requires explicit cloud_allowed=True")
         if self.llm == "ollama-cloud" and not self.cloud_allowed:
             errors.append("ollama-cloud requires explicit cloud_allowed=True")
         if self.model in CLOUD_MODELS and self.llm != "ollama-cloud":
             errors.append("cloud model requires llm='ollama-cloud'")
+        if self.step0_model in CLOUD_MODELS and self.llm != "ollama-cloud":
+            errors.append("cloud Step 0 model requires llm='ollama-cloud'")
         if self.llm == "local-ollama" and self.model in CLOUD_MODELS:
             errors.append("local Ollama mode cannot select a cloud model")
+        if self.llm == "local-ollama" and self.step0_model in CLOUD_MODELS:
+            errors.append("local Ollama mode cannot select a cloud Step 0 model")
         return errors
 
     def provenance_metadata(self) -> dict[str, object]:
@@ -66,6 +74,7 @@ class DeploymentProfile:
             "storage": self.storage,
             "llm": self.llm,
             "model": self.model,
+            "step0_model": self.step0_model,
             "endpoint": self.ollama_endpoint,
             "cloud_allowed": self.cloud_allowed,
             "caller": self.caller,
@@ -77,11 +86,33 @@ def laptop_local(data_dir: str | Path = "data") -> DeploymentProfile:
 
 
 def laptop_cloud(data_dir: str | Path = "data") -> DeploymentProfile:
+    """Debug on a laptop through Ollama Cloud, with Step 0 on clef:27b-cloud."""
     return DeploymentProfile(
         data_dir=Path(data_dir),
         llm="ollama-cloud",
         model="gemma4:31b-cloud",
+        step0_model="clef:27b-cloud",
         cloud_allowed=True,
+    )
+
+
+def localhost_cloud(data_dir: str | Path = "data") -> DeploymentProfile:
+    """The documented Windows/Localhost profile from #642.
+
+    It is text-only by capability, uses cloud models for both the ordinary stages
+    and Step 0, and keeps the lightweight local model available only when a caller
+    explicitly selects it.
+    """
+    return DeploymentProfile(
+        machine="localhost",
+        execution="cli",
+        storage="local",
+        llm="ollama-cloud",
+        model="gemma4:31b-cloud",
+        step0_model="clef:27b-cloud",
+        cloud_allowed=True,
+        data_dir=Path(data_dir),
+        caller="human-cli",
     )
 
 

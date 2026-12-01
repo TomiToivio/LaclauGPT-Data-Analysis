@@ -7,7 +7,8 @@ LaclauGPT Data Analysis uses one canonical analysis engine and one canonical dat
 | Case | Machine | Execution | Storage | Suggested Ollama model |
 | --- | --- | --- | --- | --- |
 | Research laptop | `laptop` | `cli` | `local` | `gemma4:e4b`, optionally `gemma4:12b` |
-| Research laptop with explicit cloud permission | `laptop` | `cli` | `local` | `gemma4:31b-cloud` |
+| Research laptop with explicit cloud permission | `laptop` | `cli` | `local` | `gemma4:31b-cloud`; Step 0 `clef:27b-cloud` |
+| Windows/Localhost manual debugging (#642) | `localhost` | `cli` | `local` | `gemma4:31b-cloud`; Step 0 `clef:27b-cloud`; optional local `gemma4:e4b` |
 | CSC Roihu / HPC | `roihu` | `slurm` | local or distributed | `gemma4:26b`, optionally `gemma4:31b` |
 | Persistent Linux server | `linux-server` | `cron` / `systemd` | local or distributed | `gemma4:12b` |
 

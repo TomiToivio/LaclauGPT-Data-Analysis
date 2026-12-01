@@ -94,6 +94,7 @@ title, so it cannot drift from what the file says about itself. Start with
 
 - [AC/DT backwards compatibility](ACDT_COMPATIBILITY.md)
 - [Deployment profiles and Hermes operation](DEPLOYMENT_AND_HERMES.md)
+- [Localhost on Windows: manual debugging profile (#642)](LOCALHOST_WINDOWS.md) — exact Ollama Cloud models, model directory and opt-in profile
 - [Phase 0 Laskin cutover](PHASE0_LASKIN_CUTOVER.md)
 - [Study deployment contracts](study-deployments.md)
 
