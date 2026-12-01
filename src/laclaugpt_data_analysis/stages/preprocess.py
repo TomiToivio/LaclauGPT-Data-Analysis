@@ -51,10 +51,11 @@ def preprocess_record(
     """Apply the (optional) preprocessor and record the preservation contract."""
     payload = preprocessor(record) if preprocessor else None
     if payload:
-        for key in ("asr", "ocr", "frames", "translations"):
-            values = payload.get(key)
+        # Only these four derived representations may be extended here.
+        for representation in ("asr", "ocr", "frames", "translations"):
+            values = payload.get(representation)
             if values:
-                getattr(record.intermediate, key).extend(values)
+                getattr(record.intermediate, representation).extend(values)
         if payload.get("legacy"):
             record.legacy.update(payload["legacy"])
         if payload.get("stage_output"):

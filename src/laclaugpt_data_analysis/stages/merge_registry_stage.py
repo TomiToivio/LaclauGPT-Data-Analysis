@@ -74,8 +74,8 @@ def apply_merge_registry(record: CanonicalRecord, registry: MergeRegistry) -> in
     """
     country = _country_hint(record)
     changed = 0
-    touched: list[str] = []
 
+    # Entity aliases preserve the original label; other categories keep it in metadata.
     for entity in record.analysis.entities:
         resolution = registry.resolve(
             "person" if (entity.entity_type or "").casefold() == "person" else "entity",
@@ -86,7 +86,6 @@ def apply_merge_registry(record: CanonicalRecord, registry: MergeRegistry) -> in
             entity.aliases = sorted({*entity.aliases, entity.label})
             entity.label = resolution.canonical_label
             entity.review_status = "APPROVED"
-            touched.append(f"{resolution.category}:{resolution.raw_label}")
             changed += 1
 
     for topic in record.analysis.topics:
@@ -95,7 +94,6 @@ def apply_merge_registry(record: CanonicalRecord, registry: MergeRegistry) -> in
         if resolution.applies:
             topic.metadata.update({"raw_label": label, **resolution.as_metadata()})
             topic.canonical_label = resolution.canonical_label
-            touched.append(f"topic:{label}")
             changed += 1
 
     for item in record.analysis.themes:
@@ -104,7 +102,6 @@ def apply_merge_registry(record: CanonicalRecord, registry: MergeRegistry) -> in
             item.metadata.update(resolution.as_metadata())
             item.label = resolution.canonical_label
             item.review_status = "APPROVED"
-            touched.append(f"theme:{resolution.raw_label}")
             changed += 1
 
     for item in record.analysis.sentiments:
@@ -114,7 +111,6 @@ def apply_merge_registry(record: CanonicalRecord, registry: MergeRegistry) -> in
             item.metadata.update(resolution.as_metadata())
             item.label = resolution.canonical_label
             item.review_status = "APPROVED"
-            touched.append(f"sentiment:{resolution.raw_label}")
             changed += 1
 
     if changed:
