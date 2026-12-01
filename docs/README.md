@@ -54,6 +54,7 @@ title, so it cannot drift from what the file says about itself. Start with
 - [Bourdieu field / social-space layer](BOURDIEU_MCA_GDA.md)
 - [Experimental Castells / Network Society analysis](CASTELLS_NETWORK_SOCIETY.md)
 - [Data analysis pipeline](DATA_ANALYSIS_PIPELINE.md)
+- [One record through the active pipeline](ACTIVE_PIPELINE_WALKTHROUGH.md)
 - [Discourse Network Analysis (experimental)](DISCOURSE_NETWORK_ANALYSIS.md)
 - [Analytical knowledge graph contract](KNOWLEDGE_GRAPH.md)
 - [AI26 daily task throughput (#577)](AI26_CAPACITY_OUTAGE_577.md)
