@@ -202,6 +202,10 @@ def resolve_endpoint(model_hint: str | None = None) -> tuple[str, str]:
         or os.environ.get("LACLAUGPT_OLLAMA_MODEL")
         or os.environ.get("OLLAMA_MODEL")
     )
+    from ..roihu_profile import enabled as roihu_enabled
+
+    if roihu_enabled() and model_hint and model_hint != "auto" and mode == "local" and not _looks_cloud(model_hint):
+        return mode, model_hint
     if mode == "cloud":
         model = (
             configured

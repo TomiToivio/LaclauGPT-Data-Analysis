@@ -40,6 +40,7 @@ title, so it cannot drift from what the file says about itself. Start with
 - [AI26 analysis reference case](AI26_REFERENCE_CASE.md)
 - [AI26 review-data quality audit (issue #444)](AI26_REVIEW_QUALITY_AUDIT_444.md)
 - [AI26 Roihu bounded full-pipeline test alongside Laskin](AI26_ROIHU_FULL_PIPELINE.md)
+- [AI26 Roihu EP24 model profile and batch submission](ROIHU_EP24_MODELS.md)
 - [AI26 analysis on CSC Roihu and Laskin](AI26_ROIHU_LASKIN_ANALYSIS.md)
 - [AI26 runtime follow-ups (#512–#516)](AI26_RUNTIME_512_516.md)
 - [#429 — the ready frame is not the analysed frame](AI26_SEEDING_429.md)
