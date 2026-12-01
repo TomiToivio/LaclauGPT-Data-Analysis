@@ -67,7 +67,20 @@ record that mixes them cannot say which theory produced which claim.
 Proposed Phase 3 role: a **methods-comparison** module — the same item read by three traditions, reported
 side by side, differences retained.
 
-## 6. The rule for Phase 3
+## 6. Controversy mapping (Actor-Network Theory and digital methods)
+
+Venturini and Munk's *Controversy Mapping: A Field Guide* (2022) is a **method**, not a theory, and the theory
+attached to it is Actor-Network Theory: follow the actors, grant agency to non-humans, weight actors by the
+difference they make. That is a fourth ontology, not a Laclauian vocabulary, so it stays out of Phase 2 for the
+same reason as the rest — and it is proposed here, in full, with a prompt and an estimate of fit, in
+[CONTROVERSY_MAPPING.md](CONTROVERSY_MAPPING.md).
+
+Proposed Phase 3 role: a **bounded case-study atlas** — one to three controversies, never a corpus pass — that
+uses Phase 1 and Phase 2 output as raw material but is built from relational evidence and its own vocabulary. It
+is the only candidate that answers a question the current pipeline cannot: what a public fight was *about*,
+rather than how many documents took part.
+
+## 7. The rule for Phase 3
 
 Every Phase 3 output must name the theory that produced it, per claim. A comparative module reports
 disagreement rather than resolving it. And Phase 3 remains optional: Phases 1 and 2 together are a complete
