@@ -17,7 +17,7 @@ CHANGED := $(shell { git diff --name-only --diff-filter=ACMR $(BASE) -- '*.py'; 
 ADDED := $(shell git diff --name-only --diff-filter=A $(BASE) -- '*.py' 2>/dev/null)
 
 .DEFAULT_GOAL := help
-.PHONY: help venv install lint fmt test test-fast test-last cov demo doctor ci clean
+.PHONY: help venv install lint fmt test test-fast test-live test-last cov demo api doctor ci clean
 
 help: ## list the targets
 	@awk 'BEGIN {FS = ":.*##"} /^[a-z-]+:.*##/ {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -46,6 +46,12 @@ fmt-all: ## reformat the whole tree (noisy: the legacy code is not ruff-clean)
 
 test-fast: ## the loop you run while editing: the new packages, fail fast
 	$(PY) -m pytest analysis/phase_1 -x -q
+
+test-live: ## the real thing: calls the model endpoint (needs LACLAUGPT_LIVE_API=1 and the api.env)
+	@if [ -z "$$LACLAUGPT_LIVE_API" ]; then \
+		echo "these tests call the real endpoint; run: LACLAUGPT_LIVE_API=1 make test-live" >&2; exit 2; fi
+	@set -a; [ -f "$$HOME/.config/laclaugpt/api.env" ] && . "$$HOME/.config/laclaugpt/api.env"; set +a; \
+		$(PY) -m pytest analysis/phase_1 -q -m live
 
 test: ## the whole suite (slow: the legacy tests are ~2,200 checks)
 	$(PY) -m pytest
