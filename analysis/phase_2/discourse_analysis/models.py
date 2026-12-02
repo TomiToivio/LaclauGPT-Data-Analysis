@@ -37,6 +37,9 @@ class Phase1Handoff(BaseModel):
     social_semiotics: str = ""
     text: str = ""
     modes_available: list[str] = Field(default_factory=list)
+    transcript: str = ""
+    image_description: str = ""
+    video_description: str = ""
 
     @field_validator("source_id", "project_id")
     @classmethod

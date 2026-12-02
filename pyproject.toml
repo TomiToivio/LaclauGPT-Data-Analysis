@@ -131,6 +131,9 @@ packages = ["src/laclaugpt_data_analysis"]
 # both. A package whose tests only run when someone remembers the path is a package without tests.
 testpaths = ["tests", "analysis/phase_1/tests", "analysis/phase_2/tests"]
 addopts = "-q --strict-markers"
+# `live` calls the configured model endpoint; it is skipped unless LACLAUGPT_LIVE_API=1, so CI stays hermetic
+# while a person can run the real thing on purpose (`make test-live`).
+markers = ["live: calls the configured model endpoint; opt in with LACLAUGPT_LIVE_API=1"]
 pythonpath = ["src", ".", "laclaugpt"]
 
 [tool.ruff]

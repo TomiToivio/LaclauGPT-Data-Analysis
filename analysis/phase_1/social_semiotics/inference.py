@@ -39,6 +39,36 @@ from urllib.request import Request, urlopen
 #: environment variable away, and deliberately not a fallback: a run must never silently reach the internet.
 DEFAULT_BASE_URL = "http://127.0.0.1:8000/v1"
 DEFAULT_MODEL = "qwen3.8-flash"
+
+#: The three roles phase 1 asks a model to play, and the legacy model each one corresponded to in
+#: LaclauGPT-Multimodal-Analysis. Through this API all three are served by the same multimodal model unless a
+#: role is overridden, because the endpoint accepts an image, a video and plain text on the same model id:
+#:
+#:   role    legacy (Ollama / vLLM)                       API default
+#:   image   qwen3-vl:8b-instruct-q4_K_M                  qwen3.8-flash
+#:   video   Qwen/Qwen3-VL-8B-Instruct                    qwen3.8-flash
+#:   text    qwen3.8:27b                                  qwen3.8-flash
+#:
+#: Kept as three names rather than one because a deployment may serve them from different models, and a run must
+#: be able to say which model wrote the image description and which wrote the analysis.
+ROLE_ENV = (
+    ("image", "LACLAUGPT_IMAGE_MODEL"),
+    ("video", "LACLAUGPT_VIDEO_MODEL"),
+    ("text", "LACLAUGPT_TEXT_MODEL"),
+)
+
+
+def models_from_env() -> dict[str, str]:
+    """One model id per role: a role-specific variable, then the shared ones, then the default."""
+    shared = (
+        os.environ.get("LACLAUGPT_LLM_MODEL") or os.environ.get("DASHSCOPE_MODEL") or DEFAULT_MODEL
+    )
+    resolved: dict[str, str] = {}
+    for role, variable in ROLE_ENV:
+        resolved[role] = os.environ.get(variable) or shared
+    return resolved
+
+
 DEFAULT_TIMEOUT_SECONDS = 300
 #: Completion budget per call. The analysis step writes a long structured description, and 2 048 tokens
 #: is not enough for a 12 000-character source: measured on a real AI26 document the model produced
@@ -151,14 +181,22 @@ def endpoint_identity_from_env() -> tuple[str, str]:
     base_url = (
         os.environ.get("LACLAUGPT_VIDEO_BASE_URL")
         or os.environ.get("LACLAUGPT_LLM_BASE_URL")
+        # The reference snippet's spelling: the same endpoint, named the way the working example names it.
+        or os.environ.get("DASHSCOPE_BASE_URL")
         or DEFAULT_BASE_URL
     )
     model = (
         os.environ.get("LACLAUGPT_VIDEO_MODEL")
         or os.environ.get("LACLAUGPT_LLM_MODEL")
+        or os.environ.get("DASHSCOPE_MODEL")
         or DEFAULT_MODEL
     )
     return base_url, model
+
+
+def endpoint_models_from_env() -> dict[str, str]:
+    """The per-role model ids, for provenance and for tests that must not guess."""
+    return models_from_env()
 
 
 def endpoint_analyze_from_env(
@@ -170,13 +208,17 @@ def endpoint_analyze_from_env(
     which is the same rule step 1 uses when it materialises media; a text block never ends in ``.mp4``.
     """
     base_url, model = identity or endpoint_identity_from_env()
+    role_models = models_from_env()
     max_tokens = int(
         os.environ.get("LACLAUGPT_PHASE1_MAX_TOKENS")
         or os.environ.get("LACLAUGPT_MAX_TOKENS")
         or DEFAULT_MAX_TOKENS
     )
     api_key = (
-        os.environ.get("LACLAUGPT_VIDEO_API_KEY") or os.environ.get("LACLAUGPT_LLM_API_KEY") or ""
+        os.environ.get("LACLAUGPT_VIDEO_API_KEY")
+        or os.environ.get("LACLAUGPT_LLM_API_KEY")
+        or os.environ.get("DASHSCOPE_API_KEY")
+        or ""
     )
     timeout = int(os.environ.get("LACLAUGPT_VIDEO_TIMEOUT", DEFAULT_TIMEOUT_SECONDS))
     max_bytes = (
@@ -200,11 +242,14 @@ def endpoint_analyze_from_env(
             kind = next(
                 (name for name, suffixes in media_suffixes.items() if suffix in suffixes), None
             )
+        # `None` means "no media": that is the analysis role. An image or a video keeps its own model id, so a
+        # deployment can serve keyframes from a vision model and the final analysis from a text model.
+        role = kind or "text"
         return analyze_endpoint(
             prompt,
             media,
             base_url=base_url,
-            model=model,
+            model=role_models.get(role, model),
             api_key=api_key,
             media_kind=kind,
             max_tokens=max_tokens,

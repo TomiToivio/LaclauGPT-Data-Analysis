@@ -40,6 +40,13 @@ def _evidence(item: Phase1Handoff) -> str:
     ]
     if item.text.strip():
         parts += ["", "SOURCE TEXT:", item.text.strip()]
+    for label, value in (
+        ("TRANSCRIPT", item.transcript),
+        ("IMAGE DESCRIPTION (GENERATED)", item.image_description),
+        ("VIDEO DESCRIPTION (GENERATED)", item.video_description),
+    ):
+        if value.strip():
+            parts += ["", label + ":", value.strip()]
     if item.modes_available:
         parts += ["", "MODES AVAILABLE IN PHASE 1: " + ", ".join(item.modes_available)]
     return "\n".join(parts)
