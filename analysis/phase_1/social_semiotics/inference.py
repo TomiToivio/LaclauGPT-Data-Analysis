@@ -151,11 +151,14 @@ def endpoint_identity_from_env() -> tuple[str, str]:
     base_url = (
         os.environ.get("LACLAUGPT_VIDEO_BASE_URL")
         or os.environ.get("LACLAUGPT_LLM_BASE_URL")
+        # The reference snippet's spelling: the same endpoint, named the way the working example names it.
+        or os.environ.get("DASHSCOPE_BASE_URL")
         or DEFAULT_BASE_URL
     )
     model = (
         os.environ.get("LACLAUGPT_VIDEO_MODEL")
         or os.environ.get("LACLAUGPT_LLM_MODEL")
+        or os.environ.get("DASHSCOPE_MODEL")
         or DEFAULT_MODEL
     )
     return base_url, model
@@ -176,7 +179,10 @@ def endpoint_analyze_from_env(
         or DEFAULT_MAX_TOKENS
     )
     api_key = (
-        os.environ.get("LACLAUGPT_VIDEO_API_KEY") or os.environ.get("LACLAUGPT_LLM_API_KEY") or ""
+        os.environ.get("LACLAUGPT_VIDEO_API_KEY")
+        or os.environ.get("LACLAUGPT_LLM_API_KEY")
+        or os.environ.get("DASHSCOPE_API_KEY")
+        or ""
     )
     timeout = int(os.environ.get("LACLAUGPT_VIDEO_TIMEOUT", DEFAULT_TIMEOUT_SECONDS))
     max_bytes = (
