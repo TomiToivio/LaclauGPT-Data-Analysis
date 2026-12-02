@@ -37,6 +37,27 @@ class ContractTests(unittest.TestCase):
             worker(instance_id="laptop"),
         ], NOW).worker_id, "laptop")
 
+    def test_server_claims_before_laptop(self):
+        decision = choose_worker(request(), [
+            worker(instance_id="laptop", claim_priority=0),
+            worker(instance_id="server", claim_priority=100),
+        ], NOW)
+        self.assertEqual(decision.worker_id, "server")
+
+    def test_laptop_is_last_resort_when_servers_are_full(self):
+        decision = choose_worker(request(), [
+            worker(instance_id="server", claim_priority=100, in_flight=1),
+            worker(instance_id="laptop", claim_priority=0),
+        ], NOW)
+        self.assertEqual(decision.worker_id, "laptop")
+
+    def test_offline_laptop_never_claims(self):
+        decision = choose_worker(request(), [
+            worker(instance_id="laptop", claim_priority=0,
+                   heartbeat=NOW - timedelta(seconds=61)),
+        ], NOW)
+        self.assertEqual(decision.status, "offline")
+
     def test_busy_and_offline(self):
         self.assertEqual(choose_worker(request(), [], NOW).status, "offline")
         self.assertEqual(choose_worker(request(), [worker(in_flight=1)], NOW).status, "busy")
