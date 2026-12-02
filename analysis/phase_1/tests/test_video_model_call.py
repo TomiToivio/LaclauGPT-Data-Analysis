@@ -166,3 +166,73 @@ def test_environment_token_budget(monkeypatch):
     ) as send:
         endpoint_analyze_from_env()("prompt", "source text")
     assert json.loads(send.call_args.args[0].data)["max_tokens"] == 8192
+
+
+class TestRoleModels:
+    """One multimodal model can serve all three roles; a deployment may split them, and the run must say which."""
+
+    def test_all_three_roles_default_to_the_multimodal_model(self, monkeypatch):
+        for name in (
+            "LACLAUGPT_IMAGE_MODEL",
+            "LACLAUGPT_VIDEO_MODEL",
+            "LACLAUGPT_TEXT_MODEL",
+            "LACLAUGPT_LLM_MODEL",
+            "DASHSCOPE_MODEL",
+        ):
+            monkeypatch.delenv(name, raising=False)
+
+        from analysis.phase_1.social_semiotics.inference import models_from_env
+
+        assert models_from_env() == {
+            "image": "qwen3.8-flash",
+            "video": "qwen3.8-flash",
+            "text": "qwen3.8-flash",
+        }
+
+    def test_a_role_can_be_served_by_its_own_model(self, monkeypatch):
+        monkeypatch.setenv("LACLAUGPT_IMAGE_MODEL", "vision-small")
+        monkeypatch.setenv("LACLAUGPT_TEXT_MODEL", "text-large")
+
+        from analysis.phase_1.social_semiotics.inference import models_from_env
+
+        assert models_from_env() == {
+            "image": "vision-small",
+            "video": "qwen3.8-flash",
+            "text": "text-large",
+        }
+
+    def test_the_shared_variable_still_sets_the_rest(self, monkeypatch):
+        monkeypatch.setenv("LACLAUGPT_LLM_MODEL", "shared-model")
+        monkeypatch.delenv("LACLAUGPT_VIDEO_MODEL", raising=False)
+
+        from analysis.phase_1.social_semiotics.inference import models_from_env
+
+        assert models_from_env() == {
+            "image": "shared-model",
+            "video": "shared-model",
+            "text": "shared-model",
+        }
+
+    def test_each_call_carries_the_model_for_its_role(self, tmp_path, monkeypatch):
+        monkeypatch.setenv("LACLAUGPT_IMAGE_MODEL", "vision-small")
+        monkeypatch.setenv("LACLAUGPT_TEXT_MODEL", "text-large")
+        monkeypatch.delenv("LACLAUGPT_VIDEO_MODEL", raising=False)
+        from analysis.phase_1.social_semiotics.inference import endpoint_analyze_from_env
+
+        analyze = endpoint_analyze_from_env(identity=("http://127.0.0.1:8000/v1", "qwen3.8-flash"))
+        frame = tmp_path / "frame.jpg"
+        frame.write_bytes(b"fixture")
+        reply = {"choices": [{"message": {"content": "observed"}, "finish_reason": "stop"}]}
+
+        with patch(
+            "analysis.phase_1.social_semiotics.inference.urlopen",
+            # A fresh body per call: a single BytesIO is closed by the first response.
+            side_effect=lambda *a, **k: io.BytesIO(json.dumps(reply).encode()),
+        ) as send:
+            analyze("describe the frame", str(frame))
+            image_model = json.loads(send.call_args.args[0].data)["model"]
+            analyze("analyse the text", "a block of source text")
+            text_model = json.loads(send.call_args.args[0].data)["model"]
+
+        assert image_model == "vision-small"
+        assert text_model == "text-large"
