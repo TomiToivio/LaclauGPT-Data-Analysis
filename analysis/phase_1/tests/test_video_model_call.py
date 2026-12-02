@@ -168,6 +168,31 @@ def test_environment_token_budget(monkeypatch):
     assert json.loads(send.call_args.args[0].data)["max_tokens"] == 8192
 
 
+ENVIRONMENT_VARIABLES = (
+    "LACLAUGPT_IMAGE_MODEL",
+    "LACLAUGPT_VIDEO_MODEL",
+    "LACLAUGPT_TEXT_MODEL",
+    "LACLAUGPT_LLM_MODEL",
+    "LACLAUGPT_LLM_API_KEY",
+    "LACLAUGPT_VIDEO_API_KEY",
+    "LACLAUGPT_VIDEO_BASE_URL",
+    "LACLAUGPT_LLM_BASE_URL",
+    "DASHSCOPE_MODEL",
+    "DASHSCOPE_API_KEY",
+    "DASHSCOPE_BASE_URL",
+)
+
+
+def clear_model_environment(monkeypatch) -> None:
+    """Start from nothing set.
+
+    The role tests assert an exact mapping, so they must not inherit whatever a previous test left in
+    `os.environ` — the difference between passing here and failing in CI was a variable leaked by another test.
+    """
+    for name in ENVIRONMENT_VARIABLES:
+        monkeypatch.delenv(name, raising=False)
+
+
 class TestRoleModels:
     """One multimodal model can serve all three roles; a deployment may split them, and the run must say which."""
 
@@ -190,6 +215,7 @@ class TestRoleModels:
         }
 
     def test_a_role_can_be_served_by_its_own_model(self, monkeypatch):
+        clear_model_environment(monkeypatch)
         monkeypatch.setenv("LACLAUGPT_IMAGE_MODEL", "vision-small")
         monkeypatch.setenv("LACLAUGPT_TEXT_MODEL", "text-large")
 
@@ -202,8 +228,8 @@ class TestRoleModels:
         }
 
     def test_the_shared_variable_still_sets_the_rest(self, monkeypatch):
+        clear_model_environment(monkeypatch)
         monkeypatch.setenv("LACLAUGPT_LLM_MODEL", "shared-model")
-        monkeypatch.delenv("LACLAUGPT_VIDEO_MODEL", raising=False)
 
         from analysis.phase_1.social_semiotics.inference import models_from_env
 
@@ -214,9 +240,9 @@ class TestRoleModels:
         }
 
     def test_each_call_carries_the_model_for_its_role(self, tmp_path, monkeypatch):
+        clear_model_environment(monkeypatch)
         monkeypatch.setenv("LACLAUGPT_IMAGE_MODEL", "vision-small")
         monkeypatch.setenv("LACLAUGPT_TEXT_MODEL", "text-large")
-        monkeypatch.delenv("LACLAUGPT_VIDEO_MODEL", raising=False)
         from analysis.phase_1.social_semiotics.inference import endpoint_analyze_from_env
 
         analyze = endpoint_analyze_from_env(identity=("http://127.0.0.1:8000/v1", "qwen3.8-flash"))
