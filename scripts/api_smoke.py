@@ -26,7 +26,9 @@ DEFAULT_MODEL = "qwen3.8-flash"
 
 def resolve(name: str, fallback: str) -> str:
     """Accept both spellings: the reference snippet's and the package's."""
-    return os.environ.get(f"DASHSCOPE_{name}") or os.environ.get(f"LACLAUGPT_VIDEO_{name}") or fallback
+    return (
+        os.environ.get(f"DASHSCOPE_{name}") or os.environ.get(f"LACLAUGPT_VIDEO_{name}") or fallback
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -42,13 +44,19 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     api_key = resolve("API_KEY", "")
     if not api_key:
-        print("set DASHSCOPE_API_KEY (or LACLAUGPT_VIDEO_API_KEY): the key is read from the environment only", file=sys.stderr)
+        print(
+            "set DASHSCOPE_API_KEY (or LACLAUGPT_VIDEO_API_KEY): the key is read from the environment only",
+            file=sys.stderr,
+        )
         return 2
 
     try:
         from openai import OpenAI
     except ImportError:
-        print("the openai client is not installed here; install it with: uv pip install --python .venv/bin/python openai", file=sys.stderr)
+        print(
+            "the openai client is not installed here; install it with: uv pip install --python .venv/bin/python openai",
+            file=sys.stderr,
+        )
         return 2
 
     client = OpenAI(api_key=api_key, base_url=resolve("BASE_URL", DEFAULT_BASE_URL))

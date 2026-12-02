@@ -11,7 +11,9 @@ UV ?= uv
 BASE ?= origin/development
 # Against the merge base **and** the working tree: an edit you have not committed yet is still the thing
 # CI will judge once you push it.
-CHANGED := $(shell git diff --name-only --diff-filter=ACMR $(BASE) -- '*.py' 2>/dev/null)
+# Tracked changes **and** files you have not added yet: `git diff` alone silently misses a brand-new file, which
+# is how an unformatted `scripts/api_smoke.py` reached CI while `make lint` said it was fine.
+CHANGED := $(shell { git diff --name-only --diff-filter=ACMR $(BASE) -- '*.py'; git ls-files --others --exclude-standard -- '*.py'; } 2>/dev/null | sort -u)
 ADDED := $(shell git diff --name-only --diff-filter=A $(BASE) -- '*.py' 2>/dev/null)
 
 .DEFAULT_GOAL := help
