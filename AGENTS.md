@@ -1,8 +1,19 @@
+## TOMI-LOCKED: two human-owned scientific cores (2026-12-03)
+
+This directive supersedes conflicting broad permissions or earlier branch guidance. See [issue #719](https://github.com/TomiToivio/LaclauGPT-Data-Analysis/issues/719).
+
+- Do exactly what Tomi explicitly tells you to do, one step at a time. Nothing extra. Stop when the requested task is complete.
+- Tomi writes and owns the multimodal social semiotics pipeline (`social_semiotics/`) and the Laclauian discourse analysis pipeline (in the location Tomi specifies). Both cores are TOMI-LOCKED, including their future steps, prompts, scientific logic, order, inputs and outputs.
+- Never edit, rename, move, replace, regenerate, refactor or indirectly change either core unless Tomi explicitly authorizes that specific change. Preserve his code and architecture, even if a different design seems preferable.
+- Agents may write surrounding infrastructure, adapters, storage, execution, tests and optional methods only when explicitly requested. Do not alter the core through configuration, dependencies, wrappers, schemas, prompts or orchestration. Report problems rather than silently fixing core code.
+- Code must be extremely clean, simple, maintainable and human-readable. Avoid unnecessary abstractions, generalization, features and cleanup.
+- Main is the active development and integration branch again. Use short-lived branches from main and reviewed PRs targeting main. Do not synchronize or delete other branches automatically.
+
 ## Current publication policy and continuous development
 
-**Publication policy (2026-11-30): The former phases 1–4 are retired and irrelevant to current planning.** Tomi will write a new manuscript soon, potentially combining theory, methodology and preliminary results formerly assigned to phases 1–3. Do not plan, prioritize or organize current research by phase. Existing phase-labelled documents and identifiers are historical or compatibility material only. Collection, Analysis and Visualization evolve continuously on `develop`, with validated releases on `main`; preserve scientific, privacy, provenance and module-boundary constraints.
+**Publication policy (2026-11-30): The former phases 1–4 are retired and irrelevant to current planning.** Tomi will write a new manuscript soon, potentially combining theory, methodology and preliminary results formerly assigned to phases 1–3. Do not plan, prioritize or organize current research by phase. Existing phase-labelled documents and identifiers are historical or compatibility material only. For this repository, development returns to `main`; preserve scientific, privacy, provenance and module-boundary constraints.
 
-Use short-lived feature branches from `develop` for routine development and merge validated changes into `develop` through reviewed PRs. Historical branches and identifiers are not synchronization targets; preserve compatibility.
+Use short-lived feature branches from `main` for routine development and merge validated changes into `main` through reviewed PRs. Historical branches and identifiers are not synchronization targets; preserve compatibility.
 
 **The paper:** [PAPER_DRAFT.md](https://github.com/TomiToivio/LaclauGPT/blob/main/PAPER_DRAFT.md) is Tomi Toivio's **latest draft and the only current version of the paper**. It is read-only for agents on every branch; Tomi alone rewrites it. Do not edit, regenerate, merge proposals into, or otherwise change the manuscript without explicit authorization for the exact edit. Put evidence-backed suggestions in [research/drafts/](https://github.com/TomiToivio/LaclauGPT/tree/main/research/drafts); proposals are not adopted merely by merging them.
 
@@ -12,15 +23,12 @@ Use short-lived feature branches from `develop` for routine development and merg
 This is the public LaclauGPT Data Analysis repository. Keep it publication-safe and narrowly scoped to analysis, while giving research agents enough context to operate as competent academic collaborators rather than code-only bots.
 
 
-## Stable main and development workflow (2026-12-01)
+## Main branch and development workflow (2026-12-03)
 
-- `main` is the stable production and scientific release branch, not a routine development target. Use tested releases or pinned commits for reproducible research.
-- `develop` is the shared integration branch. Start each issue on a short-lived `feature/issue-<n>-<slug>` or `fix/issue-<n>-<slug>` branch from current `develop`. Open PRs against `develop`, not `main`.
-- Agents must not commit directly to `main`, merge their own PRs without human review, or force-push shared branches. Run the existing quality gates and relevant integration tests before requesting review.
-- Promote a validated `develop` snapshot to `main` through a reviewed release PR only with Tomi's approval. Verify cross-module compatibility, data migrations, and end-to-end operation; record the release tag or commit.
-- An urgent production hotfix may branch from `main` only with Tomi's explicit approval; review and test it, merge through a PR, and incorporate the fix back into `develop`.
-- Production Laskin, Roihu and Jeeves deployments use stable `main` or a pinned validated release. Test development builds in isolated checkouts and test datasets; never disrupt active jobs or silently change production.
-- Historical branches are archival, not development or synchronization targets. The current manuscript ownership and all privacy, provenance and TOMI-LOCKED rules remain unchanged.
+- `main` is the active development and integration branch. Start each requested issue on a short-lived feature/fix branch from current `main` and open a reviewed PR against `main`.
+- Agents must not commit directly to main, merge their own PRs without human review, or force-push shared branches. Run relevant quality gates before requesting review.
+- Use validated releases or pinned commits for production and reproducible research. Do not disrupt active jobs or silently change production.
+- Other branches remain historical unless Tomi explicitly directs otherwise. Do not automatically synchronize or delete them.
 
 ## Broad agent role
 
@@ -45,7 +53,7 @@ This repository owns reusable analysis code: analytical contracts, NLP/embedding
 
 ## AI26 active pipeline scope
 
-**This repository's `main` branch contains the stable AI26 production implementation; routine development targets `develop`.**
+**Development targets `main`; production uses a validated release or pinned commit.**
 
 - AI26 is the active/default study. The approved architecture is a generic multi-project analysis pipeline; FI27 is planned and disabled, EP24 historical. Opt-in synthetic shadow development is authorized under #653; no live activation or migration.
 - Do not create study-specific pipeline forks or expose restricted historical data. Keep historical compatibility and active deployment settings unchanged.
@@ -53,7 +61,7 @@ This repository owns reusable analysis code: analytical contracts, NLP/embedding
 - The human-readable publication/researcher-facing versions belong in the legacy EP24 repositories or other project-specific repositories. Keep Python source and developer navigation readable according to [CODING_STYLE.md](CODING_STYLE.md).
 - Prefer machine-readable canonical records, provenance, evidence, reproducible current-pipeline processing and operational correctness over prose reports, human-readable summaries, researcher workbenches, exhibition views or legacy dashboards.
 - Do not spend issue scope on making outputs friendlier to humans unless Tomi explicitly requests it. Human-in-the-loop scientific validation remains required; this rule is about software/output presentation, not removing human research responsibility.
-- Current pipeline work targets `develop`; historical phase branches are not development targets.
+- Current authorized work targets `main`; historical branches are not development targets.
 
 ## Research practice
 
@@ -202,7 +210,7 @@ The seven scientific step modules below are the canonical human-written AI26 ana
 - `laclaugpt/step_06_dna.py`
 - `laclaugpt/step_07_sna.py`
 
-Agents may implement adapters, storage, prompts, models, RDF, orchestration, tests and other support code around these modules, but MUST NOT modify, rename, merge, replace, regenerate or move the seven step files unless Tomi explicitly authorizes a change to the specific step. If support code exposes a problem in a step, report it instead of silently patching the human-written method.
+Agents may implement adapters, storage, models, RDF, orchestration, tests and other support code around these modules only when explicitly requested and without changing core behavior or prompts, but MUST NOT modify, rename, merge, replace, regenerate or move the seven step files unless Tomi explicitly authorizes a change to the specific step. If support code exposes a problem in a step, report it instead of silently patching the human-written method.
 
 The style that support code around these steps must follow — and that the rebuild toward the Multimodal-Analysis structure preserves — is documented in [docs/CODING_STYLE.md](docs/CODING_STYLE.md). Readable research code takes priority over architectural cleverness.
 
