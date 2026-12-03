@@ -18,6 +18,25 @@ payloads, result objects and research evidence stay in private durable
 storage. Use a distinct collection e.g. ai26__agent_tasks; provision indexes
 before use and configure timezone-aware Mongo datetimes.
 
+## Claim priority and the laptop rule
+
+Every `Worker` advertises `claim_priority` (0–100). Selection takes the highest
+priority first and only then balances by utilisation, so an always-on machine
+claims before a slower one. The convention is:
+
+| machine | class | claim_priority |
+| --- | --- | --- |
+| Laskin | linux-server | 100 |
+| NooPunk | laptop (interactive workstation) | 50 |
+| research laptop (WSL) | laptop | 0 |
+
+The laptop is therefore a **last resort**: it receives work only when every
+higher-priority machine is busy or offline. "Online" is not a separate flag —
+a worker proves it is online by heartbeating, and a laptop that goes offline
+stops heartbeating and drops out of selection after `HEARTBEAT_TTL` (60 s).
+It can never claim while offline, and it never takes work a server or
+workstation could have processed.
+
 ## Dispatch and fallback
 
 `agent_dispatch.dispatch()` is the entry point that ties the contract together: it asks the registry for a

@@ -19,6 +19,12 @@ HEARTBEAT_SECONDS = 15
 HEARTBEAT_TTL = 60
 RETRY_DELAY = timedelta(hours=1)
 
+#: Claim priority advertised by a worker. Higher wins. Convention: Laskin (always-on
+#: server) 100, NooPunk (interactive workstation) 50, research laptop 0. A laptop is
+#: therefore a last resort, and because its heartbeat expires after HEARTBEAT_TTL it
+#: cannot claim at all while it is offline.
+DEFAULT_CLAIM_PRIORITY = 0
+
 
 #: The three frozen machine identifiers. They appear in Redis stream names, stored request documents and
 #: installed skill directories: renaming one orphans work in flight and breaks every configured worker.
@@ -130,6 +136,9 @@ class Worker(Contract):
     model_revision: str
     capacity: int = Field(default=1, ge=1, le=32)
     in_flight: int = Field(default=0, ge=0, le=32)
+    #: Higher-priority machines claim first. Laptop workers stay at 0 so a slow or
+    #: frequently-offline WSL box never takes work a server could have processed.
+    claim_priority: int = Field(default=DEFAULT_CLAIM_PRIORITY, ge=0, le=100)
 
     @model_validator(mode="after")
     def valid_capacity(self) -> Worker:
@@ -160,10 +169,14 @@ def choose_worker(request: Request, workers: list[Worker], now: datetime) -> Dec
     free = [w for w in live if w.state != "draining" and w.in_flight < w.capacity]
     if not free:
         return Decision(status="busy")
-    # Stable per-task tie breaker avoids all dispatchers preferring one machine.
+    # Claim priority first: always-on servers and workstations take work before the
+    # laptop, whose heartbeat is the only proof that it is online at all. Within one
+    # priority tier, balance by utilisation; a stable per-task tie breaker avoids all
+    # dispatchers preferring one machine.
     selected = min(
         free,
         key=lambda w: (
+            -w.claim_priority,
             w.in_flight / w.capacity,
             hashlib.sha256(f"{request.task_id}:{w.instance_id}".encode()).hexdigest(),
         ),
