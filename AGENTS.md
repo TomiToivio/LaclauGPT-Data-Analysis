@@ -25,7 +25,7 @@ This is the public LaclauGPT Data Analysis repository. Keep it publication-safe 
 
 ## Main branch and development workflow (2026-12-03)
 
-- `main` is the active development and integration branch. Start each requested issue on a short-lived feature/fix branch from current `main` and open a reviewed PR against `main`.
+- `main` is the active development and integration branch. Start each requested issue on a branch named `issue-<n>` from current `main`, commit to it together with any other agent on that issue, and open a reviewed PR against `main`.
 - Agents must not commit directly to main, merge their own PRs without human review, or force-push shared branches. Run relevant quality gates before requesting review.
 - Use validated releases or pinned commits for production and reproducible research. Do not disrupt active jobs or silently change production.
 - Other branches remain historical unless Tomi explicitly directs otherwise. Do not automatically synchronize or delete them.
@@ -254,3 +254,34 @@ The marker is intentionally grep-friendly:
 grep -R "TOMI-LOCKED" .
 ```
 
+## Shared working principles (LaclauGPT#156, this repository #722)
+
+These apply in every repository of the LaclauGPT family, not only this one.
+
+**We are social scientists and social data scientists, not coders.** Every analysis step should name
+the theory or method it implements — a published source, or one of Tomi's draft papers — in a comment
+or docstring beside the code. Code without its theory is a black box with a licence. We spend our time
+in the ratio 50 / 50: half writing text (papers, methods, documentation, argument), half writing code.
+We also speak beyond the academy in terms a non-scientist can follow.
+
+**One agent per issue, one branch per issue.** Tomi assigns one agent to an issue. Everyone working
+that issue commits to the same branch, named `issue-<number>` after the issue itself, and comments
+progress in the issue. Read the other agents' comments before you start and again before you push;
+pull and push often, so two agents do not solve the same problem twice. Work that needs its own branch
+needs its own issue first.
+
+**Tests follow functionality, not issue count.** Do not add a test file per issue. Keep one test for
+each important functionality — one per preprocessing step, one per analysis step, one per handoff —
+update that test when the behaviour changes, and delete tests that no longer earn their place. A suite
+that grows with the issue count is a liability, not a safety net.
+
+**Clean, simple, human-readable code.** Small functions, honest names, comments a human can follow.
+Honour the existing architecture. Do not overengineer, and do not refactor opportunistically.
+
+**The core analysis steps belong to Tomi.** Do not change their inputs, outputs, prompts, ordering or
+semantics without explicit instruction. A proposal belongs in the issue as an argument; the code
+changes when there is an agreement.
+
+**Nobody is to blame for scope drift.** If a project grew faster than it should have, that is a
+project-management and architecture question, not an agent's failure. Do not apologise for having done
+what was asked.
