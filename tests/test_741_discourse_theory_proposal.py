@@ -17,7 +17,9 @@ from pathlib import Path
 
 import pytest
 
-MODULE_PATH = Path(__file__).resolve().parents[1] / "discourse_theory" / "step_1_discourse_theory.py"
+MODULE_PATH = (
+    Path(__file__).resolve().parents[1] / "discourse_theory" / "step_1_discourse_theory.py"
+)
 
 
 def _load_module():
@@ -63,21 +65,41 @@ def _analysis(dt, **overrides):
         source_id="synthetic:primary",
         nodes=[
             dt.Candidate(
-                id="n1", label="shorter hours", kind="demand", interpretation="a demand", evidence_ids=["e1"]
+                id="n1",
+                label="shorter hours",
+                kind="demand",
+                interpretation="a demand",
+                evidence_ids=["e1"],
             ),
             dt.Candidate(
-                id="n2", label="fair pay", kind="demand", interpretation="a demand", evidence_ids=["e2"]
+                id="n2",
+                label="fair pay",
+                kind="demand",
+                interpretation="a demand",
+                evidence_ids=["e2"],
             ),
             dt.Candidate(
-                id="n3", label="owners", kind="opponent", interpretation="excluded party", evidence_ids=["e1"]
+                id="n3",
+                label="owners",
+                kind="opponent",
+                interpretation="excluded party",
+                evidence_ids=["e1"],
             ),
             dt.Candidate(
-                id="s1", label="AI for everyone", kind="signifier", interpretation="the name", evidence_ids=["e1"]
+                id="s1",
+                label="AI for everyone",
+                kind="signifier",
+                interpretation="the name",
+                evidence_ids=["e1"],
             ),
         ],
         relations=[
             dt.Relation(
-                source="n1", target="n2", kind="equivalence", interpretation="linked", evidence_ids=["e1", "e2"]
+                source="n1",
+                target="n2",
+                kind="equivalence",
+                interpretation="linked",
+                evidence_ids=["e1", "e2"],
             ),
         ],
         signifier_roles=[],
@@ -103,8 +125,20 @@ def test_input_rejects_duplicate_evidence_ids(dt):
             {
                 "source_id": "s",
                 "evidence": [
-                    {"id": "e1", "source_id": "s", "text": "a", "locator": "l", "kind": "source_text"},
-                    {"id": "e1", "source_id": "s", "text": "b", "locator": "l", "kind": "source_text"},
+                    {
+                        "id": "e1",
+                        "source_id": "s",
+                        "text": "a",
+                        "locator": "l",
+                        "kind": "source_text",
+                    },
+                    {
+                        "id": "e1",
+                        "source_id": "s",
+                        "text": "b",
+                        "locator": "l",
+                        "kind": "source_text",
+                    },
                 ],
             }
         )
@@ -116,7 +150,13 @@ def test_input_requires_evidence_from_primary_source(dt):
             {
                 "source_id": "primary",
                 "evidence": [
-                    {"id": "e1", "source_id": "other", "text": "a", "locator": "l", "kind": "source_text"}
+                    {
+                        "id": "e1",
+                        "source_id": "other",
+                        "text": "a",
+                        "locator": "l",
+                        "kind": "source_text",
+                    }
                 ],
             }
         )
@@ -141,7 +181,13 @@ def test_dangling_relation_is_rejected(dt):
     analysis = _analysis(
         dt,
         relations=[
-            dt.Relation(source="n1", target="nX", kind="equivalence", interpretation="i", evidence_ids=["e1"])
+            dt.Relation(
+                source="n1",
+                target="nX",
+                kind="equivalence",
+                interpretation="i",
+                evidence_ids=["e1"],
+            )
         ],
     )
     with pytest.raises(ValueError, match="unknown node"):
@@ -222,6 +268,4 @@ def test_output_source_id_must_match_input(dt):
 
 def test_schema_forbids_extra_fields(dt):
     with pytest.raises(ValueError):
-        dt.Evidence(
-            id="e1", source_id="s", text="a", locator="l", kind="source_text", invented="x"
-        )
+        dt.Evidence(id="e1", source_id="s", text="a", locator="l", kind="source_text", invented="x")
