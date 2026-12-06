@@ -1,13 +1,13 @@
 ## Current analysis-stage permissions
 
-Follow the [three-stage repository map](README.md#analysis-stages-across-repositories). Tomi authorizes Stage 1 implementation in `LaclauGPT-Multimodal-Analysis/social_semiotics/`. For Stages 2 and 3, wait until Tomi supplies clean system prompts and code for the relevant stage. This updates earlier core-lock and optional-method guidance for these directories.
+Follow the [three-stage repository map](README.md#analysis-stages). Tomi authorizes Stage 1 implementation in `multimodality/` (relocated under issue #453). For Stages 2 and 3, wait until Tomi supplies clean system prompts and code for the relevant stage. This updates earlier core-lock and optional-method guidance for these directories.
 
 ## TOMI-LOCKED: two human-owned scientific cores (2026-12-03)
 
 This directive supersedes conflicting broad permissions or earlier branch guidance. See [issue #719](https://github.com/TomiToivio/LaclauGPT-Data-Analysis/issues/719).
 
 - Work one agreed issue at a time; exercise judgment and creativity within its scope. Stop when the requested task is complete.
-- Tomi writes and owns the multimodal social semiotics pipeline (`social_semiotics/`) and the Laclauian discourse analysis pipeline (in the location Tomi specifies). Both cores are TOMI-LOCKED, including their future steps, prompts, scientific logic, order, inputs and outputs.
+- Tomi writes and owns the multimodal social semiotics pipeline (`multimodality/`) and the Laclauian discourse analysis pipeline (in the location Tomi specifies). Both cores are TOMI-LOCKED, including their future steps, prompts, scientific logic, order, inputs and outputs.
 - Never edit, rename, move, replace, regenerate, refactor or indirectly change either core unless Tomi explicitly authorizes that specific change. Preserve his code and architecture, even if a different design seems preferable.
 - Agents may write surrounding infrastructure, adapters, storage, execution, tests and optional methods only when explicitly requested. Do not alter the core through configuration, dependencies, wrappers, schemas, prompts or orchestration. Report problems rather than silently fixing core code.
 - Code must be extremely clean, simple, maintainable and human-readable. Avoid unnecessary abstractions, generalization, features and cleanup.
