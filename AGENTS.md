@@ -1,3 +1,7 @@
+## Current analysis-stage permissions
+
+Follow the [three-stage repository map](README.md#analysis-stages-across-repositories). Tomi authorizes Stage 1 implementation in `LaclauGPT-Multimodal-Analysis/social_semiotics/`. For Stages 2 and 3, wait until Tomi supplies clean system prompts and code for the relevant stage. This updates earlier core-lock and optional-method guidance for these directories.
+
 ## TOMI-LOCKED: two human-owned scientific cores (2026-12-03)
 
 This directive supersedes conflicting broad permissions or earlier branch guidance. See [issue #719](https://github.com/TomiToivio/LaclauGPT-Data-Analysis/issues/719).

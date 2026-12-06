@@ -1,5 +1,17 @@
 # LaclauGPT Data Analysis
 
+## Analysis stages across repositories
+
+The repositories are separate because Stage 1 needs heavy multimodal video models, while Stages 2 and 3 require only text models. Stage 1 supplies textual evidence for downstream analysis.
+
+| Analysis stage | Method and location | Implementation guidance |
+| --- | --- | --- |
+| 1. Multimodal Social Semiotics | [Multimodal-Analysis / social_semiotics](https://github.com/TomiToivio/LaclauGPT-Multimodal-Analysis/tree/main/social_semiotics) | Agents may implement Stage 1 now. |
+| 2. Discourse Analysis | [Data-Analysis / discourse_analysis](https://github.com/TomiToivio/LaclauGPT-Data-Analysis/tree/main/discourse_analysis) | Core Laclau and Mouffe methodology. Tomi will write the clean system prompts and code first. Agent implementation waits for that handoff. |
+| 3. Additional Methods | [Data-Analysis / additional_methods](https://github.com/TomiToivio/LaclauGPT-Data-Analysis/tree/main/additional_methods) | Optional and experimental. The same handoff applies to both system prompts and code. |
+
+These numbers describe the research workflow across repositories. Existing runners have their own internal step numbers.
+
 [![tests](https://github.com/TomiToivio/LaclauGPT-Data-Analysis/actions/workflows/tests.yml/badge.svg)](https://github.com/TomiToivio/LaclauGPT-Data-Analysis/actions/workflows/tests.yml)
 
 [![DOI](https://zenodo.org/badge/github/1231051170.svg)](https://doi.org/10.5281/zenodo.24714992)
