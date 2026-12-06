@@ -6,14 +6,105 @@
 * Step 4 summarizes the results of steps 1-3 and creates the final analysis.
 * Step 5 converts the output to machine-readable JSON.
 
-## Multimodality
+## Stage 1: Multimodality — theoretical and methodological foundations
 
-Multimodal analysis is based on these sources.
+LaclauGPT's Stage 1 is grounded in **multimodal social semiotics**, particularly the work of Gunther Kress and Theo van Leeuwen. Its purpose is to produce an evidence-rich textual representation and interpretation of communication across modes, not merely a speech transcript or a caption for a video. Speech, writing, images, music, gesture, spatial arrangement and editing are resources for making meaning in social contexts. Their combinations can produce meanings that none of the modes conveys alone.
 
-Kress, G. (2010). Multimodality: A Social Semiotic Approach to Contemporary Communication. Routledge. Particularly Chapters 4–7 on social semiotic theory, modes, meaning-making and design.
+The following four texts establish the general framework. Moreno Barreneche (2023) provides the existing political and populism-specific extension (see references below). The theoretical foundations documented here complement the currently human-owned prompts; they do not imply that every concept is already operationalized or empirically validated.
 
-Moreno Barreneche, S. (2023). The Social Semiotics of Populism. Bloomsbury Academic. Particularly Chapters 3–6 on socio-semiotic methodology, political meaning, collective identities and populist leadership.
+### 1. Kress (2010): Multimodality as a social semiotic theory
 
+Kress treats communication as socially situated semiotic work. Sign-makers select and combine resources according to their interests, purposes, audiences and available material and cultural possibilities. Signs are motivated by the sign-maker's selection of an apt form, but their meaning is not mechanically determined by that form. A mode is a socially developed means of making meaning; its affordances depend both on its material properties and on its cultural history. Speech unfolds in time, whereas an image can present spatial relations simultaneously.
+
+Design and orchestration explain how modes are selected and arranged into an ensemble. Readers/viewers also actively construct meanings; a text does not guarantee its reception. Moving between modes (transduction), such as describing an image in words, necessarily involves selection and possible loss of meaning. This is especially important when an LLM converts audiovisual evidence into prose.
+
+**Application:** Steps 2–4 analyze the video as an ensemble rather than treating the transcript as the primary text. Preserve original evidence and locate interpretations in time; document what cannot be captured in a textual representation. See especially chapters 4–8.
+
+### 2. Kress and van Leeuwen (2001): Multimodal discourse
+
+The authors distinguish four interacting, non-hierarchical domains of communicative practice (chapters 1–5):
+
+| Domain | Meaning-making focus | Stage 1 example |
+| --- | --- | --- |
+| Discourse | Socially situated versions of reality, including what is selected, excluded and evaluated | A video represents AI as an economic opportunity or a threat; describe the represented account without assigning a definitive Laclauian discourse |
+| Design | Selection and arrangement of semiotic modes for a communicative situation | A speaker is juxtaposed with captions, graphics and music |
+| Production | Material realization through media, tools and embodied practices | Vocal delivery, lighting, recording, editing and transitions |
+| Distribution | Circulation and re-materialization through media and technologies | A short-form video, repost, watermark, or visible platform interface; distinguish known distribution facts from speculation |
+
+Meaning can arise in each domain, not only in the verbal content. Mode and medium are analytically distinct: writing is a mode, while a screen is a material medium through which multiple modes can be realized.
+
+**Application:** Step 2 records temporal organization and production choices; Step 4 relates the design and represented social world to the communicative context. Distribution analysis must be limited to available metadata and visible platform features, not inferred algorithmic reach or audience effects. The term discourse in this framework refers to socially constructed knowledge and must not be conflated with the full Laclauian concept used in Stage 2.
+
+### 3. Van Leeuwen (2005): Introducing social semiotics
+
+This book gives a practical analytic vocabulary extending beyond linguistic signs. Semiotic resources include socially meaningful actions, objects and material forms. Their semiotic potential is historically and culturally situated; a colour or gesture may have several possible meanings, depending on context and accompanying resources. Conventions, institutions and social practices shape how resources can be used and changed.
+
+The book organizes analysis around semiotic principles (resources, change, rules and functions), dimensions of analysis (discourse, genre, style and modality), and multimodal cohesion (rhythm, composition, information linking and dialogue).
+
+**Application:** In Steps 2–4, distinguish genre (socially organized communicative activity), style (ways of performing identity), and modality (how credibility or reality is represented, not whether a claim is factually true). Examine how rhythm, spatial composition, verbal–visual information linking and dialogic relations bind the ensemble together. For example, a caption may specify, supplement or contradict a spoken claim; a cut timed to music may emphasize a gesture. A resource's meaning must be supported by evidence and context rather than a universal sign dictionary. See chapters 1–12, particularly 5–12.
+
+### 4. Kress and van Leeuwen (2006): Reading images
+
+Visual design is analyzed through three interconnected meaning functions, informed by Hallidayan social semiotics:
+
+| Function | Analytical resources | Stage 1 application |
+| --- | --- | --- |
+| Representational | Narrative action/reaction and vectors; conceptual classifications, part–whole and symbolic structures | Identify who/what is depicted, actions and relationships, and how groups or attributes are represented |
+| Interactive | Gaze (demand/offer), shot distance, perspective and angle, visual modality | Describe how the image positions its viewer and depicts social distance, involvement, power or credibility |
+| Compositional | Information value, salience and framing | Describe placement, prominence, visual separation or connection, contrast, typography and arrangement of overlays |
+
+Visual modality concerns socially coded representations of reality, not an objective truth score. Colour, lighting, detail and perspective can serve different purposes under different conventions. The authors treat their visual grammar as provisional and culturally situated, not a universal decoding system. Do not equate eye contact with honesty, colour with a fixed political allegiance, or camera angle with actual power.
+
+**Application:** Step 3 is the natural location for close visual analysis of frames and still images; Step 2 supplies temporal context, while Step 4 synthesizes the visual, verbal and other resources. See chapters 2–7 and 9.
+
+### From multimodal evidence to political discourse analysis
+
+The existing political extension draws on Moreno Barreneche (2023) to examine multimodal collective identification, representations of the people and political others, leadership, values, affects and political narratives. Stage 1 can identify potentially relevant demands, signifiers and boundaries, including negative evidence and non-populist alternatives. It should not determine a person's ideology from appearance or equate criticism of elites with populism.
+
+Stage 2 (separate Laclauian discourse analysis) uses the Stage 1 output as evidence for deeper interpretation of articulations, equivalence and difference, antagonism, hegemony and signifiers. Stage 1's interpretive observations are provisional, not validated discourse-theoretical classifications. The social semiotic framework applies to political communication generally, including AI26 and FI27, as well as text-only and legacy ethnographic recordings with missing metadata.
+
+### How the five existing steps implement Stage 1
+
+| Step | Current role | Theoretical connection |
+| --- | --- | --- |
+| 1 — [Preprocessing](step_1_preprocess.py) | Extract available text, PDF text, metadata and transcripts; retain timestamp information where available | Preserve linguistic resources and source context without reducing the original ensemble to speech |
+| 2 — [Whole-video analysis](step_2_video_analysis.py) | Chronological multimodal description and interpretation; suggests significant keyframe timestamps | Kress's orchestration; design and production; rhythm and intermodal cohesion |
+| 3 — [Frame analysis](step_3_frame_analysis.py) | Analyze supplied still images or frames individually | Visual grammar: represented participants, interaction and composition |
+| 4 — [Social semiotic synthesis](step_4_social_semiotics.py) | Integrate available text, metadata and video/frame results into an evidence-based political interpretation | Situated meaning-making across modes; genre, style, modality, cohesion and political identities |
+| 5 — [Postprocessing](step_5_postprocess.py) | Convert the analysis into a minimal JSON envelope without new analysis | Preserve observations, interpretations, evidence and uncertainties for downstream analysis |
+
+The original source media remains authoritative; text descriptions and model-generated timestamps are derived evidence. The pipeline does not establish actual author intent, audience reception or psychological states. Missing modalities, restricted records and unobservable details must remain explicitly missing rather than be invented.
+
+## Proposed improvements (documentation only; not implemented)
+
+The existing human-written prompts already require chronological analysis, cross-modal reinforcement and contradiction, visual composition, uncertainty and evidence, and defer comprehensive Laclauian analysis. The following are proposals for Tomi's review, not changes to the scientific core.
+
+### System prompt proposals
+
+- **[Step 2](system_prompts/step_2_video_analysis.md):** distinguish mode from medium and describe changes in rhythm, pace, speech prosody, music, silence and editing where accessible. Identify temporal intermodal relationships (reinforcement, elaboration, contradiction, juxtaposition) with timestamped examples and explicit unavailable modalities. Distinguish discourse, design, production and distribution without guessing circulation or author intentions.
+- **[Step 3](system_prompts/step_3_frame_analysis.md):** make the three visual functions explicit. Describe narrative vectors and conceptual structures; viewer positioning through gaze, distance and angle; information value, salience and framing. Include visual modality cues and original-language visible text. Separate the visible feature from its possible social meaning, and offer alternatives when culturally ambiguous. Do not infer motion or sound from an isolated frame.
+- **[Step 4](system_prompts/step_4_social_semiotics.md):** explicitly integrate genre, style, modality, rhythm, composition, information linking and dialogue. Document the possible selectivity of transduction, cross-modal contradictions and evidence inconsistent with the preferred interpretation. Separate observable features, contextual social-semiotic interpretations and candidates for Stage 2. Avoid universal symbol mappings or definitive populist/ideological classifications. Parameterize the current FI27/TikTok context for the actual study and media type only with human approval; text-only AI26 and metadata-poor EP24 should not be treated as Finnish election TikTok posts by default.
+- **[Step 5](system_prompts/step_5_postprocess.md):** retain the strict no-new-analysis instruction. Prefer deterministic formatting if the approved contract remains a single verbatim analysis string; preserve quotations, timestamps and uncertainty exactly.
+
+### Code proposals
+
+Keep one readable standalone script per step, with small changes only after approval:
+
+1. **Evidence and availability (Step 1):** retain original source identity, original-language transcript, raw ASR response when available, timestamp units and artifact references. Distinguish not supplied, inaccessible, not detected and failed. PDF text alone loses visual layout; retain page references and, where approved, render relevant PDF pages for Step 3 rather than assuming extraction preserves design.
+2. **Keyframe handoff (Steps 2–3):** Step 2 currently returns suggested timestamps in Markdown; Step 3 dataset mode consumes staged images from the Step 1 results and does not pass their timestamp into its frame analyzer, unlike its manual CLI. Test a small explicit timestamp manifest (source identity, proposed timestamp, reason, actual extracted timestamp, frame reference); validate bounds against media duration and deduplicate, then extract frames locally from approved media and pass their actual timestamps. Include counterexamples and contextual frames where useful, not only politically salient moments. Never present model-suggested timestamps as verified extraction times.
+3. **Evidence traceability (Steps 2–4):** use stable evidence identifiers for transcript spans, segments and frames, including provenance and exact/approximate timestamp status. In the synthesis, link each interpretation to the relevant evidence and preserve conflicting accounts rather than letting an LLM silently resolve them.
+4. **Lossless formatting (Step 5):** the current parser checks that output is a JSON object; it does not itself enforce the single-field schema or exact equality with the input Markdown. Consider deterministic serialization of the approved envelope or validate both schema and verbatim equality. Preserve the canonical record and avoid introducing a parallel schema. Any structured ontology extension is a separate, versioned proposal.
+5. **Validation:** use synthetic fixtures for text-only material, silent clips, missing metadata, contradictory subtitles/speech, isolated images, out-of-range keyframes and ambiguous symbols. Compare human-reviewed annotations with model output for evidence fidelity, temporal alignment, omission, unsupported inference and consistency across providers. Record model/prompt versions and hashes. No external API processing of restricted EP24 data; use approved local infrastructure.
+
+**Synthetic example:** A speaker says AI will benefit everyone while a caption highlights job losses, and a cut reveals a worried-looking audience. Record the original wording, caption, timestamp, cut and visible expression. A possible interpretation is tension between optimistic speech and critical visual framing; the expression does not establish the audience's actual emotional state. A subsequent Laclauian analysis may examine how benefits and losses are articulated, but Stage 1 does not assign a discourse solely from this evidence.
+
+## References
+
+- Kress, G. (2010). *Multimodality: A Social Semiotic Approach to Contemporary Communication*. Routledge. ISBN 978-0-415-32061-0.
+- Kress, G., & van Leeuwen, T. (2001). *Multimodal Discourse: The Modes and Media of Contemporary Communication*. Arnold. ISBN 0-340-60877-3.
+- van Leeuwen, T. (2005). *Introducing Social Semiotics*. Routledge. ISBN 0-415-24944-9.
+- Kress, G., & van Leeuwen, T. (2006). *Reading Images: The Grammar of Visual Design* (2nd ed.). Routledge. ISBN 978-0-415-31915-7.
+- Moreno Barreneche, S. (2023). *The Social Semiotics of Populism*. Bloomsbury Academic. Particularly chapters 3–6 (existing political extension; not one of the four supplied texts).
 
 ## Incoming data format
 
