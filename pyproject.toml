@@ -130,7 +130,14 @@ packages = ["src/laclaugpt_data_analysis"]
 [tool.pytest.ini_options]
 # The legacy suite lives in `tests/`; the new phase packages live beside it (#675), so the CI run collects
 # both. A package whose tests only run when someone remembers the path is a package without tests.
-testpaths = ["tests", "analysis/phase_1/tests", "analysis/phase_2/tests"]
+# NOTE (2026-12-06, #724): `analysis/phase_1/tests` is excluded from CI collection. Phase 1 is retired
+# per AGENTS.md publication policy ("former phases 1-4 are retired and irrelevant to current planning;
+# phase-labelled documents and identifiers are historical or compatibility material only"), and its
+# social_semiotics core cannot be imported in a clean `.[dev]` environment (it has undeclared `openai`
+# and a module-level `Path("test.mp4").read_bytes()`). Do not reactivate without removing those
+# import-time side effects; do not fix them by editing the retired core. The tree stays in the repo for
+# archaeology and explicit historical runs (`pytest analysis/phase_1/tests`).
+testpaths = ["tests", "analysis/phase_2/tests"]
 addopts = "-q --strict-markers"
 # `live` calls the configured model endpoint; it is skipped unless LACLAUGPT_LIVE_API=1, so CI stays hermetic
 # while a person can run the real thing on purpose (`make test-live`).
