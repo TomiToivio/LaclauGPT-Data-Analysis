@@ -1,16 +1,23 @@
 # LaclauGPT Data Analysis
 
-## Analysis stages across repositories
+## Analysis stages
 
-The repositories are separate because Stage 1 needs heavy multimodal video models, while Stages 2 and 3 require only text models. Stage 1 supplies textual evidence for downstream analysis.
+All three stages now live in Data-Analysis. Stage 1 supplies textual evidence for downstream analysis and can run video models on separate hardware.
 
 | Analysis stage | Method and location | Implementation guidance |
 | --- | --- | --- |
-| 1. Multimodal Social Semiotics | [Multimodal-Analysis / social_semiotics](https://github.com/TomiToivio/LaclauGPT-Multimodal-Analysis/tree/main/social_semiotics) | Agents may implement Stage 1 now. |
+| 1. Multimodality | [multimodality/](multimodality/) | Agents may implement Stage 1 now. |
 | 2. Discourse Theory | [Data-Analysis / discourse_theory](discourse_theory/) | Core Laclau and Mouffe methodology. Tomi will write the clean system prompts and code first. Agent implementation waits for that handoff. |
 | 3. Analytical Strategies (Optional/Experimental) | [Data-Analysis / analytical_strategies](analytical_strategies/) | Optional and experimental. The same handoff applies to both system prompts and code. |
 
-These numbers describe the research workflow across repositories. Existing runners have their own internal step numbers.
+These numbers describe the research workflow within Data-Analysis. Existing runners have their own internal step numbers.
+
+## Stage 1 methodology: Multimodality
+
+- Kress, G. (2010). *Multimodality: A Social Semiotic Approach to Contemporary Communication*. Routledge. Describe how culturally shaped modes (speech, image, gesture and writing) contribute to meaning and work together.
+- Kress, G., & van Leeuwen, T. (2001). *Multimodal Discourse: The Modes and Media of Contemporary Communication*. Arnold. Distinguish discourse, design, production and distribution, including the pairing of slogans and faces, recorded delivery and circulation format.
+- van Leeuwen, T. (2005). *Introducing Social Semiotics*. Routledge. Describe socially situated semiotic resources and cohesion through rhythm, composition, information linking and dialogue, such as a caption timed to a cut.
+- Kress, G., & van Leeuwen, T. (2006). *Reading Images: The Grammar of Visual Design* (2nd ed.). Routledge. Ground visual interpretation in gaze, camera angle, framing, representation and salience.
 
 [![tests](https://github.com/TomiToivio/LaclauGPT-Data-Analysis/actions/workflows/tests.yml/badge.svg)](https://github.com/TomiToivio/LaclauGPT-Data-Analysis/actions/workflows/tests.yml)
 
