@@ -91,3 +91,7 @@ __pypackages__/
 /.test-tmp-native-private-final-2
 *.mp4
 
+
+# Stage 1 multimodality runtime artifacts (issue #453)
+multimodality/out/
+multimodality/Allas/

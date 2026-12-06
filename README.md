@@ -1,16 +1,29 @@
 # LaclauGPT Data Analysis
 
-## Analysis stages across repositories
+## Analysis stages
 
-The repositories are separate because Stage 1 needs heavy multimodal video models, while Stages 2 and 3 require only text models. Stage 1 supplies textual evidence for downstream analysis.
+Stage 1 lives in this repository as [`multimodality/`](multimodality/). Its video
+models can continue to run on separate hardware; it produces textual evidence
+for the downstream stages.
 
 | Analysis stage | Method and location | Implementation guidance |
 | --- | --- | --- |
-| 1. Multimodal Social Semiotics | [Multimodal-Analysis / social_semiotics](https://github.com/TomiToivio/LaclauGPT-Multimodal-Analysis/tree/main/social_semiotics) | Agents may implement Stage 1 now. |
+| 1. Multimodality | [Data-Analysis / multimodality](multimodality/) | Moved here from Multimodal-Analysis (issue #453). Development continues here. |
 | 2. Discourse Theory | [Data-Analysis / discourse_theory](discourse_theory/) | Core Laclau and Mouffe methodology. Tomi will write the clean system prompts and code first. Agent implementation waits for that handoff. |
 | 3. Analytical Strategies (Optional/Experimental) | [Data-Analysis / analytical_strategies](analytical_strategies/) | Optional and experimental. The same handoff applies to both system prompts and code. |
 
-These numbers describe the research workflow across repositories. Existing runners have their own internal step numbers.
+These numbers describe the research workflow. Existing runners have their own internal step numbers.
+
+### Stage 1: Multimodality — annotated references
+
+Multimodality covers social semiotics, multimodal discourse and the ways
+speech, image, gesture and writing work together. The module's analysis is
+grounded in these sources:
+
+- Kress, G. (2010). *Multimodality: A Social Semiotic Approach to Contemporary Communication*. Routledge. Kress explains how people select and combine culturally shaped modes according to their interests and each mode's possibilities for making meaning. For Stage 1, describe what speech, image, gesture or writing contributes to a particular moment and how those contributions work together.
+- Kress, G., & van Leeuwen, T. (2001). *Multimodal Discourse: The Modes and Media of Contemporary Communication*. Arnold. The authors distinguish discourse, design, production and distribution. In a video, the choice to pair a slogan with a face, the recorded delivery and the format in which the video circulates are analytically distinct. Document each where the source provides evidence.
+- van Leeuwen, T. (2005). *Introducing Social Semiotics*. Routledge. Semiotic resources acquire meaning through social use. Rhythm, composition, information linking and dialogue help explain cohesion across modes. For example, Stage 1 can record how the timing of a caption connects a spoken phrase to a cut.
+- Kress, G., & van Leeuwen, T. (2006). *Reading Images: The Grammar of Visual Design* (2nd ed.). Routledge. The authors analyse how images represent people and actions, position viewers and organise attention. Stage 1 can ground a reading in visible features such as gaze, camera angle, framing and the relative prominence of elements within a shot.
 
 [![tests](https://github.com/TomiToivio/LaclauGPT-Data-Analysis/actions/workflows/tests.yml/badge.svg)](https://github.com/TomiToivio/LaclauGPT-Data-Analysis/actions/workflows/tests.yml)
 

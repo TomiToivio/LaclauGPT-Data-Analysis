@@ -95,6 +95,11 @@ dev = [
   "boto3>=1.35",
   "pymongo>=4.8",
   "ollama>=0.6,<1",
+  # multimodality/ Stage 1 moved from LaclauGPT-Multimodal-Analysis (issue #453).
+  "httpx>=0.27,<1",
+  "jsonschema>=4.20,<5",
+  "pypdf>=4,<6",
+  "reportlab>=4,<5",
 ]
 all = [
   "pandas>=2.2",
@@ -153,7 +158,12 @@ src = ["src", "tests", "analysis"]
 extend-exclude = [
   "src/laclaugpt_data_analysis/pipelines/ep24/vendor",
   "src/laclaugpt_data_analysis/pipelines/ep24_legacy/vendor",
-]
+  # Stage 1 multimodality/ is Tomi's TOMI-LOCKED core, moved verbatim from
+  # LaclauGPT-Multimodal-Analysis (issue #453). Reformatting it would rewrite
+  # the human-written code the lock protects; keep it out of lint/format like
+  # the vendored snapshots above.
+  "multimodality",
+  ]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]

@@ -53,12 +53,15 @@ jobs:
 
           mapfile -t NEW_FILES < <(git diff --name-only --diff-filter=A "$BASE_SHA" HEAD -- '*.py')
           if (( ${#NEW_FILES[@]} )); then
-            ruff format --check -- "${NEW_FILES[@]}"
+            # --force-exclude makes tool.ruff.extend-exclude authoritative even for
+            # files named explicitly (the TOMI-LOCKED multimodality/ core and the
+            # vendored EP24 snapshots must not be reformatted).
+            ruff format --check --force-exclude -- "${NEW_FILES[@]}"
           fi
 
           # Ruff returns 1 for lint findings and 2 for a failed invocation.
           lint_report() {
-            ruff check --output-format=json -- "$@" || [[ $? == 1 ]]
+            ruff check --force-exclude --output-format=json -- "$@" || [[ $? == 1 ]]
           }
 
           TEMP_DIR="$(mktemp -d)"
