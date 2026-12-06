@@ -84,3 +84,19 @@ def test_the_failing_site_is_named_without_the_message() -> None:
 
 def test_a_bare_exception_has_no_site() -> None:
     assert exception_site(ValueError("no traceback")) == "unknown"
+
+
+def test_stage_writes_target_only_the_supplied_stage():
+    collection = _RejectingCollection()
+    store = MongoStore.__new__(MongoStore)
+    store.collection = collection
+    store.project_id = "ai26"
+    row = {"source_url": "https://example.invalid/1", "intermediate": {"stage_outputs": {"summary": ["text"]}}}
+
+    store.write([row, row])
+    for update in collection.written:
+        assert update == {
+            "project_id": "ai26",
+            "source_url": row["source_url"],
+            "intermediate.stage_outputs.summary": ["text"],
+        }
