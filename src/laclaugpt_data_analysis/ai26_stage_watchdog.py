@@ -108,7 +108,9 @@ def assess_collection(
 ) -> list[Finding]:
     """Judge the collection stage from its health file."""
     if payload is None:
-        return [Finding("collection", "missing", "no health file: the stage has never recorded a tick")]
+        return [
+            Finding("collection", "missing", "no health file: the stage has never recorded a tick")
+        ]
 
     findings: list[Finding] = []
     failures = payload.get("consecutive_failures")
@@ -147,7 +149,9 @@ def assess_analysis(
 ) -> list[Finding]:
     """Judge the analysis stage from its alert file."""
     if payload is None:
-        return [Finding("analysis", "missing", "no alert file: the stage has never recorded a tick")]
+        return [
+            Finding("analysis", "missing", "no alert file: the stage has never recorded a tick")
+        ]
 
     findings: list[Finding] = []
     streak = payload.get("stall_streak")
@@ -290,9 +294,8 @@ def main(argv: list[str] | None = None) -> int:
                 status = 1
 
     if recovered:
-        message = (
-            f"AI26 production RECOVERED ({now.isoformat(timespec='seconds')}): "
-            + ", ".join(recovered)
+        message = f"AI26 production RECOVERED ({now.isoformat(timespec='seconds')}): " + ", ".join(
+            recovered
         )
         print(message)
         if not args.dry_run and args.telegram_token and args.telegram_chat:

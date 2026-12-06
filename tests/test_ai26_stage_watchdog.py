@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 
+from laclaugpt_data_analysis import ai26_stage_watchdog as watchdog
 from laclaugpt_data_analysis.ai26_stage_watchdog import (
     Finding,
     assess_analysis,
@@ -87,7 +88,9 @@ def test_analysis_stall_streak_alerts_with_reason_mix():
 def test_analysis_stale_after_the_valid_long_cycle_window():
     # A healthy cycle can run 110 min; 3 h of silence is not a valid long cycle.
     assert assess_analysis(_analysis(last_success_hours=2), now=NOW) == []
-    assert [f.reason for f in assess_analysis(_analysis(last_success_hours=4), now=NOW)] == ["stale"]
+    assert [f.reason for f in assess_analysis(_analysis(last_success_hours=4), now=NOW)] == [
+        "stale"
+    ]
 
 
 def test_never_succeeded_is_distinct_from_stale():
@@ -115,8 +118,12 @@ def test_message_names_stage_reason_and_detail():
     assert "stall_streak=8" in message
 
 
-def test_dedup_alerts_once_then_recovers(tmp_path: Path, capsys):
+def test_dedup_alerts_once_then_recovers(tmp_path: Path, capsys, monkeypatch):
     """The same condition pages once; clearing it sends one recovery message."""
+    # main() reads the wall clock, while the fixtures are anchored to NOW.
+    # Freeze the clock, or this case silently starts failing three hours after
+    # 2026-12-06T12:00Z when staleness becomes a second finding.
+    monkeypatch.setattr(watchdog, "_now", lambda: NOW)
     collection = tmp_path / "collection.json"
     analysis = tmp_path / "analysis.json"
     state = tmp_path / "state.json"
