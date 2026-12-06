@@ -8,7 +8,7 @@ from multimodality import allas
 
 def test_object_key_maps_legacy_scratch_path():
     ref = (
-        "/scratch/project_2009497/MobileBackup/Finland/FI3/Synthetic/"
+        "/scratch/project_demo/MobileBackup/Finland/FI3/Synthetic/"
         "Tiktok/az_recorder_20240609_094353/part_14.mp4"
     )
     assert allas.object_key(ref) == (

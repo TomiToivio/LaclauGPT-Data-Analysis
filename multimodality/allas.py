@@ -2,7 +2,7 @@
 
 Legacy EP24 rows reference media by a CSC scratch path, e.g.
 
-    /scratch/project_2009497/MobileBackup/Finland/FI3/Synthetic/Tiktok/.../part_14.mp4
+    /scratch/project_<id>/MobileBackup/Finland/FI3/Synthetic/Tiktok/.../part_14.mp4
 
 The archive copy lives in CSC Allas (S3 at ``a3s.fi``) under bucket
 ``EP2024_Mobile`` with the ``MobileBackup/`` prefix dropped:
@@ -35,6 +35,7 @@ from __future__ import annotations
 import hashlib
 import logging
 import os
+import re
 import shlex
 import subprocess
 import urllib.request
@@ -47,11 +48,10 @@ DEFAULT_BUCKET = "EP2024_Mobile"
 DEFAULT_REMOTE = "s3allas"
 DEFAULT_TIMEOUT_S = int(os.getenv("LACLAUGPT_ALLAS_TIMEOUT_SECONDS", "600") or 600)
 
-#: Legacy scratch prefixes that map onto the archive bucket.
-SCRATCH_PREFIXES = (
-    "/scratch/project_2009497/MobileBackup/",
-    "project_2009497/MobileBackup/",
-)
+#: Legacy scratch prefix forms that map onto the archive bucket. The project
+#: segment is matched generically: no site-specific CSC project identifier is
+#: committed to the public tree (see tests/test_privacy_guard.py).
+SCRATCH_PREFIX_PATTERN = re.compile(r"^(?:/?scratch/)?project_[^/]+/MobileBackup/")
 
 
 def local_root() -> Path:
@@ -77,9 +77,7 @@ def object_key(reference: str) -> str:
             if head and tail:
                 return tail
             return ref
-    for prefix in SCRATCH_PREFIXES:
-        if ref.startswith(prefix):
-            return ref[len(prefix) :].lstrip("/")
+    ref = SCRATCH_PREFIX_PATTERN.sub("", ref)
     return ref.lstrip("/")
 
 

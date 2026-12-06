@@ -24,7 +24,7 @@ def _rows(n=2):
             "country": "Finland",
             "author_username": "FI3",
             "video_file": f"part_{i}.mp4",
-            "video_filename": f"/scratch/project_2009497/MobileBackup/Finland/FI3/part_{i}.mp4",
+            "video_filename": f"/scratch/project_demo/MobileBackup/Finland/FI3/part_{i}.mp4",
             "whisper_transcript": f"transcript {i}",
         }
         for i in range(n)

@@ -37,7 +37,7 @@ def test_iter_dataset_filters_country_and_limit(tmp_path):
 def test_is_restricted_ep24():
     assert researcher.is_restricted_ep24({"country": "Finland"})
     assert researcher.is_restricted_ep24(
-        {"video_filename": "/scratch/project_2009497/MobileBackup/File.mp4"}
+        {"video_filename": "/scratch/project_demo/MobileBackup/File.mp4"}
     )
     assert researcher.is_restricted_ep24({"country": "DE"})
     # Public/synthetic rows are not restricted.

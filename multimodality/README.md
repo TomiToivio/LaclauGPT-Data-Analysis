@@ -148,13 +148,13 @@ succeeded. A failed transfer leaves the source unexported and retryable, and
 retrying never resets progress already made in the destination. Data
 Visualization is the final module and is not marked exported merely because it
 is displayed. Unit tests for the contract live in
-`tests/test_social_semiotics_module_handoff.py` and run without a live MongoDB
+`tests/test_multimodality_module_handoff.py` and run without a live MongoDB
 (fake collection), so CI never depends on a mongod.
 
 ## Media download from CSC Allas
 
-Legacy rows carry scratch paths such as
-`/scratch/project_2009497/MobileBackup/Finland/FI3/.../part_14.mp4`. The archive
+Legacy rows carry CSC scratch paths such as
+`/scratch/project_<id>/MobileBackup/Finland/FI3/.../part_14.mp4`. The archive
 copy lives in Allas bucket `EP2024_Mobile` with the `MobileBackup/` prefix
 dropped. Downloads use `rclone copyto` through the `s3allas` remote
 (configured via `RCLONE_CONFIG`, default `~/rclone-visible.conf` when present,

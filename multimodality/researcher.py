@@ -45,7 +45,7 @@ DEFAULT_DATASET_CSV = Path("data/ep24/fi_sample.csv")
 #: the researcher explicitly opts in for approved infrastructure. This is the
 #: issue's data-protection boundary, not a gitignore concern.
 RESTRICTED_EP24_MARKERS = (
-    "/scratch/project_2009497/",
+    "/scratch/project_",
     "MobileBackup/",
     "alls://EP2024",
     "s3allas:EP2024",
