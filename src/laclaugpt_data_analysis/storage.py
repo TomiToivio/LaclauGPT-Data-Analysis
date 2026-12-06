@@ -149,6 +149,21 @@ class MongoStore:
                     "project_id": self.project_id,
                     "_analysis_key": str(fallback_key),
                 }
+            # Stage results are independently owned. Update each named stage atomically
+            # so a partial write cannot erase sibling stages or intermediate evidence.
+            intermediate = payload.get("intermediate")
+            if isinstance(intermediate, Mapping) and isinstance(intermediate.get("stage_outputs"), Mapping):
+                del payload["intermediate"]
+                for name, value in intermediate.items():
+                    if "." in name or name.startswith("$") or not name:
+                        raise ValueError("invalid intermediate field name")
+                    if name != "stage_outputs":
+                        payload[f"intermediate.{name}"] = value
+                        continue
+                    for stage, output in value.items():
+                        if not stage or "." in stage or stage.startswith("$"):
+                            raise ValueError("invalid stage output name")
+                        payload[f"intermediate.stage_outputs.{stage}"] = output
             self.collection.update_one(identity, {"$set": payload}, upsert=True)
 
 
