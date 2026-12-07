@@ -1,3 +1,7 @@
+## Repository skill and daily job (issue #171)
+
+Before interactive or scheduled work in this repository, read `AGENTS.md` and load [`skills/laclaugpt-data-analysis/SKILL.md`](skills/laclaugpt-data-analysis/SKILL.md) in full. That is the canonical Analysis skill; the single daily job for this repository loads the same skill. Do not create a parallel skill for the same responsibility, and do not duplicate module-level tasks here.
+
 ## Main-first branch policy (2026-12-07; owner directive)
 
 - `main` is the active development/integration branch. Start each tracked task from current `main` on the shared repository-local branch `issue-<n>`; push and open a reviewed PR targeting `main`. Retarget existing active issue PRs from former development branches when appropriate; preserve their history and review requirements.

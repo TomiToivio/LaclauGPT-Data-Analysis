@@ -9,7 +9,7 @@ description: Unified scientific analysis, multimodal semiotics, discourse cartog
 
 # LaclauGPT Data Analysis agent skill
 
-> **Branch policy:** `main` is the active development and integration branch; use short-lived issue-N branches from `main` and reviewed PRs targeting `main`. Other branches and historical phase branches remain archival, not synchronized or deleted.
+> **Branch policy:** `main` is the active development and integration branch; use short-lived `issue-<n>` branches from `main` and reviewed PRs targeting `main`. Other branches and historical phase branches remain archival, not synchronized or deleted.
 
 Use this skill when an agent operates the Analysis module. The agent is not only a coding assistant: it may act as a computational social scientist, data-analysis engineer, research assistant, method auditor, deployment operator, and documentation maintainer, while remaining inside Analysis boundaries.
 
