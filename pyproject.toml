@@ -72,6 +72,9 @@ ollama = [
 rag = [
   "neo4j>=5.25,<7",
 ]
+falkordb = [
+  "falkordb>=1.0",
+]
 rdf = [
   "rdflib>=7.1,<8",
   "pyshacl>=0.30,<1",
