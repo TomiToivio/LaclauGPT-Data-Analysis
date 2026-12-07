@@ -53,6 +53,11 @@ class TaskWorker:
         #: keeps the historical presence-only duplicate check.
         self.generation_fingerprint = generation_fingerprint
         self.last_resume_invalidated = 0
+        #: Filled by the AI26 cycle after each run (issue #763): the taxonomy coercions drained from
+        #: the in-process ledger, and the identity of the cycle that produced them. Declared here so
+        #: the attributes are typed rather than invented at the call site.
+        self.taxonomy_substitutions: list[dict[str, Any]] = []
+        self.cycle_id: str = ""
 
     def has_current_result(self, task: TaskEnvelope) -> bool:
         """Whether a result already exists for this source *and these settings*.

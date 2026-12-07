@@ -24,6 +24,7 @@ from typing import Any, Sequence
 
 from . import roihu_profile, tiktok_pilot
 from .ai26_relevance import RelevanceLedger
+from .ai26_taxonomy_telemetry import summarise_and_write
 from .canonical import SCHEMA_VERSION, CanonicalRecord
 from .canonical_pipeline import PipelineContext, run_canonical_pipeline
 from .checksums import sha256_file
@@ -57,6 +58,7 @@ from .provider_capacity import (
 )
 from .relevance_gate import RelevanceGate
 from .schema_version import preserve_undeclared_source_keys
+from .social_semiotic import drain_taxonomy_substitutions
 from .stages.video import media_enabled
 from .staging import (
     MediaStager,
@@ -1466,6 +1468,11 @@ def _run_bounded_cycle(
         CAPACITY_OUTCOME: 0,
     }
     failure_classes: dict[str, int] = {}
+    #: Issue #763: the taxonomy catch-all rewrites a vocabulary miss into `other` and keeps the
+    #: original in a bounded in-process ledger. Drain it per task so the coercion is measured
+    #: rather than only logged.
+    taxonomy_substitutions: list[dict[str, Any]] = []
+    cycle_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     work_units = 0
     capacity_streak = 0
     _write_ai26_progress(counts, "ready")
@@ -1476,6 +1483,7 @@ def _run_bounded_cycle(
         counts[outcome] = counts.get(outcome, 0) + 1
         counts["quarantined"] += int(getattr(worker, "last_quarantined", 0))
         counts["resume_invalidated"] += int(getattr(worker, "last_resume_invalidated", 0))
+        taxonomy_substitutions.extend(drain_taxonomy_substitutions())
         failure_class = getattr(worker, "last_failure_class", None)
         if failure_class:
             failure_classes[failure_class] = failure_classes.get(failure_class, 0) + 1
@@ -1499,6 +1507,11 @@ def _run_bounded_cycle(
             break
         if outcome != "duplicate":
             work_units += 1
+    # Expose the drain on the worker so the caller can persist it with the run's own identity; an
+    # attribute rather than a third return value keeps every existing caller and test signature.
+    worker.taxonomy_substitutions = taxonomy_substitutions
+    worker.cycle_id = cycle_id
+    counts["taxonomy_coerced"] = len(taxonomy_substitutions)
     _write_ai26_progress(counts, "cycle_finished")
     return counts, failure_classes
 
@@ -1649,6 +1662,34 @@ def main(argv: list[str] | None = None) -> int:
             counts["claims"],
             counts["duplicate"],
         )
+    failures_collection = getattr(worker.durable_store, "failures", None)
+    if counts.get("taxonomy_coerced") and failures_collection is not None:
+        try:
+            drift = summarise_and_write(
+                failures_collection,
+                worker.taxonomy_substitutions,
+                project_id=binding.manifest.project_id,
+                run_id=binding.manifest.run_id,
+                codebook_revision=binding.manifest.codebook_sha256,
+                cycle_id=worker.cycle_id,
+            )
+            if drift:
+                # Warn rather than info: while this is non-zero, any distribution over these fields is
+                # a mixture of genuine `other` and coerced near-misses (issue #763).
+                logger.warning(
+                    "AI26 taxonomy coercion: %d value(s) recorded as 'other' across %d distinct "
+                    "value(s), codebook=%s cycle=%s; distributions over these fields are a mixture "
+                    "until this rate is reported",
+                    drift["total_coerced"],
+                    drift["distinct_values"],
+                    drift["codebook_revision"],
+                    drift["cycle_id"],
+                )
+        except Exception as exc:  # a telemetry write must not fail the run, but must not be silent
+            logger.warning(
+                "AI26 taxonomy telemetry unavailable: %s: %s", type(exc).__name__, exc
+            )
+
     failure_summary = worker.durable_store.failure_summary()
     counts["handoff_rejected"] = len(rejected_handoffs)
     logger.info(
