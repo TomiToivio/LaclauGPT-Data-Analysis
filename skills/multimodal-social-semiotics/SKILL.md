@@ -8,6 +8,4 @@ repository: LaclauGPT-Data-Analysis
 owned_by: Data Analysis — Stage 1 (Multimodality)
 ---
 
-# Compatibility entry: multimodal-social-semiotics
-
-Load [the canonical laclaugpt-data-analysis skill](../laclaugpt-data-analysis/SKILL.md) and follow its **Stage 1 multimodal evidence production** mode. This identifier and its registration metadata remain unchanged for existing callers; the canonical skill owns all operational and scientific instructions. Do not execute an additional daily job for this alias.
+Load [the canonical laclaugpt-data-analysis skill](../laclaugpt-data-analysis/SKILL.md) and follow its **Stage 1 multimodal evidence production** mode. Preserve this identifier for existing callers until host registration and caller migration are verified. No separate daily agent job or additional authorization is implied.
