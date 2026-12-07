@@ -89,5 +89,8 @@ __pypackages__/
 /.test-tmp-native-private-elevated
 /.test-tmp-native-private-elevated-2
 /.test-tmp-native-private-final-2
+test.py
+test2.py
 *.mp4
-
+test.py
+test2.py
