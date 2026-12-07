@@ -35,19 +35,6 @@ Load AGENTS.md and this canonical skill each run. Both roles are mandatory: comb
 
 The daily audit is separate from continuous execution and read-only research synthesis. The agent may make authorized maintenance changes only in the maintenance mode; scientific core and manuscript remain TOMI-LOCKED per AGENTS.md. Existing approved profiles govern actual execution. Do not start new cloud runs without approval or duplicate scheduled jobs. Report insufficient coverage as such.
 
-## Compatibility identifiers
-
-Four frozen identifiers remain as thin compatibility entries so existing callers keep resolving. Each one names the mode of this skill it maps to; none carries guidance of its own, and none authorizes a separate job.
-
-| Identifier | Mode in this skill |
-|---|---|
-| `multimodal-social-semiotics` | `## Mode: Stage 1 multimodal evidence production` |
-| `discourse-analyst` | `## Mode: AI26 read-only discourse cartography` |
-| `ai26-discourse-analyst` | `## Mode: AI26 study-specific comparative interpretation` |
-| `ai26-agent-transport` | `## Mode: AI26 typed transport` |
-
-They may be retired only after host registration and caller migration are verified (issue #171).
-
 ## First-read order
 
 Before guessing study settings, codebooks, or analytical prompts, inspect canonical repository material. For AI26 use:
@@ -374,6 +361,88 @@ demands, equivalence, frontiers, nodal points or hegemonic projects. Do not pre-
 - van Leeuwen, T. (2005). _Introducing Social Semiotics_. Routledge.
 
 
+
+---
+
+## Mode: computational text analysis — what a corpus can and cannot support
+
+Source: Stoltz, D. S., & Taylor, M. A. (2023). _Mapping Texts: Computational Text Analysis for the Social
+Sciences_. Oxford University Press. This is a **targeted pass**, not a cover-to-cover reading: ch. 2 (corpus
+building), ch. 6 (units of analysis), the openings of chs. 9–12 and ch. 13's structure. Read the book
+before attributing anything to it beyond the passages quoted here.
+
+### 1. Texts are not people (p. 11)
+
+The warning applies to every count this pipeline produces:
+
+> "We should be cautious with this framing because texts are not people. We mean this in three senses."
+
+- **Volume is not population.** "even if we could collect all a population's texts, there is no reason a
+  random sample is representative of the people in that population. Not everyone produces texts, and among
+  those who do, they do not produce it in similar volumes." Ready-made text tends to a long tail: a
+  minority produces far more than the rest.
+- **Presence is not demography.** "the absence or presence of a text does not mirror human demographic
+  processes", and the selection pressures "are bound up with what authors and audiences are trying to do
+  with their words".
+- **Language is habitual.** What is said, and how, is "the accrual of all our prior experiences, stored in
+  our bodies as habits" — not a free choice among equally available words.
+
+**Consequence.** A stratum's document count is a count of documents. It is not the number of actors, not
+the size of a public, and not evidence of how widely a position is held. "N posts about X" must never be
+written — or read — as "N people support X". When a report needs to say something about reach or support,
+that requires a separate argument, not a row count.
+
+### 2. Name the unit before counting (pp. 70–71)
+
+Four units, and the choice among them is analytical, not technical:
+
+- **document** — "any collection of words, ranging from short social media posts or paragraphs to book
+  chapters or full books";
+- **feature** — characters, words, terms, phrases ("tokens", sometimes n-grams), or transformations of
+  them into lemmas, syntax, topics, concepts;
+- **author** — "individuals, groups, or organizations responsible for the production of a document";
+- **corpus** — any collection of documents.
+
+The worked example is the discipline: in a study of Shakespeare's First Folio each play is a document, the
+Folio is the corpus, Shakespeare is the author. Report which level a number refers to; "we analysed 25 260
+documents" and "we analysed 25 260 actors" are not variants of one sentence — the second is false.
+
+### 3. Say which quadrant the analysis occupies (chs. 9–12)
+
+- **Core deductive** — dictionaries, discrete or weighted indicators. The analytical work is in building
+  and defending the dictionary, not in applying it.
+- **Core inductive** — document similarity, clustering, topic modeling.
+- **Extended inductive** — word embeddings (first and next generation) and analysis with them.
+- **Extended deductive** — supervision, classic and neural training, pretrained models, text networks.
+
+An LLM labelling step is **extended deductive**: supervision with a model as the labeller. Naming it that
+way makes the next rule unavoidable rather than optional.
+
+### 4. The label is the ceiling (p. 235)
+
+> "any supervised classifier is only as good as those labels—and ultimately learns the labeler's
+> interpretation"
+
+In this project the labeller is the agent. The agent's interpretation is therefore the ceiling on the
+measurement, and that ceiling belongs in the method note rather than in a reviewer's objection. Practically:
+record the labelling model and prompt revision next to any label-derived number, and require a human-coded
+validation sample before a label is treated as a finding.
+
+### 5. Workflow discipline (ch. 13, p. 269ff.)
+
+"The paradox of the complete map": a complete representation is unusable and a usable one is selective, so
+the selection must be documented rather than denied. Memoing and datasheets (p. 272) are the book's remedy —
+and they are the same fields the field reports already carry (methods and sampling, coverage gaps,
+limitations). Keeping them filled is method, not housekeeping.
+
+### 6. Boundaries
+
+- **Not a theory of meaning.** Nothing here about articulation, equivalence, antagonism or nodal points.
+  It constrains what a measurement can bear; it does not tell you what the politics means.
+- **Not Finnish-ready.** The examples are largely English-language. Finnish tokenisation, stoplists and
+  dictionary selection are not solved by this book; a Finnish lexicon must be validated on Finnish text
+  before use, and a dictionary built from English translation is not that validation.
+- **No causal identification.** Any "X caused Y" claim needs a design from elsewhere.
 
 ---
 
