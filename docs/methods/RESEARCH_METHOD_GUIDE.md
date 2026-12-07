@@ -7,9 +7,9 @@
 > human needs in order to accept, revise or reject it*.
 >
 > **Authority for theory and method:** Tomi Toivio, *LaclauGPT: Ideological contestation over AI*, working draft
-> (section references reflect the earlier design) — [§2 concepts](https://github.com/TomiToivio/LaclauGPT/blob/main/PAPER_DRAFT.md),
-> [§3.4 the six-stage workflow](https://github.com/TomiToivio/LaclauGPT/blob/main/PAPER_DRAFT.md),
-> [§4 research design, validation, ethics](https://github.com/TomiToivio/LaclauGPT/blob/main/PAPER_DRAFT.md).
+> (section references reflect the earlier design) — [§2 concepts](https://github.com/TomiToivio/LaclauGPT/blob/main/LaclauGPT_Ideological_Contestation_Over_AI.md),
+> [§3.4 the six-stage workflow](https://github.com/TomiToivio/LaclauGPT/blob/main/LaclauGPT_Ideological_Contestation_Over_AI.md),
+> [§4 research design, validation, ethics](https://github.com/TomiToivio/LaclauGPT/blob/main/LaclauGPT_Ideological_Contestation_Over_AI.md).
 > This guide does not replace the paper. It tells you which line of code implements which sentence of it, and
 > where the two disagree.
 
