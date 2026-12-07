@@ -14,6 +14,8 @@ These numbers describe the research workflow within Data-Analysis. Existing runn
 
 ## Stage 1 methodology: Multimodality
 
+How Stage 1 uses these sources, with the working vocabulary and the rules that keep it scientific: **[docs/MULTIMODALITY_GUIDE.md](docs/MULTIMODALITY_GUIDE.md)** (human-readable) and **[skills/multimodal-social-semiotics/SKILL.md](skills/multimodal-social-semiotics/SKILL.md)** (agent-facing).
+
 - Kress, G. (2010). *Multimodality: A Social Semiotic Approach to Contemporary Communication*. Routledge. Kress explains how people select and combine culturally shaped modes according to their interests and each mode’s possibilities for making meaning. For Stage 1, describe what speech, image, gesture or writing contributes to a particular moment and how those contributions work together.
 - Kress, G., & van Leeuwen, T. (2001). *Multimodal Discourse: The Modes and Media of Contemporary Communication*. Arnold. The authors distinguish discourse, design, production and distribution. In a video, the choice to pair a slogan with a face, the recorded delivery and the format in which the video circulates are analytically distinct. Document each where the source provides evidence.
 - van Leeuwen, T. (2005). *Introducing Social Semiotics*. Routledge. Semiotic resources acquire meaning through social use. Rhythm, composition, information linking and dialogue help explain cohesion across modes. For example, Stage 1 can record how the timing of a caption connects a spoken phrase to a cut.
