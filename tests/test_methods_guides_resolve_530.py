@@ -24,7 +24,7 @@ GUIDES = [
     ROOT / "docs" / "methods" / "RESEARCH_METHOD_GUIDE.md",
     ROOT / "docs" / "methods" / "phase1_researcher_guide.md",
 ]
-PAPER_URL = "https://github.com/TomiToivio/LaclauGPT/blob/main/PAPER_DRAFT.md"
+PAPER_URL = "https://github.com/TomiToivio/LaclauGPT/blob/main/LaclauGPT_Ideological_Contestation_Over_AI.md"
 
 
 def existing_guides() -> list[Path]:
@@ -37,7 +37,7 @@ def test_at_least_one_guide_exists():
 
 @pytest.mark.parametrize("guide", existing_guides(), ids=lambda p: p.name)
 def test_it_cites_the_paper_as_authority(guide: Path):
-    assert PAPER_URL in guide.read_text(encoding="utf-8"), f"{guide.name} must name Tomi's current draft"
+    assert PAPER_URL in guide.read_text(encoding="utf-8"), f"{guide.name} must name the current AI26 project plan"
 
 
 @pytest.mark.parametrize("guide", existing_guides(), ids=lambda p: p.name)

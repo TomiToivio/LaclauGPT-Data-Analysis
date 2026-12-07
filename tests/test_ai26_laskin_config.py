@@ -131,9 +131,9 @@ def test_public_layers_contain_no_credential_markers() -> None:
             assert marker not in text, f"{path.name} contains {marker!r}"
 
 
-def test_project_layer_pins_the_paper_as_source_of_truth() -> None:
+def test_project_layer_pins_the_ai26_project_plan_as_source_of_truth() -> None:
     text = PROJECT.read_text(encoding="utf-8")
-    assert "PAPER_DRAFT.md" in text
+    assert "LaclauGPT_Ideological_Contestation_Over_AI.md" in text
     assert "codebooks/public/ai26_v2.yaml" in text
 
 
