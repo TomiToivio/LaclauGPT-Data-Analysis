@@ -57,7 +57,7 @@ def _document(
         result["analysis"]["plugin_results"]["dna_statement_coding"] = {
             "proposal": {"statements": statements}
         }
-    return {"result": result}
+    return {"source_url": url, "result": result}
 
 
 def test_coded_statements_are_read_and_invalidate_rather_than_coerce():
@@ -139,6 +139,9 @@ class _FakeCollection:
     def find(self, query, projection=None):  # noqa: ANN001 - a tiny stand-in
         return _FakeCursor(self._documents)
 
+    def aggregate(self, pipeline, **kwargs):  # noqa: ANN001 - the selector's stand-in
+        return iter(self._documents)
+
 
 class _FakeCursor:
     def __init__(self, documents: list[dict[str, Any]]) -> None:
@@ -213,3 +216,16 @@ def test_a_named_run_id_is_recorded_on_metadata_and_every_edge():
     assert report.graph.metadata["run_id"] == "ai26-graph-test-run"
     assert report.graph.edges, "expected projected edges"
     assert {edge.provenance.run_id for edge in report.graph.edges} == {"ai26-graph-test-run"}
+
+
+def test_duplicate_result_rows_for_one_source_do_not_become_two_graph_records():
+    older = _document("urn:dup", statements=[_statement(source_url="urn:dup")])
+    newer = _document("urn:dup", statements=[_statement(source_url="urn:dup")])
+    older["created_at"] = "2026-12-07T10:00:00+00:00"
+    newer["created_at"] = "2026-12-07T12:00:00+00:00"
+    database = _FakeDatabase([older, newer])
+
+    summary = export(database, dry_run=True)
+
+    assert summary["records"] == 1
+    assert summary["statements"] == 1

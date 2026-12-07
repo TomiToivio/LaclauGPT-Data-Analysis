@@ -15,6 +15,7 @@ from .periodic_summary import (
     latest_completed_window,
 )
 from .phase1_laskin_runtime import load_ai26_runtime_policy
+from .result_selection import select_current_results
 
 
 def _mongo_client(settings: Settings):
@@ -93,11 +94,16 @@ def load_analysis_records(
     collection = client[settings.mongo_database][
         settings.distributed_namespace.mongo_collection("analysis_results")
     ]
-    scope = {"project_id": settings.project_id, "run_id": run_id}
     if window is None:
-        cursor = collection.find(scope, {"result": 1, "source_url": 1, "_id": 0})
+        documents = select_current_results(
+            collection,
+            project_id=settings.project_id,
+            run_id=run_id,
+            projection={"result": 1, "source_url": 1},
+            require_source_url=strict_identity,
+        )
         records = []
-        for document in cursor:
+        for document in documents:
             record = _decode_result(document)
             if record is None:
                 if strict_identity:
@@ -107,15 +113,28 @@ def load_analysis_records(
         return records
 
     start, end = window
+    # Select one current row per source first, then decide which selected records fall in the
+    # report window by their source timestamp. This keeps validation bounded (#416) while
+    # preventing a duplicate older result from entering the same window (#757).
+    current = select_current_results(
+        collection,
+        project_id=settings.project_id,
+        run_id=run_id,
+        projection={
+            "result.source.created_at": 1,
+            "result.source.collected_at": 1,
+            "source_url": 1,
+        },
+        require_source_url=strict_identity,
+    )
     selected: list[Any] = []
-    projection = {"result.source.created_at": 1, "result.source.collected_at": 1}
-    for document in collection.find(scope, projection):
+    for document in current:
         timestamp = _record_timestamp_from_document(document)
         if timestamp is not None and start <= timestamp < end:
             selected.append(document["_id"])
     if not selected:
         return []
-    cursor = collection.find({"_id": {"$in": selected}}, {"result": 1, "_id": 0})
+    cursor = collection.find({"_id": {"$in": selected}}, {"result": 1, "source_url": 1, "_id": 0})
     return [record for document in cursor if (record := _decode_result(document)) is not None]
 
 
