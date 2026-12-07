@@ -37,6 +37,25 @@ Do not publish those logs. MongoDB write failures are failures, not successful
 fallbacks. A repeat with `--resume` skips completed test records; without it a
 test can be repeated. No concurrent production claims are implemented here.
 
+## Selection before approval (umbrella #178)
+
+`select_video_sample.py` answers "which TikTok records have a video whose bytes are actually
+on this host?" without processing anything. It reads the canonical collection, keeps only
+records whose `content.media_references` carry a video `local_ref`/`object_ref` that exists
+and ffprobes as a real video stream, and refuses to emit an empty sample.
+
+```sh
+python multimodality/select_video_sample.py --project ai26 --limit 3
+python multimodality/select_video_sample.py --project ai26 --limit 3 \
+  --output data/approved-ai26.json
+```
+
+Exit status 2 means nothing was eligible; 3 means an explicitly requested `--source-url` is
+not eligible. The exclusion census is part of the output: `media_not_archived` (a declared
+video whose signed URL expired and whose bytes were never stored) is a different research fact
+from `no_video_attachment`. The manifest is the `--approved-videos` file the runner below
+consumes, so selection stays a separate, visible approval step.
+
 ## Production gate
 
 Before scheduling anything, validate both studies locally, including correct
