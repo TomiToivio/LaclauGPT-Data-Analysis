@@ -36,6 +36,7 @@ from .knowledge_graph import (
     project_dna,
     project_sna,
 )
+from .result_selection import select_current_results
 
 PROJECT_ID = "ai26"
 
@@ -557,6 +558,12 @@ def read_collection(database: Any, collection: str, *, sort_field: str) -> list[
     while records only carry an RFC-2822 string under ``source.created_at``. Rather than pretend a
     common time filter exists, the snapshot is the whole store and the metadata reports its counts.
     """
+    if collection.endswith("analysis_results"):
+        # One current result per source; a re-analysis is history, not a second document (#757).
+        return select_current_results(
+            database[collection],
+            project_id=PROJECT_ID,
+        )
     return list(database[collection].find({}, {"_id": 0}).sort(sort_field, 1))
 
 
