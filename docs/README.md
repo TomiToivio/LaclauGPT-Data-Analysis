@@ -25,6 +25,7 @@ title, so it cannot drift from what the file says about itself. Start with
 - [AI26 Discourse Cartographer: daily report (#602)](AI26_DISCOURSE_CARTOGRAPHER_DAILY.md)
 - [Bounded AI26 run-next delegation (#341)](AI26_BOUNDED_RUN_NEXT.md)
 - [AI26 distributed analysis worker](AI26_DISTRIBUTED_WORKER.md)
+- [AI26 TikTok + Gwen Cloud Stage 1 smoke test (#178)](AI26_TIKTOK_GWEN_SMOKE_TEST.md)
 - [AI26 TikTok pilot on CSC Roihu (#650)](AI26_TIKTOK_ROIHU_PILOT.md)
 - [AI26 shared Laskin + Roihu worker](AI26_ROIHU_SHARED_RUN.md)
 - [#341 — Acceptance record: the AI26 Step 0–9 pipeline](AI26_ISSUE_341_ACCEPTANCE.md)
