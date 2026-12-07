@@ -35,6 +35,19 @@ Load AGENTS.md and this canonical skill each run. Both roles are mandatory: comb
 
 The daily audit is separate from continuous execution and read-only research synthesis. The agent may make authorized maintenance changes only in the maintenance mode; scientific core and manuscript remain TOMI-LOCKED per AGENTS.md. Existing approved profiles govern actual execution. Do not start new cloud runs without approval or duplicate scheduled jobs. Report insufficient coverage as such.
 
+## Compatibility identifiers
+
+Four frozen identifiers remain as thin compatibility entries so existing callers keep resolving. Each one names the mode of this skill it maps to; none carries guidance of its own, and none authorizes a separate job.
+
+| Identifier | Mode in this skill |
+|---|---|
+| `multimodal-social-semiotics` | `## Mode: Stage 1 multimodal evidence production` |
+| `discourse-analyst` | `## Mode: AI26 read-only discourse cartography` |
+| `ai26-discourse-analyst` | `## Mode: AI26 study-specific comparative interpretation` |
+| `ai26-agent-transport` | `## Mode: AI26 typed transport` |
+
+They may be retired only after host registration and caller migration are verified (issue #171).
+
 ## First-read order
 
 Before guessing study settings, codebooks, or analytical prompts, inspect canonical repository material. For AI26 use:
