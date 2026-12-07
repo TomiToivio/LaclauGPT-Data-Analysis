@@ -8,7 +8,7 @@ UV ?= uv
 # CI gates **new** violations in changed files and the formatting of **added** files; the legacy tree is not
 # ruff-clean and reformatting 244 files would bury a real diff. So the local targets mirror the gate rather
 # than inventing a stricter rule the pull request will not honour.
-BASE ?= origin/development
+BASE ?= origin/main
 # Against the merge base **and** the working tree: an edit you have not committed yet is still the thing
 # CI will judge once you push it.
 # Tracked changes **and** files you have not added yet: `git diff` alone silently misses a brand-new file, which
