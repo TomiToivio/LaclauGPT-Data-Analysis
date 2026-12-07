@@ -85,7 +85,9 @@ class FalkorDBConfig:
             raise ValueError("FalkorDB max_rows must be between 1 and 1000")
 
     @classmethod
-    def from_env(cls, env: Mapping[str, str] | None = None, *, enabled: bool | None = None) -> FalkorDBConfig:
+    def from_env(
+        cls, env: Mapping[str, str] | None = None, *, enabled: bool | None = None
+    ) -> FalkorDBConfig:
         """Build settings from ``LACLAUGPT_FALKORDB_*`` without activating the graph by accident."""
         values = os.environ if env is None else env
 
@@ -160,7 +162,9 @@ def ensure_read_only(statement: str) -> str:
         raise UnsafeQueryError("LOAD CSV is not allowed")
     match = _WRITE_CLAUSE.search(stripped)
     if match:
-        raise UnsafeQueryError(f"write or procedure clause is not allowed: {match.group(1).upper()}")
+        raise UnsafeQueryError(
+            f"write or procedure clause is not allowed: {match.group(1).upper()}"
+        )
     return text
 
 
@@ -187,7 +191,10 @@ def _rows(result: Any) -> list[dict[str, Any]]:
             continue
         if isinstance(row, Sequence) and not isinstance(row, str | bytes):
             materialized.append(
-                {columns[i] if i < len(columns) else f"column_{i}": value for i, value in enumerate(row)}
+                {
+                    columns[i] if i < len(columns) else f"column_{i}": value
+                    for i, value in enumerate(row)
+                }
             )
             continue
         materialized.append({"value": row})

@@ -64,6 +64,7 @@ title, so it cannot drift from what the file says about itself. Start with
 - [One record through the active pipeline](ACTIVE_PIPELINE_WALKTHROUGH.md)
 - [Discourse Network Analysis (experimental)](DISCOURSE_NETWORK_ANALYSIS.md)
 - [Analytical knowledge graph contract](KNOWLEDGE_GRAPH.md)
+- [FalkorDB read-only prototype (#173)](FALKORDB_PROTOTYPE.md)
 - [AI26 daily task throughput (#577)](AI26_CAPACITY_OUTAGE_577.md)
 - [Consuming the shared label-merge registry (#311)](MERGE_REGISTRY_CONSUMPTION.md)
 - [Experimental Luhmann / Social Systems analysis layer](LUHMANN_ANALYSIS.md)
