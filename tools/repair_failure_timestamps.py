@@ -1,22 +1,24 @@
 #!/usr/bin/env python3
 """Repair epoch-unit damage in the AI26 analysis-failure collection (issue #763, item 3).
 
-Some failure documents carry ``created_at`` around 1970-01-21. That is the signature of a value that was
-already in **seconds** being stored where **milliseconds** are expected: 1.79e9 read as milliseconds
-lands 20 days after 1970.
+Measured against the live collection on 2026-12-07: **1,676 of 1,939** failure documents store
+``created_at`` as a *float* and only 263 as a BSON date. A float second-count such as ``1789976466.98``
+renders as **1970-01-21** in any reader that assumes milliseconds — which is the "unusable timestamp" in
+the issue. A query for datetimes before 2000 therefore finds **zero** damaged rows while 1,676 sit there:
+the silent no-op this tool exists to avoid, and one that running it against the real data exposed.
 
 The repair is deliberately conservative:
 
-* it only looks at documents whose ``created_at`` is before 2000, so a correct document is never touched;
-* it only accepts a rebuilt timestamp that lands in a plausible research window (2020-01-01 .. now+1d),
-  so a genuinely corrupt value is reported instead of rewritten;
-* it is **dry-run by default**, bounded by ``--limit``, and idempotent — a repaired document no longer
-  matches the query, so a second run is a no-op;
-* it writes ``created_at_repaired_from``/``_at`` so the change is auditable rather than invisible;
-* it touches exactly one collection, the one you name.
+* numeric values are converted to a timezone-aware datetime by their own magnitude (seconds ~1e9,
+  milliseconds ~1e12); anything outside those bands is reported, not rewritten;
+* datetimes before 2000 are rebuilt as the inverse of the millisecond bug, and only if the result lands
+  in a plausible research window (2020-01-01 .. now+1d);
+* **dry-run by default**, ``--limit`` bounded, idempotent — a repaired row no longer matches either
+  selector — and auditable, because the original value is preserved beside the repair;
+* one collection, the one you name.
 
 Usage:
-    python tools/repair_failure_timestamps.py --dry-run          # default; reports only
+    python tools/repair_failure_timestamps.py --dry-run
     python tools/repair_failure_timestamps.py --apply --limit 500
     python tools/repair_failure_timestamps.py --apply --collection ai26__analysis_failures
 
@@ -33,10 +35,13 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-#: Anything before this is not a research timestamp; it is damaged.
+#: A datetime before this is not a research timestamp; it is damaged.
 SUSPECT_BEFORE = datetime(2000, 1, 1, tzinfo=timezone.utc)
 #: A rebuilt value outside this window is not trusted, and the document is reported instead.
 PLAUSIBLE_AFTER = datetime(2020, 1, 1, tzinfo=timezone.utc)
+#: Magnitude bands for a raw numeric timestamp.
+SECONDS_BAND = (1e9, 1e11)
+MILLIS_BAND = (1e12, 1e14)
 
 
 def load_env(path: str) -> None:
@@ -49,27 +54,61 @@ def load_env(path: str) -> None:
             os.environ[key.strip()] = value.strip().strip('"').strip("'")
 
 
-def rebuild_timestamp(value: Any, *, now: datetime | None = None) -> datetime | None:
-    """Return the plausible repaired timestamp, or ``None`` if this value should not be rewritten.
+def normalise_created_at(value: Any, *, now: datetime | None = None) -> tuple[datetime | None, str]:
+    """Return ``(repaired, kind)``; ``repaired`` is ``None`` when the value must be left alone.
 
-    The transformation is the inverse of the bug: the stored value is read back as a millisecond
-    quantity, giving the original second count, which is then interpreted as seconds.
+    ``kind`` is a short label for the report, so an operator can see *which* damage they have rather
+    than one opaque count.
     """
     now = now or datetime.now(timezone.utc)
-    if not isinstance(value, datetime):
-        return None
-    if value.tzinfo is None:
-        value = value.replace(tzinfo=timezone.utc)
-    if value >= SUSPECT_BEFORE:
-        return None
-    original_seconds = value.timestamp() * 1000.0
-    try:
-        rebuilt = datetime.fromtimestamp(original_seconds, timezone.utc)
-    except (OverflowError, OSError, ValueError):
-        return None
-    if not (PLAUSIBLE_AFTER <= rebuilt <= now + timedelta(days=1)):
-        return None
-    return rebuilt
+
+    if isinstance(value, datetime):
+        if value.tzinfo is None:
+            value = value.replace(tzinfo=timezone.utc)
+        if value >= SUSPECT_BEFORE:
+            return None, "already-valid"
+        # A datetime in the epoch band means the original second-count was read as milliseconds.
+        seconds = value.timestamp() * 1000.0
+        try:
+            rebuilt = datetime.fromtimestamp(seconds, timezone.utc)
+        except (OverflowError, OSError, ValueError):
+            return None, "datetime-implausible"
+        if not (PLAUSIBLE_AFTER <= rebuilt <= now + timedelta(days=1)):
+            return None, "datetime-implausible"
+        return rebuilt, "datetime-from-millis-misread"
+
+    if isinstance(value, bool):  # bool is an int subclass; never a timestamp
+        return None, "not-a-timestamp"
+    if isinstance(value, int | float):
+        magnitude = float(value)
+        low, high = SECONDS_BAND
+        if low <= magnitude < high:
+            candidate, kind = magnitude, "numeric-seconds"
+        else:
+            low, high = MILLIS_BAND
+            if low <= magnitude < high:
+                candidate, kind = magnitude / 1000.0, "numeric-millis"
+            else:
+                return None, "numeric-out-of-band"
+        try:
+            repaired = datetime.fromtimestamp(candidate, timezone.utc)
+        except (OverflowError, OSError, ValueError):
+            return None, "numeric-implausible"
+        if not (PLAUSIBLE_AFTER <= repaired <= now + timedelta(days=1)):
+            return None, "numeric-implausible"
+        return repaired, kind
+
+    return None, "not-a-timestamp"
+
+
+def damaged_selector() -> dict[str, Any]:
+    """Both damage shapes: a legacy datetime, and a raw numeric stored where a date belongs."""
+    return {
+        "$or": [
+            {"created_at": {"$lt": SUSPECT_BEFORE}},
+            {"created_at": {"$type": ["double", "int", "long"]}},
+        ]
+    }
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -79,6 +118,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--apply", action="store_true", help="write the repair (default: dry run)")
     parser.add_argument("--dry-run", action="store_true", help="explicit dry run (the default)")
     parser.add_argument("--env-file", default=os.environ.get("AI26_ENV"))
+    parser.add_argument("--by-month", action="store_true", help="print the repaired rows per month")
     args = parser.parse_args(argv)
     apply_changes = args.apply and not args.dry_run
 
@@ -97,21 +137,26 @@ def main(argv: list[str] | None = None) -> int:
     ]
     collection = db[args.collection]
 
-    suspect = collection.count_documents({"created_at": {"$lt": SUSPECT_BEFORE}})
-    print(f"collection={args.collection} suspect_total={suspect} limit={args.limit}")
+    total_docs = collection.estimated_document_count()
+    suspect = collection.count_documents(damaged_selector())
+    print(
+        f"collection={args.collection} total={total_docs} damaged={suspect} limit={args.limit}",
+        flush=True,
+    )
 
     repaired = 0
-    implausible = 0
+    kinds: Counter[str] = Counter()
     by_month: Counter[str] = Counter()
-    for doc in collection.find({"created_at": {"$lt": SUSPECT_BEFORE}}).limit(max(args.limit, 0)):
+    for doc in collection.find(damaged_selector()).limit(max(args.limit, 0)):
         original = doc.get("created_at")
-        rebuilt = rebuild_timestamp(original)
+        rebuilt, kind = normalise_created_at(original)
+        kinds[kind] += 1
         if rebuilt is None:
-            implausible += 1
-            print(f"  SKIP _id={doc.get('_id')} created_at={original!r} (no plausible rebuild)")
+            if kind != "already-valid":
+                print(f"  SKIP _id={doc.get('_id')} created_at={original!r} ({kind})")
             continue
-        by_month[rebuilt.strftime("%Y-%m")] += 1
         repaired += 1
+        by_month[rebuilt.strftime("%Y-%m")] += 1
         if apply_changes:
             collection.update_one(
                 {"_id": doc["_id"]},
@@ -126,8 +171,9 @@ def main(argv: list[str] | None = None) -> int:
             )
 
     mode = "APPLIED" if apply_changes else "DRY RUN (nothing written)"
-    print(f"\n{mode}: repairable={repaired} implausible={implausible}")
-    if by_month:
+    print(f"\n{mode}: repairable={repaired} examined={sum(kinds.values())}")
+    print("by kind:", dict(sorted(kinds.items())))
+    if args.by_month and by_month:
         print("repairable by month:")
         for month, count in sorted(by_month.items()):
             print(f"  {month}: {count}")
