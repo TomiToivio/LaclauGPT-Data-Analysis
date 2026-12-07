@@ -34,6 +34,8 @@ Follow Venturini and Munk, *Controversy Mapping: A Field Guide*, especially chs.
 
 Produce an annotated issue map with evidence for each connection. Add a separately attributed Stage 2 reading where an actor articulates competing demands or draws a frontier. A repost, a quotation and an endorsement have different meanings. Record platform and sampling limits before interpreting a conspicuous cluster or an absent voice. [Venturini and Munk, publisher](https://www.wiley.com/en-us/Controversy%2BMapping%3A%2BA%2BField%2BGuide-p-9781509544523)
 
+See [Controversy mapping: planned analytical strategy](controversy_mapping.md) for the method summary, the book's cartographer's creed, data requirements (especially the relation table), feasibility criteria, output specification and review gates. It is a design note; no code is implemented.
+
 ### 3. Discourse-theoretical Discourse Network Analysis
 
 Use Philip Leifeld’s statement-based method. Record a speaker, a consistently defined proposition, the speaker’s stance, the date and the evidence span. Start with the actor–concept affiliation network. Consider a congruence or conflict projection only after reviewing the statements that create each tie. In the hearing, asking who pays leaves the resident’s stance on building the connection unresolved. Preserve that uncertainty. The map can mediate the controversy while the attributed statements supply DNA observations.
