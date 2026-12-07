@@ -102,6 +102,36 @@ Compose independently:
 
 Machine/execution settings must not fork scientific semantics. The same prompt IDs/versions and codebook/config revisions should travel across execution profiles unless a run explicitly selects a different version and records it in provenance.
 
+## Machine topology and per-machine duties (owner, 2026-12-07)
+
+The division of labour is fixed; a machine's health is not its duty. These four cells are checked daily.
+
+| machine | collection | analysis | visualization |
+|---|---|---|---|
+| **Laskin** | hourly cron (`:10`), `run_ai26_laskin_collect.sh` | the analysis worker; **video-bearing posts are not processed here** | public demo `:8505` behind `laclaugpt.site` |
+| **NooPunk** | Firefox capture (`ai26-capture`, `fi27-capture`) | **user-started**, Qwen Cloud API; not a daemon | private admin dashboard `:9119` |
+| **LaclauGPT** | — | — | public demo dashboard |
+| **Roihu** | — | `sbatch` **on request only**; never auto-started | — |
+
+Rules that follow from this, and that a status report must respect:
+
+1. **Video posts are routed away from Laskin.** AI26 is text-only, so `media_analysis_enabled` must not be
+   set in a Laskin project config. If it is, that is a *routing failure*, not a feature — the expensive
+   media work would run on the wrong machine.
+2. **NooPunk analysis is idle by design.** "Not running" is correct there; "cannot start" is not. The
+   reportable defect is a missing credential or an empty run configuration, not an inactive process.
+3. **Roihu is never started automatically.** A readiness probe may report that the token is stale; it
+   must never submit a job. An expired FirecREST token is a WARN, not a FAIL, because nothing is broken
+   until the owner asks for a run.
+4. **A silent probe is not a passing probe.** The FirecREST helper is a change-only watchdog in its
+   default mode: it prints nothing and exits 0. Any check that reads silence as health is wrong; call it
+   with `--verbose` and read the verdict.
+
+The daily check is `~/.hermes/scripts/ai26_module_matrix.py` (cron `ai26-module-matrix`, 07:35
+Europe/Helsinki, delivered to the configured Telegram channel). It reports one line per cell as
+`OK / WARN / FAIL / SKIP`, where **SKIP means "not measurable from here" — never "fine"**. Run it before
+concluding anything about "the pipeline": the hosts can all be healthy while a duty is unstaffed.
+
 ## Storage and distributed operation
 
 Local operation uses SQLite + CSV/JSONL/Pandas + filesystem under private `data/`. Distributed operation uses MongoDB for durable canonical records/results, Redis for configuration/coordination/task/lease state, and S3-compatible storage such as CSC Allas for large artifacts. `source_url` remains canonical identity everywhere.
