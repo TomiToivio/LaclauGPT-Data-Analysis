@@ -43,6 +43,7 @@ from .knowledge_graph import (
     project_laclau_record,
     project_sna,
 )
+from .result_selection import select_current_results
 
 DEFAULT_PROJECT_ID = "ai26"
 DEFAULT_BASE_URI = "https://data.laclaugpt.local/graph"
@@ -378,17 +379,20 @@ def read_documents(
     database: Any,
     *,
     collection: str = "ai26__analysis_results",
+    project_id: str = DEFAULT_PROJECT_ID,
+    run_id: str | None = None,
     limit: int | None = None,
     since: datetime | None = None,
 ) -> list[dict[str, Any]]:
-    """Read stored results, newest last, bounded on purpose."""
-    query: dict[str, Any] = {}
-    if since is not None:
-        query["created_at"] = {"$gte": since}
-    cursor = database[collection].find(query, {"_id": 0}).sort("created_at", 1)
-    if limit:
-        cursor = cursor.limit(limit)
-    return list(cursor)
+    """Read one current result per source, newest last, bounded on purpose (#757)."""
+    documents = select_current_results(
+        database[collection],
+        project_id=project_id,
+        run_id=run_id,
+        since=since,
+        limit=limit,
+    )
+    return sorted(documents, key=lambda row: str(row.get("source_url") or ""))
 
 
 def export(
@@ -402,7 +406,9 @@ def export(
     include_laclau: bool = True,
     run_id: str | None = None,
 ) -> dict[str, Any]:
-    documents = read_documents(database, limit=limit, since=since)
+    documents = read_documents(
+        database, limit=limit, since=since, project_id=project_id, run_id=run_id
+    )
     report = build_graph(
         documents, project_id=project_id, run_id=run_id, include_laclau=include_laclau
     )

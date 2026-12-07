@@ -64,8 +64,8 @@ def test_duplicate_source_urls_are_rejected_before_artifacts(tmp_path):
 
 def test_strict_export_loading_rejects_missing_identity(monkeypatch):
     class FakeCollection:
-        def find(self, query, projection):
-            return [{"result": {"analysis": {"status": "analyzed"}}}]
+        def aggregate(self, pipeline, **kwargs):
+            return iter([{"result": {"analysis": {"status": "analyzed"}}}])
 
     class FakeDB:
         def __getitem__(self, name):

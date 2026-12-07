@@ -30,6 +30,11 @@ class _Collection:
     def __init__(self, documents):
         self.documents = documents
         self.calls = []
+        self.aggregate_calls = []
+
+    def aggregate(self, pipeline, **kwargs):
+        self.aggregate_calls.append(pipeline)
+        return iter(self.documents)
 
     def find(self, query, projection=None):
         self.calls.append((dict(query), dict(projection or {})))
@@ -61,7 +66,11 @@ def _document(index: int, created: str | None, *, collected: str | None = None):
         source["created_at"] = created
     if collected is not None:
         source["collected_at"] = collected
-    return {"_id": index, "result": {"source": source, "content": {"text": "x"}}}
+    return {
+        "_id": index,
+        "source_url": f"urn:test:{index}",
+        "result": {"source": source, "content": {"text": "x"}},
+    }
 
 
 def _settings():
@@ -100,11 +109,11 @@ def test_the_window_is_decided_before_any_record_is_validated(monkeypatch):
     end = start + timedelta(hours=4)
     report.load_analysis_records(_settings(), run_id="ai26-distributed-001", window=(start, end))
 
-    assert len(collection.calls) == 2
-    first_query, first_projection = collection.calls[0]
-    assert first_query == {"project_id": "ai26", "run_id": "ai26-distributed-001"}
-    assert set(first_projection) == {"result.source.created_at", "result.source.collected_at"}
-    assert "_id" in collection.calls[1][0]
+    assert len(collection.aggregate_calls) == 1
+    assert len(collection.calls) == 1
+    first_projection = collection.aggregate_calls[0][1]["$project"]
+    assert {"result.source.created_at", "result.source.collected_at", "source_url"} <= set(first_projection)
+    assert "_id" in collection.calls[0][0]
     # Only in-window documents (by created_at, or collected_at when created_at is absent) reach pydantic.
     assert sorted(validated) == [1, 2, 4]
 
@@ -117,15 +126,18 @@ def test_a_window_with_no_matches_does_not_run_a_second_query(monkeypatch):
     assert report.load_analysis_records(
         _settings(), run_id="run", window=(start, start + timedelta(hours=1))
     ) == []
-    assert len(collection.calls) == 1
+    assert len(collection.aggregate_calls) == 1
+    assert len(collection.calls) == 0
 
 
 def test_without_a_window_the_old_behaviour_is_unchanged(monkeypatch):
     collection = _Collection([_document(1, "2026-01-01T00:00:00Z")])
     monkeypatch.setattr(report, "_mongo_client", lambda _settings: _Client(collection))
     report.load_analysis_records(_settings(), run_id="run")
-    assert len(collection.calls) == 1
-    assert collection.calls[0][1] == {"result": 1, "source_url": 1, "_id": 0}
+    assert len(collection.aggregate_calls) == 1
+    assert len(collection.calls) == 0
+    projection = collection.aggregate_calls[0][1]["$project"]
+    assert projection["result"] == 1 and projection["source_url"] == 1
 
 
 def test_a_report_timeout_is_graded_apart_from_a_worker_failure():
