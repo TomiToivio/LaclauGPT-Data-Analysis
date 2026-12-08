@@ -1,0 +1,67 @@
+version: ai26-relevance-candidate-v2
+enabled: false
+activation: after_finnish_sample_and_review
+# Initial proposal: review and freeze before use; matching is not ideology.
+keywords:
+  fi:
+    - tekoäly*
+    - singulariteetti*
+    - koneoppimi*
+    - kielimalli*
+    - generatiivinen tekoäly
+    - automaatio*
+    - algoritmi*
+    - eduskun*
+    - vasemmistoliit*
+    - politiik*
+    - poliittis*
+    - vaali*
+    - puolue*
+    - hallitu*
+    - minister*
+    - kansanedust*
+    - lainsäädän*
+    - demokrat*
+    - työmarkkin*
+    - ammattiliit*
+    - sosiaalitur*
+    - verotu*
+    - talouspolitiik*
+    - ilmastopolitiik*
+    - ulkopolitiik*
+    - turvallisuuspolitiik*
+    - maahanmuut*
+    - kuntapolitiik*
+    - kokoomu*
+    - perussuomalai*
+    - vihreät
+    - sdp
+    - keskusta
+    - kristillisdemokraat*
+    - rkp
+    - liike nyt
+  en:
+    - ai
+    - artificial intelligence
+    - agi
+    - asi
+    - llm*
+    - large language model*
+    - machine learning
+    - generative ai
+    - superintelligen*
+    - technological singularity
+    - ai safety
+    - ai governance
+    - ai alignment
+    - ai automation
+    - ai protest
+    - ai infrastructure
+decision_models:
+  noopunk: clef:cloud
+  laskin: d3:4b
+  roihu: d3:4b
+unknown_language: pending_review
+unknown_account: grassroots_sampling_default
+mainstream_news: filter_even_if_approved
+cloud_for_unapproved_accounts: false
