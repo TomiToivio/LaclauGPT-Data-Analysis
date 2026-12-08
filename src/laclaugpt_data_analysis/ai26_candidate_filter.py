@@ -10,6 +10,7 @@ import unicodedata
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from .llm.decision import OllamaDecisionProvider
 from .prompt_library import load_prompt
 
 
@@ -125,3 +126,19 @@ def model_candidate(
                 "probabilities": last["probabilities"]}
     except Exception:
         return {**result, "decision": "pending_review", "reason": "model_unavailable"}
+
+
+def decision_provider(
+    machine: str, host: str, *, allow_cloud: bool = False
+) -> OllamaDecisionProvider:
+    """Explicit, inactive factory for the post-sample candidate."""
+    models = {"noopunk": "clef:cloud", "laskin": "d3:4b", "roihu": "d3:4b"}
+    if machine not in models:
+        raise ValueError("unknown decision-model host")
+    return OllamaDecisionProvider(
+        host, model=models[machine], allow_cloud=allow_cloud,
+        criteria={
+            "relevant": "Finnish AI or political discourse, or English AI discourse",
+            "non_relevant": "No qualifying discourse under the supplied language rule",
+        },
+    )
