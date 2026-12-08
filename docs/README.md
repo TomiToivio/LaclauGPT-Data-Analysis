@@ -9,6 +9,8 @@ title, so it cannot drift from what the file says about itself. Start with
 
 - [Research method: source evidence to human review](AI26_PHASE1_METHOD.md)
 - [One AI26 record through the analysis](RESEARCHER_WALKTHROUGH.md) — the five active stages, the file and function for each, and what a researcher can check afterwards
+- [Phase 1 multimodality: how the stages work (#228)](MULTIMODALITY_PHASE1.md) — ontology, codebook, four stage prompts, validated record, Mongo and FalkorDB mappings, and the live run that rejected two model replies
+- [Shared codebook in Phase 1 (#222)](SHARED_CODEBOOK_PHASE1.md)
 
 - [AI26 agent output review (#602)](AI26_AGENT_REVIEW.md)
 - [Projects: one pipeline, several studies (#140)](PROJECT_REGISTRY.md) — project profiles, the fail-closed registry rules and how a new study is added
