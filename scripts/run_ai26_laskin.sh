@@ -281,6 +281,11 @@ export LACLAUGPT_STORAGE=${LACLAUGPT_STORAGE:-distributed}
 export LACLAUGPT_DATA_BACKEND=${LACLAUGPT_DATA_BACKEND:-mongodb}
 export LACLAUGPT_CACHE_BACKEND=${LACLAUGPT_CACHE_BACKEND:-redis}
 # AI26 is text-only. MongoDB/Redis remain required; no media/object storage.
+# Enable only after coordinated stop/drain of legacy consumers.
+if [[ "${LACLAUGPT_AI26_LIVE_SCHEDULING:-0}" == 1 ]]; then
+  export LACLAUGPT_AI26_LIVE_ROUTE=${LACLAUGPT_AI26_LIVE_ROUTE:-text}
+  export LACLAUGPT_AI26_SHARED_LEASE=1
+fi
 # Shared-run opt-in must outlive the maximum watchdog duration, including kill grace.
 if [[ "${LACLAUGPT_AI26_SHARED_LEASE:-0}" == 1 ]]; then
   [[ "$CYCLE_KILL_GRACE_SECONDS" =~ ^[0-9]+$ ]] || fail "invalid kill grace"

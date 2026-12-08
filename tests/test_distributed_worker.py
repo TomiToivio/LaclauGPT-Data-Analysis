@@ -490,3 +490,29 @@ def test_gpu_capacity_parks_cycle_and_moves_tasks_to_tail(caplog) -> None:
     assert [entry.task.task_id for entry in queue.pending] == ["2", "0", "1"]
     assert all(entry.task.attempt == 1 for entry in queue.pending)
     assert not store.has_terminal_failure("0")
+
+
+def test_live_seed_quarantines_bad_route_and_continues(tmp_path):
+    from laclaugpt_data_analysis.live_scheduling import ModalityQueue
+
+    binding = make_binding(tmp_path)
+
+    class Handoff:
+        def ready_handoffs(self, run_id, *, limit, offset=0):
+            rows = [
+                {"status": "ready", "handoff_key": key, "source_url": f"https://example.invalid/{key}"}
+                for key in ("bad", "good")
+            ]
+            return rows[offset : offset + limit]
+
+    def route(task):
+        if task.idempotency_key == "bad":
+            raise ValueError("invalid canonical record")
+        return "text"
+
+    transport = InMemoryTaskQueue()
+    queue = ModalityQueue(transport, None, route)
+    rejected = []
+    assert seed_ready_tasks(binding, Handoff(), queue, InMemoryTaskStore(), limit=1, rejected=rejected) == 1
+    assert rejected[0]["handoff_key"] == "bad"
+    assert transport.pending[0].task.idempotency_key == "good"
