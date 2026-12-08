@@ -23,6 +23,7 @@ for. Media records are skipped by default: `analysis/run.py` reads local media
 paths, which a Mongo reference is not, and a text-only item makes the bounded
 canary mean what it says.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -119,9 +120,7 @@ def build_items(
     return items
 
 
-def iter_records(
-    collection: Any, *, scan: int
-) -> Iterator[dict[str, Any]]:
+def iter_records(collection: Any, *, scan: int) -> Iterator[dict[str, Any]]:
     """Yield at most ``scan`` candidate records, newest first.
 
     Newest first because a bounded canary should exercise recent corpus shape;
@@ -170,7 +169,9 @@ def main(argv: list[str] | None = None) -> int:
             "(pip install -e '.[remote]') or pass --items to the wrapper instead"
         )
 
-    client = pymongo.MongoClient(uri, serverSelectionTimeoutMS=15_000, appname="laclaugpt-ai26-items")
+    client = pymongo.MongoClient(
+        uri, serverSelectionTimeoutMS=15_000, appname="laclaugpt-ai26-items"
+    )
     try:
         collection = client[database][args.collection]
         scanned = 0

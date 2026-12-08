@@ -116,7 +116,7 @@ def test_items_builds_a_bounded_deduplicated_batch():
 # --------------------------------------------------------------------------- #
 # The wrapper that runs the harness
 # --------------------------------------------------------------------------- #
-FAKE_HARNESS = '''
+FAKE_HARNESS = """
 import json, os, sys
 from pathlib import Path
 
@@ -138,7 +138,7 @@ record = {
 }
 Path(os.environ["FAKE_HARNESS_OUT"]).write_text(json.dumps(record))
 print("fake harness ran")
-'''
+"""
 
 
 def _env_file(
@@ -251,7 +251,9 @@ def test_qwen_prefers_the_qwencloud_pair_when_both_families_are_configured(tmp_p
 
 
 def test_qwen_falls_back_to_the_dashscope_pair_when_it_is_the_only_complete_one(tmp_path, harness):
-    result, out, _, _ = _run_qwen(tmp_path, harness, env_file=_env_file(tmp_path, with_qwen_pair=False))
+    result, out, _, _ = _run_qwen(
+        tmp_path, harness, env_file=_env_file(tmp_path, with_qwen_pair=False)
+    )
 
     assert result.returncode == 0, result.stderr
     seen = json.loads(out.read_text())["env"]
@@ -273,7 +275,10 @@ def test_qwen_warns_when_the_pair_is_mixed_across_families(tmp_path, harness):
 
     assert result.returncode == 0, result.stderr
     assert "WARNING" in result.stderr
-    assert "comes from LACLAUGPT_QWENCLOUD_BASE_URL and the key from DASHSCOPE_API_KEY" in result.stderr
+    assert (
+        "comes from LACLAUGPT_QWENCLOUD_BASE_URL and the key from DASHSCOPE_API_KEY"
+        in result.stderr
+    )
     seen = json.loads(out.read_text())["env"]
     assert seen["LACLAUGPT_LLM_BASE_URL"] == "https://qwen.example.test/compatible-mode/v1"
     assert seen["LACLAUGPT_LLM_API_KEY"] == "fake-dashscope-only-key"
