@@ -25,6 +25,7 @@ Steps are injected through ``steps`` so the sequencing can be tested without the
 scientific bodies being implemented, and so a test never needs to fake research
 output.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -35,6 +36,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from codebook_canonical import load_codebook
 from pipeline_context import (
     MEDIA_STEP,
     STEP_NAMES,
@@ -154,7 +156,9 @@ def run_record(
             on_outcome(record, item)
 
     # 1. preprocess
-    item, value = _attempt("preprocess", lambda: functions["preprocess"](run.bundle.record), context=ctx)
+    item, value = _attempt(
+        "preprocess", lambda: functions["preprocess"](run.bundle.record), context=ctx
+    )
     emit(item)
     if value is not None:
         run.bundle.record = value
@@ -248,8 +252,7 @@ def plan(record: HumanPipelineRecord) -> list[tuple[str, str]]:
     expensive or model-backed happens.
     """
     return [
-        (name, "skip" if name == MEDIA_STEP and not record.media else "run")
-        for name in STEP_NAMES
+        (name, "skip" if name == MEDIA_STEP and not record.media else "run") for name in STEP_NAMES
     ]
 
 
@@ -274,6 +277,27 @@ def _default_paths() -> tuple[str, str]:
         str(root / "data" / "database" / "pipeline_incoming.sqlite3"),
         str(root / "data" / "database" / "pipeline_outgoing.sqlite3"),
     )
+
+
+def _record_arena(record: Any) -> str:
+    """Arena as the canonical record carries it, through the analysis view's metadata."""
+    meta = getattr(record, "metadata", None) or {}
+    if not isinstance(meta, dict):
+        return ""
+    direct = meta.get("arena")
+    if direct:
+        return str(direct)
+    raw = meta.get("raw_metadata") or {}
+    return str(raw.get("arena") or "") if isinstance(raw, dict) else ""
+
+
+def _split_by_scope(records: list[Any], book: Any) -> tuple[list[Any], list[Any]]:
+    """The codebook's arena scope, applied to the pending/backlog list (#222, #228)."""
+    active: list[Any] = []
+    paused: list[Any] = []
+    for record in records:
+        (active if book.arena_active(_record_arena(record)) else paused).append(record)
+    return active, paused
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -309,6 +333,14 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="print the plan; call no step and write nothing",
     )
+    parser.add_argument(
+        "--codebook",
+        default=None,
+        help=(
+            "shared codebook YAML (#222/#228). Its scope.arenas decides which pending and backlog "
+            "records are analysed; out-of-scope records are paused, not deleted"
+        ),
+    )
     args = parser.parse_args(argv)
 
     incoming = SQLiteIncoming(Path(args.incoming), outgoing_path=Path(args.outgoing))
@@ -319,12 +351,24 @@ def main(argv: list[str] | None = None) -> int:
         model=args.model,
     )
 
-    records = list(
-        incoming.pending(args.project, limit=args.limit, retry_errors=args.retry_errors)
-    )
+    records = list(incoming.pending(args.project, limit=args.limit, retry_errors=args.retry_errors))
     if not records:
         print(f"no pending records for project {args.project!r}")
         return 0
+
+    paused_count = 0
+    if args.codebook:
+        book = load_codebook(args.codebook)
+        active, paused = _split_by_scope(records, book)
+        paused_count = len(paused)
+        print(
+            f"codebook {book.codebook_id} {book.version}: {len(active)} record(s) in scope "
+            f"{list(book.arenas)}, {paused_count} paused"
+        )
+        records = active
+        if not records:
+            print("no in-scope records; nothing to analyse")
+            return 0
 
     if args.dry_run:
         print(f"{len(records)} pending record(s); no step called, nothing written:")
