@@ -68,9 +68,11 @@ export OLLAMA_HOST="$LACLAUGPT_LLM_ENDPOINT"
 
 # --- identity: identical to Laskin except for the machine class ---
 export LACLAUGPT_PROJECT_ID=ai26
-# Opt-in host route; coordinated deployment must stop old queue consumers first.
-export LACLAUGPT_AI26_LIVE_ROUTE=${LACLAUGPT_AI26_LIVE_ROUTE:-video-first}
-export LACLAUGPT_AI26_SHARED_LEASE=${LACLAUGPT_AI26_SHARED_LEASE:-1}
+# Enable only after coordinated stop/drain of legacy consumers.
+if [[ "${LACLAUGPT_AI26_LIVE_SCHEDULING:-0}" == 1 ]]; then
+  export LACLAUGPT_AI26_LIVE_ROUTE=${LACLAUGPT_AI26_LIVE_ROUTE:-video-first}
+  export LACLAUGPT_AI26_SHARED_LEASE=1
+fi
 export LACLAUGPT_MACHINE=laptop          # interactive workstation, not linux-server
 export LACLAUGPT_EXECUTION=interactive   # user-activated, not cron
 export LACLAUGPT_STORAGE=distributed
