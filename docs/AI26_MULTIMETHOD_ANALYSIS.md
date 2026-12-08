@@ -1,6 +1,6 @@
 # AI26 multi-method discourse analysis
 
-Issue #42 adds an experimental, less Laclau-centred analysis stack for AI26. It does **not** modify `PAPER_DRAFT.md` and it does not treat any provisional ideological formation as ground truth.
+Issue #42 adds an experimental, less Laclau-centred analysis stack for AI26. It does **not** modify `LaclauGPT_Ideological_Contestation_Over_AI.md` and it does not treat any provisional ideological formation as ground truth.
 
 ## Shared statement / claim layer
 

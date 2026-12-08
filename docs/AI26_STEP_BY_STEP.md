@@ -6,7 +6,7 @@ Status: **design/integration audit**, not a new production orchestrator. Tracks 
 
 ## Branch and method ownership
 
-`main` is the active development branch; the retired paper phases do not govern development and no `phase-N` synchronization is required. The latest working manuscript, `LaclauGPT/PAPER_DRAFT.md`, is Tomi-only and must not be edited by agents. Network inference (DNA/SNA) remains an opt-in experimental module. Do not modify Tomi-owned `laclaugpt/step_*.py` scientific method files: see `laclaugpt/HUMAN_PIPELINE.md`. This mapping is a **presentation/contract layer** over existing code, not an alternative pipeline.
+`main` is the active development branch; the retired paper phases do not govern development and no `phase-N` synchronization is required. The latest working manuscript, `LaclauGPT/LaclauGPT_Ideological_Contestation_Over_AI.md`, is Tomi-only and must not be edited by agents. Network inference (DNA/SNA) remains an opt-in experimental module. Do not modify Tomi-owned `laclaugpt/step_*.py` scientific method files: see `laclaugpt/HUMAN_PIPELINE.md`. This mapping is a **presentation/contract layer** over existing code, not an alternative pipeline.
 
 ## Audited components
 

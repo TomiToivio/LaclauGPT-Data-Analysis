@@ -27,7 +27,7 @@ does not move.
 
 ## Why it matters
 
-`PAPER_DRAFT.md` §4.2 draws the evaluation sample from **analysed** documents, stratified
+`LaclauGPT_Ideological_Contestation_Over_AI.md` §4.2 draws the evaluation sample from **analysed** documents, stratified
 by arena, source type, language and predicted formation. A platform whose analysed share falls
 while its ready count rises is not an operational wobble: it is a coverage property of the sample,
 and it is invisible in every per-cycle log line because each cycle reports a healthy
@@ -89,6 +89,6 @@ measurement above to prove it worked, which is why the measurement lands first.
 
 ## Paper
 
-`PAPER_DRAFT.md` lives in the paper repository, not here. The sentence to add to §4.2 —
+`LaclauGPT_Ideological_Contestation_Over_AI.md` lives in the paper repository, not here. The sentence to add to §4.2 —
 in the author's own words, not generated — is that the evaluation sample is drawn from analysed
 documents and that per-platform analysed shares are reported with the sample.

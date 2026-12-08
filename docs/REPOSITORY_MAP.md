@@ -12,7 +12,7 @@ This repository is the **Data Analysis** stage of LaclauGPT. It consumes documen
 analysis (Laclau/Mouffe categories, evidence-anchored), and writes canonical records plus an analysis result
 into MongoDB. A separate repository renders them
 ([Data Visualization](https://github.com/TomiToivio/LaclauGPT-Data-Visualization)). The scientific contract
-lives in the meta-repository's `PAPER_DRAFT.md` and `THEORY.md`; **this repository implements it and
+lives in the meta-repository's `LaclauGPT_Ideological_Contestation_Over_AI.md` and `THEORY.md`; **this repository implements it and
 must not quietly reinterpret it.**
 
 ## Top level
