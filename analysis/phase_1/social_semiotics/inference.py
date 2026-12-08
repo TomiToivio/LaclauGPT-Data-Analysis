@@ -136,6 +136,12 @@ def analyze_endpoint(
         ]
 
     payload = {"model": model, "messages": messages, "temperature": 0.1, "max_tokens": max_tokens}
+    # Qwen3 hybrid models spend completion budget on hidden reasoning by default. The
+    # discourse step needs the written answer inside max_tokens, not a truncation at
+    # finish_reason=length; NooPunk runs in non-thinking mode unless deliberately overridden.
+    if model.casefold().startswith("qwen"):
+        enabled = os.environ.get("LACLAUGPT_QWEN_ENABLE_THINKING", "0").strip().lower()
+        payload["enable_thinking"] = enabled in {"1", "true", "yes", "on"}
     request = Request(
         base_url.rstrip("/") + "/chat/completions",
         data=json.dumps(payload).encode(),
