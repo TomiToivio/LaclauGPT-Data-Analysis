@@ -6,8 +6,6 @@ are *what it asked* and *what it refused to return* — not what a live index ha
 
 from __future__ import annotations
 
-import pytest
-
 from laclaugpt_data_analysis.context_lookup import (
     LookupRequest,
     lookup_context,
@@ -16,7 +14,6 @@ from laclaugpt_data_analysis.context_lookup import (
 )
 from laclaugpt_data_analysis.rag import (
     NullRetrievalBackend,
-    RetrievalContext,
     RetrievalItem,
     _context,
 )

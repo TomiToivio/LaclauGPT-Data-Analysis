@@ -29,7 +29,7 @@ import logging
 import uuid
 from dataclasses import dataclass, field
 from datetime import date, datetime
-from typing import Any, Mapping, Sequence
+from typing import Any, Sequence
 
 from laclaugpt_data_analysis.rag import (
     NullRetrievalBackend,
