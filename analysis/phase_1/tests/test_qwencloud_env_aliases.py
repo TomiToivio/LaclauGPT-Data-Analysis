@@ -57,9 +57,7 @@ def test_call_uses_the_qwencloud_endpoint_and_key(only_qwencloud, monkeypatch):
         seen["auth"] = request.get_header("Authorization")
         return io.BytesIO(json.dumps(reply).encode())
 
-    monkeypatch.setattr(
-        "analysis.phase_1.social_semiotics.inference.urlopen", fake_urlopen
-    )
+    monkeypatch.setattr("analysis.phase_1.social_semiotics.inference.urlopen", fake_urlopen)
     assert endpoint_analyze_from_env()("prompt", "source text") == "observed"
     assert seen["url"] == "https://qwen.example/v1/chat/completions"
     assert seen["auth"] == "Bearer not-a-real-key"
