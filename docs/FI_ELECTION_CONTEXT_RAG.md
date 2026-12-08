@@ -76,3 +76,15 @@ TEST_FALKORDB_PORT=16389 python -m unittest discover -s tests -p test_context_gr
 Second command requires an empty, isolated, disposable FalkorDB on loopback.
 It tests real Cypher, duplicate seed and run imports, and retrieval parity.
 No production service is touched by these tests.
+
+Public-source refresh tools (explicit network operation; no automatic ingestion):
+
+```bash
+python -m multimodality.context_sources wikipedia > wikipedia-review.json
+python -m multimodality.context_sources vaalit > vaalit-review.json
+```
+
+Wikipedia uses the MediaWiki API with revision IDs; Vaalit.fi uses bounded HTML
+text extraction. Each snapshot contains a digest and timestamp, is marked
+needs_review, and must be paraphrased and verified before updating a seed.
+Never commit the unreviewed full snapshot. Other APIs in #785 remain planned.
