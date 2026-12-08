@@ -44,6 +44,15 @@ Link the reviewed statements back to Stage 2 interpretations of signifiers or ch
 
 ## Implementation plan and review criteria
 
+The optional Stage 3 code is implemented separately; it does not alter Stage 1 or Stage 2 and is disabled by default. See:
+
+- [Discursive-material knot: method note](discursive_material_knot.md)
+- [Assemblage Graph Theory: representation and limits](assemblage_graph.md)
+- [Can assemblages exhibit Luhmannian systems properties?](luhmann_systems_lens.md)
+- [Public, disabled Stage 3 example config](configs/ai26.example.yaml)
+
+The local chain reads completed JSONL, optionally normalizes labels through the pinned merge registry, builds an evidence-only knot, projects an assemblage graph, and writes a manifest plus optional JSON/CSV exports. Optional LLM extraction is blocked pending Tomi’s prompt/code handoff; FalkorDB and GraphRAG remain off by default. The deterministic shell can be reviewed now; the Stage 3 LLM prompt and any scientific interpretation still require Tomi’s handoff.
+
 1. **Manual Luhmann pilot first.** Select a small set of contrasting Stage 1 passages and their Stage 2 readings. Include one ambiguous case. Two readers independently identify the distinction and marked side, then compare their evidence, inferred opposites and disagreements. Retain cases where the distinction cannot be recovered.
 2. **Review the handoff with Tomi.** Use the pilot memos to decide what a text-only strategy needs to receive and return. Every proposed observation should point to a source and span or timestamp, identify the interpretation’s author, and expose uncertainty. Tomi supplies the clean system prompts and initial code before agent implementation begins.
 3. **Pilot the graph strategies separately.** For controversy mapping, reconstruct one disputed association from its source and identify a missing perspective. For DNA, reconstruct one actor–concept tie from attributed statements, review ambiguous stances and inspect what changes under a different concept grouping. Keep the two graphs distinguishable by their units and edge meanings.
