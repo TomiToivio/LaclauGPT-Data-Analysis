@@ -55,7 +55,14 @@ fi
   module load "${LACLAUGPT_ROIHU_PYTHON_MODULE:-python-pytorch}"
   unset PYTHONPATH PYTHONHOME
   export LACLAUGPT_STORAGE=distributed LACLAUGPT_DATA_BACKEND=mongodb LACLAUGPT_CACHE_BACKEND=redis
-  export LACLAUGPT_OBJECT_BACKEND=local LACLAUGPT_OBJECT_STORE_REQUIRED=0
+  if [[ "${LACLAUGPT_AI26_LIVE_SCHEDULING:-0}" == 1 ]]; then
+    export LACLAUGPT_AI26_LIVE_ROUTE=${LACLAUGPT_AI26_LIVE_ROUTE:-video-first}
+  fi
+  if [[ "${LACLAUGPT_AI26_LIVE_ROUTE:-legacy}" == video-first ]]; then
+    export LACLAUGPT_OBJECT_BACKEND=s3 LACLAUGPT_OBJECT_STORE_REQUIRED=1
+  else
+    export LACLAUGPT_OBJECT_BACKEND=local LACLAUGPT_OBJECT_STORE_REQUIRED=0
+  fi
   mkdir -p data
   python -m venv --system-site-packages data/venv-roihu
   data/venv-roihu/bin/python -m pip install -e '.[remote,ollama,analysis,rdf]'

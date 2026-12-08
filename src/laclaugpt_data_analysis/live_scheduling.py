@@ -51,7 +51,15 @@ class ModalityQueue:
         self.route = route
 
     def publish(self, task: TaskEnvelope) -> str:
+        return self.publish_routed(task, self.resolve_route(task))
+
+    def resolve_route(self, task: TaskEnvelope) -> str:
         route = self.route(task)
+        if route not in self.queues:
+            raise ValueError("unsupported live task modality")
+        return route
+
+    def publish_routed(self, task: TaskEnvelope, route: str) -> str:
         return self.queues[route].publish(task)
 
     def _claim(self, *, idle: int | None = None) -> ClaimedTask | None:

@@ -24,7 +24,7 @@ window. TikTok pilot runs retain their own selection and namespace.
 Redis transport uses the existing shared-leased streams with distinct text and
 video suffixes, and the same underlying Mongo result identity. Video-capable
 hosts must have an explicitly media-enabled Analysis profile and authorized
-access to existing media; never synthesize media readiness or automatically
+access to existing media. Roihu video-first requires explicit media/frame/video opt-ins and authorized Allas/S3 settings in both login and compute preflight; legacy remains text-only. Never synthesize media readiness or automatically
 download missing objects. Both video and text queues are seeded newest first;
 FIFO retries may precede newly seeded items within a modality. Strict
 preemption of a running job is not promised. At claim time recheck readiness,

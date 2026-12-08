@@ -1270,6 +1270,7 @@ def seed_ready_tasks(
         def publish_envelope(envelope: dict[str, Any], *, backfill: bool) -> bool:
             """Publish one handoff if it is genuinely new work. Returns True when published."""
             nonlocal rejections
+            route = None
             try:
                 task = binding.task_from_handoff(envelope)
                 if tiktok_pilot.pilot_run(getattr(task, "run_id", "")) or envelope.get("collection_id") == tiktok_pilot.SAMPLE:
@@ -1278,6 +1279,11 @@ def seed_ready_tasks(
                     record = handoff.resolve(task.record_ref)
                     if not tiktok_pilot.is_pilot(record):
                         raise ValueError("Non-pilot record in pilot queue")
+                if isinstance(queue, ModalityQueue):
+                    try:
+                        route = queue.resolve_route(task)
+                    except (KeyError, TypeError, ValueError):
+                        raise ValueError("invalid or unsupported canonical live record") from None
             except (KeyError, TypeError, ValueError) as exc:
                 rejections += 1
                 record = {
@@ -1325,7 +1331,10 @@ def seed_ready_tasks(
                 if durable_store.has_terminal_failure(task.idempotency_key):
                     counts["terminal_failure"] += 1
                     return False
-            queue.publish(task)
+            if isinstance(queue, ModalityQueue):
+                queue.publish_routed(task, route)
+            else:
+                queue.publish(task)
             counts["published"] += 1
             if backfill:
                 counts["backfill_published"] += 1
