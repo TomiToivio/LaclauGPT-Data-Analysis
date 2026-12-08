@@ -16,6 +16,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -26,6 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from multimodality import allas  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
+_REMOTE_REFERENCE = re.compile(r"^(?:allas|s3)://|^https?://", re.IGNORECASE)
 
 
 def video_ref(record: dict[str, Any]) -> str:
@@ -57,6 +59,22 @@ def select(records: list[dict[str, Any]], limit: int) -> list[tuple[dict[str, An
     return selected
 
 
+def local_reference(reference: str, root: Path | None) -> Path | None:
+    """Resolve a filesystem ``object_ref`` written by the localhost pilot (#653).
+
+    The AI26 TikTok media pilot archives bytes under the collection data root while the
+    Allas project quota blocks writes (#396), and stores the path relative to that root
+    (``media/captured/<sha256>.mp4``). ``allas.fetch`` only understands object keys and
+    URLs, so without this the verified bytes would be invisible to the selector.
+    """
+    if root is None or not reference or _REMOTE_REFERENCE.match(reference):
+        return None
+    candidate = Path(reference)
+    if not candidate.is_absolute():
+        candidate = root / candidate
+    return candidate if candidate.is_file() else None
+
+
 def probe_video(path: Path) -> float:
     """Return duration after proving the file has a real video stream."""
     if not path.is_file() or path.stat().st_size == 0:
@@ -86,6 +104,7 @@ def build_manifest(
     *,
     fetch: Callable[[str], Path | None] = allas.fetch,
     probe: Callable[[Path], float] = probe_video,
+    local_media_root: Path | None = None,
 ) -> tuple[dict[str, str], list[dict[str, Any]]]:
     """Download and verify every selected video; return manifest and report."""
     manifest: dict[str, str] = {}
@@ -94,7 +113,9 @@ def build_manifest(
         url = str(record.get("source_url") or "").strip()
         if not url:
             raise ValueError("selected record has no source_url")
-        path = fetch(reference)
+        path = local_reference(reference, local_media_root)
+        if path is None:
+            path = fetch(reference)
         if path is None:
             raise RuntimeError("approved media could not be materialized")
         duration = probe(Path(path))
@@ -136,6 +157,15 @@ def main(argv: list[str] | None = None) -> int:
         default=ROOT / "data" / "ai26_tiktok_smoke_manifest.json",
     )
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument(
+        "--local-media-root",
+        type=Path,
+        default=None,
+        help=(
+            "Collection data root that relative filesystem object_ref paths resolve "
+            "against — the AI26 TikTok localhost pilot (#653) archives bytes there"
+        ),
+    )
     parser.add_argument(
         "--bundle-dir",
         type=Path,
@@ -181,7 +211,9 @@ def main(argv: list[str] | None = None) -> int:
                 )
             )
             return 0
-        manifest, report = build_manifest(selected)
+        manifest, report = build_manifest(
+            selected, local_media_root=args.local_media_root
+        )
     except (ValueError, RuntimeError) as exc:
         print(f"refused: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 1

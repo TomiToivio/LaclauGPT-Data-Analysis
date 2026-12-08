@@ -127,3 +127,25 @@ without any real material.
 - It does not modify `step_1`–`step_5`. Their prompts stay as they are; the four new prompts are
   additions for the stages above them.
 - It does not claim the political-extension terms are page-verified. The ontology marks them.
+
+## Live verification, 2026-12-08 (first run of the kit)
+
+Not a plan: the four stages were exercised against a real artefact the day the kit was written.
+The artefact was a synthetic 8-second MP4 (`ffmpeg` `testsrc2` + a 440 Hz sine tone) — deliberately
+contentless, because a test pattern is the hardest case for a prompt that must not invent people.
+
+| Run | Result |
+|---|---|
+| Stage 1 (transcription) | **validated** — 8 time-aligned segments, all intervals ordered, colour bars and the timestamp overlay described, "no visible people and no one addresses the camera" stated explicitly |
+| Stage 2, first attempt | **rejected** — the model invented its own key names (`actions`, `affect`) and added summary `evidence`/`confidence` objects |
+| Stage 2, second attempt | **rejected** — correct keys, but it classified the sine tone as a participant (`kind: "sound"`) |
+| Stage 2, third attempt (after the prompt gained an explicit JSON skeleton and the rule that a sound is not a participant) | **validated** — `participants: 0` (correct: a test pattern depicts nobody), 4 actions/events, 1 affect item |
+
+Two things this establishes. First, the schema does its job: a model that drifts from the contract is
+stopped before the record is stored, and the raw reply is kept next to the failure for inspection.
+Second, prompts that describe the required keys in prose are not enough — both rejected runs named
+the right concepts and the wrong keys. The skeletons in Stages 1, 2 and 3 exist because of this run.
+
+What it does not establish: nothing here was sent to Mongo or FalkorDB, no stage was run on real
+research material, and Stage 3–4 were not exercised live. The chain Stage 1 → Stage 2 is verified;
+Stage 3 → 4 is covered by the schema and the synthetic fixture only.

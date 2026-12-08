@@ -230,11 +230,14 @@ def build_user_prompt(
     transcript: str = "",
     video_analysis: str = "",
     frame_analyses: list[str] | None = None,
+    background_context: str = "",
 ) -> str:
     """Assemble the readable source-material block for the model.
 
     Only materials that exist are included; the model sees no empty sections
-    and no invented schema.
+    and no invented schema. ``background_context`` is the optional retrieved
+    block from :mod:`multimodality.rag_context` (#797); when it is empty the
+    prompt is byte-identical to the pre-RAG prompt.
     """
     sections: list[str] = []
     if main_text:
@@ -248,6 +251,8 @@ def build_user_prompt(
     frames = [f for f in (frame_analyses or []) if f]
     if frames:
         sections.append("FRAME ANALYSES\n" + "\n\n".join(frames))
+    if background_context:
+        sections.append(background_context)
     if not sections:
         sections.append("No source material was supplied.")
     return "\n\n---\n\n".join(sections)
@@ -262,6 +267,7 @@ def synthesize(
     frame_analyses: list[str] | None = None,
     system_prompt: str | None = None,
     model: str | None = None,
+    background_context: str = "",
     analyser=chat_text,
     background_context: str = "",
 ) -> str:
@@ -273,6 +279,7 @@ def synthesize(
         transcript=transcript,
         video_analysis=video_analysis,
         frame_analyses=frame_analyses,
+        background_context=background_context,
     )
     if background_context:
         user_prompt += "\n\n---\n\n" + background_context
@@ -382,6 +389,32 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--log-level", default="INFO")
     parser.add_argument(
+        "--context-graph",
+        action="store_true",
+        help=(
+            "Opt-in (#797): retrieve bounded background facts from the read-only AI26 "
+            "FalkorDB graph and add them as labelled context. Requires "
+            "LACLAUGPT_RAG_ENABLED=1 and LACLAUGPT_FALKORDB_ENABLED=1; without them the "
+            "step runs unchanged."
+        ),
+    )
+    parser.add_argument(
+        "--context-fixture",
+        type=Path,
+        default=None,
+        help=(
+            "Offline form of the knowledge base: a JSON array of fact objects with the "
+            "same keys the graph query returns (label, text, claim, source_url, "
+            "authority, retrieved_at). Used by the smoke test and the tests."
+        ),
+    )
+    parser.add_argument(
+        "--context-term",
+        action="append",
+        default=[],
+        help="Additional background search term; repeat for several (e.g. a party, an institution)",
+    )
+    parser.add_argument(
         "--no-save", action="store_true", help="Skip MongoDB/SQLite/CSV result storage for this run"
     )
     parser.add_argument("--rag-query", help="Explicit public entity term for optional background context")
@@ -411,6 +444,29 @@ def main(argv: list[str] | None = None) -> int:
 
     frame_analyses = [read_input(p) for p in args.frame_analysis]
 
+    background_context = ""
+    if args.context_graph or args.context_fixture:
+        from multimodality import rag_context
+
+        fixture = None
+        client = None
+        if args.context_fixture is not None:
+            try:
+                fixture = rag_context.load_fixture(args.context_fixture)
+            except (OSError, ValueError) as exc:
+                # A fixture the operator named but cannot be read is worth stopping for:
+                # silently running without context would look like a successful RAG run.
+                print(f"Step 4: cannot read context fixture: {exc}", file=sys.stderr)
+                return 1
+        else:
+            client = rag_context.client_from_env()
+            if client is None:
+                LOG.info("RAG context requested but the graph read is not enabled; running without it")
+        terms = rag_context.terms_from_metadata(metadata, args.context_term)
+        background_context = rag_context.context_block(
+            terms=terms, client=client, fixture=fixture
+        )
+
     try:
         analysis = synthesize(
             main_text=args.text or "",
@@ -419,7 +475,7 @@ def main(argv: list[str] | None = None) -> int:
             video_analysis=read_input(args.video_analysis),
             frame_analyses=frame_analyses,
             model=args.model,
-            background_context=args.background_context,
+            background_context=background_context,
         )
     except QwenCloudError as exc:
         print(f"Step 4 failed: {exc}", file=sys.stderr)

@@ -37,5 +37,18 @@ Then record the frame's organisation:
 ## Output
 
 One JSON object validating against `multimodality/schemas/mm_analysis_v1.json`, containing only the
-`stages.stage3_semiotic_resources` object with keys `resources`, `composition`,
-`interactive_structure`. No prose outside the JSON.
+`stages.stage3_semiotic_resources` object:
+
+```json
+{"resources": [{"id": "r1", "resource": "shot size", "mode": "video", "signifier": "...",
+                "signified": "...", "metafunction": "interactive", "relation": "indexical",
+                "evidence": {"unit": "segment", "locator": "seg-1", "start": "00:00:00.000",
+                             "end": "00:00:06.500", "modes": ["video"]}, "confidence": "high"}],
+ "composition": {"information_value": "not_applicable", "framing": "not_applicable",
+                 "salient_elements": [{"element": "...", "feature": "..."}]},
+ "interactive_structure": {"gaze": "not_applicable", "social_distance": "not_applicable",
+                           "attitude_angle": "not_applicable"}}
+```
+
+Use these keys exactly and no others. If a feature does not apply (a test pattern has no gaze), use
+the `not_applicable` value rather than omitting the field. No prose outside the JSON.

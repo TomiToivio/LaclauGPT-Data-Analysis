@@ -1,8 +1,8 @@
 # AI26 TikTok + Gwen Cloud Stage 1 smoke test (#178)
 
-**Status: prepared 2026-12-07.** No live TikTok capture was executed by the agent. The
-manual run below is Tomi's; it stops after every step. Existing AI26 TikTok records carry
-CDN URLs only, not approved video objects, so the pilot capture is the first real gate.
+**Status: verified live 2026-12-08 through Step 1; Step 2 is blocked on a measured payload
+limit.** A real video is now captured, archived, linked and transcribed end to end (see
+"Verified live" below). The remaining manual gate for Tomi is Step 2 onward.
 
 ## What is already verified
 
@@ -10,14 +10,32 @@ CDN URLs only, not approved video objects, so the pilot capture is the first rea
   2026-12-07).
 - Gwen Cloud (Qwen Cloud) credentials, text and video endpoint:
   - `qwen3.8-flash` text call returned `OK`;
-  - `qwen3.8-flash` video call on a synthetic 2-second red MP4 returned `Red`.
-  - Verified 2026-12-07 from this checkout. No private media sent.
-- MongoDB currently holds **332 AI26 TikTok records**, but **0** carry an approved
-  `object_ref`/`local_ref`; `ai26__media` is empty. They are old caption-plus-CDN-URL rows,
-  not test-ready videos.
+  - `qwen3.8-flash` video call on a synthetic 2-second red MP4 returned `Red`;
+  - a 60 s 16 kHz mono WAV transcribed correctly; a 5-minute WAV is refused with HTTP 400
+    (see Step 1 below, and the span splitting that fixes it).
+- MongoDB holds **340 AI26 TikTok records**. `ai26_tiktok_multimodal_test` now contains the
+  smoke records and **one record carries a verified `object_ref`**.
 - The running `ai26-capture.service` is the **text-only** profile
   (`ai26_tiktok_pilot: false`, `media_captures: 0`). The pilot needs the separate launcher
   below.
+
+## Verified live on NooPunk, 2026-12-08
+
+| stage | result |
+|---|---|
+| capture (local-media pilot, 8765) | `media_captures=2 media_linked=2 media_rejected=0` |
+| bytes | `media/captured/736a48d7….mp4`, 16,781,305 B, `sha256 736a48d7…` |
+| stream | `ffprobe`: h264 576×748 + aac, **310.28 s** |
+| record link | `content.media_references[0].object_ref` set, `download_status: completed` |
+| media state | one `ai26__media` row `verified` |
+| selection | `prepare_tiktok_manifest.py` selected exactly that record, 310.28 s |
+| Step 1 (ASR) | three spans, 1.46 s → 308.09 s, coherent Finnish transcript, 44 s wall |
+| Step 2 (video) | **fails**: `invalid_parameter_error: Download multimodal file timed out` |
+
+Attribution note, learned the hard way: TikTok signs the play address per page render and its
+CDN answers from a **different path** than the page state holds, so a captured file can only be
+linked through the page URL it was requested from. Capture from the single-video page, not from
+a profile feed — a feed page is deliberately left unlinked rather than guessed.
 
 ## Scope and safety
 
@@ -116,7 +134,26 @@ curl -s http://127.0.0.1:8765/status | python3 -m json.tool | \
 ```
 
 Expected: `"study": "ai26"`, `"ai26_tiktok_pilot": true`,
-`"media_capture_backend": "s3"`, `media_captures >= 1`.
+`"media_capture_backend": "filesystem"`, `media_captures >= 1`, **`media_linked >= 1`**, and
+`collection_id: ai26_tiktok_multimodal_test`.
+
+Two rules that were learned the hard way on 2026-12-08:
+
+- **Open the single-video page, not the profile feed.** The bytes are attributed through the page
+  the media request came from; a feed page plays many videos under one document URL and is
+  deliberately left `pending_link` instead of guessed.
+- **`media_linked: 0` with `media_captures: 1` means the bytes are safe but unattributed** — check
+  the backend log and the record, do not re-run blindly. `media_rejected > 0` means the archive
+  refused them (Allas quota, or a partial/range response).
+
+If the launcher insists on Allas, the explicit localhost hatch is:
+
+```sh
+LACLAUGPT_AI26_TIKTOK_PILOT_LOCAL_MEDIA=true LACLAUGPT_OBJECT_BACKEND=filesystem
+```
+
+Both are required, and the archive lands under the pilot data root as
+`media/captured/<sha256>.mp4`.
 
 Check the canonical side:
 
@@ -152,32 +189,39 @@ Expected: `active`.
 
 ## 3. Build the private approval manifest
 
+The pilot archived the bytes on local disk (Allas writes are still quota-blocked, #396), so the
+selector needs `--local-media-root` and `ffprobe` on `PATH`:
+
 ```sh
 cd ~/repos/LaclauGPT-Data-Analysis
 set -a; . ~/repos/LaclauGPT-Data-Collection/data/config/fi27-noopunk.env; set +a
 set -a; . ~/.hermes/.env; set +a
+export PATH="$HOME/.hermes/tools/ffmpeg-9.0.1-linux-x64/bin:$PATH"
 export LACLAUGPT_ALLAS_BUCKET=LaclauGPT-AI26
 export LACLAUGPT_ALLAS_REMOTE=s3allas
 export LACLAUGPT_ALLAS_LOCAL_ROOT=./Allas
+LOCAL_ROOT="$HOME/repos/LaclauGPT-Data-Collection/data/ai26-tiktok-local"
 
 PYTHONPATH=. .venv/bin/python tools/prepare_tiktok_manifest.py \
   --collection-id ai26_tiktok_multimodal_test --limit 2 --dry-run
 ```
 
 Expected: `selected: 1` (or 2) plus the exact source URLs. It refuses with
-`no AI26 TikTok record with a video media reference` when no approved object exists —
-that is the fail-closed path, not a bug.
+`no AI26 TikTok record with a video media reference` when no approved object exists — that
+is the fail-closed path, not a bug.
 
 Then materialize (writes `data/ai26_tiktok_smoke_manifest.json`,
 `.report.json` and per-record `metadata.json` bundles, all mode 600):
 
 ```sh
 PYTHONPATH=. .venv/bin/python tools/prepare_tiktok_manifest.py \
-  --collection-id ai26_tiktok_multimodal_test --limit 1
+  --collection-id ai26_tiktok_multimodal_test --limit 1 \
+  --local-media-root "$LOCAL_ROOT"
 ```
 
-Expected: `selected: 1`, manifest and report paths, one source URL. Inspect the report
-only in private; do not paste it.
+Expected: `selected: 1`, manifest and report paths, one source URL; the report shows
+`duration_seconds: 310.28` and `bytes: 16781305` for the `@minjakoskela` speech. Inspect the
+report only in private; do not paste it.
 
 ## 4. Dry-run the Stage 1 selector
 
@@ -209,10 +253,17 @@ printf 'URL=%s\nVIDEO=%s\nMETA=%s\n' "$URL" "$VIDEO" "$META"
 ### Step 1 — preprocessing / transcript
 
 ```sh
+export PATH="$HOME/.hermes/tools/ffmpeg-9.0.1-linux-x64/bin:$PATH"
 PYTHONPATH=. .venv/bin/python multimodality/step_1_preprocess.py \
   --input "$VIDEO" --metadata "$META" --text "$TEXT" \
   --output "$RUN/step_1.md" --log-level DEBUG
 ```
+
+`ffmpeg`/`ffprobe` must be on `PATH`: Step 1 converts the media to 16 kHz mono WAV and sends it
+in spans of `LACLAUGPT_QWENCLOUD_ASR_MAX_AUDIO_BYTES` (default 4 MB ≈ 125 s). Verified on the
+5-minute speech: three spans, 44 s wall time, `[1.46s -> 125.00s]`, `[125.08s -> 250.00s]`,
+`[250.04s -> 308.09s]`. A single 9.9 MB WAV is refused with HTTP 400 — that is why the spans
+exist, not a regression.
 
 Inspect `$RUN/step_1.md`. It must contain the transcript or an explicit
 `_transcription error:` marker. If transcription failed, stop here; Step 2 can still run
@@ -226,8 +277,25 @@ PYTHONPATH=. .venv/bin/python multimodality/step_2_video_analysis.py \
   --output "$RUN/step_2.md" --no-save --log-level DEBUG
 ```
 
-Inspect for a chronological analysis and a bounded final keyframe section. If no
-recognizable keyframe heading appears, stop.
+**Blocked as of 2026-12-08, measured, not guessed:**
+
+```text
+Step 2 failed: Qwen Cloud chat HTTP 400: {"error":{"code":"invalid_parameter_error",
+"message":"Download multimodal file timed out","type":"invalid_request_error"}}
+```
+
+The video is sent as a base64 `video_url` data URI and a 16,781,305 B / 5-minute MP4 exceeds what
+the endpoint will ingest (`fps: 2` sampling is not the limit; the upload is). Two options, both a
+methodological decision rather than a code detail:
+
+1. a bounded **analysis rendition** (downscale/transcode a copy, keep the archived original as the
+   recorded object, and state the rendition parameters in the report), or
+2. **segmented video analysis** with merged output, mirroring the Step 1 span approach, which
+   changes how "whole-video" is defined for the method.
+
+Do not silently re-encode: whatever is chosen must be written into the runbook and the methods
+note, because it changes what the model was shown. Until then, Steps 3–5 cannot be completed on
+this sample (Step 3 needs Step 2's keyframe timestamps).
 
 ### Step 3 — frame analysis
 
@@ -295,25 +363,30 @@ It writes to `multimodality_ai26_test_results`, keeps logs under
 
 ## 8. Known blockers before a live run
 
-1. **No verified AI26 TikTok video objects exist yet.** The 332 existing rows have CDN
-   URLs only; the pilot capture in step 2 is the first real test.
-2. **Allas credentials and bucket** must be present in the private runtime; the launcher
-   reads them from `s3allas` in the local rclone config and writes them only to a 0600
-   temporary env.
-3. **The Firefox session is manual.** The add-on only captures TikTok video responses when
-   a real public video is played in the authorized profile.
-4. **Step 2's system prompt is FI27-specific.** AI26 output needs Tomi's methodological
-   review; this runbook does not change the prompt.
-5. Step 1 ASR was not probed with synthetic speech on 2026-12-07 (no local speech
-   synthesizer); the text/video chat path was verified. A failed transcript is reported,
-   never silently treated as success.
+1. **Allas writes are quota-blocked** (#396). The capture and the smoke test run on the explicit
+   local-media hatch; production media stays blocked until the quota returns.
+2. **Step 2 exceeds the multimodal upload limit** for a 5-minute 16.7 MB video
+   (`invalid_parameter_error: Download multimodal file timed out`). Needs the rendition-vs-segment
+   decision above; Steps 3–5 depend on it.
+3. **Step 2's system prompt is FI27-specific.** AI26 output needs Tomi's methodological review;
+   this runbook does not change the prompt.
+4. **The Firefox session is manual**, and the video must be opened as its own page (a feed page is
+   intentionally left unlinked). The add-on is a temporary install; `ai26-browser.service`
+   reinstalls the canonical XPI at `/home/tomi-toivio/snap/firefox/common/a26x/laclaugpt-collector.xpi`,
+   which must be rebuilt from `browser/firefox/` after an add-on change.
+5. ASR is now span-based; a transcript with ASR errors (names, party names) is normal output, not
+   a failure. A failed transcript is reported as `_transcription error:`, never silently treated as
+   success.
 
 ## Acceptance mapping (#178)
 
-- [x] Collector/sample **prepared**; `@minjakoskela` verified public, launcher and private
-  study config ready — but live video capture is still Tomi's manual step.
-- [x] Video-only selector implemented and fail-closed tested with synthetic records; real
-  AI26 data currently fails closed because no approved objects exist.
-- [x] Gwen Cloud configuration verified for text and synthetic video without leaked secrets.
-- [x] Exact manual commands and expected outputs documented; every step can be stopped.
-- [x] No production state, cron, deployment or locked methodology changed.
+- [x] Collector/sample **verified live**: 16,781,305 B archived, `sha256 736a48d7…`, ffprobe
+  h264 576×748 + aac 310.28 s, record `object_ref` set, `ai26__media` row `verified`.
+- [x] Video-only selector tested against real AI26 data (one record selected, probed) and still
+  fail-closed for empty selections, image-only refs and wrong-study records.
+- [x] Gwen Cloud configuration and debugging ready; text and ASR verified live, no secret in argv,
+  logs or Git.
+- [x] Exact manual commands and expected outputs documented; Tomi can stop after every step.
+- [x] No changes to production state beyond the isolated `ai26_tiktok_multimodal_test` rows;
+  `ai26-capture.service` stopped for the pilot and restored to text-only mode.
+- [ ] Stage 1 completed on the sample — **blocked at Step 2** (payload limit above).

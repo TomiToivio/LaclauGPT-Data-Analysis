@@ -48,7 +48,9 @@ def schema() -> dict:
 
 def test_the_ontology_has_unique_ids_and_known_sources(ontology: dict) -> None:
     terms = ontology["groups"]
-    assert len(terms) >= 25, "Phase 1 covers modes, representation, interaction, composition, affect and discourse"
+    assert len(terms) >= 25, (
+        "Phase 1 covers modes, representation, interaction, composition, affect and discourse"
+    )
     known_sources = {source["key"] for source in ontology["sources"]}
     for term_id, term in terms.items():
         assert term["definition"].strip(), f"{term_id} has no definition"
@@ -69,7 +71,9 @@ def test_political_extension_terms_are_flagged_and_not_page_verified(ontology: d
     for term_id in ("people_collective_subject", "antagonistic_frontier", "demand"):
         term = ontology["groups"][term_id]
         assert term.get("political_extension") is True
-    assert ontology["groups"]["people_collective_subject"].get("verification") == "pending_page_check"
+    assert (
+        ontology["groups"]["people_collective_subject"].get("verification") == "pending_page_check"
+    )
 
 
 # --------------------------------------------------------------------------- codebook
@@ -177,14 +181,22 @@ def test_four_stage_prompts_exist_and_name_their_schema() -> None:
     ]
     for prompt in PROMPTS:
         text = prompt.read_text(encoding="utf-8")
-        assert "multimodality/schemas/mm_analysis_v1.json" in text, f"{prompt.name} does not name the schema"
+        assert "multimodality/schemas/mm_analysis_v1.json" in text, (
+            f"{prompt.name} does not name the schema"
+        )
         assert "## Rules" in text, f"{prompt.name} states no rules"
-        assert "No prose outside the JSON" in text, f"{prompt.name} does not demand JSON-only output"
+        assert "No prose outside the JSON" in text, (
+            f"{prompt.name} does not demand JSON-only output"
+        )
 
 
 def test_stage4_forbids_later_theory_and_stage2_forbids_felt_emotion() -> None:
-    stage4 = (REPO_ROOT / "multimodality" / "system_prompts" / "mm_stage4_multimodal_discourse.md").read_text(encoding="utf-8")
-    stage2 = (REPO_ROOT / "multimodality" / "system_prompts" / "mm_stage2_actors_affect.md").read_text(encoding="utf-8")
+    stage4 = (
+        REPO_ROOT / "multimodality" / "system_prompts" / "mm_stage4_multimodal_discourse.md"
+    ).read_text(encoding="utf-8")
+    stage2 = (
+        REPO_ROOT / "multimodality" / "system_prompts" / "mm_stage2_actors_affect.md"
+    ).read_text(encoding="utf-8")
     flat4 = " ".join(stage4.split())
     flat2 = " ".join(stage2.split())
     assert "chains of equivalence" in flat4, "Stage 4 must forbid importing later theory"
