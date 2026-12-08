@@ -1,4 +1,4 @@
-"""Local Ollama typed decision adapter; no cloud fallback."""
+"""Ollama typed decision adapter; local by default, explicit cloud opt-in only."""
 
 from __future__ import annotations
 
@@ -11,7 +11,18 @@ from .base import TransientProviderError
 
 
 class OllamaDecisionProvider:
-    def __init__(self, host: str = "") -> None:
+    def __init__(
+        self, host: str = "", *, model: str = "d3:4b",
+        allow_cloud: bool = False, criteria: dict[str, str] | None = None,
+    ) -> None:
+        self.model = model
+        self.cloud = model.endswith("-cloud") or model.endswith(":cloud")
+        if self.cloud and not allow_cloud:
+            raise ValueError("cloud decision inference requires explicit approval")
+        self.criteria = criteria or {
+            "relevant": "Meaningful AI discourse or meaningful politics from an AI-associated actor",
+            "non_relevant": "No meaningful relevant discourse",
+        }
         self.host = (host or "http://127.0.0.1:11434").rstrip("/")
         if "://" not in self.host:
             self.host = "http://" + self.host
@@ -23,16 +34,13 @@ class OllamaDecisionProvider:
 
     def choose(self, state: str, instructions: str) -> dict:
         payload = {
-            "model": "d3:4b",
+            "model": self.model,
             "state": state,
             "questions": {
                 "relevance": {
                     "type": "choice",
                     "instructions": instructions,
-                    "criteria": {
-                        "relevant": "Meaningful AI discourse or meaningful politics from an AI-associated actor",
-                        "non_relevant": "No meaningful relevant discourse",
-                    },
+                    "criteria": self.criteria,
                 }
             },
         }
