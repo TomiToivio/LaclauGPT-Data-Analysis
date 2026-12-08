@@ -33,9 +33,10 @@ from __future__ import annotations
 import json
 import logging
 import os
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Iterable, Sequence
+from typing import Any
 
 LOG = logging.getLogger("multimodality.rag_context")
 
@@ -55,18 +56,20 @@ CONTEXT_HEADING = (
 #: interpolated into the string.
 CONTEXT_QUERY = (
     "MATCH (n) "
-    "WHERE n:BackgroundFact OR n:Entity "
-    "WITH n, "
-    "  toLower(coalesce(n.label, '')) AS label, "
-    "  toLower(coalesce(n.text, '')) AS text "
-    "WHERE label CONTAINS $term OR text CONTAINS $term "
-    "RETURN coalesce(n.label, '') AS label, "
-    "       coalesce(n.text, '') AS text, "
-    "       coalesce(n.source_url, '') AS source_url, "
-    "       coalesce(n.authority, '') AS authority, "
-    "       coalesce(n.retrieved_at, '') AS retrieved_at, "
-    "       coalesce(n.claim, '') AS claim "
-    "LIMIT $limit"
+    "WHERE n:BackgroundFact OR n:ContextFact "
+    "OPTIONAL MATCH (n)-[:ABOUT]->(e:ContextEntity) "
+    "OPTIONAL MATCH (n)-[:SUPPORTED_BY]->(s:ContextSource) "
+    "WITH n,e,s,coalesce(e.name,n.label,'') AS label "
+    "WHERE (n:ContextFact AND (toLower(label) = $term OR "
+    "any(alias IN coalesce(e.aliases,[]) WHERE toLower(alias) = $term))) "
+    "OR (n:BackgroundFact AND (toLower(label) CONTAINS $term OR "
+    "toLower(coalesce(n.text,'')) CONTAINS $term)) "
+    "RETURN label, coalesce(n.text,'') AS text, "
+    "coalesce(s.url,n.source_url,'') AS source_url, "
+    "coalesce(s.authority,n.authority,'') AS authority, "
+    "coalesce(n.retrieved,n.retrieved_at,'') AS retrieved_at, "
+    "coalesce(n.claim,n.text,'') AS claim "
+    "ORDER BY label, claim, source_url LIMIT $limit"
 )
 
 
@@ -83,7 +86,7 @@ class ContextFact:
     score: float = 1.0
 
     @classmethod
-    def from_row(cls, row: dict[str, Any]) -> "ContextFact":
+    def from_row(cls, row: dict[str, Any]) -> ContextFact:
         """Build from a graph row or a fixture object; unknown keys are ignored."""
         return cls(
             label=str(row.get("label") or "").strip(),
@@ -184,7 +187,7 @@ def load_fixture(path: str | Path) -> list[ContextFact]:
     """
     payload = json.loads(Path(path).read_text(encoding="utf-8"))
     if not isinstance(payload, list):
-        raise ValueError("context fixture must be a JSON array of fact objects")
+        raise TypeError("context fixture must be a JSON array of fact objects")
     return load_fixture_from_objects(payload)
 
 
@@ -222,7 +225,7 @@ def retrieve(
         return []
     bound = max(1, min(int(max_facts), 50))
     found: list[ContextFact] = []
-    seen: set[tuple[str, str]] = set()
+    seen: set[tuple[str, str, str]] = set()
 
     if fixture is not None:
         candidates = _match(fixture, cleaned)[:bound]
@@ -235,8 +238,8 @@ def retrieve(
         return []
 
     for fact in candidates:
-        key = (fact.label.casefold(), fact.claim.casefold())
-        if key in seen or not fact.as_line():
+        key = (fact.label.casefold(), (fact.claim or fact.text).casefold(), fact.source_url)
+        if key in seen or not fact.source_url or not fact.authority or not fact.retrieved_at or not fact.as_line():
             continue
         seen.add(key)
         found.append(fact)
@@ -262,9 +265,9 @@ def context_block(
         LOG.warning("RAG context unavailable (%s); continuing without it", type(exc).__name__)
         return ""
     if not facts:
-        LOG.info("RAG context: no background fact matched %s", list(terms))
+        LOG.info("RAG context: no background fact matched")
         return ""
-    LOG.info("RAG context: %s fact(s) for %s", len(facts), list(terms))
+    LOG.info("RAG context: %s fact(s)", len(facts))
     return render(facts, max_chars=max_chars)
 
 
@@ -297,3 +300,4 @@ class ResolvedContext:
     @property
     def enabled(self) -> bool:
         return bool(self.block)
+
