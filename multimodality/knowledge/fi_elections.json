@@ -1,0 +1,151 @@
+{
+  "version": "fi-context-v1",
+  "sources": [
+    {
+      "id": "vaalit",
+      "url": "https://vaalit.fi/eduskuntavaalit",
+      "authority": "primary",
+      "retrieved": "2026-12-08"
+    },
+    {
+      "id": "wiki",
+      "url": "https://fi.wikipedia.org/wiki/Eduskuntavaalit",
+      "authority": "secondary",
+      "retrieved": "2026-12-08"
+    }
+  ],
+  "entities": [
+    {
+      "id": "election",
+      "name": "Eduskuntavaalit",
+      "kind": "election",
+      "aliases": [
+        "parliamentary election",
+        "riksdagsval"
+      ]
+    },
+    {
+      "id": "parliament",
+      "name": "Eduskunta",
+      "kind": "institution",
+      "aliases": [
+        "Finnish Parliament",
+        "riksdagen"
+      ]
+    },
+    {
+      "id": "district",
+      "name": "Vaalipiiri",
+      "kind": "concept",
+      "aliases": [
+        "electoral district",
+        "valkrets"
+      ]
+    },
+    {
+      "id": "vote",
+      "name": "Äänioikeus",
+      "kind": "concept",
+      "aliases": [
+        "voting rights",
+        "rösträtt"
+      ]
+    },
+    {
+      "id": "method",
+      "name": "D’Hondtin menetelmä",
+      "kind": "concept",
+      "aliases": [
+        "d'Hondt",
+        "D'Hondtin menetelmä"
+      ]
+    },
+    {
+      "id": "history",
+      "name": "Eduskuntavaalien historia",
+      "kind": "concept",
+      "aliases": [
+        "election history"
+      ]
+    }
+  ],
+  "facts": [
+    {
+      "id": "fi-election-01",
+      "entity": "election",
+      "source": "vaalit",
+      "locator": "Eduskuntavaalit",
+      "text": "Suomessa eduskuntavaalien normaali vaalikausi on neljä vuotta."
+    },
+    {
+      "id": "fi-election-02",
+      "entity": "election",
+      "source": "vaalit",
+      "locator": "Eduskuntavaalit",
+      "text": "Vaaleissa valitaan 200 kansanedustajaa."
+    },
+    {
+      "id": "fi-election-03",
+      "entity": "parliament",
+      "source": "vaalit",
+      "locator": "Eduskuntavaalit",
+      "text": "Eduskunta säätää lait ja päättää valtion taloudesta."
+    },
+    {
+      "id": "fi-election-04",
+      "entity": "parliament",
+      "source": "vaalit",
+      "locator": "Eduskuntavaalit",
+      "text": "Eduskunta valitsee pääministerin."
+    },
+    {
+      "id": "fi-election-05",
+      "entity": "district",
+      "source": "vaalit",
+      "locator": "Eduskuntavaalit",
+      "text": "Manner-Suomessa on 12 vaalipiiriä ja Ahvenanmaalla oma vaalipiirinsä."
+    },
+    {
+      "id": "fi-election-06",
+      "entity": "vote",
+      "source": "vaalit",
+      "locator": "Eduskuntavaalit",
+      "text": "Äänioikeus kuuluu Suomen kansalaisille, jotka täyttävät 18 vuotta viimeistään vaalipäivänä."
+    },
+    {
+      "id": "fi-election-07",
+      "entity": "method",
+      "source": "wiki",
+      "locator": "Vaalitapa",
+      "text": "D'Hondtin laskutavassa listan kokonaisäänet jaetaan ehdokkaan henkilökohtaisten äänten mukaisella järjestysluvulla."
+    },
+    {
+      "id": "fi-election-08",
+      "entity": "method",
+      "source": "wiki",
+      "locator": "Vaalitapa",
+      "text": "Vaalipiirin paikat määräytyvät ehdokkaiden vertailulukujen järjestyksen perusteella."
+    },
+    {
+      "id": "fi-election-09",
+      "entity": "history",
+      "source": "wiki",
+      "locator": "Johdanto",
+      "text": "Suomen ensimmäiset eduskuntavaalit pidettiin vuonna 1907."
+    },
+    {
+      "id": "fi-election-10",
+      "entity": "history",
+      "source": "wiki",
+      "locator": "Johdanto",
+      "text": "Vaalikausi pidennettiin kolmesta neljään vuoteen 1954 vaalien jälkeen."
+    },
+    {
+      "id": "fi-election-11",
+      "entity": "election",
+      "source": "wiki",
+      "locator": "Vaalitapa",
+      "text": "Vaalijärjestelmä yhdistää henkilökohtaiset ehdokasäänet ja suhteellisen listavaalin."
+    }
+  ]
+}
