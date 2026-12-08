@@ -83,6 +83,7 @@ title, so it cannot drift from what the file says about itself. Start with
 - [Prompt library](PROMPT_LIBRARY.md)
 - [Optional AI26 Hermes agent contract (v1)](AI26_HERMES_AGENT_CONTRACT.md)
 - [MongoDB-first graph / vector RAG](RAG.md)
+- [FI election context: sources, seeding and the opt-in Step 4 adapter](FI_ELECTION_CONTEXT_RAG.md)
 - [Redis coordination for distributed analysis](REDIS_COORDINATION.md)
 - [Optional Redis analysis task worker](REDIS_TASK_WORKER.md)
 - [Versioned analysis pipelines (#399)](VERSIONED_ANALYSIS_PIPELINES.md)
