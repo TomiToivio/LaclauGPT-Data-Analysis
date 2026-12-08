@@ -96,6 +96,34 @@ The `--model` modes documented below belong to the **distributed worker wrapper*
 legacy Ollama plumbing tests. They do not satisfy the provider contract, and a run of
 them is not evidence that NooPunk analysis works.
 
+### Completion budget on this provider (measured, #806)
+
+`qwen3.8-flash` is a thinking model: its reasoning tokens count against `max_tokens`, so the adapter's
+4 096-token default is not enough for the long structured calls in this pipeline. Measured on real AI26
+canary items against the Qwen Cloud endpoint on 2026-12-08:
+
+| Call | Prompt | Evidence | Result at `max_tokens=4096` | Result at `16384` |
+|---|---|---|---|---|
+| phase 1, item summary | 727 c | 3 018 c | ok | ok |
+| **phase 2, discourse analysis** | **15 688 c** | **16 952 c** | **`ValueError: Model response truncated at max_tokens=4096 (finish_reason=length)`** | **ok** |
+
+The failure is raised in the adapter, not in the discourse step:
+`analysis/phase_1/social_semiotics/inference.py` (`analyze_endpoint`, the `finish_reason == "length"`
+branch). It is **not** a blank-field/schema failure in
+`analysis/phase_2/discourse_analysis/models.py`, which is where the first report of this defect guessed
+it was.
+
+A NooPunk run on Qwen Cloud therefore sets the documented knob before running the pipeline:
+
+```bash
+export LACLAUGPT_PHASE1_MAX_TOKENS=16384     # reasoning tokens count against this budget
+python analysis/run.py --items items.json --workdir <isolated workdir>
+```
+
+It applies to every call in the pipeline (the variable is read once by the adapter), so a run that
+leaves it at the default will fail on the discourse call of every item, not occasionally. If a later
+provider raises the budget need, raise this value deliberately and record the new number here.
+
 ## Model selection
 
 Model selection is configuration, and it is explicit on both nodes.
