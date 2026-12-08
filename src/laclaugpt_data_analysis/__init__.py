@@ -5,6 +5,13 @@ durable storage and visualization live in sibling modules; local files and
 SQLite are first-class defaults and remote services are optional adapters.
 """
 
+from .ai26_arena_boundary import (
+    analysis_decision,
+    arena_ids,
+    privacy_reason,
+    public_projection,
+    public_role_evidence,
+)
 from .analysis_context import (
     AnalysisContextBundle,
     AnalysisContextFragment,
@@ -127,6 +134,8 @@ __all__ = [
     "Topic",
     "TopicAssignment",
     "TopicModelResult",
+    "analysis_decision",
+    "arena_ids",
     "assemble_analysis_context",
     "assemble_context",
     "available_context_profiles",
@@ -148,9 +157,12 @@ __all__ = [
     "load_context_profile",
     "load_settings",
     "normalize_location_name",
+    "privacy_reason",
     "project_locations",
     "project_network_relations",
     "project_timeline_events",
+    "public_projection",
+    "public_role_evidence",
     "run_canonical_pipeline",
     "run_rag_pipeline",
     "source_profile_text",

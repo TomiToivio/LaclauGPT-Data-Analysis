@@ -59,7 +59,9 @@ failed        → handoff untouched, relevance.status = failed                 (
   classified, and a qualifying chunk qualifies the document. A failure in any reached chunk fails the
   item rather than labelling half a document.
 - **Context is trusted metadata.** Author, verified affiliation, arena, title, parent URL and quoted
-  text come from collection provenance; an AI association is never inferred from a username.
+  text come from collection provenance; an AI association is never inferred from a username. Arena is
+  sampling provenance, not a person-level label; the publication boundary is described in
+  [`AI26_ARENA_PRIVACY_BOUNDARY.md`](AI26_ARENA_PRIVACY_BOUNDARY.md).
 - **Enforcement is in the query, not in a script's goodwill.** With `LACLAUGPT_STEP0_REQUIRED=1`, the
   worker's handoff query gains `relevance.label = relevant`, so an undecided or failed record cannot
   be claimed by any execution path that uses it.
