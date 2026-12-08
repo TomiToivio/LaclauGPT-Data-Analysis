@@ -414,8 +414,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--no-save", action="store_true", help="Skip MongoDB/SQLite/CSV result storage for this run"
     )
-    parser.add_argument("--rag-query", help="Explicit public entity term for optional background context")
-    parser.add_argument("--rag-falkor", action="store_true", help="Use enabled AI26 graph instead of local seed")
+    parser.add_argument(
+        "--rag-query", help="Explicit public entity term for optional background context"
+    )
+    parser.add_argument(
+        "--rag-falkor", action="store_true", help="Use enabled AI26 graph instead of local seed"
+    )
     args = parser.parse_args(argv)
     args.background_context = ""
     args.context_result = {}
@@ -423,12 +427,21 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--rag-falkor requires --rag-query")
     if args.rag_query:
         from multimodality.context_graph import connect, render_context, retrieve
+
         try:
-            args.context_result = retrieve(args.rag_query, graph=connect() if args.rag_falkor else None)
+            args.context_result = retrieve(
+                args.rag_query, graph=connect() if args.rag_falkor else None
+            )
             args.background_context = render_context(args.context_result)
         except Exception as exc:  # noqa: BLE001 - optional context must not block baseline
-            LOG.warning("Optional context unavailable (%s); continuing baseline", type(exc).__name__)
-            args.context_result = {"status": "unavailable", "facts": [], "error_type": type(exc).__name__}
+            LOG.warning(
+                "Optional context unavailable (%s); continuing baseline", type(exc).__name__
+            )
+            args.context_result = {
+                "status": "unavailable",
+                "facts": [],
+                "error_type": type(exc).__name__,
+            }
 
     setup_logging("step_4", args.log_level)
 
@@ -458,11 +471,11 @@ def main(argv: list[str] | None = None) -> int:
         else:
             client = rag_context.client_from_env()
             if client is None:
-                LOG.info("RAG context requested but the graph read is not enabled; running without it")
+                LOG.info(
+                    "RAG context requested but the graph read is not enabled; running without it"
+                )
         terms = rag_context.terms_from_metadata(metadata, args.context_term)
-        background_context = rag_context.context_block(
-            terms=terms, client=client, fixture=fixture
-        )
+        background_context = rag_context.context_block(terms=terms, client=client, fixture=fixture)
 
     try:
         analysis = synthesize(
@@ -506,4 +519,3 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
-

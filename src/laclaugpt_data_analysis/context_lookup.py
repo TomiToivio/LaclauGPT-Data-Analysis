@@ -163,7 +163,14 @@ def _hit_from_item(item: RetrievalItem) -> ContextHit:
         provenance={
             key: metadata[key]
             # run_id travels with the hit so the current sweep can recognise its own rows.
-            for key in ("source_url", "authority", "snapshot", "revision_id", "entity_type", "run_id")
+            for key in (
+                "source_url",
+                "authority",
+                "snapshot",
+                "revision_id",
+                "entity_type",
+                "run_id",
+            )
             if key in metadata
         },
     )
@@ -186,7 +193,9 @@ def lookup_context(
     if backend is None:
         backend = NullRetrievalBackend()
     if isinstance(backend, NullRetrievalBackend):
-        return LookupResult(status="disabled", audit_id=audit_id, method="none", as_of=request.as_of)
+        return LookupResult(
+            status="disabled", audit_id=audit_id, method="none", as_of=request.as_of
+        )
 
     as_of = _parse_date(request.as_of)
     limit = max(1, min(int(request.limit or DEFAULT_LIMIT), 20))
@@ -205,16 +214,16 @@ def lookup_context(
             # Deterministic identity lookup: a known id is answered by that id, never by similarity.
             calls += 1
             context = backend.retrieve_context(
-                request.canonical_id, {**filters, "canonical_id": request.canonical_id},
-                top_k=limit, mode="hybrid",
+                request.canonical_id,
+                {**filters, "canonical_id": request.canonical_id},
+                top_k=limit,
+                mode="hybrid",
             )
             items = list(context.items)
             method = "identity"
         if not items and call_budget >= calls + 1:
             calls += 1
-            context = backend.retrieve_context(
-                request.mention, filters, top_k=limit, mode="hybrid"
-            )
+            context = backend.retrieve_context(request.mention, filters, top_k=limit, mode="hybrid")
             items = list(context.items)
             method = "mention"
     except Exception as exc:  # noqa: BLE001 - enrichment is optional; the step is not
@@ -287,7 +296,12 @@ def render_for_prompt(result: LookupResult, *, max_chars: int = 2000) -> str:
 
 
 def requests_from_mentions(
-    mentions: Sequence[str], *, project: str, as_of: str = "", run_id: str = "", limit: int = DEFAULT_LIMIT
+    mentions: Sequence[str],
+    *,
+    project: str,
+    as_of: str = "",
+    run_id: str = "",
+    limit: int = DEFAULT_LIMIT,
 ) -> list[LookupRequest]:
     """One request per deduplicated mention; the sweep's entry point."""
     seen: list[str] = []

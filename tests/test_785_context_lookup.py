@@ -52,7 +52,9 @@ class FakeBackend:
         if self.error is not None:
             raise self.error
         items = list(self.items_by_query.get(query, []))[:top_k]
-        return _context(items, method=mode, filters=filters or {}, embedding_model=self.embedding_model)
+        return _context(
+            items, method=mode, filters=filters or {}, embedding_model=self.embedding_model
+        )
 
 
 def item(cid: str, *, score=None, label="", **metadata) -> RetrievalItem:
@@ -68,6 +70,7 @@ def request(**kwargs) -> LookupRequest:
 
 # ---------------------------------------------------------------- off by default
 
+
 def test_no_backend_means_disabled_and_no_exception():
     result = lookup_context(request())
     assert result.status == "disabled"
@@ -80,6 +83,7 @@ def test_the_null_backend_is_recognised_as_disabled():
 
 
 # ---------------------------------------------------------------- identity first
+
 
 def test_a_known_id_is_answered_by_id_not_by_similarity():
     backend = FakeBackend({"party:sd": [item("party:sd", score=0.99, label="SDP")]})
@@ -114,6 +118,7 @@ def test_the_project_and_date_are_injected_by_the_host_not_the_mention():
 
 # ---------------------------------------------------------------- as-of discipline
 
+
 def test_a_hit_valid_outside_the_as_of_date_is_dropped():
     backend = FakeBackend(
         {
@@ -140,6 +145,7 @@ def test_a_future_hit_is_dropped_when_the_question_has_a_date():
 
 # ---------------------------------------------------------------- the current run
 
+
 def test_the_current_run_is_excluded_twice_over():
     backend = FakeBackend({"SDP": [item("row:1", score=0.9, run_id="run-7")]})
     result = lookup_context(request(run_id="run-7"), backend=backend)
@@ -150,10 +156,9 @@ def test_the_current_run_is_excluded_twice_over():
 
 # ---------------------------------------------------------------- ambiguity
 
+
 def test_two_close_candidates_come_back_as_ambiguous():
-    backend = FakeBackend(
-        {"SDP": [item("party:sd", score=0.90), item("party:sd-old", score=0.88)]}
-    )
+    backend = FakeBackend({"SDP": [item("party:sd", score=0.90), item("party:sd-old", score=0.88)]})
     result = lookup_context(request(), backend=backend)
     assert result.status == "ambiguous"
     assert len(result.hits) == 2
@@ -165,6 +170,7 @@ def test_a_clear_winner_is_ok_and_the_margin_is_a_parameter():
 
 
 # ---------------------------------------------------------------- fail-soft and budget
+
 
 def test_a_backend_failure_is_reported_not_raised():
     backend = FakeBackend(error=TimeoutError("slow"))
@@ -189,10 +195,21 @@ def test_no_more_than_one_retrieval_when_identity_found_nothing():
 
 # ---------------------------------------------------------------- rendering
 
+
 def test_rendering_is_fenced_attributed_and_audited():
     backend = FakeBackend(
-        {"SDP": [item("party:sd", score=0.9, label="SDP", authority="Party Facts",
-                      source_url="https://example.invalid/p/sd", valid_from="2023-01-01")]}
+        {
+            "SDP": [
+                item(
+                    "party:sd",
+                    score=0.9,
+                    label="SDP",
+                    authority="Party Facts",
+                    source_url="https://example.invalid/p/sd",
+                    valid_from="2023-01-01",
+                )
+            ]
+        }
     )
     result = lookup_context(request(), backend=backend)
     block = render_for_prompt(result)
@@ -208,6 +225,7 @@ def test_an_empty_result_renders_nothing():
 
 
 # ---------------------------------------------------------------- sweep helper
+
 
 def test_mentions_are_deduplicated_case_insensitively():
     requests = requests_from_mentions(["SDP", "sdp", " Kokoomus ", ""], project="ai26")
