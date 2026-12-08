@@ -7,9 +7,8 @@ adding interpretations or replacing the original readable analysis*.
 
 The human-written system prompt from ``system_prompts/step_5_postprocess.md``
 is preserved verbatim. Per the issue the structure stays minimal: the JSON
-holds the full readable analysis verbatim under ``analysis``. No analytical
-categories, codebooks or formal input schema are invented here; a downstream
-cleaning process (outside this module) may structure the content further.
+holds the full readable analysis verbatim under ``analysis``. With a trusted evidence manifest, Step 5 also supports the versioned evidence-linked
+representation from #783. Without one it preserves the legacy envelope.
 
 Usage — local test interface (not the future post schema):::
 
@@ -92,6 +91,7 @@ def postprocess(
     system_prompt: str | None = None,
     model: str | None = None,
     analyser=chat_text,
+    manifest: dict | None = None,
 ) -> dict:
     """Convert the readable analysis into the minimal structured output.
 
@@ -102,8 +102,42 @@ def postprocess(
     resolved_model = (
         model or os_getenv("LACLAUGPT_QWENCLOUD_POSTPROCESS_MODEL") or DEFAULT_POSTPROCESS_MODEL
     )
-    raw = analyser(prompt, build_user_prompt(analysis), model=resolved_model)
-    return parse_json(raw)
+    user_prompt = build_user_prompt(analysis)
+    if manifest is not None:
+        from multimodality.stage1_output import Stage1Output, validate_handoff
+
+        # The host owns the inventory and located evidence. The model only
+        # serializes observations and readings already present in Step 4.
+        if set(manifest) != {"assets", "evidence"}:
+            raise QwenCloudError("Step 5 manifest must contain assets and evidence")
+        schema = Stage1Output.model_json_schema()
+        keys = {"observations", "readings", "limitations", "unmapped"}
+        schema["properties"] = {key: value for key, value in schema["properties"].items() if key in keys}
+        schema["required"] = sorted(keys)
+        user_prompt = (
+            f"Step 4 analysis:\n{analysis}\n\n"
+            f"Trusted manifest:\n{json.dumps(manifest, ensure_ascii=False)}\n\n"
+            "Return only observations, readings, limitations and unmapped. "
+            "Use only the supplied evidence IDs; do not invent evidence. "
+            "Put unsupported statements in unmapped. Schema:\n"
+            + json.dumps(schema, ensure_ascii=False)
+        )
+        parsed = parse_json(analyser(prompt, user_prompt, model=resolved_model))
+        if set(parsed) != keys:
+            raise QwenCloudError("Step 5 structured output has unexpected or missing fields")
+        try:
+            return validate_handoff({
+                **parsed, **manifest, "schema_version": "stage1.multimodal/1",
+                "analysis": analysis,
+            }, analysis).model_dump(mode="json")
+        except ValueError as exc:
+            raise QwenCloudError(f"Step 5 invalid evidence links: {exc}") from exc
+
+    parsed = parse_json(analyser(prompt, user_prompt, model=resolved_model))
+    if set(parsed) != {"analysis"} or not isinstance(parsed["analysis"], str):
+        raise QwenCloudError("Step 5 expected a single analysis string")
+    # Never depend on a model copying evidence-rich prose accurately.
+    return {"analysis": analysis}
 
 
 def os_getenv(name: str) -> str | None:
@@ -162,7 +196,9 @@ def _run_dataset_mode(args: Any) -> int:
                 {"status": "skipped:no-step4"},
             )
 
-        structured = postprocess(analysis_path.read_text(encoding="utf-8"), model=args.model)
+        manifest_path = post_dir / "evidence-manifest.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.is_file() else None
+        structured = postprocess(analysis_path.read_text(encoding="utf-8"), model=args.model, manifest=manifest)
         out_json = post_dir / "postprocessed.json"
         out_json.write_text(
             json.dumps(structured, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
@@ -180,6 +216,7 @@ def _run_dataset_mode(args: Any) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--manifest", type=Path, help="Trusted assets/evidence JSON for enriched output")
     parser.add_argument("--analysis", help="Path to the readable analysis (Step 4 output)")
     parser.add_argument(
         "--output", default="postprocessed.json", help="Output structured JSON path"
@@ -216,11 +253,14 @@ def main(argv: list[str] | None = None) -> int:
 
     setup_logging("step_5", args.log_level)
 
-    if args.dataset:
-        return _run_dataset_mode(args)
+    if args.dataset or not args.analysis:
+        if args.manifest:
+            parser.error("--manifest requires --analysis; dataset mode reads each post manifest")
+        if not args.dataset:
+            from multimodality.storage import out_dir
 
-    if not args.analysis:
-        parser.error("nothing to do; pass --analysis or --dataset")
+            args.dataset = out_dir() / "step_4_results.csv"
+        return _run_dataset_mode(args)
 
     analysis_path = Path(args.analysis)
     if not analysis_path.is_file():
@@ -229,8 +269,9 @@ def main(argv: list[str] | None = None) -> int:
     analysis = analysis_path.read_text(encoding="utf-8")
 
     try:
-        structured = postprocess(analysis, model=args.model)
-    except QwenCloudError as exc:
+        manifest = json.loads(args.manifest.read_text(encoding="utf-8")) if args.manifest else None
+        structured = postprocess(analysis, model=args.model, manifest=manifest)
+    except (QwenCloudError, OSError, ValueError) as exc:
         print(f"Step 5 failed: {exc}", file=sys.stderr)
         return 1
 
