@@ -1450,10 +1450,14 @@ def build_worker(
     worker_provenance = {**binding.provenance(), **policy.provenance()}
     fingerprint = ai26_generation_fingerprint(model=binding.manifest.model) if roihu_profile.enabled() else ai26_generation_fingerprint()
     worker_provenance = {**worker_provenance, "generation_fingerprint": fingerprint}
+    handler = AI26Handler(binding, settings, handoff)
+    if handoff.live_route == "video-first" and not tiktok_pilot.pilot_run(binding.manifest.run_id):
+        if not media_enabled(handler.context):
+            raise ValueError("video-first requires an explicitly media-enabled Analysis profile")
     worker = AI26TaskWorker(
         queue=queue,
         durable_store=durable,
-        handler=AI26Handler(binding, settings, handoff),
+        handler=handler,
         worker_id=binding.worker_id,
         provenance=worker_provenance,
         validator=binding.validate_task,
