@@ -1,3 +1,5 @@
+**NooPunk Analysis provider: Qwen Cloud (required, owner directive 2026-12-08).** AI26 analysis on NooPunk runs on **Qwen Cloud**, the OpenAI-compatible DashScope endpoint — endpoint `LACLAUGPT_QWENCLOUD_BASE_URL` (fallback `DASHSCOPE_BASE_URL`), credential `LACLAUGPT_QWENCLOUD_API_KEY` (fallback `DASHSCOPE_API_KEY`), model `qwen3.8-flash`. The entry point is `analysis/run.py`, whose adapter is `analysis/phase_1/social_semiotics/inference.py` and which reads `LACLAUGPT_LLM_BASE_URL` / `LACLAUGPT_LLM_MODEL` / `LACLAUGPT_LLM_API_KEY`. This is a requirement, not a default: no agent may substitute a local model, an Ollama model, or another provider on NooPunk, and a run of the legacy Ollama wrapper (`scripts/run_ai26_noopunk_analysis.sh --model local|cloud`) is **not** evidence that NooPunk analysis works. Laskin is deliberately different — its own local gateway (`127.0.0.1:11500`, `gemma4:12b`) — so the provider difference between the nodes is intended, not drift. See [docs/AI26_NOOPUNK_ANALYSIS.md](docs/AI26_NOOPUNK_ANALYSIS.md).
+
 ## Repository skill and daily job (issue #171)
 
 Before interactive or scheduled work in this repository, read `AGENTS.md` and load [`skills/laclaugpt-data-analysis/SKILL.md`](skills/laclaugpt-data-analysis/SKILL.md) in full. That is the canonical Analysis skill; the single daily job for this repository loads the same skill. Do not create a parallel skill for the same responsibility, and do not duplicate module-level tasks here.
@@ -126,6 +128,7 @@ Mandatory rules:
 - Cloud inference is explicit opt-in. Never silently fall back from local to cloud.
 - Current default analytical model family is configurable and includes `gemma4:12b`, `gemma4:31b-cloud`, and `gemma4:e2b`; record the actual provider/model in provenance.
 - Model/provider/endpoint/prompt-version details belong in analysis provenance/model-run metadata.
+- **NooPunk analysis uses Qwen Cloud and nothing else** (owner directive 2026-12-08); Laskin uses its local gateway. Never normalise the two nodes toward one provider.
 - Structured LLM output must be validated before it mutates canonical records.
 - Fake providers are the default testing surface; live Ollama tests, if added, are opt-in only.
 
