@@ -23,3 +23,7 @@ Apply: document target populations, unit and corpus coverage; distinguish explor
 ## Joint scientific workflow
 
 Research question and theory → documented corpus/selection → representation and computational discovery → close reading and domain interpretation → operationalized measurement → validation and counterexamples → cautious synthesis and revision. Preserve competing interpretations, raw evidence, provenance, uncertainty and researcher review. Use these books alongside the canonical Laclaudian and social-semiotic resources cited in SKILL.md, not as replacements.
+
+## Canonical discourse theory
+
+Laclau and Mouffe’s *Hegemony and Socialist Strategy* (1985/2001), chapter 3, and Laclau’s *On Populist Reason* (2005), chapters 4–6, anchor the Stage 2 reading. The [annotated bibliography and glossary](../../docs/proposals/CANONICAL_DISCOURSE_THEORY.md) give the full references, eight complementary sources, and the proposed analytical contract for review in #779.
