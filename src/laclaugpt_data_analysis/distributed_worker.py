@@ -566,10 +566,13 @@ class MongoCollectionHandoff:
             return False
         return self.collection.find_one(
             recent_query(
-                {**ready_handoff_query(
-                    project_id=self.project_id, not_before=self.not_before,
-                    platform=self.platform, before=self.before,
-                ), "source_url": task.record_ref, "handoff.handoff_key": task.idempotency_key},
+                tiktok_pilot.scoped_query({
+                    **ready_handoff_query(
+                        project_id=self.project_id, not_before=self.not_before,
+                        platform=self.platform, before=self.before,
+                    ),
+                    "source_url": task.record_ref, "handoff.handoff_key": task.idempotency_key,
+                }, task.run_id),
                 now=datetime.now(timezone.utc), route=route,
             ),
             {"_id": 1},
@@ -583,10 +586,10 @@ class MongoCollectionHandoff:
         platform = self.platform if platform is None else platform
         live_route = getattr(self, "live_route", "")
         if live_route and not tiktok_pilot.pilot_run(run_id):
-            base = ready_handoff_query(
+            base = tiktok_pilot.scoped_query(ready_handoff_query(
                 project_id=self.project_id, not_before=self.not_before,
                 platform=platform, before=self.before,
-            )
+            ), run_id)
             now = datetime.now(timezone.utc)
             routes = ("video", "text") if live_route == "video-first" else ("text",)
             remaining = limit
