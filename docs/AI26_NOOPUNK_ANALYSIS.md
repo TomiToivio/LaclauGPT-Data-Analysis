@@ -14,19 +14,22 @@ repository.
 
 ```text
 NooPunk
-  user invokes scripts/run_ai26_noopunk_analysis.sh
-    └─ bounded AI26 analysis worker (claims N tasks, then exits)
-          ├─ reads ready handoffs from remote MongoDB   (same queue as Laskin)
-          ├─ stages referenced multimodal objects from CSC Allas / S3
-          ├─ runs the AI26 stages on the selected Ollama model
-          │     local : gemma4:e2b          (default)
-          │     cloud : gemma4:31b-cloud    (explicit opt-in)
-          └─ persists results + provenance to MongoDB   (same collections)
+  user invokes scripts/run_ai26_noopunk_analysis.sh --model qwen
+    └─ bounded batch (--max-tasks records, then exits)
+          ├─ maps ai26__records into analysis/run.py items   (read only)
+          ├─ runs analysis/run.py: phase 1 -> phase 2 -> optional phase 3
+          │     provider : Qwen Cloud (qwen3.8-flash), OpenAI-compatible
+          └─ writes SQLite stores + phase-3 artefacts under --workdir
 
-Laskin's own hourly cron continues independently. Both nodes write one ai26
-namespace; running this batch changes WHO processed an item, never WHAT the
-corpus is.
+  --model local|cloud instead drive the distributed worker (Ollama protocol)
+    └─ legacy plumbing test only; that path is not the AI26 provider
 ```
+
+Laskin's own hourly cron continues independently, and the AI26 corpus in MongoDB keeps
+exactly one writer of durable results: the distributed worker. A NooPunk Qwen run reads
+the corpus and writes its own analysis artefacts to disk; it does not add documents to
+`ai26__analysis_results`.
+
 
 Machine identity is execution provenance. It is never part of scientific source
 identity, and NooPunk does not create its own database, bucket or codebook.
@@ -86,13 +89,31 @@ local model:
 
 `analysis/run.py` reads that environment (its adapter is
 `analysis/phase_1/social_semiotics/inference.py`) and is the entry point that produces
-AI26 analysis output on this node.
+AI26 analysis output on this node. The wrapper runs it for you:
 
-Laskin is deliberately different: it uses its own local gateway (`127.0.0.1:11500`,
-`gemma4:12b`). **NooPunk = Qwen Cloud, Laskin = local gateway** is the intended
-arrangement, so a provider difference between the nodes is not drift.
+```bash
+scripts/run_ai26_noopunk_analysis.sh --model qwen --max-tasks 1
+```
 
-The `--model` modes documented below belong to the **distributed worker wrapper** and are
+That command resolves one credential **pair**, exports it under every name the adapter
+consults (`LACLAUGPT_LLM_BASE_URL` / `LACLAUGPT_VIDEO_BASE_URL`,
+`LACLAUGPT_LLM_API_KEY` / `LACLAUGPT_VIDEO_API_KEY`, and the `LLM_*` spelling), then
+runs `analysis/run.py` on a bounded items file.
+
+**The base URL and the key are a matched pair.** Two pairs exist on this host and they
+are not interchangeable: the `ap-southeast-1` base URL with a stale `DASHSCOPE_API_KEY`
+answers `HTTP 401 Unauthorized` on every item, while the same request with the live
+`LACLAUGPT_QWENCLOUD_API_KEY` succeeds. The wrapper prefers the complete
+`LACLAUGPT_QWENCLOUD_*` pair, then the complete `DASHSCOPE_*` pair, and warns when the
+two halves come from different families.
+
+**What this path persists, and what it does not.** `analysis/run.py` writes its phase-1
+and phase-2 SQLite stores and the phase-3 artefacts under `--workdir` (default
+`data/analysis/noopunk-<UTC timestamp>`, gitignored). It does **not** write to MongoDB:
+the corpus is read only, and `ai26__records` / `ai26__analysis_results` are unchanged by
+a Qwen run. Durable corpus results stay the distributed worker's job.
+
+The `--model local|cloud` modes documented below drive the **distributed worker** and are
 legacy Ollama plumbing tests. They do not satisfy the provider contract, and a run of
 them is not evidence that NooPunk analysis works.
 
@@ -126,15 +147,21 @@ Three properties are enforced rather than documented-and-hoped:
 cd /path/to/LaclauGPT-Data-Analysis
 export LACLAUGPT_ENV_FILE=/path/to/private/ai26/noopunk.env
 
-scripts/run_ai26_noopunk_analysis.sh --dry-run          # validate config, claim nothing
-scripts/run_ai26_noopunk_analysis.sh --max-tasks 1      # one item, for a quick test
-scripts/run_ai26_noopunk_analysis.sh                    # default bounded batch (3)
-scripts/run_ai26_noopunk_analysis.sh --model cloud --max-tasks 1
+scripts/run_ai26_noopunk_analysis.sh --model qwen --dry-run        # resolve the pair, claim nothing
+scripts/run_ai26_noopunk_analysis.sh --model qwen --max-tasks 1    # one record, end to end
+scripts/run_ai26_noopunk_analysis.sh --model qwen --max-tasks 3    # the default bounded batch
+scripts/run_ai26_noopunk_analysis.sh --model qwen --items own.json --workdir data/analysis/mine
+scripts/run_ai26_noopunk_analysis.sh --model cloud --max-tasks 1   # legacy Ollama plumbing test
 ```
 
+For `--model qwen`, `--max-tasks` is the number of records mapped from `ai26__records`
+into the items file (deduplicated, text-only, 400–20 000 characters). Omit `--items` and
+the wrapper builds `$workdir/items.json`; pass `--items` when you have your own list.
+`--workdir` defaults to `data/analysis/noopunk-<UTC timestamp>`.
+
 The default batch is **3**, deliberately smaller than Laskin's 10: a testing session
-on a shared queue should not drain work the always-on node would otherwise have
-processed. `--max-tasks` raises it when you mean to.
+should not spend a long paid run, and on the legacy worker path it should not drain work
+the always-on node would otherwise have processed. `--max-tasks` raises it when you mean to.
 
 An OS-level lock (`flock`) prevents overlapping interactive runs, so double-invoking
 the script exits cleanly rather than double-claiming.
@@ -156,16 +183,38 @@ If any is missing the wrapper fails closed and claims nothing. There is no
 local-only fallback on purpose: a workstation that quietly wrote to a local store
 would fork the corpus while appearing to work.
 
+For `--model qwen` the required pair is `LACLAUGPT_QWENCLOUD_BASE_URL` +
+`LACLAUGPT_QWENCLOUD_API_KEY` (the `DASHSCOPE_*` names work only as a complete pair).
+`LACLAUGPT_LLM_MODEL` is not used on this path; the model comes from
+`LACLAUGPT_QWENCLOUD_MODEL` and defaults to `qwen3.8-flash`.
+
 ## Stopping
 
-The worker is **bounded**: it claims at most `--max-tasks` and exits on its own. There
-is no daemon to stop. To interrupt a long interactive batch, send `SIGINT`/`SIGTERM`
-to the process; a claimed-but-unfinished task is reclaimed by lease expiry
-(`reclaim_idle_ms`), so an interrupted run does not strand work.
+Both paths are **bounded** and exit on their own: the worker claims at most
+`--max-tasks`, and the Qwen path runs at most `--max-tasks` items under a wall-clock
+`timeout`. There is no daemon to stop. To interrupt a long batch, send `SIGINT`/`SIGTERM`
+to the process; on the worker path a claimed-but-unfinished task is reclaimed by lease
+expiry (`reclaim_idle_ms`), so an interrupted run does not strand work.
 
 ## Verifying a run
 
-After a batch, confirm on the **shared** store, not locally:
+For a **Qwen run**, everything lands under `--workdir`:
+
+1. `phase_1.sqlite3` — one row per step per source; `social_semiotics` and `postprocess`
+   must be `done`, and `multimodal_analysis` / `video_analysis` are `skipped` for a
+   text-only item;
+2. `phase_2.sqlite3` — `discourse_analysis` must be `done`;
+3. `phase_3/` — `dna.json`, `graph.ttl`, and `quoted_phrases.json` when the models
+   quoted signifiers. With `signifiers: []` in `analysis/run.py`'s `CONFIG`, the graph
+   is empty by design — an empty vocabulary produces an empty graph, not a guess;
+4. the console line `AI26 Qwen Cloud analysis: model=qwen3.8-flash pair=…` before the
+   run, and `status=0` after it.
+
+The run does not add documents to MongoDB, so a Mongo check is not how a Qwen run is
+verified.
+
+For a **worker run** (`--model local|cloud`, legacy plumbing), confirm on the shared
+store instead:
 
 1. the run's records carry `machine`/`execution` provenance showing the interactive
    workstation, not Laskin;

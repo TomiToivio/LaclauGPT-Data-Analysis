@@ -10,23 +10,29 @@
 #
 # PROVIDER CONTRACT (Tomi, 2026-12-08): AI26 analysis on NooPunk runs on **Qwen Cloud**
 # (the OpenAI-compatible DashScope endpoint), and that is required -- not a default a
-# later change may trade for a local model. This wrapper drives the distributed worker
-# through OllamaProvider, so its --model modes below are LEGACY PLUMBING TESTS and do not
-# satisfy the provider contract. The path that produces AI26 analysis output on NooPunk
-# is `analysis/run.py` with the Qwen Cloud environment; see docs/AI26_NOOPUNK_ANALYSIS.md.
+# later change may trade for a local model.
+#
+# `--model qwen` therefore runs `analysis/run.py`, which speaks
+# `POST <base>/chat/completions`. The `--model local|cloud` modes still drive the
+# distributed worker (Ollama's /api/chat protocol) and are LEGACY PLUMBING TESTS: a
+# green Ollama run is not evidence that NooPunk analysis works.
 #
 # Usage:
-#   run_ai26_noopunk_analysis.sh [--model local|cloud] [--max-tasks N] [--dry-run]
+#   run_ai26_noopunk_analysis.sh --model qwen [--items F] [--workdir D] [--max-tasks N] [--dry-run]
+#   run_ai26_noopunk_analysis.sh --model local|cloud [--max-tasks N] [--dry-run]
 #
 #   --model qwen    Qwen Cloud        (REQUIRED for real AI26 analysis on NooPunk)
 #   --model local   gemma4:e2b        (legacy Ollama plumbing test only)
 #   --model cloud   gemma4:31b-cloud  (legacy Ollama plumbing test only)
 #
-# The Ollama modes above are legacy plumbing. They do NOT satisfy the provider
-# contract: AI26 analysis on NooPunk runs on Qwen Cloud (owner directive
-# 2026-12-08, docs/AI26_NOOPUNK_ANALYSIS.md). A green Ollama run here is not
-# evidence that NooPunk analysis works.
-#   --max-tasks N   bounded batch size (default 3, deliberately small)
+#   --max-tasks N   bounded batch size (default 3, deliberately small). For --model
+#                   qwen it is the number of records turned into items.
+#   --items F       items JSON for analysis/run.py. Omit it and the wrapper maps up
+#                   to --max-tasks real ai26__records into $workdir/items.json
+#                   (read-only on the corpus).
+#   --workdir D     where analysis/run.py writes its SQLite stores and artefacts
+#                   (default data/analysis/noopunk-<UTC timestamp>). This path does
+#                   NOT write to MongoDB; the AI26 corpus is read-only here.
 #   --dry-run       validate configuration and exit without claiming work
 set -euo pipefail
 
@@ -37,13 +43,17 @@ LOCK_FILE=${LACLAUGPT_AI26_ANALYSIS_LOCK:-"$ROOT_DIR/data/tmp/ai26-noopunk-analy
 MODEL_KIND="local"
 MAX_TASKS="${LACLAUGPT_MAX_TASKS:-3}"
 DRY_RUN=0
+ITEMS_FILE=""
+WORKDIR=""
 
 while (( $# )); do
   case "$1" in
     --model)      MODEL_KIND="${2:-}"; shift 2 ;;
     --max-tasks)  MAX_TASKS="${2:-}"; shift 2 ;;
+    --items)      ITEMS_FILE="${2:-}"; shift 2 ;;
+    --workdir)    WORKDIR="${2:-}"; shift 2 ;;
     --dry-run)    DRY_RUN=1; shift ;;
-    -h|--help)    sed -n '2,20p' "${BASH_SOURCE[0]}"; exit 0 ;;
+    -h|--help)    sed -n '2,32p' "${BASH_SOURCE[0]}"; exit 0 ;;
     *) echo "ERROR: unknown argument '$1'" >&2; exit 2 ;;
   esac
 done
@@ -96,18 +106,60 @@ export LACLAUGPT_CACHE_BACKEND=redis
 export LACLAUGPT_OBJECT_BACKEND=s3
 
 # --- model selection: explicit, logged, and never a silent cloud upgrade ---
+# The Qwen Cloud credential is a MATCHED PAIR: a base URL and the API key that
+# belongs to the same workspace. Two pairs exist on a typical host
+# (LACLAUGPT_QWENCLOUD_* and DASHSCOPE_*), and they are not interchangeable —
+# an ap-southeast-1 base URL paired with a stale DASHSCOPE_API_KEY answers
+# "HTTP 401 Unauthorized" on every item, while the same request with the live
+# key succeeds. So take both halves from one family, preferring
+# LACLAUGPT_QWENCLOUD_*, and say out loud when the halves do not match.
+QWEN_PAIR=""
 case "$MODEL_KIND" in
   qwen)
     # Qwen Cloud: the required provider for AI26 analysis on NooPunk.
     MODEL="${LACLAUGPT_QWENCLOUD_MODEL:-${LACLAUGPT_LLM_CLOUD_MODEL:-qwen3.8-flash}}"
-    QWEN_BASE="${LACLAUGPT_QWENCLOUD_BASE_URL:-${DASHSCOPE_BASE_URL:-}}"
-    QWEN_KEY="${LACLAUGPT_QWENCLOUD_API_KEY:-${DASHSCOPE_API_KEY:-}}"
+    # Resolve each half independently, preferring the Qwen Cloud family, then
+    # decide whether the two halves came from the same family.
+    if [[ -n "${LACLAUGPT_QWENCLOUD_BASE_URL:-}" ]]; then
+      QWEN_BASE="$LACLAUGPT_QWENCLOUD_BASE_URL"
+      QWEN_BASE_VAR="LACLAUGPT_QWENCLOUD_BASE_URL"
+    elif [[ -n "${DASHSCOPE_BASE_URL:-}" ]]; then
+      QWEN_BASE="$DASHSCOPE_BASE_URL"
+      QWEN_BASE_VAR="DASHSCOPE_BASE_URL"
+    else
+      QWEN_BASE=""
+      QWEN_BASE_VAR=""
+    fi
+    if [[ -n "${LACLAUGPT_QWENCLOUD_API_KEY:-}" ]]; then
+      QWEN_KEY="$LACLAUGPT_QWENCLOUD_API_KEY"
+      QWEN_KEY_VAR="LACLAUGPT_QWENCLOUD_API_KEY"
+    elif [[ -n "${DASHSCOPE_API_KEY:-}" ]]; then
+      QWEN_KEY="$DASHSCOPE_API_KEY"
+      QWEN_KEY_VAR="DASHSCOPE_API_KEY"
+    else
+      QWEN_KEY=""
+      QWEN_KEY_VAR=""
+    fi
     [[ -n "$QWEN_BASE" ]] || fail "Qwen Cloud base URL missing: set LACLAUGPT_QWENCLOUD_BASE_URL (or DASHSCOPE_BASE_URL)"
     [[ -n "$QWEN_KEY" ]] || fail "Qwen Cloud API key missing: set LACLAUGPT_QWENCLOUD_API_KEY (or DASHSCOPE_API_KEY)"
-    # analysis/run.py resolves the endpoint from these names (inference.py).
+    QWEN_PAIR="$QWEN_BASE_VAR + $QWEN_KEY_VAR"
+    if [[ "${QWEN_BASE_VAR%%_BASE_URL}" != "${QWEN_KEY_VAR%%_API_KEY}" ]]; then
+      echo "WARNING: the Qwen Cloud base URL comes from $QWEN_BASE_VAR and the key from $QWEN_KEY_VAR. A key from one family against the other family's endpoint is the measured cause of 'HTTP 401 Unauthorized' on this host; export the complete LACLAUGPT_QWENCLOUD_* pair if the run 401s." >&2
+    fi
+    # analysis/run.py's adapter (analysis/phase_1/social_semiotics/inference.py)
+    # reads the LACLAUGPT_*_BASE_URL / LACLAUGPT_*_API_KEY / LACLAUGPT_*_MODEL
+    # names, with the VIDEO_* names taking precedence. Export the identical pair
+    # under every name it consults so no half of it can go missing.
     export LACLAUGPT_LLM_BASE_URL="$QWEN_BASE"
+    export LACLAUGPT_VIDEO_BASE_URL="$QWEN_BASE"
     export LACLAUGPT_LLM_API_KEY="$QWEN_KEY"
-    echo "provider: Qwen Cloud ($QWEN_BASE) model $MODEL" >&2
+    export LACLAUGPT_VIDEO_API_KEY="$QWEN_KEY"
+    export LACLAUGPT_LLM_MODEL="$MODEL"
+    export LACLAUGPT_VIDEO_MODEL="$MODEL"
+    # The spelling the previous refusal message told operators to use.
+    export LLM_BASE_URL="$QWEN_BASE"
+    export LLM_MODEL="$MODEL"
+    echo "provider: Qwen Cloud pair=$QWEN_PAIR model=$MODEL" >&2
     ;;
   local)
     MODEL="${LACLAUGPT_LLM_MODEL:-gemma4:e2b}"
@@ -131,9 +183,22 @@ export LACLAUGPT_LLM_MODEL="$MODEL"
 export LACLAUGPT_OLLAMA_MODEL="$MODEL"
 export LACLAUGPT_PRIVATE_CONFIG_DIR="$PRIVATE_DIR"
 
-echo "[$(date -Is)] AI26 NooPunk analysis: model=$MODEL mode=$MODEL_KIND batch=$MAX_TASKS endpoint=$LACLAUGPT_LLM_ENDPOINT"
+# The endpoint that will actually be called: for qwen it is the resolved pair's
+# base URL, which need not equal LACLAUGPT_LLM_ENDPOINT (that variable is the
+# worker's Ollama-protocol endpoint and is a different service).
+if [[ "$MODEL_KIND" == qwen ]]; then
+  EFFECTIVE_ENDPOINT="$QWEN_BASE"
+else
+  EFFECTIVE_ENDPOINT="$LACLAUGPT_LLM_ENDPOINT"
+fi
+echo "[$(date -Is)] AI26 NooPunk analysis: model=$MODEL mode=$MODEL_KIND batch=$MAX_TASKS endpoint=$EFFECTIVE_ENDPOINT"
 
 if (( DRY_RUN )); then
+  if [[ "$MODEL_KIND" == qwen ]]; then
+    echo "provider-pair: $QWEN_PAIR"
+    echo "credential: $QWEN_KEY_VAR present (value not shown)"
+    echo "harness: analysis/run.py"
+  fi
   echo "dry-run: configuration validated; no work claimed"
   exit 0
 fi
@@ -147,9 +212,53 @@ if ! flock -n 9; then
 fi
 
 cd "$ROOT_DIR"
+
+# --- Qwen Cloud: the documented analysis entry point -------------------------
+# `analysis/run.py` is the OpenAI-compatible phase-1/2/3 harness; the distributed
+# worker speaks Ollama's /api/chat protocol and is therefore the wrong client for
+# a /compatible-mode/v1 endpoint (it answers HTTP 404 there, and a sibling canary
+# that reached it reported a TimeoutError with nothing persisted).
+#
+# The batch is bounded twice over: `--max-tasks` caps how many records are turned
+# into items, and `timeout` caps the wall clock. Both are deliberate — this is an
+# interactive workstation, not an analysis node (docs/AI26_NOOPUNK_ANALYSIS.md).
 if [[ "$MODEL_KIND" == qwen ]]; then
-  fail "Qwen Cloud analysis runs through analysis/run.py (OpenAI-compatible), not the Ollama-protocol worker. Build items from AI26 records and run: LLM_BASE_URL=\$LACLAUGPT_LLM_BASE_URL LLM_MODEL=$MODEL analysis/run.py --items <items.json> --workdir <dir>"
+  PYTHON_BIN="${LACLAUGPT_PYTHON:-$ROOT_DIR/.venv/bin/python}"
+  [[ -x "$PYTHON_BIN" ]] || fail "python not found at $PYTHON_BIN; set LACLAUGPT_PYTHON"
+
+  if [[ -z "$WORKDIR" ]]; then
+    WORKDIR="$ROOT_DIR/data/analysis/noopunk-$(date -u +%Y%m%dT%H%M%SZ)"
+  fi
+  mkdir -p "$WORKDIR"
+
+  if [[ -z "$ITEMS_FILE" ]]; then
+    # No hand-written items: map real ai26__records (read-only) into the item
+    # schema, so the run names the corpus documents it analysed instead of a
+    # pasted-in text block.
+    ITEMS_FILE="$WORKDIR/items.json"
+    echo "[$(date -Is)] building a bounded items file from ai26__records (limit $MAX_TASKS)"
+    "$PYTHON_BIN" -m laclaugpt_data_analysis.ai26_items --limit "$MAX_TASKS" --out "$ITEMS_FILE" \
+      || fail "could not build an items file from the corpus; pass --items explicitly"
+  fi
+  [[ -s "$ITEMS_FILE" ]] || fail "items file is missing or empty: $ITEMS_FILE"
+
+  # A test seam, not a feature: it lets the repository test the environment the
+  # adapter receives without spending a paid call on the hosted endpoint.
+  RUN_PY="${LACLAUGPT_NOOPUNK_RUN_PY:-$ROOT_DIR/analysis/run.py}"
+  [[ -f "$RUN_PY" ]] || fail "analysis harness not found: $RUN_PY"
+
+  echo "[$(date -Is)] AI26 Qwen Cloud analysis: model=$MODEL pair=$QWEN_PAIR items=$ITEMS_FILE workdir=$WORKDIR"
+  set +e
+  timeout --signal=TERM --kill-after=30s 7200s \
+    "$PYTHON_BIN" "$RUN_PY" --items "$ITEMS_FILE" --workdir "$WORKDIR"
+  status=$?
+  set -e
+  # `analysis/run.py` writes SQLite stores and phase-3 artefacts under --workdir.
+  # It does not write to MongoDB: the AI26 corpus is read-only here.
+  echo "[$(date -Is)] AI26 Qwen Cloud analysis end run=$LACLAUGPT_RUN_ID status=$status workdir=$WORKDIR"
+  exit "$status"
 fi
+
 timeout --signal=TERM --kill-after=30s 9000s laclaugpt-analysis-worker \
   --run-manifest "$PRIVATE_DIR/run-manifest.json" \
   --private-config "$PRIVATE_DIR/analysis.json" \
