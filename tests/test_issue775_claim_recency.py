@@ -165,3 +165,37 @@ def test_the_project_and_readiness_filters_are_untouched():
     query = collection.queries[0]
     assert query["project_id"] == "ai26"
     assert query["handoff.status"] == "ready"
+
+
+# --- modality capability (#775 step 2) ---------------------------------------------------------
+
+
+def test_a_text_only_host_does_not_claim_media_work():
+    """Laskin skips videos and lets NooPunk/Roihu take them; the document stays in the frame."""
+    handoff, collection = _handoff(claim_order="published_desc", max_age_days=None)
+    handoff.media_capability = "text"
+
+    handoff.ready_handoffs("run-1", limit=10)
+
+    assert collection.queries[0]["handoff.reason"] == {"$ne": "media_ready"}
+
+
+def test_a_video_capable_host_claims_everything():
+    handoff, collection = _handoff(claim_order="published_desc", max_age_days=None)
+    handoff.media_capability = "video"
+
+    handoff.ready_handoffs("run-1", limit=10)
+
+    assert "handoff.reason" not in collection.queries[0]
+
+
+def test_modality_and_the_window_compose():
+    handoff, collection = _handoff(claim_order="published_desc", max_age_days="7")
+    handoff.media_capability = "text"
+
+    handoff.ready_handoffs("run-1", limit=5)
+
+    query = collection.queries[0]
+    assert query["handoff.reason"] == {"$ne": "media_ready"}
+    assert "$gte" in query["handoff.published_at"]
+    assert query["handoff.status"] == "ready"

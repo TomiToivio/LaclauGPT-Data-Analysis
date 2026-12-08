@@ -521,6 +521,11 @@ class MongoCollectionHandoff:
         ).strip().casefold()
         #: 0 disables the window. Issue #775: do not process posts older than a week when the backlog
         #: is large; the number is a deployment decision, so it is configuration rather than a constant.
+        #: Video-capable hosts claim everything; text-only hosts refuse media work (#775).
+        self.media_capability = str(
+            getattr(settings, "media_capability", None)
+            or os.environ.get("LACLAUGPT_MEDIA_CAPABILITY", "video")
+        ).strip().casefold()
         self.max_age_days = _positive_int(
             getattr(settings, "claim_max_age_days", None)
             if getattr(settings, "claim_max_age_days", None) is not None
@@ -590,6 +595,12 @@ class MongoCollectionHandoff:
             # to match __init__'s, which is off unless the deployment asked for the gate.
             step0_required=getattr(self, "step0_required", False),
         ), run_id)
+        if str(getattr(self, "media_capability", "video")) == "text":
+            # #775: a text-only host must not claim media work. The exclusion is on the handoff reason
+            # rather than on the record's platform, because the same platform yields both, and because
+            # an excluded document must stay in the frame for a video-capable host to collect — it is
+            # skipped here, never consumed or marked.
+            query["handoff.reason"] = {"$ne": "media_ready"}
         max_age_days = _positive_int(getattr(self, "max_age_days", 0))
         if max_age_days:
             # ``handoff.published_at`` is an ISO-8601 UTC string across the whole ready frame
