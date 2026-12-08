@@ -17,6 +17,7 @@ is `mm_store`, called deliberately, after review.
 Exit codes: 0 validated and written; 2 the model returned something the schema rejects (the raw
 reply is saved next to the output for inspection); 3 credentials or transport failure.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -69,20 +70,27 @@ def validate_stage(stage: int, payload: dict[str, Any]) -> None:
     jsonschema.validate(payload, schema)
 
 
-def build_context(*, transcript: Path | None, metadata: Path | None, text: str, previous: Path | None) -> str:
+def build_context(
+    *, transcript: Path | None, metadata: Path | None, text: str, previous: Path | None
+) -> str:
     parts: list[str] = []
     if transcript and transcript.is_file():
         parts.append("## Supplied transcript\n\n" + transcript.read_text(encoding="utf-8").strip())
     if metadata and metadata.is_file():
         raw = metadata.read_text(encoding="utf-8").strip()
         try:
-            parts.append("## Supplied metadata (JSON)\n\n" + json.dumps(json.loads(raw), ensure_ascii=False, indent=2))
+            parts.append(
+                "## Supplied metadata (JSON)\n\n"
+                + json.dumps(json.loads(raw), ensure_ascii=False, indent=2)
+            )
         except json.JSONDecodeError:
             parts.append("## Supplied metadata\n\n" + raw)
     if text:
         parts.append("## Supplied main text\n\n" + text.strip())
     if previous and previous.is_file():
-        parts.append("## Previous stage output (JSON)\n\n" + previous.read_text(encoding="utf-8").strip())
+        parts.append(
+            "## Previous stage output (JSON)\n\n" + previous.read_text(encoding="utf-8").strip()
+        )
     parts.append("Return only the JSON object required by the system prompt.")
     return "\n\n".join(parts)
 
@@ -104,7 +112,9 @@ def extract_json(reply: str) -> dict[str, Any]:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Run one Phase 1 multimodality stage and validate its JSON.")
+    ap = argparse.ArgumentParser(
+        description="Run one Phase 1 multimodality stage and validate its JSON."
+    )
     ap.add_argument("--stage", type=int, choices=sorted(STAGE_PROMPTS), required=True)
     ap.add_argument("--video", type=Path, help="video or audio artefact (stages 1-4)")
     ap.add_argument("--image", type=Path, help="still image artefact")
@@ -113,7 +123,9 @@ def main() -> int:
     ap.add_argument("--context", type=Path, help="previous stage JSON")
     ap.add_argument("--text", default="")
     ap.add_argument("--out", type=Path, required=True)
-    ap.add_argument("--raw-out", type=Path, help="where to keep the raw reply (default: <out>.raw.txt)")
+    ap.add_argument(
+        "--raw-out", type=Path, help="where to keep the raw reply (default: <out>.raw.txt)"
+    )
     args = ap.parse_args()
 
     if not args.video and not args.image:
@@ -127,7 +139,9 @@ def main() -> int:
         return 3
 
     prompt = load_prompt(args.stage)
-    context = build_context(transcript=args.transcript, metadata=args.metadata, text=args.text, previous=args.context)
+    context = build_context(
+        transcript=args.transcript, metadata=args.metadata, text=args.text, previous=args.context
+    )
 
     try:
         if args.image:
