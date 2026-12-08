@@ -20,6 +20,7 @@ Usage::
     doc = to_mongo_document(record, stored_at="2026-12-08T00:00:00Z")
     graph = to_graph(record)   # {"nodes": [...], "edges": [...]}
 """
+
 from __future__ import annotations
 
 from typing import Any
@@ -31,10 +32,28 @@ MONGO_COLLECTION = "multimodal_analyses"
 GRAPH_NAME = "multimodal"
 
 #: Node labels written by :func:`to_graph`.
-NODE_LABELS = ("Analysis", "Artefact", "Segment", "Participant", "SemioticResource", "Mode", "Discourse", "Genre")
+NODE_LABELS = (
+    "Analysis",
+    "Artefact",
+    "Segment",
+    "Participant",
+    "SemioticResource",
+    "Mode",
+    "Discourse",
+    "Genre",
+)
 
 #: Relationship types written by :func:`to_graph`.
-EDGE_TYPES = ("DESCRIBES", "HAS_SEGMENT", "DEPICTS", "REALISES", "IN_MODE", "ARTICULATES", "IN_GENRE", "INTERACTS_WITH")
+EDGE_TYPES = (
+    "DESCRIBES",
+    "HAS_SEGMENT",
+    "DEPICTS",
+    "REALISES",
+    "IN_MODE",
+    "ARTICULATES",
+    "IN_GENRE",
+    "INTERACTS_WITH",
+)
 
 
 def to_mongo_document(record: dict[str, Any], *, stored_at: str) -> dict[str, Any]:
@@ -71,64 +90,141 @@ def to_graph(record: dict[str, Any]) -> dict[str, list[dict[str, Any]]]:
     nodes: list[dict[str, Any]] = []
     edges: list[dict[str, Any]] = []
 
-    nodes.append({"label": "Analysis", "key": {"analysis_id": analysis_id},
-                  "props": {"schema_version": record["schema_version"],
-                            "review_status": record["review"]["status"],
-                            "ontology_version": record["provenance"]["ontology_version"]}})
-    nodes.append({"label": "Artefact", "key": {"record_id": source["record_id"]},
-                  "props": {"platform": source.get("platform", ""), "media_type": source["media_type"]}})
-    edges.append({"type": "DESCRIBES", "from": ("Analysis", "analysis_id", analysis_id),
-                  "to": ("Artefact", "record_id", source["record_id"])})
+    nodes.append(
+        {
+            "label": "Analysis",
+            "key": {"analysis_id": analysis_id},
+            "props": {
+                "schema_version": record["schema_version"],
+                "review_status": record["review"]["status"],
+                "ontology_version": record["provenance"]["ontology_version"],
+            },
+        }
+    )
+    nodes.append(
+        {
+            "label": "Artefact",
+            "key": {"record_id": source["record_id"]},
+            "props": {"platform": source.get("platform", ""), "media_type": source["media_type"]},
+        }
+    )
+    edges.append(
+        {
+            "type": "DESCRIBES",
+            "from": ("Analysis", "analysis_id", analysis_id),
+            "to": ("Artefact", "record_id", source["record_id"]),
+        }
+    )
 
     for mode in source.get("modes_present", []):
         nodes.append({"label": "Mode", "key": {"name": mode}, "props": {}})
 
     for n, segment in enumerate(stages["stage1_description"]["segments"], start=1):
         seg_id = f"{analysis_id}#seg{n}"
-        nodes.append({"label": "Segment", "key": {"segment_id": seg_id},
-                      "props": {"start": segment["start"], "end": segment["end"],
-                                "visual_content": segment["visual_content"]}})
-        edges.append({"type": "HAS_SEGMENT", "from": ("Analysis", "analysis_id", analysis_id),
-                      "to": ("Segment", "segment_id", seg_id)})
+        nodes.append(
+            {
+                "label": "Segment",
+                "key": {"segment_id": seg_id},
+                "props": {
+                    "start": segment["start"],
+                    "end": segment["end"],
+                    "visual_content": segment["visual_content"],
+                },
+            }
+        )
+        edges.append(
+            {
+                "type": "HAS_SEGMENT",
+                "from": ("Analysis", "analysis_id", analysis_id),
+                "to": ("Segment", "segment_id", seg_id),
+            }
+        )
 
     for participant in stages["stage2_actors_affect"]["participants"]:
         pid = f"{analysis_id}#{participant['id']}"
-        nodes.append({"label": "Participant", "key": {"participant_id": pid},
-                      "props": {"kind": participant["kind"], "role": participant.get("role", ""),
-                                "description": participant["description"]}})
-        edges.append({"type": "DEPICTS", "from": ("Analysis", "analysis_id", analysis_id),
-                      "to": ("Participant", "participant_id", pid)})
+        nodes.append(
+            {
+                "label": "Participant",
+                "key": {"participant_id": pid},
+                "props": {
+                    "kind": participant["kind"],
+                    "role": participant.get("role", ""),
+                    "description": participant["description"],
+                },
+            }
+        )
+        edges.append(
+            {
+                "type": "DEPICTS",
+                "from": ("Analysis", "analysis_id", analysis_id),
+                "to": ("Participant", "participant_id", pid),
+            }
+        )
 
     for interaction in stages["stage2_actors_affect"]["interactions"]:
         ids = [f"{analysis_id}#{pid}" for pid in interaction["participant_ids"]]
         for left, right in zip(ids, ids[1:], strict=False):
-            edges.append({"type": "INTERACTS_WITH", "from": ("Participant", "participant_id", left),
-                          "to": ("Participant", "participant_id", right)})
+            edges.append(
+                {
+                    "type": "INTERACTS_WITH",
+                    "from": ("Participant", "participant_id", left),
+                    "to": ("Participant", "participant_id", right),
+                }
+            )
 
     for resource in stages["stage3_semiotic_resources"]["resources"]:
         # A resource's mode may not appear in source.modes_present (a still image inside a video,
         # for example), so every referenced mode gets its node here.
         nodes.append({"label": "Mode", "key": {"name": resource["mode"]}, "props": {}})
         rid = f"{analysis_id}#{resource['id']}"
-        nodes.append({"label": "SemioticResource", "key": {"resource_id": rid},
-                      "props": {"resource": resource["resource"], "signifier": resource["signifier"],
-                                "signified": resource["signified"], "mode": resource["mode"],
-                                "metafunction": resource["metafunction"]}})
-        edges.append({"type": "REALISES", "from": ("Analysis", "analysis_id", analysis_id),
-                      "to": ("SemioticResource", "resource_id", rid)})
-        edges.append({"type": "IN_MODE", "from": ("SemioticResource", "resource_id", rid),
-                      "to": ("Mode", "name", resource["mode"])})
+        nodes.append(
+            {
+                "label": "SemioticResource",
+                "key": {"resource_id": rid},
+                "props": {
+                    "resource": resource["resource"],
+                    "signifier": resource["signifier"],
+                    "signified": resource["signified"],
+                    "mode": resource["mode"],
+                    "metafunction": resource["metafunction"],
+                },
+            }
+        )
+        edges.append(
+            {
+                "type": "REALISES",
+                "from": ("Analysis", "analysis_id", analysis_id),
+                "to": ("SemioticResource", "resource_id", rid),
+            }
+        )
+        edges.append(
+            {
+                "type": "IN_MODE",
+                "from": ("SemioticResource", "resource_id", rid),
+                "to": ("Mode", "name", resource["mode"]),
+            }
+        )
 
     stage4 = stages["stage4_multimodal_discourse"]
     discourse_label = stage4["discourse_candidate"]["statement"]
     nodes.append({"label": "Discourse", "key": {"label": discourse_label}, "props": {}})
-    edges.append({"type": "ARTICULATES", "from": ("Analysis", "analysis_id", analysis_id),
-                  "to": ("Discourse", "label", discourse_label)})
+    edges.append(
+        {
+            "type": "ARTICULATES",
+            "from": ("Analysis", "analysis_id", analysis_id),
+            "to": ("Discourse", "label", discourse_label),
+        }
+    )
 
     genre_label = stage4["genre"]["label"]
     nodes.append({"label": "Genre", "key": {"label": genre_label}, "props": {}})
-    edges.append({"type": "IN_GENRE", "from": ("Discourse", "label", discourse_label),
-                  "to": ("Genre", "label", genre_label)})
+    edges.append(
+        {
+            "type": "IN_GENRE",
+            "from": ("Discourse", "label", discourse_label),
+            "to": ("Genre", "label", genre_label),
+        }
+    )
 
     return {"nodes": _dedupe(nodes), "edges": edges}
 
