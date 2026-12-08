@@ -134,6 +134,8 @@ title, so it cannot drift from what the file says about itself. Start with
 ## Design records and frozen reference material
 
 - [Canonical discourse-theory sources and Stage 2 proposal (#779)](proposals/CANONICAL_DISCOURSE_THEORY.md)
+- [FI and EU Stage 1 source readings](proposals/FI_EU_STAGE1_SOURCES.md)
+- [Finnish and EU political-science resource index (#785)](references/FI_EU_POLITICAL_SCIENCE_INDEX.md)
 - [Issue #372 — upstream port inventory (Multimodal → AI26 Data-Analysis)](design/ISSUE_372_UPSTREAM_PORT_INVENTORY.md)
 - [Legacy `puhti_frame.py` prompts](legacy_ep24_prompts/puhti_frame_prompt.md)
 - [Legacy `puhti_populism.py` prompt](legacy_ep24_prompts/puhti_populism_prompt.md)
