@@ -1,8 +1,11 @@
 from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field
+
 
 class Strict(BaseModel):
     model_config = ConfigDict(extra="forbid")
+
 
 class Asset(Strict):
     sequence_position: int | None = Field(default=None, ge=1)
@@ -12,11 +15,21 @@ class Asset(Strict):
     origin: str
     status: Literal["available", "not_supplied", "inaccessible", "failed"]
 
+
 class Evidence(Strict):
     id: str
     asset_id: str
-    kind: Literal["metadata", "text", "speech", "sound", "video_interval",
-                  "image_region", "frame_request", "frame", "audio_anchor"]
+    kind: Literal[
+        "metadata",
+        "text",
+        "speech",
+        "sound",
+        "video_interval",
+        "image_region",
+        "frame_request",
+        "frame",
+        "audio_anchor",
+    ]
     locator: str
     start_ms: int | None = Field(default=None, ge=0)
     end_ms: int | None = Field(default=None, ge=0)
@@ -27,11 +40,13 @@ class Evidence(Strict):
     translation: str | None = None
     derived_from: list[str] = Field(default_factory=list)
 
+
 class Observation(Strict):
     mode: str = Field(min_length=1)
     id: str
     text: str
     evidence_ids: list[str] = Field(min_length=1)
+
 
 class Reading(Strict):
     id: str
@@ -40,6 +55,7 @@ class Reading(Strict):
     observation_ids: list[str] = Field(min_length=1)
     alternative: str | None = None
     limitation: str | None = None
+
 
 class Stage1Output(Strict):
     schema_version: Literal["stage1.multimodal/1"]
@@ -50,6 +66,7 @@ class Stage1Output(Strict):
     readings: list[Reading]
     limitations: list[str]
     unmapped: list[str]
+
 
 def validate_handoff(payload: dict, approved_analysis: str) -> Stage1Output:
     """Check links inside one revision before exporting the approved reading."""
@@ -81,7 +98,8 @@ def validate_handoff(payload: dict, approved_analysis: str) -> Stage1Output:
         if any(parent not in evidence for parent in item.derived_from):
             raise ValueError("Missing source evidence")
         if item.kind == "frame" and (
-            item.timing != "measured" or not any(
+            item.timing != "measured"
+            or not any(
                 evidence[parent].kind == "frame_request" for parent in item.derived_from
             )
         ):
@@ -89,8 +107,10 @@ def validate_handoff(payload: dict, approved_analysis: str) -> Stage1Output:
         dependencies.add(item.id, *item.derived_from)
     dependencies.prepare()
     for observation in result.observations:
-        if any(ref not in evidence or evidence[ref].kind == "frame_request"
-               for ref in observation.evidence_ids):
+        if any(
+            ref not in evidence or evidence[ref].kind == "frame_request"
+            for ref in observation.evidence_ids
+        ):
             raise ValueError("Observation needs accessible source evidence")
     for reading in result.readings:
         if not observations.issuperset(reading.observation_ids):
