@@ -27,6 +27,20 @@ filters:
   regions: []
   arenas: [elites, grassroots, parliamentary]
   platforms: []
+# The filter list above is a sampling preference, not an identity label.
+# Analysis reads the shared contract; overlap is allowed only when declared.
+arena_contract:
+  id: ai26-arenas-v1
+  canonical_ids: [elites, grassroots, parliamentary]
+  scalar_field: arena
+  overlap_field: arenas
+  legacy_aliases: {elite: elites}
+  unknown: unknown
+  identity_policy:
+    ordinary_or_unknown: restricted
+    public_role_only_requires_evidence: true
+    identifying_quotes: withheld
+    canonical_source_identity: retained_in_restricted_store
 outputs:
   formats: [jsonl, csv]
   include_provenance: true

@@ -1,5 +1,5 @@
 codebook_id: ai26-public-v2
-version: "2026-09-18"
+version: "2026-12-08"
 title: AI26 public codebook — ideological contestation over AI
 description: >-
   Publication-safe, machine-readable AI26 codebook derived from the public paper.
@@ -7,7 +7,7 @@ description: >-
   They are not source evidence and must never be used as actor-level ground-truth ideology.
 project: ai26
 required_sections: [arenas, safeguards, sampling_dimensions]
-optional_sections: [current_watch_relations, entity_seeds, bibliography, rdf_mapping, rag_policy]
+optional_sections: [arena_contract, privacy_boundary, current_watch_relations, entity_seeds, bibliography, rdf_mapping, rag_policy]
 
 entries:
   - kind: formation
@@ -201,6 +201,41 @@ sections:
     elites: AI labs, researchers, entrepreneurs, intellectuals and adjacent movements
     grassroots: mobilisation around labour, culture, surveillance, environment, data centres, safety and deployment resistance
     parliamentary: parliamentary, electoral, government, party and policy discourse
+
+  # #772: shared with Collection's ai26-arena 1.0.0 contract. This section is
+  # metadata, not a per-actor label. `arena` stays scalar; `arenas` is the
+  # evidenced-overlap field. Unknown is valid and always restricted.
+  arena_contract:
+    id: ai26-arenas-v1
+    canonical_ids: [elites, grassroots, parliamentary]
+    scalar_field: arena
+    overlap_field: arenas
+    legacy_aliases: {elite: elites}
+    unknown: unknown
+    identity_policy:
+      ordinary_or_unknown: restricted
+      public_role_only_requires_evidence: true
+      identifying_quotes: withheld
+      canonical_source_identity: retained_in_restricted_store
+
+  privacy_boundary:
+    applies_to: [grassroots, unknown]
+    unknown_role: fail_closed
+    restricted_arenas: [grassroots, unknown]
+    public_role_requires: explicit_evidence
+    public_output:
+      source_url: withheld
+      author_or_handle: withheld
+      title_and_text: withheld
+      quotations: withheld
+      aggregate_reference: pseudonymous_sha256
+    restricted_store:
+      retains: [canonical_source_url, author_metadata, source_native_ids, text, evidence_offsets, quotations]
+    note: >-
+      Arena is sampling provenance, not a person-level ideological label. Overlap
+      must be declared; it does not authorise double counting without the study's
+      weighting decision. A public official may be named only when the producer
+      supplied an evidenced public role, not from a username, badge or hashtag.
 
   sampling_dimensions:
     - political_economy
