@@ -26,6 +26,9 @@ PRIVATE_DIR=${LACLAUGPT_PRIVATE_CONFIG_DIR:-"$ROOT_DIR/data/config/ai26"}
 export OLLAMA_HOST="$LACLAUGPT_LLM_ENDPOINT"
 
 export LACLAUGPT_PROJECT_ID=ai26
+# Opt-in host route; coordinated deployment must stop old queue consumers first.
+export LACLAUGPT_AI26_LIVE_ROUTE=${LACLAUGPT_AI26_LIVE_ROUTE:-text}
+export LACLAUGPT_AI26_SHARED_LEASE=${LACLAUGPT_AI26_SHARED_LEASE:-1}
 export LACLAUGPT_MACHINE=linux-server
 export LACLAUGPT_EXECUTION=cron
 export LACLAUGPT_STORAGE=distributed
@@ -49,7 +52,7 @@ fi
 
 cd "$ROOT_DIR"
 echo "[$(date -Is)] AI26 Laskin analysis start run=$LACLAUGPT_RUN_ID endpoint=$LACLAUGPT_LLM_ENDPOINT"
-laclaugpt-analysis-worker \
+timeout --signal=TERM --kill-after=30s 9000s laclaugpt-analysis-worker \
   --run-manifest "$PRIVATE_DIR/run-manifest.json" \
   --private-config "$PRIVATE_DIR/analysis.json" \
   --codebook "$PRIVATE_DIR/codebook.json" \
