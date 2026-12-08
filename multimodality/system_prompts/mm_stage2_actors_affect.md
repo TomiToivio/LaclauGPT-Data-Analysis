@@ -25,6 +25,11 @@ itself; you do not re-describe the whole artefact.
 ## Rules
 
 - Every item carries `evidence` (unit, locator, start/end or frame, modes) and `confidence`.
+- **A sound, a music track or a colour is not a participant.** Participants are depicted persons,
+  groups, institutions, objects, animals or text elements. A mode that carries meaning without a
+  depicted bearer belongs to Stage 1 and Stage 3, not to `participants`.
+- If the artefact contains no persons (a test pattern, a landscape, a document), `participants` is an
+  empty list — that is a finding, not a gap to fill with whatever is visible.
 - Ids are stable and short (`p1`, `p2`). Interactions refer to participant ids.
 - If the artefact shows one person talking to a camera, the viewer is *constructed* as addressee —
   record that as a finding about the artefact, not as an audience response.
@@ -33,5 +38,26 @@ itself; you do not re-describe the whole artefact.
 ## Output
 
 One JSON object validating against `multimodality/schemas/mm_analysis_v1.json`, containing only the
-`stages.stage2_actors_affect` object with keys `participants`, `actions_and_events`, `affects`,
-`interactions`. No prose outside the JSON.
+`stages.stage2_actors_affect` object:
+
+```json
+{"participants": [{"id": "p1", "kind": "person", "role": "actor", "description": "...",
+                   "evidence": {"unit": "segment", "locator": "seg-1",
+                                "start": "00:00:00.000", "end": "00:00:06.500", "modes": ["video"]},
+                   "confidence": "high"}],
+ "actions_and_events": [{"description": "...", "structure": "narrative", "vector_present": true,
+                         "evidence": {"unit": "segment", "locator": "seg-1", "start": "00:00:00.000",
+                                      "end": "00:00:06.500", "modes": ["video"]}, "confidence": "medium"}],
+ "affects": [{"cue": "none", "cue_description": "...", "valence": "unknown", "arousal": "unknown",
+              "evidence": {"unit": "segment", "locator": "seg-1", "start": "00:00:00.000",
+                           "end": "00:00:06.500", "modes": ["face"]},
+              "confidence": "low", "epistemic_type": "observation"}],
+ "interactions": [{"description": "...", "participant_ids": ["p1", "p2"],
+                   "evidence": {"unit": "segment", "locator": "seg-1", "start": "00:00:00.000",
+                                "end": "00:00:06.500", "modes": ["speech"]}, "confidence": "medium"}]}
+```
+
+Use these keys exactly — `actions_and_events`, `affects`, `cue`, `epistemic_type` — and **no other
+keys at the top level**: no summary `evidence` object and no overall `confidence` map. Confidence is
+per item. Empty lists are correct when the artefact contains nothing of that kind (a test pattern has
+no persons). No prose outside the JSON.
