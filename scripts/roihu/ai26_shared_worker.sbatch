@@ -15,9 +15,11 @@ set +a
 cd "$LACLAUGPT_ROIHU_CHECKOUT"
 [[ "${LACLAUGPT_PROJECT_ID:-}" == ai26 && "${LACLAUGPT_AI26_SHARED_LEASE:-0}" == 1 ]] || exit 2
 export LACLAUGPT_MACHINE=roihu LACLAUGPT_EXECUTION=slurm
-# Opt-in host route; coordinated deployment must stop old queue consumers first.
-export LACLAUGPT_AI26_LIVE_ROUTE=${LACLAUGPT_AI26_LIVE_ROUTE:-video-first}
-export LACLAUGPT_AI26_SHARED_LEASE=${LACLAUGPT_AI26_SHARED_LEASE:-1}
+# Enable only after coordinated stop/drain of legacy consumers.
+if [[ "${LACLAUGPT_AI26_LIVE_SCHEDULING:-0}" == 1 ]]; then
+  export LACLAUGPT_AI26_LIVE_ROUTE=${LACLAUGPT_AI26_LIVE_ROUTE:-video-first}
+  export LACLAUGPT_AI26_SHARED_LEASE=1
+fi
 export LACLAUGPT_STORAGE=distributed LACLAUGPT_DATA_BACKEND=mongodb LACLAUGPT_CACHE_BACKEND=redis
 export LACLAUGPT_OBJECT_BACKEND=local LACLAUGPT_OBJECT_STORE_REQUIRED=0
 export LACLAUGPT_LLM_MODE=local-ollama LLM_MODE=local LLM_ALLOW_CLOUD_FALLBACK=0
