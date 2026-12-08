@@ -554,11 +554,13 @@ class MongoCollectionHandoff:
         record = self.resolve(task.record_ref)
         from .modality_routing import build_modality_plan
 
-        return "video" if build_modality_plan(record).declared_videos else "text"
+        if build_modality_plan(record).declared_videos:
+            return "video"
+        return "unsupported" if record.content.media_references else "text"
 
     def live_task_eligible(self, task: TaskEnvelope) -> bool:
         route = self.live_task_route(task)
-        if self.live_route == "text" and route == "video":
+        if route == "unsupported" or (self.live_route == "text" and route == "video"):
             return False
         return self.collection.find_one(
             recent_query(
