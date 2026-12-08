@@ -31,6 +31,7 @@ from .checksums import sha256_file
 from .codebooks import load_codebook
 from .config import Settings, load_settings
 from .debug_mode import configure_logging
+from .live_scheduling import ModalityQueue, NEWEST_SORT, recent_query
 from .llm.base import (
     LLMEmptyResponseError,
     LLMTruncationError,
@@ -38,7 +39,6 @@ from .llm.base import (
     generation_fingerprint,
 )
 from .llm.decision import OllamaDecisionProvider
-from .live_scheduling import ModalityQueue, NEWEST_SORT, recent_query
 from .llm.ollama import (
     LLM_ENDPOINT_ENV_ALIAS,
     LLM_HOST_ENV,
