@@ -200,7 +200,7 @@ def validate_config(config: Mapping[str, Any], *, strict: bool = True) -> None:
     if strict:
         allowed = _REQUIRED_CONFIG_KEYS | {
             "profile", "prompts", "context_memory", "periodic_reports", "machine",
-            "multimodal", "metadata", "git_commit",
+            "multimodal", "metadata", "git_commit", "arena_contract",
         }
         unknown = sorted(set(config) - allowed)
         if unknown:

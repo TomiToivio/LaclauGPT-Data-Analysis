@@ -75,6 +75,17 @@ class Settings:
     handoff_platform: str | None = None
     #: Optional exclusive upper publication bound for an old-tail backfill (#429).
     handoff_before: str | None = None
+    #: Claim order over the ready frame (#775). ``priority`` (default) sorts by source_priority first,
+    #: which is why a whole stratum can sit behind thousands of unread documents; ``published_desc``
+    #: claims the most recent publication anywhere in the frame first, so processing looks real-time.
+    claim_order: str = "priority"
+    #: Maximum publication age, in days, that a claim may reach back (#775). 0 disables the window.
+    #: Only takes effect with ``claim_order = published_desc`` in practice; independent of it in code.
+    claim_max_age_days: int = 0
+    #: Modality capability of this host (#775). ``text`` means the host must not claim media work: posts
+    #: whose handoff carries ``reason=media_ready`` are left for a video-capable host rather than being
+    #: claimed and skipped. ``video`` (the default) claims everything.
+    media_capability: str = "video"
     object_backend: str = "local"
     s3_endpoint_url: str | None = None
     s3_bucket: str | None = None
@@ -164,6 +175,9 @@ def load_settings() -> Settings:
         object_store_required=_bool_env("OBJECT_STORE_REQUIRED", True),
         handoff_platform=_env("HANDOFF_PLATFORM") or None,
         handoff_before=_env("HANDOFF_BEFORE") or None,
+        claim_order=(_env("LACLAUGPT_CLAIM_ORDER", "priority") or "priority").strip().casefold(),
+        claim_max_age_days=_int_env("LACLAUGPT_CLAIM_MAX_AGE_DAYS", 0),
+        media_capability=(_env("LACLAUGPT_MEDIA_CAPABILITY", "video") or "video").strip().casefold(),
         object_backend=_env("OBJECT_BACKEND", "local") or "local",
         s3_endpoint_url=_env("S3_ENDPOINT") or _env("S3_ENDPOINT_URL"),
         s3_bucket=_env("S3_BUCKET"),
