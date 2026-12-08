@@ -8,11 +8,24 @@
 # always-on execution node; this wrapper exists so the user can test the full
 # pipeline against the same shared queue without permanently consuming the GPU.
 #
+# PROVIDER CONTRACT (Tomi, 2026-12-08): AI26 analysis on NooPunk runs on **Qwen Cloud**
+# (the OpenAI-compatible DashScope endpoint), and that is required -- not a default a
+# later change may trade for a local model. This wrapper drives the distributed worker
+# through OllamaProvider, so its --model modes below are LEGACY PLUMBING TESTS and do not
+# satisfy the provider contract. The path that produces AI26 analysis output on NooPunk
+# is `analysis/run.py` with the Qwen Cloud environment; see docs/AI26_NOOPUNK_ANALYSIS.md.
+#
 # Usage:
 #   run_ai26_noopunk_analysis.sh [--model local|cloud] [--max-tasks N] [--dry-run]
 #
-#   --model local   gemma4:e2b        (default; lighter, for local testing)
-#   --model cloud   gemma4:31b-cloud  (explicit opt-in only, never implicit)
+#   --model qwen    Qwen Cloud        (REQUIRED for real AI26 analysis on NooPunk)
+#   --model local   gemma4:e2b        (legacy Ollama plumbing test only)
+#   --model cloud   gemma4:31b-cloud  (legacy Ollama plumbing test only)
+#
+# The Ollama modes above are legacy plumbing. They do NOT satisfy the provider
+# contract: AI26 analysis on NooPunk runs on Qwen Cloud (owner directive
+# 2026-12-08, docs/AI26_NOOPUNK_ANALYSIS.md). A green Ollama run here is not
+# evidence that NooPunk analysis works.
 #   --max-tasks N   bounded batch size (default 3, deliberately small)
 #   --dry-run       validate configuration and exit without claiming work
 set -euo pipefail
@@ -38,8 +51,10 @@ done
 fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 
 case "$MODEL_KIND" in
-  local|cloud) ;;
-  *) fail "--model must be local or cloud (got '$MODEL_KIND'); there is no default that reaches the cloud" ;;
+  qwen) ;;
+  local|cloud)
+    fail "--model $MODEL_KIND is legacy Ollama plumbing and does not satisfy the provider contract; use --model qwen (Qwen Cloud) for AI26 analysis on NooPunk" ;;
+  *) fail "--model must be qwen (required), or local/cloud for legacy plumbing (got '$MODEL_KIND')" ;;
 esac
 case "$MAX_TASKS" in
   ''|*[!0-9]*) fail "--max-tasks must be a positive integer (got '$MAX_TASKS')" ;;
@@ -82,17 +97,33 @@ export LACLAUGPT_OBJECT_BACKEND=s3
 
 # --- model selection: explicit, logged, and never a silent cloud upgrade ---
 case "$MODEL_KIND" in
+  qwen)
+    # Qwen Cloud: the required provider for AI26 analysis on NooPunk.
+    MODEL="${LACLAUGPT_QWENCLOUD_MODEL:-${LACLAUGPT_LLM_CLOUD_MODEL:-qwen3.8-flash}}"
+    QWEN_BASE="${LACLAUGPT_QWENCLOUD_BASE_URL:-${DASHSCOPE_BASE_URL:-}}"
+    QWEN_KEY="${LACLAUGPT_QWENCLOUD_API_KEY:-${DASHSCOPE_API_KEY:-}}"
+    [[ -n "$QWEN_BASE" ]] || fail "Qwen Cloud base URL missing: set LACLAUGPT_QWENCLOUD_BASE_URL (or DASHSCOPE_BASE_URL)"
+    [[ -n "$QWEN_KEY" ]] || fail "Qwen Cloud API key missing: set LACLAUGPT_QWENCLOUD_API_KEY (or DASHSCOPE_API_KEY)"
+    # analysis/run.py resolves the endpoint from these names (inference.py).
+    export LACLAUGPT_LLM_BASE_URL="$QWEN_BASE"
+    export LACLAUGPT_LLM_API_KEY="$QWEN_KEY"
+    echo "provider: Qwen Cloud ($QWEN_BASE) model $MODEL" >&2
+    ;;
   local)
     MODEL="${LACLAUGPT_LLM_MODEL:-gemma4:e2b}"
     ;;
   cloud)
     MODEL="${LACLAUGPT_LLM_CLOUD_MODEL:-gemma4:31b-cloud}"
-    echo "NOTE: cloud model explicitly requested: $MODEL" >&2
+    echo "NOTE: legacy Ollama cloud model explicitly requested: $MODEL" >&2
     ;;
 esac
 
 export LLM_MODE="$MODEL_KIND"
-export LACLAUGPT_LLM_MODE="$([ "$MODEL_KIND" = cloud ] && echo cloud-ollama || echo local-ollama)"
+if [[ "$MODEL_KIND" == qwen ]]; then
+  export LACLAUGPT_LLM_MODE="external"
+else
+  export LACLAUGPT_LLM_MODE="$([ "$MODEL_KIND" = cloud ] && echo cloud-ollama || echo local-ollama)"
+fi
 # Cloud fallback from the local path stays off: a local run that silently
 # escalated to the cloud model would be both a rules fork and an unasked cost.
 export LLM_ALLOW_CLOUD_FALLBACK=0
@@ -116,6 +147,9 @@ if ! flock -n 9; then
 fi
 
 cd "$ROOT_DIR"
+if [[ "$MODEL_KIND" == qwen ]]; then
+  fail "Qwen Cloud analysis runs through analysis/run.py (OpenAI-compatible), not the Ollama-protocol worker. Build items from AI26 records and run: LLM_BASE_URL=\$LACLAUGPT_LLM_BASE_URL LLM_MODEL=$MODEL analysis/run.py --items <items.json> --workdir <dir>"
+fi
 timeout --signal=TERM --kill-after=30s 9000s laclaugpt-analysis-worker \
   --run-manifest "$PRIVATE_DIR/run-manifest.json" \
   --private-config "$PRIVATE_DIR/analysis.json" \
