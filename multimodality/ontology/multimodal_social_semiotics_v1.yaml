@@ -1,0 +1,351 @@
+schema_version: "1"
+ontology_id: multimodal-social-semiotics
+version: 1.0.0
+issued: 2026-12-08
+issue: "TomiToivio/LaclauGPT#228 (Phase 1, Multimodality)"
+status: proposed-for-owner-review
+scope: >
+  Terms used by the multimodality stages: converting multimodal material into text, describing
+  actors, actions, events, affects and interactions, analysing semiotic resources, and analysing
+  multimodal discourse. Phase 1 only. Later discourse-theoretical and assemblage terms belong to
+  other phases and are deliberately absent.
+governing_rules:
+  - "A term is defined once here; prompts, schemas, codebooks and storage mappings refer to its id and never restate it in different words."
+  - "No term is carried across modes by metaphor. Kress's own rule: images do not have words, writing does not have vectors. A field whose unit is visual must say so."
+  - "Every observation carries an evidence reference (timestamp or frame) and a confidence; an observation without evidence is not an observation."
+  - "Do not infer audience response, intention or belief from the material. The record holds what is observable in the artefact."
+  - "Terms marked political_extension come from the populism literature and are proposed for use with populist material only; page-level verification is pending."
+
+sources:
+  - key: kress2010
+    cite: "Kress, G. (2010). Multimodality: A Social Semiotic Approach to Contemporary Communication. Routledge."
+  - key: kress_vanleeuwen2001
+    cite: "Kress, G. & van Leeuwen, T. (2001). Multimodal Discourse: The Modes and Media of Contemporary Communication. Arnold."
+  - key: vanleeuwen2005
+    cite: "van Leeuwen, T. (2005). Introducing Social Semiotics. Routledge."
+  - key: kress_vanleeuwen2006
+    cite: "Kress, G. & van Leeuwen, T. (2006). Reading Images: The Grammar of Visual Design (2nd ed.). Routledge."
+  - key: moreno2023
+    cite: "Moreno Barreneche, S. (2023). The Social Semiotics of Populism. Bloomsbury Academic. Chs. 3–6."
+  - key: taylor2003
+    cite: "Taylor, C. (2003). Multimodal transcription in the analysis, translation and subtitling of Italian films. Perspectives 11(4)."
+
+groups:
+
+  # ---------------------------------------------------------------- modes and resources
+  mode:
+    label: Mode
+    definition: >
+      A socially shaped and culturally given semiotic resource for making meaning (Kress 2010, ch. 5).
+      Image, writing, layout, music, gesture, speech, moving image, soundtrack and 3D objects are modes.
+    sources: [kress2010]
+    unit: artefact
+    evidence_required: "the segment where the mode is used, and how it is used"
+    not_equivalent_to: [file_format, medium, channel]
+    coding_note: "Name the mode, never the file format. A TikTok video is several modes, not one."
+  semiotic_resource:
+    label: Semiotic resource
+    definition: >
+      A socially made resource with discernible regularities of use, never fixed into rules
+      (Kress 2010, ch. 1; van Leeuwen 2005).
+    sources: [kress2010, vanleeuwen2005]
+    unit: artefact
+    evidence_required: "the realised sign and the resource it draws on"
+    not_equivalent_to: [grammar, code, vocabulary]
+    coding_note: "A resource has regularities, not rules; an unusual use is data, not an error."
+  affordance:
+    label: Affordance
+    definition: >
+      What a mode's materiality and history of use make possible — historical, not physical, and
+      reshaped by use (Kress 2010, chs. 4–5).
+    sources: [kress2010]
+    unit: interpretation
+    evidence_required: "the specific semiotic work the mode is doing here"
+    not_equivalent_to: [technical_capability]
+  sign_making:
+    label: Sign-making
+    definition: >
+      The act by which a sign-maker fashions a sign from available resources under their interest
+      (Kress 2010, ch. 4). Signs are made, not used, and every act remakes the resource.
+    sources: [kress2010]
+    unit: artefact
+    evidence_required: "the chosen form and the alternative forms the mode made available"
+  motivated_sign:
+    label: Motivated sign
+    definition: >
+      A sign whose form is motivated by the sign-maker's interest rather than arbitrary
+      (Kress 2010, ch. 4). The counterpart of Saussurean arbitrariness.
+    sources: [kress2010]
+    unit: artefact
+    evidence_required: "the relation between the chosen form and what it is used to mean here"
+    not_equivalent_to: [arbitrary_sign, symbol]
+  interest:
+    label: Interest
+    definition: >
+      The motive force of sign-making: it shapes attention, selection, transformation and
+      transduction (Kress 2010, chs. 3–4).
+    sources: [kress2010]
+    unit: interpretation
+    evidence_required: "the selection or omission that the interest explains"
+    coding_note: "State the observable selection; do not attribute a psychological motive to the author."
+  rhetor:
+    label: Rhetor
+    definition: >
+      The role that designs the message; the interpreter attends, selects and frames it
+      (Kress 2010, ch. 3). Both roles may be one person.
+    sources: [kress2010]
+    unit: artefact
+    evidence_required: "who produces the artefact, if the artefact shows it"
+  ensemble:
+    label: Modal ensemble
+    definition: >
+      Several modes used together, each with a specific task and function in the message
+      (Kress 2010, chs. 3, 8).
+    sources: [kress2010]
+    unit: artefact
+    evidence_required: "the modes present, and which are absent from the record"
+    coding_note: "A transcript is a partial ensemble; say which modes the analysis did not receive."
+  transformation:
+    label: Transformation
+    definition: >
+      Meaning change through re-ordering elements within the same mode and culture — cropping,
+      reordering, rewording; no change of entities (Kress 2010, ch. 6).
+    sources: [kress2010]
+    unit: artefact
+    evidence_required: "the before/after pair, or the edit visible in the artefact"
+  transduction:
+    label: Transduction
+    definition: >
+      Moving meaning-material from one mode to another — speech to image, writing to film — with a
+      re-articulation of meaning into the entities of the new mode (Kress 2010, ch. 6).
+    sources: [kress2010]
+    unit: artefact
+    evidence_required: "both versions, or the artefact's own reference to the other mode"
+    coding_note: "The key concept for platform politics: say what the change of mode lost, not only that both exist."
+
+  # ---------------------------------------------------------------- representational structures
+  represented_participant:
+    label: Represented participant
+    definition: >
+      A participant in the world depicted in the image — person, place, thing — as distinct from the
+      interactive participants who produce and view it (Kress & van Leeuwen 2006, 'Representation
+      and interaction').
+    sources: [kress_vanleeuwen2006]
+    unit: frame_or_segment
+    evidence_required: "who or what is depicted, with the frame/timestamp"
+  interactive_participant:
+    label: Interactive participant
+    definition: >
+      The producer and the viewer of the image, whose relation the image constructs through gaze,
+      distance and angle (Kress & van Leeuwen 2006, 'Representation and interaction').
+    sources: [kress_vanleeuwen2006]
+    unit: artefact
+    evidence_required: "the visual feature constructing the relation (gaze, distance, angle)"
+  narrative_structure:
+    label: Narrative representation
+    definition: >
+      A representation of action or event in which participants are connected by vectors — the
+      depicted doing or happening (Kress & van Leeuwen 2006, 'Narrative representations').
+    sources: [kress_vanleeuwen2006]
+    unit: frame_or_segment
+    evidence_required: "the vector: gaze line, limb, instrument, road, or graphic element"
+  conceptual_structure:
+    label: Conceptual representation
+    definition: >
+      A representation of classification, part-whole or symbolic attribute rather than action:
+      participants are related by taxonomy or symbolism, not by vectors (Kress & van Leeuwen 2006,
+      'Conceptual representations').
+    sources: [kress_vanleeuwen2006]
+    unit: frame_or_segment
+    evidence_required: "the classificatory or symbolic relation and its visual marker"
+  vector:
+    label: Vector
+    definition: >
+      The visual line that connects participants and turns a depiction into an action or event
+      (Kress & van Leeuwen 2006, 'Narrative representations').
+    sources: [kress_vanleeuwen2006]
+    unit: frame
+    evidence_required: "the visible line, direction or eyeline"
+    not_equivalent_to: [metaphor, argument]
+  gaze:
+    label: Contact / gaze
+    definition: >
+      Whether depicted participants look at the viewer ('demand') or not ('offer'), and what that
+      constructs (Kress & van Leeuwen 2006, 'Representation and interaction').
+    sources: [kress_vanleeuwen2006]
+    unit: frame
+    evidence_required: "the direction of the depicted person's eyes, with the frame"
+    values: [demand, offer, not_applicable]
+  social_distance:
+    label: Social distance
+    definition: >
+      The framing of depicted participants as close or far — intimate, social, public — through shot
+      size (Kress & van Leeuwen 2006, 'Representation and interaction').
+    sources: [kress_vanleeuwen2006]
+    unit: frame
+    evidence_required: "the shot size and what is visible of the body"
+    values: [intimate, close_social, far_social, public, not_applicable]
+  attitude_angle:
+    label: Attitude / angle
+    definition: >
+      The horizontal and vertical angle from which participants are shown, constructing involvement
+      or detachment and power relations (Kress & van Leeuwen 2006, 'Representation and interaction').
+    sources: [kress_vanleeuwen2006]
+    unit: frame
+    evidence_required: "the camera angle relative to the depicted participant"
+    values: [frontal, oblique, high, eye_level, low, not_applicable]
+
+  # ---------------------------------------------------------------- composition
+  information_value:
+    label: Information value
+    definition: >
+      The meaning of placement: left/right (given/new), top/bottom (ideal/real), centre/margin
+      (Kress & van Leeuwen 2006, 'The meaning of composition').
+    sources: [kress_vanleeuwen2006]
+    unit: frame
+    evidence_required: "the element and its position, with the frame"
+    values: [given, new, ideal, real, centre, margin, not_applicable]
+  salience:
+    label: Salience
+    definition: >
+      The relative prominence of elements, created by size, colour, tone, focus, foregrounding and
+      overlap (Kress & van Leeuwen 2006, 'The meaning of composition').
+    sources: [kress_vanleeuwen2006]
+    unit: frame
+    evidence_required: "the feature that makes the element salient"
+    not_equivalent_to: [importance_to_the_argument]
+  framing:
+    label: Framing
+    definition: >
+      The presence or absence of dividing lines and discontinuities that connect or separate
+      elements (Kress & van Leeuwen 2006, 'The meaning of composition').
+    sources: [kress_vanleeuwen2006]
+    unit: frame
+    evidence_required: "the visible boundary or its absence"
+    values: [strong, weak, absent, not_applicable]
+
+  # ---------------------------------------------------------------- modality and affect
+  modality_marker:
+    label: Modality marker
+    definition: >
+      A feature that makes a representation more or less 'real' for its viewers — colour saturation
+      and differentiation, contextualisation, depth, light (Kress & van Leeuwen 2006; van Leeuwen 2005).
+    sources: [kress_vanleeuwen2006, vanleeuwen2005]
+    unit: frame_or_segment
+    evidence_required: "the feature and the judgement of reality it supports"
+    coding_note: "Modality is about truth-value claims, not about technical quality."
+  displayed_affect:
+    label: Displayed affect
+    definition: >
+      Emotion made observable in the material — facial expression, gesture, posture, voice, music, colour
+      — described from cues, never attributed as an inner state.
+    sources: [kress_vanleeuwen2006, vanleeuwen2005]
+    unit: frame_or_segment
+    evidence_required: "the observable cue(s) and the segment"
+    not_equivalent_to: [felt_emotion, sentiment_score, mood_of_the_public]
+    coding_note: "Describe the cue first; the emotion label is an interpretation and is marked as such."
+  interaction:
+    label: Interaction
+    definition: >
+      An observable exchange between participants — who addresses whom, how, and with what response
+      visible in the material (turn-taking, gaze, gesture, reply structure).
+    sources: [kress_vanleeuwen2006, vanleeuwen2005]
+    unit: segment
+    evidence_required: "both sides of the exchange, with timestamps"
+
+  # ---------------------------------------------------------------- multimodal discourse
+  multimodal_discourse:
+    label: Multimodal discourse
+    definition: >
+      Discourses as socially situated knowledges about reality, realised across modes and always
+      accompanied by genre, style and modality (Kress & van Leeuwen 2001).
+    sources: [kress_vanleeuwen2001, vanleeuwen2005]
+    unit: artefact
+    evidence_required: "the multimodal realisation, not a paraphrase of the topic"
+    not_equivalent_to: [topic, theme, content]
+  genre:
+    label: Genre
+    definition: >
+      The socially ratified way of using semiotic resources for a kind of social interaction, with its
+      own stages and participant roles (Kress & van Leeuwen 2001).
+    sources: [kress_vanleeuwen2001]
+    unit: artefact
+    evidence_required: "the generic stages visible in the artefact"
+    not_equivalent_to: [platform, format]
+  style:
+    label: Style
+    definition: >
+      The way a sign-maker uses resources — the 'how' that identifies a social position or persona
+      (Kress & van Leeuwen 2001; van Leeuwen 2005).
+    sources: [kress_vanleeuwen2001, vanleeuwen2005]
+    unit: artefact
+    evidence_required: "the recurring choice(s) that constitute the style"
+  design:
+    label: Design
+    definition: >
+      The selection and arrangement of resources for a specific message for a specific audience
+      (Kress 2010, chs. 1, 3, 7; Kress & van Leeuwen 2001).
+    sources: [kress2010, kress_vanleeuwen2001]
+    unit: artefact
+    evidence_required: "the selection and arrangement, with alternatives it excluded"
+  production_and_distribution:
+    label: Production and distribution
+    definition: >
+      The technical realisation of a designed message and its circulation — what the medium permits
+      and what circulation does to the message (Kress & van Leeuwen 2001).
+    sources: [kress_vanleeuwen2001]
+    unit: artefact
+    evidence_required: "the technical or circulation feature that bears on meaning"
+  multimodal_transcription:
+    label: Multimodal transcription
+    definition: >
+      A time-aligned description of a segment across four fields — visual content, activity and
+      events, audio content, semiotic content — so a researcher can replay the interval and locate
+      the evidence (Taylor 2003, adapted for LaclauGPT).
+    sources: [taylor2003]
+    unit: segment
+    evidence_required: "start and end timestamps for every field"
+
+  # ---------------------------------------------------------------- political extension (use only with populist material)
+  people_collective_subject:
+    label: Collective subject ('the people')
+    definition: >
+      The collective subject constructed in populist discourse as the underdog whose demands are
+      blocked — observed as a semiotic construction, not as a demographic group.
+    sources: [moreno2023]
+    unit: artefact
+    evidence_required: "the signifiers and modes constructing the collective"
+    political_extension: true
+    verification: pending_page_check
+    not_equivalent_to: [population, electorate, audience]
+  antagonistic_frontier:
+    label: Antagonistic frontier
+    definition: >
+      The constructed boundary between 'the people' and its other, realised multimodally — who is
+      included, who is excluded, and by which semiotic means.
+    sources: [moreno2023, kress_vanleeuwen2006]
+    unit: artefact
+    evidence_required: "the exclusion or inclusion as realised, with evidence"
+    political_extension: true
+  demand:
+    label: Demand
+    definition: >
+      An articulated claim or grievance that can enter a chain of equivalence; here, its multimodal
+      realisation (Kress & van Leeuwen 2001 for the realisation; Moreno Barreneche 2023 chs. 3–6).
+    sources: [moreno2023, kress_vanleeuwen2001]
+    unit: segment
+    evidence_required: "the claim as stated or shown"
+    political_extension: true
+
+relations:
+  - {from: mode, to: semiotic_resource, type: realises, note: "a mode is one kind of resource"}
+  - {from: sign_making, to: motivated_sign, type: produces}
+  - {from: interest, to: sign_making, type: shapes}
+  - {from: transduction, to: ensemble, type: transforms_across_modes}
+  - {from: narrative_structure, to: vector, type: requires}
+  - {from: conceptual_structure, to: represented_participant, type: classifies}
+  - {from: displayed_affect, to: modality_marker, type: may_be_carried_by}
+  - {from: multimodal_discourse, to: genre, type: realised_with}
+  - {from: multimodal_discourse, to: style, type: realised_with}
+  - {from: design, to: ensemble, type: arranges}
+  - {from: antagonistic_frontier, to: people_collective_subject, type: constitutes}

@@ -1,0 +1,127 @@
+codebook_id: multimodal-semiotics-public-v1
+version: "1.0.0"
+title: Multimodal social semiotics — public methodological codebook
+description: >
+  Public, project-agnostic vocabulary for Phase 1 multimodality: modes and semiotic resources,
+  representational and interactive structures, composition, modality and displayed affect, and the
+  multimodal-discourse layer. Every code here names an ontology term in
+  multimodality/ontology/multimodal_social_semiotics_v1.yaml; the ontology holds the definition and
+  the evidence requirement, this file holds the analysable value sets.
+project: null
+arena: null
+
+required_sections:
+  - modes
+  - observation_units
+  - representational
+  - interactive
+  - composition
+  - modality_and_affect
+  - discourse
+  - evidence_rules
+  - memory_seed_candidates
+
+sections:
+
+  modes:
+    description: "The modes a record may realise. A file is not a mode (Kress 2010, ch. 5)."
+    ontology_terms: [mode, ensemble]
+    values:
+      - {id: mode.image, label: Still image}
+      - {id: mode.video, label: Moving image}
+      - {id: mode.speech, label: Spoken language}
+      - {id: mode.writing, label: On-screen written text}
+      - {id: mode.layout, label: Layout and composition}
+      - {id: mode.gesture, label: Gesture and bodily action}
+      - {id: mode.face, label: Facial expression}
+      - {id: mode.music, label: Music}
+      - {id: mode.sound, label: Environmental sound and noise}
+      - {id: mode.voice_quality, label: Vocal delivery (prosody, volume, pace)}
+    rule: "Record the modes actually present; record absent modes the analysis expected, because a partial ensemble limits every later claim."
+
+  observation_units:
+    description: "What an observation is attached to. Every observation must be locatable."
+    ontology_terms: [multimodal_transcription]
+    values:
+      - {id: unit.segment, label: "Time segment (start and end, HH:MM:SS.mmm)"}
+      - {id: unit.frame, label: "Single frame at a timestamp"}
+      - {id: unit.artefact, label: "Whole artefact (a still image, a post)"}
+    rule: "An observation without a unit and a locator is invalid."
+
+  representational:
+    description: "What the material depicts: narrative action versus conceptual classification (Kress & van Leeuwen 2006)."
+    ontology_terms: [narrative_structure, conceptual_structure, vector, represented_participant]
+    values:
+      - {id: repr.narrative, label: "Narrative — participants connected by a vector"}
+      - {id: repr.conceptual, label: "Conceptual — classification, part-whole or symbolic attribute"}
+      - {id: repr.ambiguous, label: "Ambiguous between the two"}
+    agent_roles: [actor, goal, reactor, phenomenon, carrier, attribute, possessor, possessed]
+
+  interactive:
+    description: "How the artefact positions viewer and depicted participant (Kress & van Leeuwen 2006, 'Representation and interaction')."
+    ontology_terms: [gaze, social_distance, attitude_angle, interactive_participant]
+    fields:
+      gaze: [demand, offer, not_applicable]
+      social_distance: [intimate, close_social, far_social, public, not_applicable]
+      attitude_angle: [frontal, oblique, high, eye_level, low, not_applicable]
+
+  composition:
+    description: "How the frame organises its elements (Kress & van Leeuwen 2006, 'The meaning of composition')."
+    ontology_terms: [information_value, salience, framing]
+    fields:
+      information_value: [given, new, ideal, real, centre, margin, not_applicable]
+      salience: {type: ranked_elements, rule: "name the feature that makes each element salient"}
+      framing: [strong, weak, absent, not_applicable]
+
+  modality_and_affect:
+    description: "Truth-value markers, and emotion made observable (Kress & van Leeuwen 2006; van Leeuwen 2005)."
+    ontology_terms: [modality_marker, displayed_affect, interaction]
+    fields:
+      modality_marker: {type: free_text_with_evidence}
+      displayed_affect:
+        cues: [facial_expression, gesture, posture, voice_quality, music, colour, none]
+        valence: [negative, neutral, positive, mixed, unknown]
+        arousal: [low, medium, high, unknown]
+        rule: "Record the cue before the label; a label without a cue is an interpretation, not an observation."
+      interaction: {type: list_of_exchanges}
+
+  discourse:
+    description: "The multimodal-discourse layer: how the artefact realises a discourse with a genre, a style and a design (Kress & van Leeuwen 2001; Kress 2010)."
+    ontology_terms: [multimodal_discourse, genre, style, design, production_and_distribution, transduction]
+    fields:
+      discourse_candidate: {type: free_text, rule: "a socially situated knowledge about reality, realised in the material — not a topic label"}
+      genre: {type: free_text_with_stages}
+      style: {type: free_text_with_recurring_choices}
+      transduction: {type: optional, rule: "record only when two versions of the same meaning exist"}
+
+  political_extension:
+    description: "Optional layer, only for material that is plausibly populist. Marked as extension, never as a default reading."
+    ontology_terms: [people_collective_subject, antagonistic_frontier, demand]
+    fields:
+      collective_subject: {type: free_text_with_signifiers}
+      frontier: {type: free_text_with_evidence}
+      demands: {type: list_with_evidence}
+    rule: "Do not assume that the material is populist. Absence of these features is a finding, not a coding failure."
+
+  evidence_rules:
+    description: "What every coded field must carry. Violations make the record invalid, not merely weaker."
+    rules:
+      - "segment or frame locator (HH:MM:SS.mmm or frame index)"
+      - "mode(s) through which the feature is realised"
+      - "confidence in [low, medium, high]"
+      - "observation versus interpretation marked explicitly"
+      - "no inference of audience response, belief or intention"
+      - "no emotion word without a described cue"
+      - "no term carried across modes (Kress 2010, ch. 6, 'naming')"
+
+  memory_seed_candidates:
+    description: >
+      Ontology terms that may later become memory entries. Deliberately not seeded yet: the memory
+      kinds (actor, entity, formation, signifier, target, topic) are discourse-theoretical objects,
+      and Phase 1 does not promote a semiotic category into one without the owner's decision.
+    candidates:
+      - {ontology_term: people_collective_subject, proposed_kind: signifier, reason: "a constructed collective subject behaves like a signifier, not a demographic"}
+      - {ontology_term: antagonistic_frontier, proposed_kind: signifier, reason: "the frontier is realised by signifiers of exclusion"}
+      - {ontology_term: demand, proposed_kind: topic, reason: "a demand enters the pipeline as a claim about a topic; the mapping is provisional"}
+
+entries: []
