@@ -41,7 +41,7 @@ profiles. Then run one bounded synthetic/authorized smoke per host; verify
 publication ordering, media route, no duplicate durable writes, and rollback
 by stopping new consumers before explicitly selecting the legacy backfill.
 Normal wrappers use the new route; manual backfill uses the legacy worker
-without LACLAUGPT_AI26_LIVE_ROUTE. No live start or Slurm submission occurred
+with LACLAUGPT_AI26_LIVE_ROUTE=legacy (or the direct worker with the setting unset). No live start or Slurm submission occurred
 from this PR.
 
 ## Inactive candidate: post-Finnish-sample relevance v2
