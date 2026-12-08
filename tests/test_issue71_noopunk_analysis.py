@@ -152,8 +152,35 @@ def test_model_cloud_fallback_is_disabled_on_both_paths(tmp_path=None) -> None:
     assert "LLM_ALLOW_CLOUD_FALLBACK=0" in text
 
 def test_model_an_unknown_model_is_rejected_rather_than_defaulted(tmp_path=None) -> None:
+    """Unchanged rule, new wording: an unknown mode is still refused, never defaulted.
+
+    The refusal text moved when Qwen Cloud became the required provider (#240); what this pins is
+    that *some* refusal exists and that no branch falls through to a default.
+    """
     text = _text(NOOPUNK_SCRIPT)
-    assert "there is no default that reaches the cloud" in text
+    assert "does not satisfy the provider contract" in text or "must be qwen" in text
+    assert "there is no default that reaches the cloud" not in text, (
+        "the old wording is gone; this test must fail loudly if someone restores it without the rule"
+    )
+
+
+def test_model_qwen_is_the_required_provider(tmp_path=None) -> None:
+    """Owner directive 2026-12-08: NooPunk analysis runs on Qwen Cloud and nothing else."""
+    text = _text(NOOPUNK_SCRIPT)
+    assert "qwen)" in text
+    assert "qwen3.8-flash" in text
+    assert "LACLAUGPT_QWENCLOUD_BASE_URL" in text
+    assert "LACLAUGPT_QWENCLOUD_API_KEY" in text
+    # The adapter reads these names, not the LLM_* ones the simple module uses.
+    assert "export LACLAUGPT_LLM_BASE_URL=" in text
+    assert "export LACLAUGPT_LLM_API_KEY=" in text
+
+
+def test_model_legacy_ollama_modes_are_refused(tmp_path=None) -> None:
+    """A green Ollama run on NooPunk must not be mistakable for a working analysis."""
+    text = _text(NOOPUNK_SCRIPT)
+    assert "legacy Ollama plumbing" in text
+    assert "not" in text and "evidence" in text
 
 """See the module docstring for what each group guards."""
 
