@@ -4,7 +4,11 @@ from __future__ import annotations
 import textwrap
 
 import pytest
-from laclaugpt.codebook_canonical import load_codebook
+from laclaugpt.codebook_canonical import (
+    describe_annotation,
+    filter_records_by_scope,
+    load_codebook,
+)
 
 
 def _write(tmp_path, body: str):
@@ -63,3 +67,38 @@ def test_refuses_an_unknown_format(tmp_path):
     body = SAMPLE.replace('format_version: "1"', 'format_version: "2"')
     with pytest.raises(ValueError):
         load_codebook(_write(tmp_path, body))
+
+
+def _book(tmp_path):
+    return load_codebook(_write(tmp_path, SAMPLE))
+
+
+def test_backlog_split_follows_the_same_scope_rule(tmp_path):
+    book = _book(tmp_path)
+    backlog = [
+        {"source_url": "https://example.invalid/1", "arena": "parliamentary"},
+        {"source_url": "https://example.invalid/2", "source": {"raw_metadata": {"arena": "elites"}}},
+        {"source_url": "https://example.invalid/3"},  # unlabelled
+    ]
+    active, paused = filter_records_by_scope(backlog, book)
+    assert [r["source_url"] for r in active] == ["https://example.invalid/1"]
+    assert len(paused) == 2
+
+
+def test_annotation_resolves_to_label_and_codebook_version(tmp_path):
+    book = _book(tmp_path)
+    described = describe_annotation(
+        {"entry_id": "artificial_intelligence", "source_url": "https://example.invalid/1"},
+        book,
+        lang="finnish",
+    )
+    assert described["label"] == "Tekoäly"
+    assert described["codebook_id"] == "ai26"
+    assert described["codebook_version"] == "2026-12-08"
+    assert described["source_url"].endswith("/1")
+
+
+def test_annotation_with_unknown_id_keeps_the_id_visible(tmp_path):
+    described = describe_annotation({"entry_id": "not_defined"}, _book(tmp_path))
+    assert described["label"] == "not_defined"
+    assert described["definition"] == ""

@@ -8,9 +8,10 @@ It does not interpret, score or classify. It is a reader.
 """
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any
 
 import yaml
 
@@ -43,10 +44,12 @@ class CanonicalCodebook:
     entries: Mapping[str, Entry]
 
     def label(self, entry_id: str, lang: str = "english") -> str:
-        return self.entries[entry_id].label(lang)
+        entry = self.entries.get(entry_id)
+        return entry.label(lang) if entry else entry_id
 
     def definition(self, entry_id: str, lang: str = "english") -> str:
-        return self.entries[entry_id].definition(lang)
+        entry = self.entries.get(entry_id)
+        return entry.definition(lang) if entry else ""
 
     def arena_active(self, arena: Any) -> bool:
         if not self.pause_other_arenas:
@@ -83,3 +86,53 @@ def load_codebook(path: str | Path) -> CanonicalCodebook:
         pause_other_arenas=bool(scope.get("pause_other_arenas", True)),
         entries=entries,
     )
+
+
+def record_arena(record: Mapping[str, Any]) -> str:
+    """The arena a canonical record carries, wherever the writer put it."""
+    direct = record.get("arena")
+    if direct:
+        return str(direct)
+    source = record.get("source") or {}
+    if isinstance(source, Mapping):
+        raw = source.get("raw_metadata") or {}
+        if isinstance(raw, Mapping) and raw.get("arena"):
+            return str(raw["arena"])
+    return ""
+
+
+def filter_records_by_scope(
+    records: list[Mapping[str, Any]], book: CanonicalCodebook
+) -> tuple[list[Mapping[str, Any]], list[Mapping[str, Any]]]:
+    """Split queued/backlog records into (active, paused) by the codebook's arena scope.
+
+    This is the backlog half of the rule Collection applies to the manifest: a record whose arena
+    is out of scope is not analysed while the scope excludes it, and it is not deleted — resuming
+    the arena puts it back in the queue (#222).
+    """
+    active: list[Mapping[str, Any]] = []
+    paused: list[Mapping[str, Any]] = []
+    for record in records:
+        (active if book.arena_active(record_arena(record)) else paused).append(record)
+    return active, paused
+
+
+def describe_annotation(
+    annotation: Mapping[str, Any], book: CanonicalCodebook, lang: str = "english"
+) -> dict[str, str]:
+    """Resolve a Phase 1 annotation to its label and the codebook that defines it.
+
+    The annotation carries the entry id it was coded with; this returns the label, the definition and
+    the codebook id and version, so a displayed annotation is traceable to the source record and to the
+    vocabulary version that produced it.
+    """
+    entry_id = str(annotation.get("entry_id") or annotation.get("concept_id") or "")
+    return {
+        "entry_id": entry_id,
+        "label": book.label(entry_id, lang),
+        "definition": book.definition(entry_id, lang),
+        "codebook_id": book.codebook_id,
+        "codebook_version": book.version,
+        "language": lang,
+        "source_url": str(annotation.get("source_url") or ""),
+    }
