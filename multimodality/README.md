@@ -347,5 +347,19 @@ python multimodality/step_5_postprocess.py \
 Uses a smaller model (default `qwen3.6-flash`; override with
 `LACLAUGPT_QWENCLOUD_POSTPROCESS_MODEL`; the exact model is selectable later
 per the issue) to convert the readable analysis into a minimal JSON envelope
-holding the full analysis verbatim under `analysis`. No analytical categories
-or formal input schema are invented; the structure stays minimal per the issue.
+holding the full analysis verbatim under `analysis`. The host copies `analysis` verbatim and rejects malformed envelopes. No analytical
+categories are invented. For evidence-linked output, supply a trusted JSON
+manifest containing `assets` and `evidence` (the #783 contract):
+
+```sh
+python multimodality/step_5_postprocess.py --analysis social-semiotics.md \
+    --manifest evidence-manifest.json --output postprocessed.json --no-save
+```
+
+Dataset mode automatically uses `evidence-manifest.json` in each post directory
+when present. The host retains the manifest and original prose; the model only
+serializes observations, readings, limitations and unmapped statements. Output
+uses `stage1.multimodal/1`; invalid IDs, links and timing fail before writing.
+Without a manifest the legacy envelope remains unchanged. Steps 1–4 do not yet
+produce the evidence manifest automatically; do not treat legacy output as an
+evidence graph.
