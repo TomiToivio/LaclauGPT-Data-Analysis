@@ -72,14 +72,38 @@ file.
 requires: `machine_class: laptop`, `browser_capture: true`, `cron: false`, a smaller
 default batch, a bounded media-staging cache, and two named models.
 
+## Provider: **Qwen Cloud** (required, Tomi 2026-12-08)
+
+AI26 analysis on NooPunk runs on **Qwen Cloud**, the OpenAI-compatible DashScope
+endpoint. This is required, not a default that a later agent may quietly trade for a
+local model:
+
+| Setting | Environment |
+|---|---|
+| endpoint | `LACLAUGPT_QWENCLOUD_BASE_URL` (fallback `DASHSCOPE_BASE_URL`) — `…/compatible-mode/v1` |
+| credential | `LACLAUGPT_QWENCLOUD_API_KEY` (fallback `DASHSCOPE_API_KEY`) |
+| model | `qwen3.8-flash` (`LACLAUGPT_QWENCLOUD_MODEL` / `DASHSCOPE_MODEL`) |
+
+`analysis/run.py` reads that environment (its adapter is
+`analysis/phase_1/social_semiotics/inference.py`) and is the entry point that produces
+AI26 analysis output on this node.
+
+Laskin is deliberately different: it uses its own local gateway (`127.0.0.1:11500`,
+`gemma4:12b`). **NooPunk = Qwen Cloud, Laskin = local gateway** is the intended
+arrangement, so a provider difference between the nodes is not drift.
+
+The `--model` modes documented below belong to the **distributed worker wrapper** and are
+legacy Ollama plumbing tests. They do not satisfy the provider contract, and a run of
+them is not evidence that NooPunk analysis works.
+
 ## Model selection
 
 Model selection is configuration, and it is explicit on both nodes.
 
 | Mode | Model | When |
 |---|---|---|
-| **local** (default) | `gemma4:e2b` | lighter local testing on NooPunk's GPU |
-| **cloud** | `gemma4:31b-cloud` | only when the user explicitly asks for the stronger model |
+| **local** (default) | `gemma4:e2b` | legacy Ollama plumbing test only — **not** the AI26 analysis provider |
+| **cloud** | `gemma4:31b-cloud` | legacy Ollama plumbing test only — **not** the AI26 analysis provider |
 
 ```bash
 scripts/run_ai26_noopunk_analysis.sh --model local    # default
