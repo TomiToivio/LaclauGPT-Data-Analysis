@@ -3,6 +3,7 @@
 No live caller: activate only after the Finnish sample, with a frozen reviewed
 keyword file, account registry, decision provider and recorded policy revision.
 """
+
 from __future__ import annotations
 
 import re
@@ -28,8 +29,11 @@ def _match(text: str, keywords: Sequence[str]) -> bool:
             segment = tokens[start : start + len(words)]
             if segment[:-1] != words[:-1]:
                 continue
-            if (segment[-1].startswith(words[-1]) if term.endswith("*")
-                    else segment[-1] == words[-1]):
+            if (
+                segment[-1].startswith(words[-1])
+                if term.endswith("*")
+                else segment[-1] == words[-1]
+            ):
                 return True
     return False
 
@@ -40,16 +44,25 @@ def evidence(record: Mapping[str, Any]) -> str:
     source = record.get("source") or {}
     metadata = source.get("raw_metadata") or {}
     fields = [
-        content.get("title"), content.get("text"), content.get("description"),
-        source.get("author"), source.get("author_fullname"), source.get("description"),
-        metadata.get("description"), metadata.get("title"), metadata.get("username"),
-        metadata.get("hashtags"), metadata.get("quoted_text"), metadata.get("reply_text"),
+        content.get("title"),
+        content.get("text"),
+        content.get("description"),
+        source.get("author"),
+        source.get("author_fullname"),
+        source.get("description"),
+        metadata.get("description"),
+        metadata.get("title"),
+        metadata.get("username"),
+        metadata.get("hashtags"),
+        metadata.get("quoted_text"),
+        metadata.get("reply_text"),
         metadata.get("link_excerpt"),
     ]
     fields.extend(t.get("text") for t in content.get("transcripts", []) if isinstance(t, Mapping))
     return "\n".join(
         " ".join(str(item) for item in value) if isinstance(value, list) else str(value)
-        for value in fields if value
+        for value in fields
+        if value
     )
 
 
@@ -71,10 +84,12 @@ def candidate(
     # Role evidence is distinct from membership; an approved group is not every member.
     public_role = bool(entry and entry.get("public_role_verified") is True)
     result = {
-        "arena": arena, "arena_basis": "approved_account" if entry else "unlisted_sampling_default",
+        "arena": arena,
+        "arena_basis": "approved_account" if entry else "unlisted_sampling_default",
         "privacy_review_required": not public_role,
         "public_role_verified": public_role,
-        "decision": "pending_review", "reason": "unknown_language",
+        "decision": "pending_review",
+        "reason": "unknown_language",
     }
     if public_role and entry:
         for field in ("party_affiliation", "ai_ideology"):
@@ -93,8 +108,11 @@ def candidate(
 
 
 def model_candidate(
-    record: Mapping[str, Any], result: Mapping[str, Any], provider: Any,
-    *, cloud_authorized: bool = False,
+    record: Mapping[str, Any],
+    result: Mapping[str, Any],
+    provider: Any,
+    *,
+    cloud_authorized: bool = False,
 ) -> dict:
     """The caller supplies a local provider; restricted/cloud input is never implicit."""
     if result["decision"] != "pending_model":
@@ -107,7 +125,8 @@ def model_candidate(
     try:
         # Keep language visible and read all evidence in bounded overlapping windows.
         language = (record.get("content") or {}).get("language") or (
-            record.get("source") or {}).get("language")
+            record.get("source") or {}
+        ).get("language")
         text = evidence(record)
         pieces = [text[i : i + 1800] for i in range(0, len(text), 1500)] or [""]
         decisions = []
@@ -120,10 +139,14 @@ def model_candidate(
                 break
         last = decisions[-1]
         uncertain = any(d["probabilities"].get(d["label"], 0) < 0.60 for d in decisions)
-        return {**result, "decision": "pending_review" if uncertain else last["label"],
-                "reason": "model_uncertain" if uncertain else "decision_model",
-                "model": getattr(provider, "model", "unknown"), **prompt.provenance(),
-                "probabilities": last["probabilities"]}
+        return {
+            **result,
+            "decision": "pending_review" if uncertain else last["label"],
+            "reason": "model_uncertain" if uncertain else "decision_model",
+            "model": getattr(provider, "model", "unknown"),
+            **prompt.provenance(),
+            "probabilities": last["probabilities"],
+        }
     except Exception:
         return {**result, "decision": "pending_review", "reason": "model_unavailable"}
 
@@ -136,7 +159,9 @@ def decision_provider(
     if machine not in models:
         raise ValueError("unknown decision-model host")
     return OllamaDecisionProvider(
-        host, model=models[machine], allow_cloud=allow_cloud,
+        host,
+        model=models[machine],
+        allow_cloud=allow_cloud,
         criteria={
             "relevant": "Finnish AI or political discourse, or English AI discourse",
             "non_relevant": "No qualifying discourse under the supplied language rule",

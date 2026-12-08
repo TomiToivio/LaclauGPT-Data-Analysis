@@ -1,17 +1,26 @@
 """Synthetic live scheduling and post-sample candidate checks (#767)."""
+
 from datetime import datetime, timezone
 
 from laclaugpt_data_analysis.ai26_candidate_filter import candidate, model_candidate
-from laclaugpt_data_analysis.live_scheduling import ModalityQueue, NEWEST_SORT, recent_query
+from laclaugpt_data_analysis.live_scheduling import NEWEST_SORT, ModalityQueue, recent_query
 from laclaugpt_data_analysis.task_queue.models import ClaimedTask, TaskEnvelope
 
-KEYWORDS = {"fi": ["tekoäly*", "eduskun*", "vasemmistoliit*"], "en": ["ai", "artificial intelligence"]}
+KEYWORDS = {
+    "fi": ["tekoäly*", "eduskun*", "vasemmistoliit*"],
+    "en": ["ai", "artificial intelligence"],
+}
 
 
 def record(language, title="", description="", author="synthetic", hashtags=None):
-    return {"content": {"language": language, "title": title, "description": description},
-            "source": {"platform": "synthetic", "author": author,
-                       "raw_metadata": {"hashtags": hashtags or []}}}
+    return {
+        "content": {"language": language, "title": title, "description": description},
+        "source": {
+            "platform": "synthetic",
+            "author": author,
+            "raw_metadata": {"hashtags": hashtags or []},
+        },
+    }
 
 
 def test_keyword_scope_and_unlisted_privacy():
@@ -19,14 +28,18 @@ def test_keyword_scope_and_unlisted_privacy():
     assert fi["decision"] == "relevant"
     assert fi["arena"] == "grassroots" and fi["privacy_review_required"]
     assert candidate(record("en", "Parliament"), KEYWORDS, {})["decision"] == "pending_model"
-    assert candidate(record("en", description="AI research"), KEYWORDS, {})["decision"] == "relevant"
+    assert (
+        candidate(record("en", description="AI research"), KEYWORDS, {})["decision"] == "relevant"
+    )
     assert candidate(record("en", "rain"), KEYWORDS, {})["decision"] == "pending_model"
     assert candidate(record("fi", hashtags=["tekoäly"]), KEYWORDS, {})["decision"] == "relevant"
     assert candidate(record("sv", "AI"), KEYWORDS, {})["decision"] == "pending_review"
 
 
 def test_approved_account_and_news_exception():
-    approved = {("synthetic", "synthetic"): {"arena": "parliamentary", "public_role_verified": True}}
+    approved = {
+        ("synthetic", "synthetic"): {"arena": "parliamentary", "public_role_verified": True}
+    }
     item = record("fi", "Weather")
     assert candidate(item, KEYWORDS, approved)["reason"] == "approved_account"
     assert candidate(item, KEYWORDS, approved, mainstream_news=True)["decision"] == "pending_model"
@@ -79,8 +92,17 @@ def test_modality_queue_video_first_even_when_text_is_pending():
         def ack(self, message):
             self.acks.append(message)
 
-    task = TaskEnvelope("task", "key", "ai26", "run", "analyze-record",
-                        "https://example.invalid/synthetic", "1", "config", "book")
+    task = TaskEnvelope(
+        "task",
+        "key",
+        "ai26",
+        "run",
+        "analyze-record",
+        "https://example.invalid/synthetic",
+        "1",
+        "config",
+        "book",
+    )
     text, video = FakeQueue(task), FakeQueue(task)
     queue = ModalityQueue(text, video, lambda _: "video")
     first = queue.reclaim(min_idle_ms=100)

@@ -31,7 +31,7 @@ from .checksums import sha256_file
 from .codebooks import load_codebook
 from .config import Settings, load_settings
 from .debug_mode import configure_logging
-from .live_scheduling import ModalityQueue, NEWEST_SORT, recent_query
+from .live_scheduling import NEWEST_SORT, ModalityQueue, recent_query
 from .llm.base import (
     LLMEmptyResponseError,
     LLMTruncationError,

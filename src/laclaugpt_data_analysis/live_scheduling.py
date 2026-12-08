@@ -1,4 +1,5 @@
 """AI26 live scheduling: publication-time window and modality queues, not scientific labels."""
+
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
@@ -6,10 +7,16 @@ from typing import Any, Callable
 
 from .task_queue.models import ClaimedTask, TaskEnvelope, TaskQueue
 
-VIDEO = {"content.media_references": {"$elemMatch": {"$or": [
-    {field: {"$regex": "video|movie|clip", "$options": "i"}}
-    for field in ("kind", "media_type", "metadata.mime_type")
-]}}}
+VIDEO = {
+    "content.media_references": {
+        "$elemMatch": {
+            "$or": [
+                {field: {"$regex": "video|movie|clip", "$options": "i"}}
+                for field in ("kind", "media_type", "metadata.mime_type")
+            ]
+        }
+    }
+}
 TEXT = {"content.media_references.0": {"$exists": False}}
 NEWEST_SORT = [("handoff.published_at", -1), ("source_url", 1)]
 
@@ -19,10 +26,13 @@ def recent_query(query: dict[str, Any], *, now: datetime, route: str) -> dict[st
     if route not in {"video", "text"}:
         raise ValueError("unknown AI26 live route")
     floor = (now.astimezone(timezone.utc) - timedelta(days=7)).isoformat()
-    return {"$and": [
-        query, {"handoff.published_at": {"$gte": floor, "$lte": now.isoformat()}},
-        VIDEO if route == "video" else TEXT,
-    ]}
+    return {
+        "$and": [
+            query,
+            {"handoff.published_at": {"$gte": floor, "$lte": now.isoformat()}},
+            VIDEO if route == "video" else TEXT,
+        ]
+    }
 
 
 class ModalityQueue:
