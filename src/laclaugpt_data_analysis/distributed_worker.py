@@ -38,6 +38,7 @@ from .llm.base import (
     generation_fingerprint,
 )
 from .llm.decision import OllamaDecisionProvider
+from .live_scheduling import ModalityQueue, NEWEST_SORT, recent_query
 from .llm.ollama import (
     LLM_ENDPOINT_ENV_ALIAS,
     LLM_HOST_ENV,
@@ -496,6 +497,9 @@ class MongoCollectionHandoff:
         ]
         self.project_id = settings.project_id
         self.not_before = not_before
+        self.live_route = os.environ.get("LACLAUGPT_AI26_LIVE_ROUTE", "")
+        if self.live_route not in {"", "text", "video-first"}:
+            raise ValueError("invalid AI26 live route")
         #: Optional scoped backfill (LACLAUGPT_HANDOFF_PLATFORM). See ready_handoff_query.
         self.platform = getattr(settings, "handoff_platform", None)
         self.before = getattr(settings, "handoff_before", None)
@@ -546,12 +550,57 @@ class MongoCollectionHandoff:
         tiktok_pilot.check_record(record, materialized=False)
         return record
 
+    def live_task_route(self, task: TaskEnvelope) -> str:
+        record = self.resolve(task.record_ref)
+        from .modality_routing import build_modality_plan
+
+        return "video" if build_modality_plan(record).declared_videos else "text"
+
+    def live_task_eligible(self, task: TaskEnvelope) -> bool:
+        route = self.live_task_route(task)
+        if self.live_route == "text" and route == "video":
+            return False
+        return self.collection.find_one(
+            recent_query(
+                {"project_id": self.project_id, "source_url": task.record_ref,
+                 "handoff.status": "ready", "handoff.handoff_key": task.idempotency_key},
+                now=datetime.now(timezone.utc), route=route,
+            ),
+            {"_id": 1},
+        ) is not None
+
     def ready_handoffs(
         self, run_id: str, *, limit: int, offset: int = 0, platform: str | None = None
     ) -> list[dict[str, Any]]:
         if limit < 1:
             return []
         platform = self.platform if platform is None else platform
+        live_route = getattr(self, "live_route", "")
+        if live_route and not tiktok_pilot.pilot_run(run_id):
+            base = ready_handoff_query(
+                project_id=self.project_id, not_before=self.not_before,
+                platform=platform, before=self.before,
+            )
+            now = datetime.now(timezone.utc)
+            routes = ("video", "text") if live_route == "video-first" else ("text",)
+            remaining = limit
+            skip = max(offset, 0)
+            rows: list[dict[str, Any]] = []
+            for route in routes:
+                query = recent_query(base, now=now, route=route)
+                if skip:
+                    size = self.collection.count_documents(query)
+                    if skip >= size:
+                        skip -= size
+                        continue
+                batch = list(self.collection.find(query, {"handoff": 1, "_id": 0})
+                             .sort(NEWEST_SORT).skip(skip).limit(remaining))
+                rows.extend(dict(row.get("handoff") or {}) for row in batch)
+                remaining -= len(batch)
+                skip = 0
+                if remaining <= 0:
+                    break
+            return rows
         cursor = (
             self.collection.find(
                 tiktok_pilot.scoped_query(ready_handoff_query(
@@ -926,6 +975,13 @@ class AI26TaskWorker(TaskWorker):
                 self.queue.dead_letter(task, error)
                 self.queue.ack(claimed.message_id)
                 return "dead-letter"
+        if isinstance(self.handler, AI26Handler):
+            handoff = self.handler.handoff
+            if getattr(handoff, "live_route", "") and not tiktok_pilot.pilot_run(task.run_id):
+                if not handoff.live_task_eligible(task):
+                    # No terminal failure or exclusion; the canonical source remains ready.
+                    self.queue.ack(claimed.message_id)
+                    return "duplicate"
         if self.has_current_result(task):
             self.queue.ack(claimed.message_id)
             return "duplicate"
@@ -1294,6 +1350,9 @@ def seed_ready_tasks(
         # ordering alone still loses to a tier that receives new work every hour.
         backfill_reader = getattr(handoff, "oldest_ready_handoffs", None)
         backfill_quota = min(max(backfill_limit, 0), limit)
+        if getattr(handoff, "live_route", "") and not tiktok_pilot.pilot_run(binding.manifest.run_id):
+            backfill_quota = 0
+            counts["backfill_limit"] = 0
         backfill_excluded = [
             str(name).strip() for name in (backfill_exclude_platforms or []) if str(name).strip()
         ]
@@ -1365,13 +1424,27 @@ def build_worker(
         raise ValueError("settings project_id does not match canonical Phase 1 AI26 profile")
     if tiktok_pilot.pilot_run(binding.manifest.run_id):
         tiktok_pilot.require_roihu()
-    queue = redis_queue_from_settings(
-        settings,
-        run_id=binding.manifest.run_id,
-        worker_id=binding.worker_id,
-    )
-    durable = durable_store_from_settings(settings, run_id=binding.manifest.run_id)
     handoff = MongoCollectionHandoff(settings, not_before=policy.date_after)
+    queue: TaskQueue
+    if handoff.live_route and not tiktok_pilot.pilot_run(binding.manifest.run_id):
+        if os.environ.get("LACLAUGPT_AI26_SHARED_LEASE") != "1":
+            raise ValueError("live scheduling requires the shared AI26 lease")
+
+        def stream(route: str) -> TaskQueue:
+            return redis_queue_from_settings(
+                settings, run_id=binding.manifest.run_id + ":live-v1:" + route,
+                worker_id=binding.worker_id,
+            )
+
+        queue = ModalityQueue(
+            stream("text"), stream("video") if handoff.live_route == "video-first" else None,
+            handoff.live_task_route,
+        )
+    else:
+        queue = redis_queue_from_settings(
+            settings, run_id=binding.manifest.run_id, worker_id=binding.worker_id,
+        )
+    durable = durable_store_from_settings(settings, run_id=binding.manifest.run_id)
     worker_provenance = {**binding.provenance(), **policy.provenance()}
     fingerprint = ai26_generation_fingerprint(model=binding.manifest.model) if roihu_profile.enabled() else ai26_generation_fingerprint()
     worker_provenance = {**worker_provenance, "generation_fingerprint": fingerprint}
