@@ -1,0 +1,428 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/TomiToivio/LaclauGPT-Data-Analysis/phase2/schemas/phase2_discourse_theory.schema.json",
+  "title": "Phase 2 discourse theory document",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "analysis_id",
+    "source_id",
+    "project_id",
+    "collection_id",
+    "prompt_version",
+    "model",
+    "created_at",
+    "analysis",
+    "provenance",
+    "normalization"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "phase2-1"
+    },
+    "analysis_id": {
+      "type": "string",
+      "minLength": 32,
+      "maxLength": 32
+    },
+    "source_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "project_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "collection_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "prompt_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "model": {
+      "type": "string",
+      "minLength": 1
+    },
+    "created_at": {
+      "type": "string",
+      "minLength": 10
+    },
+    "analysis": {
+      "$defs": {
+        "Candidate": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "minLength": 1,
+              "title": "Id",
+              "type": "string"
+            },
+            "label": {
+              "minLength": 1,
+              "title": "Label",
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "signifier",
+                "demand",
+                "subject_position",
+                "collective_identity",
+                "opponent",
+                "practice",
+                "affective_attachment",
+                "imagined_order"
+              ],
+              "title": "Kind",
+              "type": "string"
+            },
+            "interpretation": {
+              "minLength": 1,
+              "title": "Interpretation",
+              "type": "string"
+            },
+            "evidence_ids": {
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1,
+              "title": "Evidence Ids",
+              "type": "array"
+            }
+          },
+          "required": [
+            "id",
+            "label",
+            "kind",
+            "interpretation",
+            "evidence_ids"
+          ],
+          "title": "Candidate",
+          "type": "object"
+        },
+        "PopulistLogic": {
+          "additionalProperties": false,
+          "properties": {
+            "verdict": {
+              "enum": [
+                "supported_candidate",
+                "not_supported",
+                "insufficient_evidence"
+              ],
+              "title": "Verdict",
+              "type": "string"
+            },
+            "explanation": {
+              "minLength": 1,
+              "title": "Explanation",
+              "type": "string"
+            },
+            "evidence_ids": {
+              "items": {
+                "type": "string"
+              },
+              "title": "Evidence Ids",
+              "type": "array"
+            },
+            "people_id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "People Id"
+            },
+            "frontier_id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Frontier Id"
+            },
+            "demand_ids": {
+              "items": {
+                "type": "string"
+              },
+              "title": "Demand Ids",
+              "type": "array"
+            }
+          },
+          "required": [
+            "verdict",
+            "explanation",
+            "evidence_ids",
+            "people_id",
+            "frontier_id",
+            "demand_ids"
+          ],
+          "title": "PopulistLogic",
+          "type": "object"
+        },
+        "Relation": {
+          "additionalProperties": false,
+          "properties": {
+            "source": {
+              "title": "Source",
+              "type": "string"
+            },
+            "target": {
+              "title": "Target",
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "articulates",
+                "maintains_difference",
+                "equivalence",
+                "opposes",
+                "obstructs_identity",
+                "identifies_with",
+                "organizes_meaning",
+                "represents_chain",
+                "contests_meaning",
+                "invests_affect"
+              ],
+              "title": "Kind",
+              "type": "string"
+            },
+            "interpretation": {
+              "minLength": 1,
+              "title": "Interpretation",
+              "type": "string"
+            },
+            "evidence_ids": {
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1,
+              "title": "Evidence Ids",
+              "type": "array"
+            }
+          },
+          "required": [
+            "source",
+            "target",
+            "kind",
+            "interpretation",
+            "evidence_ids"
+          ],
+          "title": "Relation",
+          "type": "object"
+        },
+        "SignifierRole": {
+          "additionalProperties": false,
+          "properties": {
+            "node_id": {
+              "title": "Node Id",
+              "type": "string"
+            },
+            "role": {
+              "enum": [
+                "element",
+                "moment",
+                "nodal",
+                "tendentially_empty",
+                "floating"
+              ],
+              "title": "Role",
+              "type": "string"
+            },
+            "configuration": {
+              "title": "Configuration",
+              "type": "string"
+            },
+            "interpretation": {
+              "title": "Interpretation",
+              "type": "string"
+            },
+            "evidence_ids": {
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1,
+              "title": "Evidence Ids",
+              "type": "array"
+            }
+          },
+          "required": [
+            "node_id",
+            "role",
+            "configuration",
+            "interpretation",
+            "evidence_ids"
+          ],
+          "title": "SignifierRole",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "source_id": {
+          "title": "Source Id",
+          "type": "string"
+        },
+        "nodes": {
+          "items": {
+            "$ref": "#/$defs/Candidate"
+          },
+          "title": "Nodes",
+          "type": "array"
+        },
+        "relations": {
+          "items": {
+            "$ref": "#/$defs/Relation"
+          },
+          "title": "Relations",
+          "type": "array"
+        },
+        "signifier_roles": {
+          "items": {
+            "$ref": "#/$defs/SignifierRole"
+          },
+          "title": "Signifier Roles",
+          "type": "array"
+        },
+        "populist_logic": {
+          "$ref": "#/$defs/PopulistLogic"
+        },
+        "hegemonic_candidate": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Hegemonic Candidate"
+        },
+        "interpretation": {
+          "title": "Interpretation",
+          "type": "string"
+        },
+        "limitations": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Limitations",
+          "type": "array"
+        }
+      },
+      "required": [
+        "source_id",
+        "nodes",
+        "relations",
+        "signifier_roles",
+        "populist_logic",
+        "hegemonic_candidate",
+        "interpretation",
+        "limitations"
+      ],
+      "title": "DiscourseAnalysis",
+      "type": "object"
+    },
+    "provenance": {
+      "type": "object",
+      "required": [
+        "evidence_count",
+        "input_sha256",
+        "normalization_merged"
+      ],
+      "properties": {
+        "evidence_count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "input_sha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64
+        },
+        "normalization_merged": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "graph_context_used": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": true
+    },
+    "normalization": {
+      "type": "object",
+      "required": [
+        "key_version",
+        "merged"
+      ],
+      "properties": {
+        "key_version": {
+          "type": "string"
+        },
+        "merged": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "into",
+              "from",
+              "kind",
+              "label"
+            ],
+            "properties": {
+              "into": {
+                "type": "string"
+              },
+              "from": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "kind": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": true
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "graph_context": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "relation": {
+            "type": "string"
+          },
+          "neighbor": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    "review": {
+      "type": "object"
+    }
+  },
+  "additionalProperties": true
+}

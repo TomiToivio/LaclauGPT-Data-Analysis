@@ -449,16 +449,32 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--no-save", action="store_true", help="Skip MongoDB/SQLite/CSV result storage for this run"
     )
-    parser.add_argument("--rag-query", help="Explicit public entity term for optional background context")
-    parser.add_argument("--rag-falkor", action="store_true", help="Use enabled AI26 graph instead of local seed")
+    parser.add_argument(
+        "--rag-query", help="Explicit public entity term for optional background context"
+    )
+    parser.add_argument(
+        "--rag-falkor", action="store_true", help="Use enabled AI26 graph instead of local seed"
+    )
     args = parser.parse_args(argv)
     if args.rag_falkor and not args.rag_query:
         parser.error("--rag-falkor requires --rag-query")
-    if args.rag_query and (args.context_graph or args.context_fixture or args.context_term):
-        parser.error("Choose either --rag-query or --context-* options")
-    if args.context_graph and args.context_fixture:
-        parser.error("Choose either --context-graph or --context-fixture")
-    args.context_requested = bool(args.rag_query or args.context_graph or args.context_fixture)
+    if args.rag_query:
+        from multimodality.context_graph import connect, render_context, retrieve
+
+        try:
+            args.context_result = retrieve(
+                args.rag_query, graph=connect() if args.rag_falkor else None
+            )
+            args.background_context = render_context(args.context_result)
+        except Exception as exc:  # noqa: BLE001 - optional context must not block baseline
+            LOG.warning(
+                "Optional context unavailable (%s); continuing baseline", type(exc).__name__
+            )
+            args.context_result = {
+                "status": "unavailable",
+                "facts": [],
+                "error_type": type(exc).__name__,
+            }
 
     setup_logging("step_4", args.log_level)
 
@@ -471,7 +487,28 @@ def main(argv: list[str] | None = None) -> int:
 
     frame_analyses = [read_input(p) for p in args.frame_analysis]
 
-    background_context, context_result = resolve_context(args, metadata)
+    background_context = ""
+    if args.context_graph or args.context_fixture:
+        from multimodality import rag_context
+
+        fixture = None
+        client = None
+        if args.context_fixture is not None:
+            try:
+                fixture = rag_context.load_fixture(args.context_fixture)
+            except (OSError, ValueError) as exc:
+                # A fixture the operator named but cannot be read is worth stopping for:
+                # silently running without context would look like a successful RAG run.
+                print(f"Step 4: cannot read context fixture: {exc}", file=sys.stderr)
+                return 1
+        else:
+            client = rag_context.client_from_env()
+            if client is None:
+                LOG.info(
+                    "RAG context requested but the graph read is not enabled; running without it"
+                )
+        terms = rag_context.terms_from_metadata(metadata, args.context_term)
+        background_context = rag_context.context_block(terms=terms, client=client, fixture=fixture)
 
     try:
         analysis = synthesize(
@@ -515,5 +552,3 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
-
-
