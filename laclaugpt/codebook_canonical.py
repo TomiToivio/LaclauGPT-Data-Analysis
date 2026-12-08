@@ -6,6 +6,7 @@ answers three questions — which arenas are active, what an id is called in a l
 
 It does not interpret, score or classify. It is a reader.
 """
+
 from __future__ import annotations
 
 from collections.abc import Mapping

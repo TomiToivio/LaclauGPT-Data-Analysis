@@ -1,4 +1,5 @@
 """Test the shared-codebook reader (#222). Synthetic codebook only."""
+
 from __future__ import annotations
 
 import textwrap
@@ -58,7 +59,10 @@ def test_scope_decides_arena_activity(tmp_path):
 
 
 def test_refuses_a_duplicate_id(tmp_path):
-    body = SAMPLE.replace("  - kind: sign\n    id: artificial_intelligence", "  - kind: sign\n    id: artificial_intelligence\n  - kind: sign\n    id: artificial_intelligence")
+    body = SAMPLE.replace(
+        "  - kind: sign\n    id: artificial_intelligence",
+        "  - kind: sign\n    id: artificial_intelligence\n  - kind: sign\n    id: artificial_intelligence",
+    )
     with pytest.raises(ValueError):
         load_codebook(_write(tmp_path, body))
 
@@ -77,7 +81,10 @@ def test_backlog_split_follows_the_same_scope_rule(tmp_path):
     book = _book(tmp_path)
     backlog = [
         {"source_url": "https://example.invalid/1", "arena": "parliamentary"},
-        {"source_url": "https://example.invalid/2", "source": {"raw_metadata": {"arena": "elites"}}},
+        {
+            "source_url": "https://example.invalid/2",
+            "source": {"raw_metadata": {"arena": "elites"}},
+        },
         {"source_url": "https://example.invalid/3"},  # unlabelled
     ]
     active, paused = filter_records_by_scope(backlog, book)
