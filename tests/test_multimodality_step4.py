@@ -225,3 +225,39 @@ def test_main_writes_synthesis_with_fake_transport(monkeypatch, tmp_path):
     assert "caption" in sent
     assert "syntehtic@example.com" in sent
     assert "synthetic spoken text" in sent
+
+
+def test_background_context_appears_once_and_does_not_alter_the_prompt():
+    """#797 regression: the retrieved block is a user-prompt section, never a second copy.
+
+    A bad merge declared ``background_context`` twice in ``synthesize`` (a SyntaxError that made the
+    module unimportable) and then appended the block a second time on top of the section
+    ``build_user_prompt`` already writes. Both are fixed here; this test pins the two behaviours a
+    reader of the prompt would notice: the prompt is unchanged, and the context appears exactly once.
+    """
+    block = "## Public context (not evidence)\n\n- won_seats: 46 [ministry_of_justice]"
+    captured = {}
+
+    def fake_analyser(system_prompt, user_prompt, model=None):
+        captured["system"] = system_prompt
+        captured["user"] = user_prompt
+        return "analysis"
+
+    synthesize(main_text="A post about electricity bills.", background_context=block, analyser=fake_analyser)
+
+    assert captured["system"] == load_system_prompt()
+    assert captured["user"].count("won_seats: 46") == 1
+    assert block not in load_system_prompt(), "the methodological prompt must never absorb retrieved context"
+
+
+def test_without_background_context_the_prompt_is_the_baseline():
+    """The baseline run is independent: no block, no change."""
+    captured = {}
+
+    def fake_analyser(system_prompt, user_prompt, model=None):
+        captured["user"] = user_prompt
+        return "analysis"
+
+    synthesize(main_text="A post about electricity bills.", analyser=fake_analyser)
+    assert "Public context" not in captured["user"]
+    assert captured["user"] == build_user_prompt(main_text="A post about electricity bills.")

@@ -283,6 +283,40 @@ def synthesize(
     return analyser(prompt, user_prompt, model=model)
 
 
+def resolve_context(args: Any, metadata: Any) -> tuple[str, dict[str, Any]]:
+    """One resolution path for both CLI modes; record exactly the rendered context."""
+    if not args.context_requested:
+        return "", {}
+    from multimodality import rag_context
+
+    try:
+        if args.rag_query:
+            from multimodality import context_graph
+
+            if args.rag_falkor and rag_context.client_from_env() is None:
+                return "", {"status": "disabled", "facts": [], "block": ""}
+            result = context_graph.retrieve(
+                args.rag_query, graph=context_graph.connect() if args.rag_falkor else None
+            )
+            block = context_graph.render_context(result)
+        else:
+            fixture = rag_context.load_fixture(args.context_fixture) if args.context_fixture else None
+            client = rag_context.client_from_env() if args.context_graph else None
+            if args.context_graph and client is None:
+                return "", {"status": "disabled", "facts": [], "block": ""}
+            # Live queries use only explicitly selected public terms, never author metadata.
+            terms = rag_context.terms_from_metadata(
+                None if args.context_graph else metadata, args.context_term
+            )
+            facts = rag_context.retrieve(terms, client=client, fixture=fixture)
+            block = rag_context.render(facts)
+            result = {"status": "ok" if block else "empty", "backend": "graph" if client else "fixture"}
+        return block, {**result, "block": block}
+    except Exception as exc:  # noqa: BLE001 - optional context must not block baseline
+        LOG.warning("Optional context unavailable (%s); continuing baseline", type(exc).__name__)
+        return "", {"status": "unavailable", "facts": [], "block": "", "error_type": type(exc).__name__}
+
+
 def _run_dataset_mode(args: Any) -> int:
     """Researcher mode: read Step 1's results CSV and synthesise per post."""
     from multimodality.researcher import iter_dataset, run_step
@@ -314,6 +348,7 @@ def _run_dataset_mode(args: Any) -> int:
         if frame_path.is_file():
             frame_analyses.append(frame_path.read_text(encoding="utf-8"))
 
+        background_context, context_result = resolve_context(args, metadata)
         analysis = synthesize(
             main_text=args.text or "",
             metadata=metadata,
@@ -321,13 +356,13 @@ def _run_dataset_mode(args: Any) -> int:
             video_analysis=read_text(post_dir / "video-analysis.md"),
             frame_analyses=frame_analyses,
             model=args.model,
-            background_context=args.background_context,
+            background_context=background_context,
         )
         out_doc = post_dir / "social-semiotics.md"
         out_doc.write_text(f"# Step 4 social semiotics synthesis\n\n{analysis}\n", encoding="utf-8")
-        if args.rag_query:
+        if args.context_requested:
             (post_dir / "social-semiotics.context.json").write_text(
-                json.dumps(args.context_result, ensure_ascii=False, indent=2), encoding="utf-8"
+                json.dumps(context_result, ensure_ascii=False, indent=2), encoding="utf-8"
             )
         return (
             source_id,
@@ -335,7 +370,7 @@ def _run_dataset_mode(args: Any) -> int:
                 "characters": len(analysis),
                 "video": bool((post_dir / "video-analysis.md").is_file()),
                 "frames": len(frame_analyses),
-                **({"background_context": args.context_result} if args.rag_query else {}),
+                **({"background_context": context_result} if args.context_requested else {}),
             },
             analysis,
             {"status": "ok", "output": str(out_doc)},
@@ -421,27 +456,13 @@ def main(argv: list[str] | None = None) -> int:
         "--rag-falkor", action="store_true", help="Use enabled AI26 graph instead of local seed"
     )
     args = parser.parse_args(argv)
-    args.background_context = ""
-    args.context_result = {}
     if args.rag_falkor and not args.rag_query:
         parser.error("--rag-falkor requires --rag-query")
-    if args.rag_query:
-        from multimodality.context_graph import connect, render_context, retrieve
-
-        try:
-            args.context_result = retrieve(
-                args.rag_query, graph=connect() if args.rag_falkor else None
-            )
-            args.background_context = render_context(args.context_result)
-        except Exception as exc:  # noqa: BLE001 - optional context must not block baseline
-            LOG.warning(
-                "Optional context unavailable (%s); continuing baseline", type(exc).__name__
-            )
-            args.context_result = {
-                "status": "unavailable",
-                "facts": [],
-                "error_type": type(exc).__name__,
-            }
+    if args.rag_query and (args.context_graph or args.context_fixture or args.context_term):
+        parser.error("Choose either --rag-query or --context-* options")
+    if args.context_graph and args.context_fixture:
+        parser.error("Choose either --context-graph or --context-fixture")
+    args.context_requested = bool(args.rag_query or args.context_graph or args.context_fixture)
 
     setup_logging("step_4", args.log_level)
 
@@ -454,28 +475,7 @@ def main(argv: list[str] | None = None) -> int:
 
     frame_analyses = [read_input(p) for p in args.frame_analysis]
 
-    background_context = ""
-    if args.context_graph or args.context_fixture:
-        from multimodality import rag_context
-
-        fixture = None
-        client = None
-        if args.context_fixture is not None:
-            try:
-                fixture = rag_context.load_fixture(args.context_fixture)
-            except (OSError, ValueError) as exc:
-                # A fixture the operator named but cannot be read is worth stopping for:
-                # silently running without context would look like a successful RAG run.
-                print(f"Step 4: cannot read context fixture: {exc}", file=sys.stderr)
-                return 1
-        else:
-            client = rag_context.client_from_env()
-            if client is None:
-                LOG.info(
-                    "RAG context requested but the graph read is not enabled; running without it"
-                )
-        terms = rag_context.terms_from_metadata(metadata, args.context_term)
-        background_context = rag_context.context_block(terms=terms, client=client, fixture=fixture)
+    background_context, context_result = resolve_context(args, metadata)
 
     try:
         analysis = synthesize(
@@ -495,9 +495,9 @@ def main(argv: list[str] | None = None) -> int:
     document += "\n" + analysis + "\n"
 
     Path(args.output).write_text(document, encoding="utf-8")
-    if args.rag_query:
+    if args.context_requested:
         Path(str(args.output) + ".context.json").write_text(
-            json.dumps(args.context_result, ensure_ascii=False, indent=2), encoding="utf-8"
+            json.dumps(context_result, ensure_ascii=False, indent=2), encoding="utf-8"
         )
     print(f"Wrote {args.output}")
     if not args.no_save:
@@ -509,7 +509,7 @@ def main(argv: list[str] | None = None) -> int:
                 "video_analysis": args.video_analysis,
                 "frames": args.frame_analysis,
                 "characters": len(analysis),
-                **({"background_context": args.context_result} if args.rag_query else {}),
+                **({"background_context": context_result} if args.context_requested else {}),
             },
             readable=document,
             csv_row={"output": args.output, "characters": len(analysis)},

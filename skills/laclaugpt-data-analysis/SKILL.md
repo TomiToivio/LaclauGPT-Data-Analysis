@@ -19,8 +19,7 @@ Load AGENTS.md and this canonical skill each run. Both roles are mandatory: comb
 
 ### 1. Continuous operations and daily health
 - Keep Laskin's approved analysis workers running 24/7 via frequent cron; connect using SSH. Use local Ollama models. Skip records with video attachments, leaving them pending for a video-capable worker, not completed.
-- **NooPunk analysis runs on Qwen Cloud — required, not optional** (owner directive 2026-12-08): endpoint `LACLAUGPT_QWENCLOUD_BASE_URL`, credential `LACLAUGPT_QWENCLOUD_API_KEY`, model `qwen3.8-flash`, entered through `analysis/run.py` → `analysis/phase_1/social_semiotics/inference.py` (env `LACLAUGPT_LLM_BASE_URL` / `LACLAUGPT_LLM_MODEL` / `LACLAUGPT_LLM_API_KEY`). Do not substitute a local model, an Ollama model or another provider on NooPunk; a green run of the legacy Ollama wrapper is not evidence that NooPunk analysis works. Laskin is deliberately different (local gateway `127.0.0.1:11500`, `gemma4:12b`).
-- Optional NooPunk media runs: the same Qwen Cloud API for authorized videos. No silent cloud fallback; respect study privacy and media authorization.
+- **NooPunk AI26 Data Analysis uses Qwen Cloud for text and authorized multimodal inputs.** It is user-started, not an always-on worker. Do not select or fall back to Ollama or another provider on NooPunk; report an unavailable Qwen Cloud configuration. Laskin remains the always-on Analysis worker. Respect study privacy and media authorization.
 - Optional CSC Roihu runs: local Ollama and vLLM for video; use authenticated [CSC FirecREST](https://docs.csc.fi/supercomputing/firecrest/) to submit, poll and inspect Slurm jobs. Respect allocations, approved connectivity and compute limits. Coordinate with #745 rather than duplicating jobs.
 - Install one daily audit cron on NooPunk (suggest 09:00 Europe/Helsinki, adjustable to collection schedule); keep it separate from continuous processing. Load current skill and AGENTS.md; lock against overlapping runs, bounded timeouts, redacted logs, explicit environment, retries and alert on failure. Verify actual schedules and a successful run. Check last successful record, throughput, backlog by study/modality, failed/deferred records, model availability, claims/leases, MongoDB persistence, Redis coordination, Allas media accessibility and visualization handoff; avoid duplicate claims/submissions.
 - Repair safe operational defects immediately, test and verify recovery. Open a redacted issue for problems not immediately fixable, link evidence and owner, and never leak settings, credentials or research data. Keep sensitive materials in authorized private storage/LaclauGPT-Private.
@@ -110,7 +109,7 @@ The division of labour is fixed; a machine's health is not its duty. These four 
 | machine | collection | analysis | visualization |
 |---|---|---|---|
 | **Laskin** | hourly cron (`:10`), `run_ai26_laskin_collect.sh` | the analysis worker; **video-bearing posts are not processed here** | public demo `:8505` behind `laclaugpt.site` |
-| **NooPunk** | Firefox capture (`ai26-capture`, `fi27-capture`) | **user-started**, Qwen Cloud API; not a daemon | private admin dashboard `:9119` |
+| **NooPunk** | Firefox capture (`ai26-capture`, `fi27-capture`) | **user-started**, Qwen Cloud required for text and authorized multimodal inputs; no provider fallback; not a daemon | private admin dashboard `:9119` |
 | **LaclauGPT** | — | — | public demo dashboard |
 | **Roihu** | — | `sbatch` **on request only**; never auto-started | — |
 
