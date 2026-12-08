@@ -40,7 +40,7 @@ reviewed commit, check current-generation coverage and validate the three host
 profiles. Then run one bounded synthetic/authorized smoke per host; verify
 publication ordering, media route, no duplicate durable writes, and rollback
 by stopping new consumers before explicitly selecting the legacy backfill.
-Normal wrappers use the new route; manual backfill uses the legacy worker
+Set LACLAUGPT_AI26_LIVE_SCHEDULING=1 in all three approved private host profiles only after the coordinated cutover; cron auto-refresh alone must not activate it. Manual backfill uses the legacy worker
 with LACLAUGPT_AI26_LIVE_ROUTE=legacy (or the direct worker with the setting unset). No live start or Slurm submission occurred
 from this PR.
 
