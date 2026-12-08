@@ -10,10 +10,7 @@ VIDEO = {"content.media_references": {"$elemMatch": {"$or": [
     {field: {"$regex": "video|movie|clip", "$options": "i"}}
     for field in ("kind", "media_type", "metadata.mime_type")
 ]}}}
-TEXT = {"content.media_references": {"$not": {"$elemMatch": {"$or": [
-    {field: {"$regex": "video|movie|clip", "$options": "i"}}
-    for field in ("kind", "media_type", "metadata.mime_type")
-]}}}}
+TEXT = {"content.media_references.0": {"$exists": False}}
 NEWEST_SORT = [("handoff.published_at", -1), ("source_url", 1)]
 
 
@@ -50,6 +47,8 @@ class ModalityQueue:
     def _claim(self, *, idle: int | None = None) -> ClaimedTask | None:
         for route, queue in self.queues.items():
             item = queue.claim() if idle is None else queue.reclaim(min_idle_ms=idle)
+            if item is None and idle is not None and route == "video":
+                item = queue.claim()
             if item is not None:
                 return ClaimedTask(f"{route}:{item.message_id}", item.task)
         return None
