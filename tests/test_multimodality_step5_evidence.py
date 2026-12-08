@@ -1,4 +1,5 @@
 """Offline Step 5 regressions; no external model or database."""
+
 import json
 import unittest
 
@@ -13,23 +14,44 @@ class Step5Tests(unittest.TestCase):
         self.assertEqual(result, {"analysis": text})
 
     def test_wrong_envelope(self):
-        for raw in ('{}', '{"analysis":null}', '{"analysis":"x","extra":1}'):
+        for raw in ("{}", '{"analysis":null}', '{"analysis":"x","extra":1}'):
             with self.subTest(raw=raw), self.assertRaises(QwenCloudError):
-                postprocess("x", analyser=lambda *a, **k: raw)
+                postprocess("x", analyser=lambda *a, raw=raw, **k: raw)
 
     def test_evidence_links(self):
         manifest = {
-            "assets": [{"id": "t", "kind": "transcript", "origin": "synthetic",
-                        "status": "available"}],
-            "evidence": [{"id": "e", "asset_id": "t", "kind": "speech",
-                          "locator": "turn 1", "timing": "untimed",
-                          "description": "Everyone agreed"}],
+            "assets": [
+                {
+                    "id": "t",
+                    "kind": "transcript",
+                    "origin": "synthetic",
+                    "status": "available",
+                }
+            ],
+            "evidence": [
+                {
+                    "id": "e",
+                    "asset_id": "t",
+                    "kind": "speech",
+                    "locator": "turn 1",
+                    "timing": "untimed",
+                    "description": "Everyone agreed",
+                }
+            ],
         }
-        analysis = 'Everyone agreed.\n'
+        analysis = "Everyone agreed.\n"
         payload = {
-            "observations": [{"id": "o", "mode": "speech", "text": "Everyone agreed",
-                              "evidence_ids": ["e"]}],
-            "readings": [], "limitations": [], "unmapped": [],
+            "observations": [
+                {
+                    "id": "o",
+                    "mode": "speech",
+                    "text": "Everyone agreed",
+                    "evidence_ids": ["e"],
+                }
+            ],
+            "readings": [],
+            "limitations": [],
+            "unmapped": [],
         }
         fake = lambda *a, **k: json.dumps(payload)
         result = postprocess(analysis, analyser=fake, manifest=manifest)
