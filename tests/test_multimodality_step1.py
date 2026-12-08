@@ -19,6 +19,7 @@ from multimodality.qwencloud import (
     QwenCloudError,
     Sentence,
     Transcription,
+    Word,
     _parse_response,
     transcribe_audio,
 )
@@ -422,3 +423,72 @@ def test_legacy_cli_metadata_pdf_text(tmp_path, capsys):
     assert "Source text:\nMain post text." in out
     assert '"author": "synthetic@example.com"' in out
     assert "The panel says no." in out
+
+
+# --------------------------------------------- long media: chunking (#178)
+
+def test_a_clip_that_fits_is_one_span():
+    assert qwencloud.chunk_spans(60.0, 4_000_000) == [(0.0, 60.0)]
+
+
+def test_a_long_recording_is_split_into_contiguous_spans():
+    spans = qwencloud.chunk_spans(310.28, 4_000_000)
+    assert spans == [(0.0, 125.0), (125.0, 125.0), (250.0, 60.28)]
+    # contiguous and complete: no audio is dropped and none is sent twice
+    assert spans[0][0] == 0.0
+    assert spans[-1][0] + spans[-1][1] == 310.28
+
+
+def test_merge_offsets_timestamps_and_joins_text():
+    parts = [
+        (0.0, Transcription(
+            text="first",
+            sentences=[Sentence(text="first", begin_s=1.0, end_s=2.0,
+                               words=[Word(text="first", start_s=1.0, end_s=2.0)])],
+            model="m", request_id="r1")),
+        (125.0, Transcription(
+            text="second",
+            sentences=[Sentence(text="second", begin_s=0.5, end_s=1.5)],
+            model="m", request_id="r2")),
+    ]
+    merged = qwencloud.merge_transcriptions(parts)
+    assert merged.text == "first\nsecond"
+    assert [s.begin_s for s in merged.sentences] == [1.0, 125.5]
+    assert merged.sentences[0].words[0].start_s == 1.0
+    assert merged.request_id == "r1,r2"
+
+
+def test_a_video_is_extracted_and_sent_in_spans(monkeypatch, tmp_path):
+    # A 5-minute speech as one WAV was refused with HTTP 400 (13.2 MB of base64);
+    # the same audio in spans transcribes. This pins the span logic end to end
+    # without ffmpeg or network.
+    video = tmp_path / "speech.mp4"
+    video.write_bytes(b"not-really-mp4")
+    monkeypatch.setenv("DASHSCOPE_API_KEY", "sk-test")
+    monkeypatch.setenv("LACLAUGPT_QWENCLOUD_ASR_MAX_AUDIO_BYTES", "4000000")
+
+    def fake_extract(source, destination, *, start=0.0, duration=None):
+        destination.write_bytes(b"\x00" * 1000)
+        return destination
+
+    sent: list[str] = []
+
+    def fake_request(body, endpoint):
+        audio = body["input"]["messages"][0]["content"][0]["audio"]
+        sent.append(audio[-16:])
+        return {
+            "output": {
+                "sentence": {"text": "osa", "begin_time": 0, "end_time": 1000},
+                "text": "osa",
+            }
+        }
+
+    monkeypatch.setattr(qwencloud, "_extract_wav", fake_extract)
+    monkeypatch.setattr(qwencloud, "_audio_duration", lambda _path: 310.28)
+    monkeypatch.setattr(qwencloud, "_asr_request", fake_request)
+
+    transcript = qwencloud.transcribe_audio(video)
+
+    assert len(sent) == 3, "a 310 s recording must not be one oversized request"
+    assert transcript.text == "osa\nosa\nosa"
+    assert [s.begin_s for s in transcript.sentences] == [0.0, 125.0, 250.0]

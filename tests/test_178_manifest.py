@@ -78,3 +78,37 @@ def test_write_private_sets_mode_and_writes_json(tmp_path):
     MODULE.write_private(target, {"a": "b"})
     assert json.loads(target.read_text()) == {"a": "b"}
     assert target.stat().st_mode & 0o777 == 0o600
+
+
+def test_a_relative_object_ref_resolves_under_the_local_media_root(tmp_path):
+    # #653's localhost pilot stores `media/captured/<sha256>.mp4` relative to the
+    # collection data root, not an Allas key. The selector must read those bytes.
+    video = tmp_path / "media" / "captured" / "abc.mp4"
+    video.parent.mkdir(parents=True)
+    video.write_bytes(b"fake-video")
+
+    manifest, report = MODULE.build_manifest(
+        [(record(), "media/captured/abc.mp4")],
+        fetch=lambda _: (_ for _ in ()).throw(AssertionError("Allas must not be called")),
+        probe=lambda _: 12.5,
+        local_media_root=tmp_path,
+    )
+
+    assert manifest == {record()["source_url"]: str(video)}
+    assert report[0]["bytes"] == len(b"fake-video")
+
+
+def test_a_missing_local_ref_still_fails_closed(tmp_path):
+    with pytest.raises(RuntimeError, match="could not be materialized"):
+        MODULE.build_manifest(
+            [(record(), "media/captured/missing.mp4")],
+            fetch=lambda _: None,
+            probe=lambda _: 1,
+            local_media_root=tmp_path,
+        )
+
+
+def test_remote_references_never_use_the_local_root(tmp_path):
+    assert MODULE.local_reference("s3://bucket/1.mp4", tmp_path) is None
+    assert MODULE.local_reference("https://cdn/1.mp4", tmp_path) is None
+    assert MODULE.local_reference("media/captured/abc.mp4", None) is None
