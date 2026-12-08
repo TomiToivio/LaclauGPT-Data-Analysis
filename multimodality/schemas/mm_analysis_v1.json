@@ -1,0 +1,323 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://laclaugpt.example/schemas/mm_analysis_v1.json",
+  "title": "Multimodal analysis record (Phase 1, #228) v1",
+  "description": "One record per analysed artefact. Four stages: multimodal transcription/description, actors-actions-affects-interactions, semiotic resources, multimodal discourse. Every observation carries an evidence locator and a confidence; interpretation is marked as such. Terms refer to multimodality/ontology/multimodal_social_semiotics_v1.yaml by id.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "analysis_id", "source", "stages", "provenance", "review"],
+  "properties": {
+    "schema_version": {"const": "mm-analysis-1"},
+    "analysis_id": {"type": "string", "minLength": 8},
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["record_id", "media_type", "modes_present"],
+      "properties": {
+        "record_id": {"type": "string", "minLength": 1},
+        "url": {"type": "string"},
+        "platform": {"type": "string"},
+        "captured_at": {"type": "string"},
+        "media_type": {"enum": ["video", "image", "audio", "podcast", "text_only"]},
+        "duration_s": {"type": ["number", "null"], "minimum": 0},
+        "modes_present": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/mode"},
+          "minItems": 1
+        },
+        "modes_missing": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/mode"},
+          "description": "Modes the analysis expected but did not receive. A partial ensemble limits later claims."
+        }
+      }
+    },
+    "stages": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["stage1_description", "stage2_actors_affect", "stage3_semiotic_resources", "stage4_multimodal_discourse"],
+      "properties": {
+        "stage1_description": {"$ref": "#/$defs/stage1"},
+        "stage2_actors_affect": {"$ref": "#/$defs/stage2"},
+        "stage3_semiotic_resources": {"$ref": "#/$defs/stage3"},
+        "stage4_multimodal_discourse": {"$ref": "#/$defs/stage4"}
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["model", "prompt_version", "ontology_version", "created_at"],
+      "properties": {
+        "model": {"type": "string"},
+        "prompt_version": {"type": "string"},
+        "ontology_version": {"type": "string"},
+        "codebook_id": {"type": "string"},
+        "codebook_version": {"type": "string"},
+        "created_at": {"type": "string"}
+      }
+    },
+    "review": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status"],
+      "properties": {
+        "status": {"enum": ["model_draft", "researcher_reviewed", "rejected"]},
+        "reviewer": {"type": "string"},
+        "reviewed_at": {"type": "string"},
+        "notes": {"type": "string"}
+      }
+    }
+  },
+  "$defs": {
+    "mode": {
+      "enum": ["image", "video", "speech", "writing", "layout", "gesture", "face", "music", "sound", "voice_quality"]
+    },
+    "confidence": {"enum": ["low", "medium", "high"]},
+    "timestamp": {
+      "type": "string",
+      "pattern": "^[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}$"
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["unit", "locator", "modes"],
+      "properties": {
+        "unit": {"enum": ["segment", "frame", "artefact"]},
+        "locator": {"type": "string", "minLength": 1},
+        "start": {"$ref": "#/$defs/timestamp"},
+        "end": {"$ref": "#/$defs/timestamp"},
+        "frame": {"type": "integer", "minimum": 0},
+        "modes": {"type": "array", "items": {"$ref": "#/$defs/mode"}, "minItems": 1},
+        "quote": {"type": "string"},
+        "description": {"type": "string"}
+      }
+    },
+    "observation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["claim", "evidence", "confidence", "epistemic_type"],
+      "properties": {
+        "claim": {"type": "string", "minLength": 1},
+        "evidence": {"$ref": "#/$defs/evidence"},
+        "confidence": {"$ref": "#/$defs/confidence"},
+        "epistemic_type": {"enum": ["observation", "interpretation"]},
+        "ontology_term": {"type": "string"}
+      }
+    },
+    "stage1": {
+      "type": "object",
+      "description": "Multimodal transcription: a time-aligned description across four fields (Taylor 2003, adapted).",
+      "additionalProperties": false,
+      "required": ["segments"],
+      "properties": {
+        "segments": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["start", "end", "visual_content", "activity_and_events", "audio_content", "semiotic_content"],
+            "properties": {
+              "start": {"$ref": "#/$defs/timestamp"},
+              "end": {"$ref": "#/$defs/timestamp"},
+              "visual_content": {"type": "string", "minLength": 1},
+              "activity_and_events": {"type": "string", "minLength": 1},
+              "audio_content": {"type": "string", "minLength": 1},
+              "semiotic_content": {"type": "string", "minLength": 1},
+              "intelligibility": {"enum": ["clear", "partial", "unintelligible", "not_applicable"]}
+            }
+          }
+        },
+        "unreceivable_modes_note": {"type": "string"}
+      }
+    },
+    "stage2": {
+      "type": "object",
+      "description": "Actors, actions and events, displayed affects and sentiments, interactions.",
+      "additionalProperties": false,
+      "required": ["participants", "actions_and_events", "affects", "interactions"],
+      "properties": {
+        "participants": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "kind", "description", "evidence"],
+            "properties": {
+              "id": {"type": "string"},
+              "kind": {"enum": ["person", "group", "institution", "object", "animal", "text_element"]},
+              "role": {"enum": ["actor", "goal", "reactor", "phenomenon", "carrier", "attribute", "not_applicable"]},
+              "description": {"type": "string"},
+              "evidence": {"$ref": "#/$defs/evidence"},
+              "confidence": {"$ref": "#/$defs/confidence"}
+            }
+          }
+        },
+        "actions_and_events": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["description", "structure", "evidence"],
+            "properties": {
+              "description": {"type": "string"},
+              "structure": {"enum": ["narrative", "conceptual", "ambiguous", "event_without_actor"]},
+              "vector_present": {"type": "boolean"},
+              "evidence": {"$ref": "#/$defs/evidence"},
+              "confidence": {"$ref": "#/$defs/confidence"}
+            }
+          }
+        },
+        "affects": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["cue", "valence", "arousal", "evidence", "epistemic_type"],
+            "properties": {
+              "cue": {"enum": ["facial_expression", "gesture", "posture", "voice_quality", "music", "colour", "none"]},
+              "cue_description": {"type": "string"},
+              "valence": {"enum": ["negative", "neutral", "positive", "mixed", "unknown"]},
+              "arousal": {"enum": ["low", "medium", "high", "unknown"]},
+              "label": {"type": "string", "description": "Emotion word, if used, marked as interpretation."},
+              "evidence": {"$ref": "#/$defs/evidence"},
+              "confidence": {"$ref": "#/$defs/confidence"},
+              "epistemic_type": {"enum": ["observation", "interpretation"]}
+            }
+          }
+        },
+        "interactions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["description", "participant_ids", "evidence"],
+            "properties": {
+              "description": {"type": "string"},
+              "participant_ids": {"type": "array", "items": {"type": "string"}, "minItems": 2},
+              "evidence": {"$ref": "#/$defs/evidence"},
+              "confidence": {"$ref": "#/$defs/confidence"}
+            }
+          }
+        }
+      }
+    },
+    "stage3": {
+      "type": "object",
+      "description": "Semiotic resources: signifiers, their signifieds, the metafunction they serve, and the compositional and interactive features.",
+      "additionalProperties": false,
+      "required": ["resources"],
+      "properties": {
+        "resources": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "resource", "mode", "signifier", "signified", "metafunction", "evidence", "confidence"],
+            "properties": {
+              "id": {"type": "string"},
+              "resource": {"type": "string", "description": "The semiotic resource drawn on, e.g. 'shot size', 'colour saturation', 'gaze'."},
+              "mode": {"$ref": "#/$defs/mode"},
+              "signifier": {"type": "string"},
+              "signified": {"type": "string"},
+              "metafunction": {"enum": ["representational", "interactive", "compositional", "not_applicable"]},
+              "relation": {"enum": ["iconic", "indexical", "symbolic", "not_stated"]},
+              "evidence": {"$ref": "#/$defs/evidence"},
+              "confidence": {"$ref": "#/$defs/confidence"},
+              "ontology_term": {"type": "string"}
+            }
+          }
+        },
+        "composition": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "information_value": {"enum": ["given", "new", "ideal", "real", "centre", "margin", "not_applicable"]},
+            "framing": {"enum": ["strong", "weak", "absent", "not_applicable"]},
+            "salient_elements": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["element", "feature"], "properties": {"element": {"type": "string"}, "feature": {"type": "string"}}}}
+          }
+        },
+        "interactive_structure": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "gaze": {"enum": ["demand", "offer", "not_applicable"]},
+            "social_distance": {"enum": ["intimate", "close_social", "far_social", "public", "not_applicable"]},
+            "attitude_angle": {"enum": ["frontal", "oblique", "high", "eye_level", "low", "not_applicable"]}
+          }
+        }
+      }
+    },
+    "stage4": {
+      "type": "object",
+      "description": "Multimodal discourse analysis: discourse, genre, style, design, transduction, and the optional populist extension.",
+      "additionalProperties": false,
+      "required": ["discourse_candidate", "genre", "style", "interpretation_marked"],
+      "properties": {
+        "discourse_candidate": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["statement", "evidence", "confidence"],
+          "properties": {
+            "statement": {"type": "string", "description": "A socially situated knowledge about reality realised in the material — not a topic label."},
+            "evidence": {"$ref": "#/$defs/evidence"},
+            "confidence": {"$ref": "#/$defs/confidence"}
+          }
+        },
+        "genre": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["label", "stages_observed"],
+          "properties": {
+            "label": {"type": "string"},
+            "stages_observed": {"type": "array", "items": {"type": "string"}},
+            "evidence": {"$ref": "#/$defs/evidence"}
+          }
+        },
+        "style": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["label", "recurring_choices"],
+          "properties": {
+            "label": {"type": "string"},
+            "recurring_choices": {"type": "array", "items": {"type": "string"}},
+            "evidence": {"$ref": "#/$defs/evidence"}
+          }
+        },
+        "design": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "selection": {"type": "string"},
+            "arrangement": {"type": "string"},
+            "audience_constructed": {"type": "string"},
+            "evidence": {"$ref": "#/$defs/evidence"}
+          }
+        },
+        "transduction": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "from_mode": {"$ref": "#/$defs/mode"},
+            "to_mode": {"$ref": "#/$defs/mode"},
+            "what_changed": {"type": "string"},
+            "evidence": {"$ref": "#/$defs/evidence"}
+          }
+        },
+        "political_extension": {
+          "type": "object",
+          "description": "Optional. Only when the material is plausibly populist; absence is a finding.",
+          "additionalProperties": false,
+          "properties": {
+            "assessed": {"type": "boolean"},
+            "collective_subject": {"type": "object", "additionalProperties": false, "properties": {"label": {"type": "string"}, "signifiers": {"type": "array", "items": {"type": "string"}}, "evidence": {"$ref": "#/$defs/evidence"}}},
+            "frontier": {"type": "object", "additionalProperties": false, "properties": {"included": {"type": "array", "items": {"type": "string"}}, "excluded": {"type": "array", "items": {"type": "string"}}, "evidence": {"$ref": "#/$defs/evidence"}}},
+            "demands": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["claim", "evidence"], "properties": {"claim": {"type": "string"}, "evidence": {"$ref": "#/$defs/evidence"}}}}
+          }
+        },
+        "interpretation_marked": {"const": true, "description": "Stage 4 is interpretation by definition; this field exists so a consumer cannot mistake it for observation."}
+      }
+    }
+  }
+}
