@@ -269,7 +269,6 @@ def synthesize(
     model: str | None = None,
     background_context: str = "",
     analyser=chat_text,
-    background_context: str = "",
 ) -> str:
     """Produce the readable social semiotic analysis from available materials."""
     prompt = system_prompt if system_prompt is not None else load_system_prompt()
@@ -281,8 +280,6 @@ def synthesize(
         frame_analyses=frame_analyses,
         background_context=background_context,
     )
-    if background_context:
-        user_prompt += "\n\n---\n\n" + background_context
     return analyser(prompt, user_prompt, model=model)
 
 

@@ -10,6 +10,7 @@ title, so it cannot drift from what the file says about itself. Start with
 - [Research method: source evidence to human review](AI26_PHASE1_METHOD.md)
 - [One AI26 record through the analysis](RESEARCHER_WALKTHROUGH.md) — the five active stages, the file and function for each, and what a researcher can check afterwards
 - [Phase 1 multimodality: how the stages work (#228)](MULTIMODALITY_PHASE1.md) — ontology, codebook, four stage prompts, validated record, Mongo and FalkorDB mappings, and the live run that rejected two model replies
+- [Finnish election context RAG (#797)](FI_ELECTION_CONTEXT_RAG.md) — the reviewed public seed, the read-only retrieval and the opt-in Step 4 context; nothing activates automatically
 - [Stage 1 multimodal evidence proposal (#783)](proposals/stage1-multimodal/README.md) — review draft accompanying the standalone schema and validator
 - [Shared codebook in Phase 1 (#222)](SHARED_CODEBOOK_PHASE1.md)
 
