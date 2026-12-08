@@ -62,7 +62,10 @@ class Cursor:
 
 def _handoff(claim_order: str | None = None, max_age_days: str | None = None) -> tuple:
     """Build a handoff object without running __init__ (no MongoDB, no relevance gate)."""
-    for key, value in (("LACLAUGPT_CLAIM_ORDER", claim_order), ("LACLAUGPT_CLAIM_MAX_AGE_DAYS", max_age_days)):
+    for key, value in (
+        ("LACLAUGPT_CLAIM_ORDER", claim_order),
+        ("LACLAUGPT_CLAIM_MAX_AGE_DAYS", max_age_days),
+    ):
         if value is None:
             os.environ.pop(key, None)
         else:
@@ -77,14 +80,18 @@ def _handoff(claim_order: str | None = None, max_age_days: str | None = None) ->
     handoff.platform = None
     handoff.before = None
     handoff.step0_required = False
-    handoff.claim_order = str(os.environ.get("LACLAUGPT_CLAIM_ORDER", "priority")).strip().casefold()
+    handoff.claim_order = (
+        str(os.environ.get("LACLAUGPT_CLAIM_ORDER", "priority")).strip().casefold()
+    )
     handoff.max_age_days = dw._positive_int(os.environ.get("LACLAUGPT_CLAIM_MAX_AGE_DAYS"))
     return handoff, collection
 
 
 @pytest.fixture(autouse=True)
 def _clean_env():
-    before = {k: os.environ.get(k) for k in ("LACLAUGPT_CLAIM_ORDER", "LACLAUGPT_CLAIM_MAX_AGE_DAYS")}
+    before = {
+        k: os.environ.get(k) for k in ("LACLAUGPT_CLAIM_ORDER", "LACLAUGPT_CLAIM_MAX_AGE_DAYS")
+    }
     yield
     for key, value in before.items():
         if value is None:
@@ -114,7 +121,9 @@ def test_newest_publication_comes_first_across_strata():
 
     sort = collection.sorts[0]
     assert sort[0] == ("handoff.published_at", -1), "recency must be the primary key"
-    assert ("handoff.source_priority", 1) in sort, "the stratum must survive as a deterministic tie-break"
+    assert ("handoff.source_priority", 1) in sort, (
+        "the stratum must survive as a deterministic tie-break"
+    )
     assert sort.index(("handoff.published_at", -1)) < sort.index(("handoff.source_priority", 1))
 
 
@@ -133,7 +142,9 @@ def test_no_window_by_default_and_zero_disables_it():
     for value in (None, "0", "not-a-number", "-3"):
         handoff, collection = _handoff(claim_order="published_desc", max_age_days=value)
         handoff.ready_handoffs("run-1", limit=10)
-        assert "handoff.published_at" not in collection.queries[0], f"{value!r} must not bound the query"
+        assert "handoff.published_at" not in collection.queries[0], (
+            f"{value!r} must not bound the query"
+        )
 
 
 def test_the_window_and_the_order_compose():
