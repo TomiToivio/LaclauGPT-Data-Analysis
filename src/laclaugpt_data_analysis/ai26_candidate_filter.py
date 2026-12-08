@@ -91,11 +91,16 @@ def candidate(
     return {**result, "decision": "pending_model", "reason": "keyword_miss"}
 
 
-def model_candidate(record: Mapping[str, Any], result: Mapping[str, Any], provider: Any) -> dict:
+def model_candidate(
+    record: Mapping[str, Any], result: Mapping[str, Any], provider: Any,
+    *, cloud_authorized: bool = False,
+) -> dict:
     """The caller supplies a local provider; restricted/cloud input is never implicit."""
     if result["decision"] != "pending_model":
         return dict(result)
-    if getattr(provider, "cloud", False) and not result["public_role_verified"]:
+    if getattr(provider, "cloud", False) and (
+        not cloud_authorized or not result["public_role_verified"]
+    ):
         return {**result, "decision": "pending_review", "reason": "cloud_privacy_guard"}
     prompt = load_prompt("ai26.relevance", version="v2")
     try:
