@@ -72,6 +72,20 @@ CONFIG: dict = {
 }
 
 
+def _source_item_kwargs(item: dict) -> dict:
+    """Return one record shaped for ``SourceItem``.
+
+    A corpus record may carry ``title: null``. Measured on the NooPunk Qwen Cloud run of
+    2026-12-08: pydantic raised ``string_type`` for ``SourceItem.title`` and the whole batch
+    aborted before a single item was analysed. ``SourceItem`` declares ``title`` as a string,
+    so a sparse record is normalised here instead of dropping the item or the run.
+    """
+    kwargs = dict(item)
+    if kwargs.get("title") is None:
+        kwargs["title"] = ""
+    return kwargs
+
+
 def _phase_1(items: list[dict], analyze: Analyze, workdir: Path) -> tuple[list[dict], list[str]]:
     """Run phase 1 for every item; return the per-item results and the failures."""
     from social_semiotics import Phase1Store, SourceItem, run_phase_1
@@ -80,7 +94,7 @@ def _phase_1(items: list[dict], analyze: Analyze, workdir: Path) -> tuple[list[d
     results: list[dict] = []
     failures: list[str] = []
     for item in items:
-        prepared = SourceItem(**item)
+        prepared = SourceItem(**_source_item_kwargs(item))
         result = run_phase_1(prepared, store, analyze=analyze)
         results.append(
             {
