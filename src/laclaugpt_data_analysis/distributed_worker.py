@@ -498,6 +498,8 @@ class MongoCollectionHandoff:
         self.project_id = settings.project_id
         self.not_before = not_before
         self.live_route = os.environ.get("LACLAUGPT_AI26_LIVE_ROUTE", "")
+        if self.live_route == "legacy":
+            self.live_route = ""
         if self.live_route not in {"", "text", "video-first"}:
             raise ValueError("invalid AI26 live route")
         #: Optional scoped backfill (LACLAUGPT_HANDOFF_PLATFORM). See ready_handoff_query.
@@ -564,8 +566,10 @@ class MongoCollectionHandoff:
             return False
         return self.collection.find_one(
             recent_query(
-                {"project_id": self.project_id, "source_url": task.record_ref,
-                 "handoff.status": "ready", "handoff.handoff_key": task.idempotency_key},
+                {**ready_handoff_query(
+                    project_id=self.project_id, not_before=self.not_before,
+                    platform=self.platform, before=self.before,
+                ), "source_url": task.record_ref, "handoff.handoff_key": task.idempotency_key},
                 now=datetime.now(timezone.utc), route=route,
             ),
             {"_id": 1},
@@ -1428,7 +1432,7 @@ def build_worker(
         tiktok_pilot.require_roihu()
     handoff = MongoCollectionHandoff(settings, not_before=policy.date_after)
     queue: TaskQueue
-    if handoff.live_route and not tiktok_pilot.pilot_run(binding.manifest.run_id):
+    if getattr(handoff, "live_route", "") and not tiktok_pilot.pilot_run(binding.manifest.run_id):
         if os.environ.get("LACLAUGPT_AI26_SHARED_LEASE") != "1":
             raise ValueError("live scheduling requires the shared AI26 lease")
 
@@ -1451,7 +1455,7 @@ def build_worker(
     fingerprint = ai26_generation_fingerprint(model=binding.manifest.model) if roihu_profile.enabled() else ai26_generation_fingerprint()
     worker_provenance = {**worker_provenance, "generation_fingerprint": fingerprint}
     handler = AI26Handler(binding, settings, handoff)
-    if handoff.live_route == "video-first" and not tiktok_pilot.pilot_run(binding.manifest.run_id):
+    if getattr(handoff, "live_route", "") == "video-first" and not tiktok_pilot.pilot_run(binding.manifest.run_id):
         if not media_enabled(handler.context):
             raise ValueError("video-first requires an explicitly media-enabled Analysis profile")
     worker = AI26TaskWorker(
