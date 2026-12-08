@@ -263,6 +263,7 @@ def synthesize(
     system_prompt: str | None = None,
     model: str | None = None,
     analyser=chat_text,
+    background_context: str = "",
 ) -> str:
     """Produce the readable social semiotic analysis from available materials."""
     prompt = system_prompt if system_prompt is not None else load_system_prompt()
@@ -273,6 +274,8 @@ def synthesize(
         video_analysis=video_analysis,
         frame_analyses=frame_analyses,
     )
+    if background_context:
+        user_prompt += "\n\n---\n\n" + background_context
     return analyser(prompt, user_prompt, model=model)
 
 
@@ -314,15 +317,21 @@ def _run_dataset_mode(args: Any) -> int:
             video_analysis=read_text(post_dir / "video-analysis.md"),
             frame_analyses=frame_analyses,
             model=args.model,
+            background_context=args.background_context,
         )
         out_doc = post_dir / "social-semiotics.md"
         out_doc.write_text(f"# Step 4 social semiotics synthesis\n\n{analysis}\n", encoding="utf-8")
+        if args.rag_query:
+            (post_dir / "social-semiotics.context.json").write_text(
+                json.dumps(args.context_result, ensure_ascii=False, indent=2), encoding="utf-8"
+            )
         return (
             source_id,
             {
                 "characters": len(analysis),
                 "video": bool((post_dir / "video-analysis.md").is_file()),
                 "frames": len(frame_analyses),
+                **({"background_context": args.context_result} if args.rag_query else {}),
             },
             analysis,
             {"status": "ok", "output": str(out_doc)},
@@ -375,7 +384,21 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--no-save", action="store_true", help="Skip MongoDB/SQLite/CSV result storage for this run"
     )
+    parser.add_argument("--rag-query", help="Explicit public entity term for optional background context")
+    parser.add_argument("--rag-falkor", action="store_true", help="Use enabled AI26 graph instead of local seed")
     args = parser.parse_args(argv)
+    args.background_context = ""
+    args.context_result = {}
+    if args.rag_falkor and not args.rag_query:
+        parser.error("--rag-falkor requires --rag-query")
+    if args.rag_query:
+        from multimodality.context_graph import connect, render_context, retrieve
+        try:
+            args.context_result = retrieve(args.rag_query, graph=connect() if args.rag_falkor else None)
+            args.background_context = render_context(args.context_result)
+        except Exception as exc:  # noqa: BLE001 - optional context must not block baseline
+            LOG.warning("Optional context unavailable (%s); continuing baseline", type(exc).__name__)
+            args.context_result = {"status": "unavailable", "facts": [], "error_type": type(exc).__name__}
 
     setup_logging("step_4", args.log_level)
 
@@ -396,6 +419,7 @@ def main(argv: list[str] | None = None) -> int:
             video_analysis=read_input(args.video_analysis),
             frame_analyses=frame_analyses,
             model=args.model,
+            background_context=args.background_context,
         )
     except QwenCloudError as exc:
         print(f"Step 4 failed: {exc}", file=sys.stderr)
@@ -405,6 +429,10 @@ def main(argv: list[str] | None = None) -> int:
     document += "\n" + analysis + "\n"
 
     Path(args.output).write_text(document, encoding="utf-8")
+    if args.rag_query:
+        Path(str(args.output) + ".context.json").write_text(
+            json.dumps(args.context_result, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
     print(f"Wrote {args.output}")
     if not args.no_save:
         save_step_result(
@@ -415,6 +443,7 @@ def main(argv: list[str] | None = None) -> int:
                 "video_analysis": args.video_analysis,
                 "frames": args.frame_analysis,
                 "characters": len(analysis),
+                **({"background_context": args.context_result} if args.rag_query else {}),
             },
             readable=document,
             csv_row={"output": args.output, "characters": len(analysis)},
@@ -424,3 +453,4 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+
