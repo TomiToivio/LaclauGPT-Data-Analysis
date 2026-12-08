@@ -1,0 +1,32 @@
+# Public, disabled-by-default Stage 3 example (#758).
+# No credentials, private paths or row-level corpus data belong here.
+enabled: false
+project_id: ai26
+input_run_id: ""
+output_run_id: "ai26-stage3-example"
+source_ids: []
+
+knot:
+  enabled: false
+  use_llm: false
+  prompt_id: stage3_knot_extraction
+  prompt_version: v1
+
+normalization:
+  enabled: false
+  registry_path: ""
+  registry_sha256: ""
+  categories: [entity, person, collective]
+
+graph:
+  export: json
+  base_uri: https://data.laclaugpt.local/graph
+  falkordb:
+    enabled: false
+    host: ""
+    graph_name: ""
+
+rag:
+  enabled: false
+  mode: none
+  top_k: 10

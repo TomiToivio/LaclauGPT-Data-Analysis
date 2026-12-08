@@ -31,6 +31,7 @@ laclaugpt-preflight = "laclaugpt_data_analysis.preflight:main"
 laclaugpt-freeze-ai26 = "laclaugpt_data_analysis.freeze_run:main"
 laclaugpt-hungary26-roihu = "laclaugpt_data_analysis.hungary26_roihu:main"
 laclaugpt-analysis = "laclaugpt_data_analysis.pipelines.cli:main"
+laclaugpt-stage3 = "laclaugpt_data_analysis.stage3.cli:main"
 
 [project.optional-dependencies]
 vision = ["Pillow>=10"]
