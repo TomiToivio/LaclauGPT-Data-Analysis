@@ -1,0 +1,8 @@
+{"source_project":"synthetic","source_type":"x","source_id":"sample-1","source_text":"A quote is not a vote."}
+{"source_project":"synthetic","source_type":"x","source_id":"sample-2","source_text":"Two views of the proposal.","attachments":[{"type":"image","ref":"synthetic/2-1.png"},{"type":"image","ref":"synthetic/2-2.png"},{"type":"video","ref":"synthetic/2-3.mp4"}]}
+{"source_project":"synthetic","source_type":"tiktok","source_id":"sample-3","source_text":"Who gets heard?","attachments":[{"type":"video","ref":"synthetic/3-1.mp4"}]}
+{"source_project":"synthetic","source_type":"instagram","source_id":"sample-4","source_text":"Vem får komma till tals?","attachments":[{"type":"video","ref":"synthetic/4-1.mp4"}]}
+{"source_project":"synthetic","source_type":"podcast","source_id":"sample-5","attachments":[{"type":"audio","ref":"synthetic/5-1.ogg"}]}
+{"source_project":"synthetic","source_type":"rss","source_id":"sample-6","source_text":"The committee met today. “We need more time,” the chair said."}
+{"source_project":"synthetic","source_type":"blog","source_id":"sample-7","source_text":"Kirjoittajan mielestä asia tarvitsee lisäaikaa."}
+{"source_project":"synthetic","source_type":"parliamentsampo","source_id":"sample-8","source_text":"Arvoisa puhemies, esitän asian palauttamista valiokuntaan.","metadata":{"speech_uri":"https://example.org/speech/8","speaker_uri":"https://example.org/member/1","session_uri":"https://example.org/session/2","agenda_item_uri":"https://example.org/item/3","language":"fi"}}
