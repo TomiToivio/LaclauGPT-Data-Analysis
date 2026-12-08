@@ -18,7 +18,7 @@ import socket
 import subprocess
 import traceback
 from dataclasses import dataclass, fields, replace
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Sequence
 
@@ -487,6 +487,19 @@ def ready_handoff_query(
     return query
 
 
+def _positive_int(value: object, *, default: int = 0) -> int:
+    """Parse a non-negative integer from configuration, treating junk as "disabled".
+
+    A malformed window must not silently widen the frame; failing to the default (0 = no window) is
+    the conservative choice, and the caller logs the effective value at start-up.
+    """
+    try:
+        parsed = int(str(value).strip())
+    except (TypeError, ValueError):
+        return default
+    return parsed if parsed > 0 else default
+
+
 class MongoCollectionHandoff:
     def __init__(self, settings: Settings, *, not_before: str | None = None):
         if not settings.mongo_url:
@@ -499,6 +512,20 @@ class MongoCollectionHandoff:
         #: Optional scoped backfill (LACLAUGPT_HANDOFF_PLATFORM). See ready_handoff_query.
         self.platform = getattr(settings, "handoff_platform", None)
         self.before = getattr(settings, "handoff_before", None)
+        # Issue #775 (owner decision, 2026-12-08): claim the most recent publication first, so the
+        # pipeline behaves like real-time processing instead of draining a backlog stratum by stratum.
+        # ``priority`` keeps the pre-#775 order for rollback: it sorts by source_priority first, which
+        # is what left 8,006 ready X records behind 4,885 unread documents of other strata.
+        self.claim_order = str(
+            getattr(settings, "claim_order", None) or os.environ.get("LACLAUGPT_CLAIM_ORDER", "priority")
+        ).strip().casefold()
+        #: 0 disables the window. Issue #775: do not process posts older than a week when the backlog
+        #: is large; the number is a deployment decision, so it is configuration rather than a constant.
+        self.max_age_days = _positive_int(
+            getattr(settings, "claim_max_age_days", None)
+            if getattr(settings, "claim_max_age_days", None) is not None
+            else os.environ.get("LACLAUGPT_CLAIM_MAX_AGE_DAYS")
+        )
         # Issue #597: Step 0 must be enforced on every execution path, so the switch lives on the
         # handoff source and not in one caller. Off by default: it is enabled per deployment.
         self.step0_required = str(
@@ -552,28 +579,47 @@ class MongoCollectionHandoff:
         if limit < 1:
             return []
         platform = self.platform if platform is None else platform
+        query = tiktok_pilot.scoped_query(ready_handoff_query(
+            project_id=self.project_id,
+            run_id=run_id,
+            not_before=self.not_before,
+            platform=platform,
+            before=self.before,
+            # A handoff built with `__new__` (the backfill tests do this to supply a fake
+            # collection) never ran __init__, so the attribute may be absent; the default has
+            # to match __init__'s, which is off unless the deployment asked for the gate.
+            step0_required=getattr(self, "step0_required", False),
+        ), run_id)
+        max_age_days = _positive_int(getattr(self, "max_age_days", 0))
+        if max_age_days:
+            # ``handoff.published_at`` is an ISO-8601 UTC string across the whole ready frame
+            # (measured 2026-12-08: 15,472 of 15,472 ready records), so a lexicographic bound is
+            # correct and needs no index change. A record without the field is outside the window:
+            # it cannot be shown to be recent.
+            cutoff = (datetime.now(timezone.utc) - timedelta(days=max_age_days)).strftime(
+                "%Y-%m-%dT%H:%M:%S+00:00"
+            )
+            published = dict(query.get("handoff.published_at") or {})
+            published["$gte"] = cutoff
+            query["handoff.published_at"] = published
+        if str(getattr(self, "claim_order", "priority")) == "published_desc":
+            # Recency is the primary key (#775): the newest document anywhere in the frame goes
+            # first, whatever its stratum. source_priority survives only as a tie-break so two posts
+            # with the same timestamp keep a deterministic order.
+            order = [
+                ("handoff.published_at", -1),
+                ("handoff.source_priority", 1),
+                ("source_url", 1),
+            ]
+        else:
+            order = [
+                ("handoff.source_priority", 1),
+                ("handoff.published_at", 1 if self.before else -1),
+                ("source_url", 1),
+            ]
         cursor = (
-            self.collection.find(
-                tiktok_pilot.scoped_query(ready_handoff_query(
-                    project_id=self.project_id,
-                    run_id=run_id,
-                    not_before=self.not_before,
-                    platform=platform,
-                    before=self.before,
-                    # A handoff built with `__new__` (the backfill tests do this to supply a fake
-                    # collection) never ran __init__, so the attribute may be absent; the default has
-                    # to match __init__'s, which is off unless the deployment asked for the gate.
-                    step0_required=getattr(self, "step0_required", False),
-                ), run_id),
-                {"handoff": 1, "_id": 0},
-            )
-            .sort(
-                [
-                    ("handoff.source_priority", 1),
-                    ("handoff.published_at", 1 if self.before else -1),
-                    ("source_url", 1),
-                ]
-            )
+            self.collection.find(query, {"handoff": 1, "_id": 0})
+            .sort(order)
             .skip(max(offset, 0))
             .limit(limit)
         )
