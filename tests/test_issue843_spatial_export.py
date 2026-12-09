@@ -391,7 +391,7 @@ def test_map_never_calls_a_geocoder(tmp_path, monkeypatch) -> None:
 def test_check_and_dry_run_write_nothing(tmp_path, capsys) -> None:
     pytest.importorskip("geopandas")
     from analytical_strategies.spatial_discursive_material_analysis import (
-        spatial_discursive_material_analysis as strategy,
+        geo_cli as strategy,
     )
 
     root = Path(__file__).resolve().parents[1]
@@ -462,7 +462,7 @@ def test_check_and_dry_run_write_nothing(tmp_path, capsys) -> None:
 def test_real_run_produces_a_manifest_and_a_geopackage(tmp_path) -> None:
     pytest.importorskip("geopandas")
     from analytical_strategies.spatial_discursive_material_analysis import (
-        spatial_discursive_material_analysis as strategy,
+        geo_cli as strategy,
     )
 
     gazetteer = tmp_path / "gazetteer.json"

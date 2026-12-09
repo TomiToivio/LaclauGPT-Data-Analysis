@@ -1,0 +1,16 @@
+# Stage 0 policy for AI26 — a reviewed example, not the active deployment (#841).
+#
+# The active policy lives in LaclauGPT-Private; this file documents the shape and the defaults so
+# a change can be reviewed as a diff. Every decision records `policy_version`, so editing this file
+# is a new version, never a silent change to old evidence.
+project_id: ai26
+mode: topic_or_entity        # enrich_only | topic_only | entity_only | topic_or_entity | topic_and_entity | manual_only
+policy_version: stage0-2026-12-09
+taxonomy_version: ""         # set when a versioned taxonomy is supplied
+language_allow: []           # empty = no language restriction
+language_block: []
+language_threshold: 0.5
+allow_unknown_language: true  # unknown language goes to hold, not rejection
+topic_threshold: 0.34
+entity_fuzzy: false           # deterministic baseline: exact and normalised aliases only
+fuzzy_threshold: 88.0

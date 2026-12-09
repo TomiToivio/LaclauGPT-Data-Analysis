@@ -1,0 +1,115 @@
+version: discourse-theory-glossary-2026-12-09
+status: proposed
+issue: TomiToivio/LaclauGPT-Data-Analysis#782
+note: 'Definitions from Laclau and Mouffe; the coding test is a proposed decision, not doctrine. Page
+  numbers are those verified in issue #782 against the printed editions and are not re-derived here. agonism
+  is an extension from Mouffe''s later work and is not required by the core.'
+citation_source: 'page and chapter references as verified in issue #782'
+terms:
+- id: articulation
+  definition: A practice linking elements such that their identities are modified by the practice.
+  citation: Hegemony and Socialist Strategy, p. 105
+  coding_test: What does each linked term come to mean here that it did not mean apart?
+  scope: core
+- id: discourse
+  definition: The structured totality resulting from articulatory practice, including utterances, institutions
+    and practices.
+  citation: Hegemony and Socialist Strategy, p. 105
+  coding_test: Which relations give this practice its meaning?
+  scope: core
+- id: element
+  definition: A difference that is not discursively articulated.
+  citation: Hegemony and Socialist Strategy, p. 105
+  coding_test: Is its position actually unfixed in this material, or merely absent from the sample?
+  scope: core
+- id: moment
+  definition: A differential position insofar as it appears articulated within a discourse.
+  citation: Hegemony and Socialist Strategy, p. 105
+  coding_test: Which configuration fixes it, and for whom?
+  scope: core
+- id: field_of_discursivity
+  definition: The surplus of meaning that prevents any discourse from closing.
+  citation: Hegemony and Socialist Strategy, p. 96
+  coding_test: Which alternative articulation can the evidence identify?
+  scope: core
+- id: nodal_point
+  definition: A privileged discursive point around which meaning is partially fixed.
+  citation: Hegemony and Socialist Strategy, p. 112
+  coding_test: Which other terms acquire their meaning through it?
+  scope: core
+- id: antagonism
+  definition: A relation in which an other appears as blocking an identity's constitution.
+  citation: Hegemony and Socialist Strategy, ch. 3
+  coding_test: What identity is blocked, and by whom?
+  scope: core
+- id: frontier
+  definition: The division that organises political space around a blockage.
+  citation: On Populist Reason, ch. 4
+  coding_test: Which two sides does it produce, and who is placed where?
+  scope: core
+- id: hegemony
+  definition: A contingent articulation through which a particular project assumes a wider representative
+    function.
+  citation: Hegemony and Socialist Strategy, ch. 3
+  coding_test: What claim to generality is made, and what independent evidence shows uptake, institutionalisation
+    or resistance?
+  scope: core
+- id: democratic_demand
+  definition: An isolated claim addressed to a power.
+  citation: On Populist Reason, p. 86
+  coding_test: What is sought, from whom, and is its satisfaction known?
+  scope: core
+- id: popular_demand
+  definition: A demand inscribed in an equivalential chain.
+  citation: On Populist Reason, p. 86
+  coding_test: Why do these demands go together for this speaker?
+  scope: core
+- id: equivalence_and_difference
+  definition: Equivalence links distinct demands through a shared opposition while their contents persist;
+    difference keeps them separate.
+  citation: On Populist Reason, ch. 4
+  coding_test: Which distinctions survive the link?
+  scope: core
+- id: popular_identity
+  definition: A collective subject formed when a part claims to represent a wider community under a common
+    name.
+  citation: On Populist Reason, p. 86
+  coding_test: Who is included under the name, and who is left outside?
+  scope: core
+- id: empty_signifier
+  definition: A particular signifier whose content recedes as it represents a wider chain or an absent
+    fullness.
+  citation: On Populist Reason, ch. 4
+  coding_test: What does it promise beyond its particular demand?
+  scope: core
+- id: floating_signifier
+  definition: A signifier whose fixation is contested between rival articulations.
+  citation: On Populist Reason, ch. 5
+  coding_test: What are the competing constructions, and whose are they?
+  scope: core
+- id: heterogeneity
+  definition: What resists incorporation into a given space of representation.
+  citation: On Populist Reason, ch. 5
+  coding_test: Which demands escape the two-sided map? Missing data alone proves nothing.
+  scope: core
+- id: dislocation
+  definition: A disruption of an existing order that leaves identities unsettled and opens the space for
+    articulation.
+  citation: Hegemony and Socialist Strategy, ch. 3, with On Populist Reason ch. 4
+  coding_test: What stopped working, for whom, and is the blockage presented as shared?
+  scope: core
+- id: representation
+  definition: The process by which a representative's identity and the represented's are both transformed.
+  citation: On Populist Reason, ch. 6
+  coding_test: What changes in the represented when they acquire a representative or a name?
+  scope: core
+- id: affective_investment
+  definition: The attachment by which a name or object comes to embody a desired fullness.
+  citation: On Populist Reason, chs. 4-5
+  coding_test: What attachment is publicly performed, and to what object?
+  scope: core
+- id: agonism
+  definition: Conflict between adversaries who share an association and contest its direction.
+  citation: Mouffe, The Democratic Paradox (2000); On the Political (2005)
+  coding_test: Does the speaker grant the opponent standing to contest power?
+  scope: extension

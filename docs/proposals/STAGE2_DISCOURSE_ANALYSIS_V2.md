@@ -176,3 +176,19 @@ assemblage **Tomi Toivio (tomi.toivio@helsinki.fi) + LaclauGPT + Language + Inte
 final text; agent contributions are proposals subject to human review.
 
 LaclauGPT
+
+## Artifacts in this repository
+
+| Artifact | Path | Status |
+|---|---|---|
+| Project-neutral system prompt, memo projection, strict checks, canonical projections | `phase2/contract_v2.py` | implemented, review-only |
+| Versioned discourse-theory glossary (20 terms, page-cited) | `phase2/glossary/discourse_theory_v1.yaml` | **proposed** |
+| Glossary loader and prompt attachment | `phase2/glossary/__init__.py` | implemented |
+| Glossary generator (so the YAML is reproducible) | `phase2/glossary/build_glossary.py` | implemented |
+| Tests for the glossary and its attachment | `tests/test_issue782_discourse_glossary.py` | passing |
+
+The prompt template says "Apply the accompanying versioned glossary". `phase2/glossary/__init__.py` is what
+makes that sentence true: `attach_glossary()` appends the reviewed block, with the version named, and
+leaves the prompt body untouched. `scope: extension` terms (agonism, from Mouffe's later work) are excluded
+unless a caller asks for them, because a prompt that quietly widens the theoretical vocabulary is not the
+prompt that was reviewed.
