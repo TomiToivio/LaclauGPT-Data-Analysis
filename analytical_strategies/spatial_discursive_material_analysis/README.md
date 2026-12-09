@@ -72,6 +72,26 @@ never read as a seat of power.
 a licence to infer a relation from a distance. The map answers "where is this evidenced"; it never
 answers "why are these two places connected".
 
+### Two more frames: what a coordinate cannot carry
+
+**Castells, *The Rise of the Network Society* (2010 ed.)** supplies the distinction that decides what a map
+can and cannot show. He defines "the space of flows: the material support of simultaneous social practices
+communicated at a distance", against the space of places. A datacentre or a protest is a *place*; the
+relations that give it its position are *flows* — capital, cable, moderation labour, model weights — and
+flows are not visible as points. Drawing a line between two points because they are close is therefore not
+a weaker version of a flow analysis; it is a different and generally false claim.
+
+**Mejias & Couldry, *Data Grab* (2024)** name the unit of analysis that survives that objection: the data
+relation, not the data point. They observe that "data relations are almost always asymmetrical, giving
+platforms and corporations a power to track you which they don't offer us back in return", and that the
+grab's "general target is everywhere: human life (assuming it enters, willingly or not, into data
+relations)." For this module that means a feature is never just a coordinate: it is a point in an
+asymmetric relation, and the relation — with its evidence — is what the graph must carry.
+
+Taken together with the earlier frames: Castells says *why a point is not a flow*, Mejias and Couldry say
+*what the relation is instead*, and Wallerstein says *why the geography is hierarchical*. None of the three
+licenses an inference from proximity.
+
 ## What the infrastructure does
 
 | Surface | Module | Behaviour |
@@ -143,6 +163,7 @@ record.to_geojson()
   Appropriating It for Capitalism*. Stanford: Stanford University Press, 2019.
 - Hardt, Michael, and Antonio Negri. *Empire*. Cambridge, MA: Harvard University Press, 2000.
 - Mejias, Ulises A., and Nick Couldry. *Data Grab*. Chicago: University of Chicago Press, 2024.
+- Castells, Manuel. *The Rise of the Network Society*. 2nd ed. with a new preface. Oxford: Wiley-Blackwell, 2010.
 - Rey, Arribas-Bel & Wolf. *Geographic Data Science with Python*. <https://geographicdata.science/book/>
 
 The volume is reading material under a non-commercial licence: it is cited and briefly quoted, never
