@@ -72,6 +72,32 @@ itself.
 `assert_registry_scope` refuses cross-project registry reads rather than filtering them — filtering would
 still have loaded the other project's identities into memory.
 
+## Mention producers: spaCy baseline vs approved aliases
+
+Both produce **mentions**, never identities.
+
+- `SpacyNerProducer` wraps a spaCy pipeline and keeps offsets verbatim. If the pipeline's offsets and the text
+  disagree it raises rather than repairing, because an offset that cannot be re-checked is not evidence.
+- `AliasRulerProducer` matches approved aliases, longest first and without overlap, so an abbreviation cannot
+  hide the full form it abbreviates.
+- `NullProducer` is the default: an unconfigured run extracts nothing rather than silently choosing a method.
+- `compare_producers` returns one result per producer, keyed by name — the methods are **compared, not
+  blended**, because merging them would destroy the disagreement that is the finding.
+
+Every producer refuses to run without a `source_revision`: offsets refer to a revision.
+
+spaCy is still not a dependency. The producer is duck-typed and tested against a stand-in pipeline, so the
+contract is covered without pretending the library is installed.
+
+## Crosswalks: validate, never resolve
+
+`crosswalk.validate_crosswalk` checks rows against the registry and returns findings rather than a cleaned
+file. An unknown entity, a type mismatch (a Party Facts party id filed against a person) or a missing snapshot
+are reported. One identifier mapping to two entities — or one entity claiming two values from the same scheme —
+is reported as a **conflict**, never resolved by "take the latest", which would delete the disagreement.
+`merge_crosswalks` unions two files keeping both snapshots of the same identifier, because two observations at
+two times are a change, not a duplicate.
+
 ## Configuration
 
 The disabled example for the entity-resolution layer is
@@ -94,9 +120,8 @@ runner's settings file. The runner's classification settings are in `settings.ex
 
 ## Not implemented, and not claimed
 
-- **No spaCy baseline in this repository.** spaCy is not installed and the issue says to inspect before adding
-  dependencies. The mention model carries `extraction_method` so a spaCy, EntityRuler, ASR or OCR producer can
-  be plugged in; the linking machinery is independent of who produced the span.
+- **No spaCy *dependency*, and no measurement with it.** The producer exists and is tested against a stand-in
+  pipeline; the library is not installed, so no span on real text has been produced by it here.
 - **No real adapters.** ParliamentSampo, Party Facts, PolPaL, Wikidata and Finto are interfaces plus an offline
   fixture. No network call is made, and no snapshot of a real service exists here.
 - **No gold set and no metrics on real data.** Precision, recall, F1, false merges, cross-language stability and
