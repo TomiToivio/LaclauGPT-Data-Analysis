@@ -135,3 +135,16 @@ mm:endMs a rdf:Property ; rdfs:domain mm:Evidence ; rdfs:range xsd:nonNegativeIn
 - van Leeuwen, T. (2005). *Introducing Social Semiotics*. Routledge. Chapters 5–12 ground discourse, genre, style, modality, rhythm, composition, information linking and dialogue.
 
 Audio anchors, identifiers, validation rules and database mappings are proposed engineering conventions. Review these prompts and schemas before any adoption into the human-owned analytical steps.
+
+## Artifacts in this repository
+
+| Artifact | Path | Status |
+|---|---|---|
+| Revised system prompts (common instruction + five steps) | [`multimodality/system_prompts/stage1_v2/`](../../../multimodality/system_prompts/stage1_v2/) | **proposed**, referenced by no runtime step |
+| Machine-readable glossary | [`multimodality/codebooks/public/stage1_semiotic_glossary_v1.yaml`](../../../multimodality/codebooks/public/stage1_semiotic_glossary_v1.yaml) | **proposed**, 47 terms |
+| Step 5 contract and host validation | [`multimodality/stage1_output.py`](../../../multimodality/stage1_output.py) | implemented, wired into Step 5 |
+| Proposal schema | [`stage1_proposal.py`](stage1_proposal.py) | implemented |
+| Tests | [`tests/test_issue783_stage1_v2_prompts.py`](../../../tests/test_issue783_stage1_v2_prompts.py), [`test_stage1_proposal.py`](test_stage1_proposal.py) | passing |
+
+The prompt files carry the word PROPOSED in their first line, and a test fails if any runtime module
+imports the directory: a proposal that a running step already reads is no longer a proposal.
