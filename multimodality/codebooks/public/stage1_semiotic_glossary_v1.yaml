@@ -1,0 +1,256 @@
+version: stage1-glossary-2026-12-09
+status: proposed
+issue: TomiToivio/LaclauGPT-Data-Analysis#783
+note: 'Machine-readable form of the glossary in docs/proposals/stage1-multimodal/README.md, so prompts,
+  researchers and agents read the same definitions. mode_scope is the prompt-level rule: a term scoped
+  to visual is not applicable to an audio-only record, and downstream terms belong to Stage 2 and may
+  only be deferred to.'
+terms:
+- term: multimodality
+  definition: How several socially organised means of meaning-making work together. A mode is one such
+    means (speech, writing, gesture, music); a medium is the material or technical means of realisation
+    or transmission (a screen, a radio). Several modes can share one medium.
+  mode_scope: across_modes
+  reference: Kress 2010, chs. 4-5; Kress & van Leeuwen 2001, chs. 1-4
+  cue: Name the modes and the medium separately.
+- term: social_semiotics
+  definition: The study of situated uses of resources to make meaning. A resource is an available action,
+    material or form; its affordance is what its material qualities and learned conventions enable in
+    that situation.
+  mode_scope: across_modes
+  reference: van Leeuwen 2005, ch. 1, pp. 3-25; Kress 2010, chs. 4-5
+  cue: Specify the resource and the proposed contribution; never a generic claim that colour is used.
+- term: ensemble
+  definition: The combination of modes in one communication.
+  mode_scope: across_modes
+  reference: Kress & van Leeuwen 2001, chs. 1-5
+  cue: The unit of analysis is the combination, not any single mode.
+- term: design
+  definition: In the 2001 account, the organisation of resources for a communicative situation; in Kress
+    2010, the prospective work of shaping a message for an envisaged audience.
+  mode_scope: across_modes
+  reference: Kress & van Leeuwen 2001, chs. 1-5; Kress 2010, chs. 3, 7-8
+  cue: State which sense is meant; they are not interchangeable.
+- term: production
+  definition: The material realisation of a design.
+  mode_scope: across_modes
+  reference: Kress & van Leeuwen 2001
+  cue: Production is evidenced by the artifact; intention is not.
+- term: distribution
+  definition: The means by which a result is made available or reworked in circulation.
+  mode_scope: across_modes
+  reference: Kress & van Leeuwen 2001; Kress 2010, chs. 7-8
+  cue: A repost mark can document a distribution feature; it cannot document reach.
+- term: transduction
+  definition: Re-expressing meaning in another mode.
+  mode_scope: between_modes
+  reference: Kress 2010, ch. 6
+  cue: State what transduction into text loses, explicitly.
+- term: representation
+  definition: The people, things, actions and relations depicted.
+  mode_scope: visual
+  reference: Kress & van Leeuwen 2006, chs. 2-3
+  cue: Not applicable to an audio-only record.
+- term: participant
+  definition: A depicted entity.
+  mode_scope: visual
+  reference: Kress & van Leeuwen 2006, chs. 2-3
+  cue: A participant is depicted; a speaker is audible. Do not merge the two lists.
+- term: vector
+  definition: A directional feature (an outstretched arm, an eyeline) connecting participants or orienting
+    action.
+  mode_scope: visual
+  reference: Kress & van Leeuwen 2006, chs. 2-3
+  cue: Name the visible feature that carries the direction.
+- term: category
+  definition: A classification grouping participants by type.
+  mode_scope: visual
+  reference: Kress & van Leeuwen 2006, ch. 3; Wong 2019, 2.3.2
+  cue: Explain the visible basis of the classification.
+- term: part_whole
+  definition: An arrangement depicting a component in relation to a whole.
+  mode_scope: visual
+  reference: Kress & van Leeuwen 2006, ch. 3
+  cue: Distinguish a depicted body part from a depicted part of a category.
+- term: symbolic_attribute
+  definition: A depicted element giving a participant an identity or quality under a convention.
+  mode_scope: visual
+  reference: Kress & van Leeuwen 2006, ch. 3; Wong 2019, 2.3.2
+  cue: Name the convention; without it the attribute is just an object.
+- term: interaction
+  definition: How an image positions a viewer through gaze, distance (apparent proximity via shot scale)
+    and angle.
+  mode_scope: visual
+  reference: Kress & van Leeuwen 2006, ch. 4
+  cue: These suggest address or power; actual relationships need independent evidence.
+- term: composition
+  definition: Meaningful spatial arrangement.
+  mode_scope: visual_spatial
+  reference: van Leeuwen 2005, ch. 10, pp. 198-218; Wong 2019, 2.3.1
+  cue: Describe the arrangement before the meaning.
+- term: information_value
+  definition: The significance of placement under a particular reading convention.
+  mode_scope: visual_spatial
+  reference: van Leeuwen 2005, ch. 10
+  cue: Conventions differ by medium; state which one is being applied.
+- term: salience
+  definition: What attracts attention in a composition.
+  mode_scope: visual_spatial
+  reference: van Leeuwen 2005, ch. 10
+  cue: 'Name the resource: size, colour, focus, overlap.'
+- term: framing
+  definition: Devices that connect or separate elements, including borders and gaps.
+  mode_scope: visual_spatial
+  reference: van Leeuwen 2005, ch. 10; Wong 2019, 2.3.1
+  cue: A border is a visible feature before it is a claim about identity.
+- term: reality_modality
+  definition: The credibility or reality status a representation claims under a social convention; visual
+    modality uses resources such as detail, colour or depth to make that claim.
+  mode_scope: across_modes_visual_cues
+  reference: van Leeuwen 2005, ch. 8, pp. 160-178; Kress & van Leeuwen 2006, ch. 5
+  cue: Identify the relevant convention before interpreting the cues.
+- term: rhythm
+  definition: The organisation of events through timing and accents.
+  mode_scope: temporal
+  reference: van Leeuwen 2005, ch. 9, pp. 181-197
+  cue: Rhythm is analysable in audio alone; it does not require pictures.
+- term: accent
+  definition: A perceptible emphasis marking a moment in a rhythmic sequence, such as a stressed syllable
+    or a beat aligned with movement.
+  mode_scope: temporal
+  reference: van Leeuwen 2005, ch. 9
+  cue: Describe what the accent coincides with, then what changes.
+- term: information_linking
+  definition: 'How contributions relate: repetition restates, extension adds, contradiction conflicts.'
+  mode_scope: across_contributions
+  reference: van Leeuwen 2005, ch. 11
+  cue: A caption may exemplify, add or challenge an utterance; cite both endpoints.
+- term: dialogue
+  definition: How voices or contributions address and respond to one another, including edited exchanges.
+  mode_scope: across_contributions
+  reference: van Leeuwen 2005, ch. 12, pp. 219-268
+  cue: An edited exchange is a construction; say so.
+- term: genre
+  definition: A socially recognisable kind of communicative activity, such as an interview.
+  mode_scope: across_modes
+  reference: van Leeuwen 2005, chs. 6-7, pp. 117-159
+  cue: Cite what participants actually do, not what the label implies.
+- term: style
+  definition: The way of performing an identity or relationship within a genre.
+  mode_scope: across_modes
+  reference: van Leeuwen 2005, chs. 6-7
+  cue: Style is a performance, not a personality.
+- term: discourse
+  definition: A situated account of some aspect of the social world.
+  mode_scope: across_modes
+  reference: van Leeuwen 2005, ch. 5, pp. 93-116; Wong 2019, ch. 5
+  cue: An account, not a topic.
+- term: multimodal_discourse_analysis
+  definition: 'Reconstructing how that account is produced across available modes: what the representation
+    foregrounds, who is granted agency, and what alternative account the evidence permits.'
+  mode_scope: across_modes
+  reference: van Leeuwen 2005, ch. 5; Wong 2019, ch. 5
+  cue: Name the alternative the evidence permits, or say there is none.
+- term: character_voice
+  definition: A voice realised through a depicted character's words or visual presentation.
+  mode_scope: speech_image_action
+  reference: Wong 2019, 4.2.2, pp. 90-91, after Feng & Wignell
+  cue: Justify with the words or the depicted action, not with tone alone.
+- term: discursive_voice
+  definition: A voice importing recognisable conventions or practices, such as a staged consultation in
+    an advertisement; it can appear without a second audible speaker.
+  mode_scope: speech_image_action
+  reference: Wong 2019, 4.2.2
+  cue: Name the convention that is imported.
+- term: attribution
+  definition: Assigning a claim to another voice.
+  mode_scope: speech_writing_image
+  reference: Wong 2019, 4.2.2-4.3
+  cue: Report the marks of attribution separately from endorsement.
+- term: endorsement
+  definition: Presenting a claim as warranted.
+  mode_scope: speech_writing_image
+  reference: Wong 2019, 4.2.2-4.3
+  cue: Attribution is not endorsement; both need separate evidence.
+- term: social_actor
+  definition: A person or group as represented in the artifact.
+  mode_scope: verbal_visual
+  reference: Wong 2019, 5.4.1-5.4.2, pp. 111-121
+  cue: Record how an actor is named or depicted, what they do, and who is affected.
+- term: social_action
+  definition: A represented practice involving actors.
+  mode_scope: verbal_visual
+  reference: Wong 2019, 5.4.1-5.4.2
+  cue: Distinguish the represented practice from the actual one.
+- term: legitimation
+  definition: 'A representation making a practice appear justified: an appeal to a value, a practical
+    reason, or a story whose outcome rewards the practice.'
+  mode_scope: across_modes
+  reference: Wong 2019, 5.4.3, pp. 121-125
+  cue: Cite the practice and its justification as separate observations.
+- term: collage
+  definition: A juxtaposition of component images.
+  mode_scope: still_or_moving_image
+  reference: Wong 2019, 6.3-6.5, pp. 135-146
+  cue: Identify the component regions before their relationship.
+- term: filter
+  definition: An alteration of an image's appearance.
+  mode_scope: still_or_moving_image
+  reference: Wong 2019, 6.3-6.5
+  cue: Describe the visible treatment; name a filter only when supplied.
+- term: border
+  definition: A boundary marked around or within a composition.
+  mode_scope: still_or_moving_image
+  reference: Wong 2019, 6.3-6.5
+  cue: Say what the border groups, separates or emphasises.
+- term: audio_anchor
+  definition: An analyst-selected interval of significant sound or speech.
+  mode_scope: time_based
+  reference: project timing conventions; compare Wong 2019, 4.2.1
+  cue: Give start, end, a description and the reason the interval matters.
+- term: keyframe
+  definition: A still selected for close reading.
+  mode_scope: time_based
+  reference: project locator conventions
+  cue: Keep the requested time and the actual extraction time separate.
+- term: evidence_id
+  definition: An identifier for a particular source passage or derived item.
+  mode_scope: all_inputs
+  reference: Stage 1 evidence contract
+  cue: One ID per located item; words, writing and sound get separate IDs.
+- term: locator
+  definition: 'What identifies the position of evidence: a time range, a text span or an image region.'
+  mode_scope: all_inputs
+  reference: Stage 1 evidence contract
+  cue: A locator a reader cannot resolve is not a locator.
+- term: observation
+  definition: A statement describing available evidence.
+  mode_scope: all_inputs
+  reference: Stage 1 evidence contract
+  cue: Must cite at least one evidence ID.
+- term: interpretation
+  definition: A reading arguing for a situated meaning.
+  mode_scope: all_inputs
+  reference: Stage 1 evidence contract
+  cue: Must cite observation IDs and carry its alternative and limitation where they exist.
+- term: alternative
+  definition: Another plausible reading of the same evidence.
+  mode_scope: all_inputs
+  reference: Stage 1 evidence contract
+  cue: If the evidence permits one, name it.
+- term: unmappable_statement
+  definition: A statement from the approved analysis that cannot be encoded without adding to or changing
+    its meaning.
+  mode_scope: all_outputs
+  reference: Step 5 engineering conventions
+  cue: Listed in unmapped; never dropped and never rewritten.
+- term: hegemony
+  definition: The contingent organisation of a wider order around a particular articulation.
+  mode_scope: downstream
+  reference: Laclau & Mouffe 1985/2001, ch. 3; Laclau 2005, chs. 4-6
+  cue: Stage 2 term. Stage 1 may defer to it, never assert it.
+- term: populism
+  definition: The construction of a people through linked demands and a political frontier.
+  mode_scope: downstream
+  reference: 'Laclau 2005, chs. 4-6; issue #779'
+  cue: Stage 2 term. Stage 1 may defer to it, never assert it.

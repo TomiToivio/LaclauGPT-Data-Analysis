@@ -275,9 +275,27 @@ class RecordTests(unittest.TestCase):
         self.assertEqual(roles, {"headquarters", "publication_location"})
 
     def test_geodataframe_requires_the_optional_extra(self) -> None:
-        with self.assertRaises(RuntimeError) as context:
-            to_geodataframe(self._record())
-        self.assertIn("spatial", str(context.exception))
+        """Simulate the absent dependency instead of relying on it being absent.
+
+        The venv had no geopandas when this test was written; an hour later the extra was installed and
+        the test began failing for the wrong reason. Making the import fail on purpose tests the code
+        path in either world.
+        """
+        import sys
+
+        saved = {name: sys.modules.get(name) for name in ("geopandas", "shapely")}
+        for name in saved:
+            sys.modules[name] = None  # importing these now raises ImportError
+        try:
+            with self.assertRaises(RuntimeError) as context:
+                to_geodataframe(self._record())
+            self.assertIn("spatial", str(context.exception))
+        finally:
+            for name, module in saved.items():
+                if module is None:
+                    sys.modules.pop(name, None)
+                else:
+                    sys.modules[name] = module
 
 
 if __name__ == "__main__":
