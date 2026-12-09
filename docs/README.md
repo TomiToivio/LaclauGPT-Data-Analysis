@@ -124,6 +124,7 @@ title, so it cannot drift from what the file says about itself. Start with
 - [EP2024 multimodal migration map](MULTIMODAL_MIGRATION.md)
 - [Phase 1 codebooks and settings](PHASE1_CODEBOOKS_SETTINGS.md)
 - [Phase 2: discourse theory as a pipeline step](PHASE2_DISCOURSE_THEORY.md)
+- [Stage 0 extensions: policy file, CLI and dispatch preflight](STAGE0_CLI_AND_DISPATCH.md)
 - [Finnish election context RAG](FI_ELECTION_CONTEXT_RAG.md)
 - [The shared codebook in Phase 1](SHARED_CODEBOOK_PHASE1.md)
 - [The shared codebook in Phase 1](SHARED_CODEBOOK_PHASE1.md)
