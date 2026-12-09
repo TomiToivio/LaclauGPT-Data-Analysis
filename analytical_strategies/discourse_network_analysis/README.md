@@ -99,15 +99,61 @@ python analytical_strategies/discourse_network_analysis/discourse_network_analys
     --settings <file> --limit 10 --csv out/dna-statements.csv
 ```
 
+## Offline corpus projections (hub #266; Analysis #838)
+
+The existing per-record extraction and prompt remain unchanged. The separate explicit corpus subcommand
+accepts JSONL containing existing canonical `DiscourseStatement` records (not raw strategy envelopes).
+Use an authorized local export with stable actor/concept IDs, evidence and project IDs; no automatic
+label matching or model calls. The command produces a new versioned derived report `dna-corpus/1`,
+not a change to the canonical record or strategy-result envelope.
+
+```bash
+python analytical_strategies/discourse_network_analysis/discourse_network_analysis.py corpus \
+    --input data/reviewed-statements.jsonl --project-id ai26 \
+    --start 2026-01-01T00:00:00+00:00 --end 2026-02-01T00:00:00+00:00 \
+    --window-days 7 > data/dna-corpus.json
+```
+
+Reviewed/validated rows only by default; `--include-provisional` is exploratory and explicitly
+labelled. Rejected, uncoded and inconsistent statements are excluded. Mixed/missing project IDs and
+duplicate source URL + statement ID are errors; repeated statements with different IDs remain counts.
+Input authorization and evidence verification remain caller responsibilities. Keep reports in private
+runtime storage. Windows are half-open UTC intervals; missing dates are counted separately.
+
+Outputs include stacked support/opposition affiliation counts, actor congruence/conflict and concept
+congruence/conflict edges, coverage/exclusion counts, statement references and optional fixed-window
+reports. Existing binary projection functions supply the arithmetic: same-stance count products for
+congruence, cross-stance products for conflict, no self-edges. JSON-safe edge lists are a descriptive
+intermediate product, not yet a full AnalyticalGraph export. Existing GraphML/rDNA adapters remain
+separate. No upstream code copied or new dependency.
+
+### Reference feature inventory and remaining parity
+
+Pinned upstream [DNA/rDNA source](https://github.com/leifeld-lab/dna/tree/df42fa7bf7cdcf3b72fc40f604a0619ab1fc55f0).
+Relevant paths identified in prior audit: `dna/src/main/java/model/Statement.java`, `StatementType.java`,
+`Coder.java`, `dna/src/main/java/dna/export/Exporter.java`, `Matrix.java`, `Polarization.java`,
+`rDNA/rDNA/R/dna_network.R`, `dna_backbone.R`, `dna_polarization.R`.
+The repository's existing `docs/methods/dna_compatibility.md` and `scripts/r/rdna_interop.R` are the
+baseline; no claim of executable reference parity yet.
+
+| Feature | Status |
+| --- | --- |
+| Evidence-linked statement coding, typed canonical fields | Existing |
+| Stacked affiliation, actor/concept congruence/conflict | Corpus command reuses existing functions |
+| Temporal filtering, fixed windows, reviewed-only selection | Corpus command |
+| R round-trip, GraphML and other graph exports | Existing separate adapters; integration/parity pending |
+| Coder review and recoding | Coordinate existing review workflow, hub #265 |
+| Normalization, polarization, backbones, coalition/community, phase transitions, scaling | Audit and validate separately; no claim of DNA-native coverage |
+
 ## Limitations
 
 - **Concept drift.** Two records may phrase the same proposition differently; counts are only comparable
   after a reviewed concept list exists.
 - **Stance extraction is the weak link.** `unclear` is honest but reduces the network to nothing; the
   proportion of `unclear` must be reported alongside any tie count.
-- **One record at a time.** A DNA network is a corpus-level object; this strategy produces its rows, not
-  the network.
-- **No temporal normalisation.** Dates come from the record; collection time is never substituted.
+- **Separate corpus input.** Per-record extraction does not automatically produce a reviewed canonical
+  corpus; the offline command requires an authorized canonical statement export.
+- **Dates.** Dates come from the record; collection time is never substituted. The offline corpus command requires timezone-aware timestamps.
 
 ## Human validation
 
