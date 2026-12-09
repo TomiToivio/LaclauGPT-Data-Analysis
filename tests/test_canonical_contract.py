@@ -4,6 +4,7 @@ import pytest
 
 from laclaugpt_data_analysis.canonical import (
     CanonicalRecord,
+    ContentSection,
     DiscourseObject,
     Evidence,
     RawCaptureSection,
@@ -179,6 +180,50 @@ def test_collection_adapter_preserves_source_url_and_core_fields() -> None:
     assert record.content.media_references[0].kind == "image"
     assert record.provenance[0].metadata["stage"] == "collection"
     assert record.raw_capture.payload == {"native": "payload"}
+
+
+def test_content_language_inherits_a_known_source_language() -> None:
+    """#816: the stored text is in the source language unless the record says it is a translation.
+
+    Measured on the live corpus 2026-12-09: 25 188 records carry both fields and none of them
+    disagree, so a blank ``content.language`` next to a known ``source.language`` is a dropped
+    fact, not a missing one.
+    """
+    record = CanonicalRecord(
+        source_url="https://example.invalid/post/816-language",
+        source=SourceSection(platform="rss", language="fi"),
+        content=ContentSection(text="Eduskunta käsitteli tekoälyä täysistunnossa."),
+    )
+    assert record.content.language == "fi"
+
+
+def test_an_explicit_content_language_is_never_overwritten() -> None:
+    record = CanonicalRecord(
+        source_url="https://example.invalid/post/816-explicit",
+        source=SourceSection(platform="web", language="fi"),
+        content=ContentSection(text="A synthetic summary written in another language.", language="en"),
+    )
+    assert record.content.language == "en"
+
+
+def test_translated_content_does_not_inherit_the_source_language() -> None:
+    """A translation is the one case where the two fields legitimately differ."""
+    record = CanonicalRecord(
+        source_url="https://example.invalid/post/816-translation",
+        source=SourceSection(platform="rss", language="fi"),
+        content=ContentSection(text="Synthetic English rendering", translated_text="Synthetic English rendering"),
+    )
+    assert record.content.language is None
+
+
+def test_an_unknown_source_language_stays_unknown() -> None:
+    """Absence of evidence is not evidence of English: the TikTok/Instagram class stays blank."""
+    record = CanonicalRecord(
+        source_url="https://example.invalid/post/816-capture",
+        source=SourceSection(platform="tiktok", language=""),
+        content=ContentSection(text="Synthetic caption"),
+    )
+    assert record.content.language is None
 
 
 def test_text_only_record_is_first_class() -> None:

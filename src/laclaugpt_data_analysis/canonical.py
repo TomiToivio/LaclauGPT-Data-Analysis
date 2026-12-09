@@ -354,6 +354,21 @@ class CanonicalRecord(Model):
             raise ValueError("source_url is the canonical source identity and may not be empty")
         return value
 
+    @model_validator(mode="after")
+    def content_language_follows_source_language(self) -> CanonicalRecord:
+        """A stored text is in the source language unless the record says it is a translation.
+
+        ``source.language`` and ``content.language`` describe the same text, so a blank content
+        language beside a known source language is a dropped fact, not a missing one (#816:
+        24.7 % of AI26 results, and 25 188 stored records agree in every case where both are set).
+        Only a blank is filled, and never over ``translated_text``: a translation is the one case
+        where the analysed text genuinely has its own language. An unknown source language stays
+        unknown — absence of evidence is not evidence of English.
+        """
+        if self.source.language and not self.content.language and not self.content.translated_text:
+            self.content.language = self.source.language
+        return self
+
     def canonical_dict(self) -> dict[str, Any]:
         """Reference JSON-compatible representation with UTC datetimes."""
         return self.model_dump(mode="json", exclude_none=False)
