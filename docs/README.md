@@ -67,7 +67,9 @@ title, so it cannot drift from what the file says about itself. Start with
 
 - [Analysis runtime architecture](ANALYSIS_RUNTIME.md)
 
-- [Stage 0: lightweight preprocessing and the relevance gate (#273)](STAGE_0_PREPROCESSING.md) — deterministic enrichment (language, entities, topics), the six policy modes, hold-not-reject, the record contract and why the shipped configuration is shadow mode
+- [Stage 0: lightweight preprocessing and the relevance gate (#273)](STAGE_0_PREPROCESSING.md)
+
+- [AI26 local Stage 0 screening (#841)](STAGE0_AI26_LOCAL.md) — opt-in profile: Lingua language identification with an English/Finnish gate, spaCy NER and approved alias normalization, local Gemma signifier screening; uncertain cases hold rather than reject — deterministic enrichment (language, entities, topics), the six policy modes, hold-not-reject, the record contract and why the shipped configuration is shadow mode
 - [Bourdieu field / social-space layer](BOURDIEU_MCA_GDA.md)
 - [Experimental Castells / Network Society analysis](CASTELLS_NETWORK_SOCIETY.md)
 - [Data analysis pipeline](DATA_ANALYSIS_PIPELINE.md)
