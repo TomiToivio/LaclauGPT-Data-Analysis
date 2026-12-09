@@ -61,6 +61,23 @@ LaclauGPT
 
 **NooPunk Analysis provider: Qwen Cloud (required, owner directive 2026-12-08).** AI26 analysis on NooPunk runs on **Qwen Cloud**, the OpenAI-compatible DashScope endpoint — endpoint `LACLAUGPT_QWENCLOUD_BASE_URL` (fallback `DASHSCOPE_BASE_URL`), credential `LACLAUGPT_QWENCLOUD_API_KEY` (fallback `DASHSCOPE_API_KEY`), model `qwen3.8-flash`. The entry point is `analysis/run.py`, whose adapter is `analysis/phase_1/social_semiotics/inference.py` and which reads `LACLAUGPT_LLM_BASE_URL` / `LACLAUGPT_LLM_MODEL` / `LACLAUGPT_LLM_API_KEY`. This is a requirement, not a default: no agent may substitute a local model, an Ollama model, or another provider on NooPunk, and a run of the legacy Ollama wrapper (`scripts/run_ai26_noopunk_analysis.sh --model local|cloud`) is **not** evidence that NooPunk analysis works. Laskin is deliberately different — its own local gateway (`127.0.0.1:11500`, `gemma4:12b`) — so the provider difference between the nodes is intended, not drift. See [docs/AI26_NOOPUNK_ANALYSIS.md](docs/AI26_NOOPUNK_ANALYSIS.md).
 
+## Where this repository sits (issue #244)
+
+Read the [shared project description](https://github.com/TomiToivio/LaclauGPT/blob/main/docs/PROJECT_DESCRIPTION.md)
+before describing this project in a README, an issue or a message, and
+[repository roles and handoff](https://github.com/TomiToivio/LaclauGPT/blob/main/docs/REPOSITORY_ROLES.md) before
+deciding where a change belongs. The methodology and data-stewardship guide is the hub's
+[`docs/ACDT_RESEARCH_STEWARDSHIP.md`](https://github.com/TomiToivio/LaclauGPT/blob/main/docs/ACDT_RESEARCH_STEWARDSHIP.md).
+
+This repository owns **analysis**: it produces evidence-linked multimodal descriptions and discourse-theoretical
+interpretations, records the codebook, prompt and schema versions of each run, and **hands analysis objects, with
+their evidence and review state, to Data Visualization**. It does not acquire material (Collection) and does not
+present research views or the public demo (Visualization). The same description appears in this repository's
+README between the `shared-description` markers; `python ../LaclauGPT/scripts/sync_shared_description.py --check
+README.md` proves the copy has not drifted, and CI runs the same check.
+
+LaclauGPT
+
 ## Repository skill and daily job (issue #171)
 
 Before interactive or scheduled work in this repository, read `AGENTS.md` and load [`skills/laclaugpt-data-analysis/SKILL.md`](skills/laclaugpt-data-analysis/SKILL.md) in full. That is the canonical Analysis skill; the single daily job for this repository loads the same skill. Do not create a parallel skill for the same responsibility, and do not duplicate module-level tasks here.
