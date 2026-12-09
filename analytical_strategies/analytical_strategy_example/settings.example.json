@@ -1,0 +1,33 @@
+{
+  "strategy": "analytical_strategy_example",
+  "version": "0.1.0",
+  "enabled": false,
+  "project_id": "ai26",
+  "prompt_id": "strategy.analytical_strategy_example.v1",
+  "codebook_path": "codebook.json",
+  "batch_size": 3,
+  "scan_limit": 20,
+  "max_attempts": 2,
+  "min_text_chars": 400,
+  "max_input_chars": 12000,
+  "core_statuses": ["analyzed"],
+  "provider": {
+    "kind": "ollama_local",
+    "model": "gemma4:12b",
+    "endpoint": "",
+    "allow_cloud_fallback": false,
+    "timeout_seconds": 300
+  },
+  "tools": {
+    "graph_rag": false,
+    "graph_rag_mode": "hybrid",
+    "graph_rag_top_k": 10,
+    "graph_rag_required": false
+  },
+  "storage": {
+    "backend": "mongo",
+    "database": "",
+    "collection": "",
+    "sqlite_path": ""
+  }
+}

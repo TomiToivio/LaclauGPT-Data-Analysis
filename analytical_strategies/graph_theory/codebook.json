@@ -1,0 +1,41 @@
+{
+  "codebook": "graph_theory",
+  "version": "0.1.0",
+  "status": "sensitising draft — the node/edge vocabulary is the graph contract, the ontology mapping is not",
+  "note": "Node kinds and relations mirror the repository's AnalyticalGraph vocabulary. Bumping either here without a reviewed schema decision would fork the graph contract.",
+  "node_kinds": {
+    "actor": "A person or organisation acting in the record.",
+    "collective": "A group acting as one entity.",
+    "institution": "A body with a formal role.",
+    "concept": "A signifier, policy idea or category.",
+    "document": "A text, report or dataset.",
+    "device": "An instrument, tool or artefact.",
+    "event": "A dated happening.",
+    "other": "Anything else the text treats as an entity."
+  },
+  "relations": {
+    "mentions": "The text names both; the weakest tie.",
+    "supports": "The text states support or reinforcement.",
+    "opposes": "The text states opposition.",
+    "enables": "The text states that one makes the other possible.",
+    "constrains": "The text states that one limits the other.",
+    "part_of": "The text states a whole–part relation.",
+    "associated_with": "The text puts them together without saying how."
+  },
+  "entries": [
+    {
+      "label": "typed_entity",
+      "description": "An entity with a kind, not a bare string."
+    },
+    {
+      "label": "typed_relation",
+      "description": "A relation from the closed vocabulary, with an interpretation."
+    }
+  ],
+  "coding_rules": [
+    "Both edge endpoints must be nodes in the same record.",
+    "Never add an edge to complete a pattern or to connect an isolated node.",
+    "Never state a causal claim; record what the text says.",
+    "The projection and measures are computed deterministically and the model's values are discarded."
+  ]
+}

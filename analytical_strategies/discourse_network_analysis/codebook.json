@@ -1,0 +1,42 @@
+{
+  "codebook": "discourse_network_analysis",
+  "version": "0.1.0",
+  "status": "sensitising draft — the statement unit is fixed, the concept vocabulary is not",
+  "note": "Concept wording is corpus-specific and must be stabilised on a reviewed sample before statements are counted across records. This file defines the stance vocabulary and the statement rules only.",
+  "statement_fields": {
+    "actor": "The speaker the record names or clearly designates.",
+    "concept": "The proposition or policy idea the stance is about, phrased consistently.",
+    "stance": "support | oppose | neutral | unclear",
+    "stated_at": "The date the record gives for the statement, if any."
+  },
+  "stances": {
+    "support": "The speaker endorses, proposes or defends the concept.",
+    "oppose": "The speaker rejects, criticises or warns against it.",
+    "neutral": "The speaker mentions it without evaluation.",
+    "unclear": "The record does not settle the stance. The correct default."
+  },
+  "entries": [
+    {
+      "label": "policy_position",
+      "description": "A stance on a concrete policy or regulation."
+    },
+    {
+      "label": "capability_claim",
+      "description": "A stance on what a system can or cannot do."
+    },
+    {
+      "label": "risk_claim",
+      "description": "A stance on a claimed risk or benefit."
+    },
+    {
+      "label": "actor_positioning",
+      "description": "A stance on who should decide or who is responsible."
+    }
+  ],
+  "coding_rules": [
+    "One statement per speaker–concept–stance; no duplicates for emphasis.",
+    "Never infer a stance from tone, platform or the actor's known politics.",
+    "Reuse the same concept wording across statements when the record does.",
+    "Measures are computed deterministically from the statements; the model must leave them empty."
+  ]
+}

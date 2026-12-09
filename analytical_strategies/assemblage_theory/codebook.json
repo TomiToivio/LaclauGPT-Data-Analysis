@@ -1,0 +1,52 @@
+{
+  "codebook": "assemblage_theory",
+  "version": "0.1.0",
+  "status": "sensitising draft — vocabulary, not a taxonomy",
+  "note": "Component kinds and relation types are shared with the deterministic Stage 3 knot contract (`stage3-knot-v1`). Changing them here without changing that contract would create two incompatible vocabularies.",
+  "component_kinds": {
+    "human": "A named or clearly individuated person.",
+    "collective": "A group acting or spoken of as one actor.",
+    "institution": "An organisation, agency, company or state body.",
+    "device": "An instrument, tool, interface or artefact.",
+    "document": "A text, report, map, dataset or other inscribed object.",
+    "infrastructure": "Compute, energy, network, physical installation or supply arrangement.",
+    "signifier": "A term whose meaning is being fixed or contested.",
+    "practice": "A repeated way of doing something.",
+    "event": "A dated happening the text treats as consequential.",
+    "other": "Anything else explicitly treated as an element of the arrangement."
+  },
+  "roles": {
+    "discursive": "The component works mainly through meaning and articulation.",
+    "material": "The component works mainly through its physical or technical presence.",
+    "expressive": "The component works mainly by expressing or staging something."
+  },
+  "relations": {
+    "articulates": "Links a practice or component to the meaning it fixes.",
+    "materializes": "Makes a discourse present in an arrangement.",
+    "expresses": "Carries or displays something without being said to cause it.",
+    "invites": "Makes an action available or attractive (no intention implied).",
+    "invests": "Charges a term or object with affective or political weight.",
+    "enables": "Makes a capacity possible, without claiming intention.",
+    "constrains": "Narrows what can be done or said.",
+    "territorializes": "Stabilises a boundary or a belonging.",
+    "deterritorializes": "Loosens a boundary or a belonging.",
+    "assembles": "Holds components together in one arrangement.",
+    "opposes": "Sets one component against another where the text states opposition."
+  },
+  "entries": [
+    {
+      "label": "capacity_claim",
+      "description": "A statement that the arrangement enables or forecloses something for someone."
+    },
+    {
+      "label": "exteriority_relation",
+      "description": "A component whose capacities change when it moves between arrangements — DeLanda's relation of exteriority, only when the text shows the move."
+    }
+  ],
+  "coding_rules": [
+    "No component without a quotation.",
+    "No relation without a quotation for both endpoints and for the connection itself.",
+    "Never attribute wants, intentions or experience to non-human components.",
+    "Do not infer membership, nesting or a political frontier from co-occurrence."
+  ]
+}

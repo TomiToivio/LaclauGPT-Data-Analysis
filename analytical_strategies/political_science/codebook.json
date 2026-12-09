@@ -1,0 +1,47 @@
+{
+  "codebook": "political_science",
+  "version": "0.1.0",
+  "status": "sensitising draft — role vocabulary only; party and ministry lists are corpus-specific",
+  "note": "Roles are recorded as the record states them. No normalisation of party names happens here; that is the label-curation step with its own review.",
+  "roles": {
+    "party": "A political party as an organisation, not its voters.",
+    "government": "The government as a collective actor.",
+    "ministry": "A ministry or central agency.",
+    "parliament": "A legislature or its plenary.",
+    "committee": "A parliamentary or expert committee.",
+    "mp": "An individual member of parliament.",
+    "official": "A civil servant or appointed official.",
+    "expert": "A researcher or expert speaking in that capacity.",
+    "civil_society": "An association, NGO or movement.",
+    "company": "A firm or industry body.",
+    "collective": "A group acting as one actor.",
+    "other": "Anything else the record treats as an actor."
+  },
+  "arenas": {
+    "parliamentary": "Decision-making inside a legislature.",
+    "electoral": "Competition for office or public support.",
+    "administrative": "Civil-service, regulatory or budgetary decision-making.",
+    "media": "Public argument staged in media rather than an institution.",
+    "unclear": "The record does not settle the arena."
+  },
+  "entries": [
+    {
+      "label": "policy_position",
+      "description": "A position on a named policy issue, attributed to a named actor."
+    },
+    {
+      "label": "institutional_decision_site",
+      "description": "An institution the record treats as where the decision will be made."
+    },
+    {
+      "label": "electoral_competition",
+      "description": "A staged competition for support between named actors."
+    }
+  ],
+  "coding_rules": [
+    "Record designation verbatim; never normalise a party name in this strategy.",
+    "Never infer party membership, coalition alignment or voting behaviour.",
+    "Distinguish a stated position from a reported one.",
+    "Do not evaluate feasibility, popularity or desirability of a policy."
+  ]
+}

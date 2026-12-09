@@ -1,0 +1,48 @@
+{
+  "codebook": "cyborg_anthropology",
+  "version": "0.1.0",
+  "status": "sensitising draft — a list of distinct positions, not one ontology",
+  "note": "Each lens is a different theoretical claim. A coding names the lens; it never merges them into a generic 'posthuman' reading. Attribution of experience or consciousness to a non-human actor is out of scope for corpus coding.",
+  "lenses": {
+    "foucault_dispositif": "Arrangements of discourse, institution and technique that position subjects.",
+    "butler_performativity": "Identity produced by repeated citation of norms.",
+    "latour_associations": "Chains of association between human and non-human actants.",
+    "hayles_cognitive_assemblage": "Cognition distributed across humans and technical systems.",
+    "bratton_stack": "Layered computational structure from earth to interface.",
+    "haraway_cyborg": "The hybrid figure that refuses the human–machine boundary.",
+    "braidotti_posthuman": "The post-anthropocentric subject and its ethics.",
+    "bateson_ecology_of_mind": "Mind as a system that includes environment and feedback.",
+    "wiener_cybernetics": "Control and communication in animal and machine.",
+    "luhmann_systems": "Operationally closed communication systems; evidence-hungry, rarely supported.",
+    "esposito_temporal": "Temporal structures and the semantics of time."
+  },
+  "epistemic_status": {
+    "established_evidence": "The record documents the capacity.",
+    "attributed_by_actor": "Someone in the record claims the capacity.",
+    "analyst_inference": "A reading the evidence does not settle."
+  },
+  "entries": [
+    {
+      "label": "distributed_sensing",
+      "description": "Sensing, selection or interpretation spread across people and devices."
+    },
+    {
+      "label": "boundary_work",
+      "description": "Explicit work to separate the human from the machine, or to refuse the separation."
+    },
+    {
+      "label": "agency_transfer",
+      "description": "A capacity moved from a person to a system in the text's own account."
+    },
+    {
+      "label": "systems_gesture",
+      "description": "Vocabulary that sounds Luhmannian (self-reference, closure) without the evidence a systems reading needs."
+    }
+  ],
+  "coding_rules": [
+    "Name the lens; never code a generic 'posthuman' reading.",
+    "Say whether the vocabulary is the record's or the analyst's.",
+    "Never assert experience, interiority or intention for a non-human actor.",
+    "A systems gesture without evidence goes in `systems_evidence_needed`, not in `readings`."
+  ]
+}
