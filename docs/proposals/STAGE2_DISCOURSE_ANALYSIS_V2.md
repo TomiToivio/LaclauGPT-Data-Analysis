@@ -77,6 +77,8 @@ Definitions are the books' own where quoted; the “coding test” is a proposed
 
 | Term | Definition | Coding test |
 |---|---|---|
+| Empty signifier † | A particular signifier whose content recedes as it represents a wider chain (ch. 4). | What does it promise beyond its particular demand? |
+† The primary locus is \"Why Do Empty Signifiers Matter to Politics?\" in *Emancipation(s)* (1996); *On Populist Reason* ch. 4 refines the distinction. Cited from the author's own chapter map rather than from a page, because the supplied EPUB for the 2005 volume is unpaginated. |
 | Articulation | A practice linking elements such that their identity changes (H&SS p. 105). | What does each linked term come to mean here that it did not mean apart? |
 | Discourse | The structured totality produced by articulatory practice, including utterances, institutions and practices (p. 105). | Which relations give this practice its meaning? |
 | Element | A difference not yet discursively articulated (p. 105). | Is its position actually unfixed in this material, or merely absent from the sample? |

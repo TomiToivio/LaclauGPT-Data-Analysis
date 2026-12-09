@@ -204,6 +204,14 @@ def test_falkordb_and_rdf_projections_are_equivalent():
     projection = _projection()
     falkor = canonical_triples(projection, run_id="run-1", style="falkordb")
     rdf = canonical_triples(projection, run_id="run-1", style="rdf")
+
+    # Equality alone is satisfied by two empty sets, so the comparison has to prove it had content.
+    assert falkor and rdf, "both projections are empty: this test would pass while proving nothing"
+    assert len(falkor) >= 10, (
+        f"projection carries only {len(falkor)} triples; the fixture should be richer"
+    )
+    assert ("claim:run-1:C1", "dt:supportedBy", "evidence:e1") in falkor
+    assert ("run:run-1", "dt:about", f"record:{projection.analysis.source_id}") in falkor
     assert falkor == rdf
 
 
