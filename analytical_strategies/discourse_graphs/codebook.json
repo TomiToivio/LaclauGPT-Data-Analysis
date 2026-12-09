@@ -1,0 +1,36 @@
+{
+  "codebook_id": "discourse_graphs",
+  "version": "1.0.0",
+  "scope": "Stage 3 exchange projection only. Not a coding scheme: it names the node and relation kinds the projection may emit, and refuses the rest.",
+  "layers": {
+    "empirical": {
+      "description": "What a source says, attributed. No research finding lives here.",
+      "node_kinds": ["Actor", "SourceDocument", "AttributedUtterance", "EvidenceSpan", "Signifier"]
+    },
+    "interpretation": {
+      "description": "Provisional readings. Never a validated conclusion.",
+      "node_kinds": ["CandidateInterpretation", "CandidateRole", "CandidateChain", "CandidateFrontier"]
+    },
+    "synthesis": {
+      "description": "Researcher questions, claims about the corpus, scholarly evidence and counterevidence.",
+      "node_kinds": ["ResearchQuestion", "ResearchClaim", "LiteratureEvidence", "Counterevidence"]
+    }
+  },
+  "relation_kinds": {
+    "addresses": "A claim addresses a research question.",
+    "interpreted_as": "An utterance is read as a candidate interpretation.",
+    "supports": "Material bears on a claim in its favour. Produced only from an explicit evidential field.",
+    "opposes": "Material bears against a claim. Produced only from an explicit evidential field."
+  },
+  "refused_mappings": {
+    "equivalence": "Constitutive relation between identities whose contents persist. Rendering it as supports would make a Laclauian finding look like a citation.",
+    "antagonism": "Blocks the constitution of an identity. It is not counterevidence.",
+    "articulation": "Modifies the identity of what it links. As a link it would read as mere association.",
+    "hashtag_or_topic_to_arena": "A discovery label is not a classification."
+  },
+  "evidence_policy": {
+    "node_without_evidence": "reported in unmapped, never created",
+    "research_claim_requires": "review_state == human_reviewed and claim_kind == research_claim",
+    "unknown_scope": "excluded, never treated as a match"
+  }
+}

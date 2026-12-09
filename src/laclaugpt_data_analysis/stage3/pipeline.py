@@ -99,7 +99,9 @@ def run(
         base_uri=config.graph.base_uri,
     )
     graph.metadata["input_run_id"] = config.input_run_id
-    rag = GraphRAGRetriever(graph, enabled=config.rag.enabled)
+    rag = GraphRAGRetriever(
+        graph, enabled=config.rag.enabled, authorized_project_id=config.project_id
+    )
     rag_status = rag.retrieve("stage3", top_k=1).audit.status
     if dry_run:
         return Stage3Result(
