@@ -116,6 +116,7 @@ def _preflight(definition: StrategyDefinition, settings: StrategySettings) -> di
         "model": settings.provider.model,
         "storage": settings.storage.backend,
         "graph_rag": settings.tools.graph_rag,
+        "graph_rag_backend": settings.tools.graph_rag_backend,
         "output_schema": f"{definition.name}-output/{definition.version}",
         "envelope_schema": STRATEGY_RESULT_SCHEMA,
         "status": "ok",
@@ -124,8 +125,11 @@ def _preflight(definition: StrategyDefinition, settings: StrategySettings) -> di
     problems: list[str] = []
     if not definition.codebook_path.is_file():
         problems.append(f"codebook not found: {definition.codebook_path.name}")
-    if settings.tools.graph_rag and settings.storage.backend != "mongo":
-        problems.append("graph_rag requires the mongo profile (the RAG index lives in MongoDB)")
+    if settings.tools.graph_rag:
+        if settings.tools.graph_rag_backend == "mongo" and settings.storage.backend != "mongo":
+            problems.append("graph_rag with the mongo backend requires the mongo profile")
+        if settings.tools.graph_rag_backend == "sdk":
+            problems.append("graph_rag sdk backend requires a programmatic SDK session")
     if settings.enabled and not settings.provider.model:
         problems.append("provider.model is required")
     payload["problems"] = problems

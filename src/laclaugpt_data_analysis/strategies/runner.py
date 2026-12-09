@@ -226,6 +226,7 @@ def run(
     documents: Iterable[Mapping[str, Any]] | None = None,
     limit: int | None = None,
     dry_run: bool = False,
+    graph_rag_session: Any | None = None,
 ) -> RunReport:
     """Execute one strategy over the eligible records and return what happened."""
     definition.check(settings)
@@ -268,6 +269,7 @@ def run(
             provider=provider,
             store=store,
             report=report,
+            graph_rag_session=graph_rag_session,
         )
     report.status = "ok" if not report.failed else "partial"
     return report
@@ -299,6 +301,7 @@ def _process_one(
     provider: LLMProvider,
     store: StrategyStore,
     report: RunReport,
+    graph_rag_session: Any | None = None,
 ) -> None:
     """One record in isolation: its failure is recorded and the batch continues."""
     report.processed += 1
@@ -306,6 +309,7 @@ def _process_one(
         settings,
         text=item.stages.get(STAGE_TEXT, ""),
         title=item.stages.get(STAGE_TITLE, ""),
+        sdk_session=graph_rag_session,
     )
     try:
         if graph.required_but_unavailable:
