@@ -43,6 +43,17 @@ class RagConfig(Model):
     top_k: int = Field(default=10, ge=1, le=100)
 
 
+class DiscourseGraphsConfig(Model):
+    """Discourse Graphs exchange projection (#259). Optional strategy, off unless asked for."""
+
+    enabled: bool = False
+    export: Literal["none", "json", "obsidian"] = "none"
+    vault_path: str = ""
+    #: Only ``human_reviewed`` claims become ResearchClaim nodes. Lowering this is a scientific decision, not a
+    #: convenience, so it is a configuration choice someone has to make on purpose.
+    require_reviewed_claims: bool = True
+
+
 class Stage3Config(Model):
     enabled: bool = False
     project_id: str = Field(min_length=1)
@@ -53,6 +64,7 @@ class Stage3Config(Model):
     normalization: NormalizationConfig = Field(default_factory=NormalizationConfig)
     graph: GraphExportConfig = Field(default_factory=GraphExportConfig)
     rag: RagConfig = Field(default_factory=RagConfig)
+    discourse_graphs: DiscourseGraphsConfig = Field(default_factory=DiscourseGraphsConfig)
 
     @model_validator(mode="after")
     def _protect_ep24(self) -> "Stage3Config":
@@ -62,6 +74,8 @@ class Stage3Config(Model):
             raise ValueError("EP24 cannot be exported to a shared/public graph artefact")
         if self.rag.enabled:
             raise ValueError("EP24 cannot enter a shared GraphRAG index")
+        if self.discourse_graphs.enabled and self.discourse_graphs.export in {"obsidian", "json"}:
+            raise ValueError("EP24 cannot export a Discourse Graphs vault or exchange file")
         return self
 
 
