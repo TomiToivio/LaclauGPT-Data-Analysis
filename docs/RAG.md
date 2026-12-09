@@ -4,6 +4,8 @@ Data Analysis exposes semantic memory through `laclaugpt_data_analysis.rag.Retri
 
 RAG is **off by default**. Local CSV analysis does not require MongoDB, Redis, S3, Neo4j or an embedding service.
 
+For the optional Stage 3 GraphRAG strategy - including its local SQLite snapshot and caller-supplied SDK adapter - see [GraphRAG as an optional read-only strategy](../analytical_strategies/graph_rag.md).
+
 ## Storage modes
 
 `LACLAUGPT_STORAGE_BACKEND` accepts:

@@ -59,6 +59,10 @@ class ToolSettings:
     graph_rag_mode: str = "hybrid"
     graph_rag_top_k: int = 10
     graph_rag_required: bool = False
+    #: ``mongo`` is the existing semantic projection; ``sqlite`` reads a local AnalyticalGraph
+    #: snapshot; ``sdk`` is a caller-supplied FalkorDB GraphRAG session adapter.
+    graph_rag_backend: str = "mongo"
+    graph_rag_sqlite_path: str = ""
 
     def validate(self) -> None:
         if self.graph_rag_mode not in {"none", "vector", "graph", "hybrid"}:
@@ -69,6 +73,18 @@ class ToolSettings:
             raise StrategySettingsError("tools.graph_rag_top_k must be positive")
         if self.graph_rag_required and not self.graph_rag:
             raise StrategySettingsError("tools.graph_rag_required needs tools.graph_rag enabled")
+        if self.graph_rag_backend not in {"mongo", "sqlite", "sdk"}:
+            raise StrategySettingsError(
+                f"tools.graph_rag_backend must be mongo|sqlite|sdk, not {self.graph_rag_backend!r}"
+            )
+        if (
+            self.graph_rag
+            and self.graph_rag_backend == "sqlite"
+            and not self.graph_rag_sqlite_path.strip()
+        ):
+            raise StrategySettingsError(
+                "tools.graph_rag_sqlite_path is required for the sqlite graph backend"
+            )
 
 
 @dataclass(frozen=True)
