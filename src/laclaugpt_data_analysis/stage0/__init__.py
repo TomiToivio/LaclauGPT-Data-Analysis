@@ -39,3 +39,18 @@ __all__ = [
     "run_stage0",
     "structural_features",
 ]
+
+from .adapters import NullClassifier, TopicClassifier, enrich_with_spacy, spacy_available
+from .config_io import dump_config, load_config
+from .preflight import DispatchVerdict, check_dispatch
+
+__all__ += [
+    "DispatchVerdict",
+    "NullClassifier",
+    "TopicClassifier",
+    "check_dispatch",
+    "dump_config",
+    "enrich_with_spacy",
+    "load_config",
+    "spacy_available",
+]
