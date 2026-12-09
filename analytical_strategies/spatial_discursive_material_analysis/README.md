@@ -92,6 +92,27 @@ Taken together with the earlier frames: Castells says *why a point is not a flow
 *what the relation is instead*, and Wallerstein says *why the geography is hierarchical*. None of the three
 licenses an inference from proximity.
 
+### The historical depth, and the planetary bill
+
+**Walter Rodney, *How Europe Underdeveloped Africa* (1972)** supplies the historical argument that keeps
+the macro frame from becoming a static typology. Read as a whole — I paraphrase rather than quote, because
+the copy supplied is a page scan and I will not manufacture a quotation from an OCR pass — Rodney's claim is
+that underdevelopment is not an original condition that some places were simply born into, but a relation
+produced by the same process that developed Europe: extraction, coerced labour and the diversion of surplus
+are the mechanism, not a metaphor. Applied here, that is a warning about *when* a coordinate means anything:
+a feature carries a position in a history, and a map with no time axis flattens a process into a pattern.
+
+**Kate Crawford, *The Atlas of AI* (2021)** brings the frame to the present and to the ground: her object is
+"an expanded view of artificial intelligence as an extractive industry", traced from the mine through
+labour and data to classification and the state. For spatial analysis this is the empirical bridge — the
+datacentre, the mine and the annotation warehouse are places with coordinates *and* positions in a chain of
+extraction, and the chain is the relation the graph must carry.
+
+Together the five frames now say five different things without contradicting each other: Rodney and
+Wallerstein say the geography is produced historically, Castells says a point is not a flow, Mejias and
+Couldry name the relation that replaces the point, Crawford shows the industry that produces both, Bratton
+supplies the vocabulary and the warning, and Hardt and Negri insist no single centre holds it together.
+
 ## What the infrastructure does
 
 | Surface | Module | Behaviour |
@@ -164,6 +185,7 @@ record.to_geojson()
 - Hardt, Michael, and Antonio Negri. *Empire*. Cambridge, MA: Harvard University Press, 2000.
 - Mejias, Ulises A., and Nick Couldry. *Data Grab*. Chicago: University of Chicago Press, 2024.
 - Castells, Manuel. *The Rise of the Network Society*. 2nd ed. with a new preface. Oxford: Wiley-Blackwell, 2010.
+- Rodney, Walter. *How Europe Underdeveloped Africa*. 1972. Reprint, Baltimore: Black Classic Press, 2011.
 - Rey, Arribas-Bel & Wolf. *Geographic Data Science with Python*. <https://geographicdata.science/book/>
 
 The volume is reading material under a non-commercial licence: it is cited and briefly quoted, never
