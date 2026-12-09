@@ -80,6 +80,23 @@ rdf = [
   "rdflib>=7.1,<8",
   "pyshacl>=0.30,<1",
 ]
+# Optional geographical infrastructure for the Stage 3 spatial strategy (#843). The strategy is disabled by
+# default and the core runs without any of these: GeoPandas exports, the Folium coordinate layer and the geopy
+# adapter are one extra; the PySAL/OSMnx smoke tests and the street-network adapter are another, because a
+# dashboard host has no reason to install a weight matrix.
+geo = [
+  "pandas>=2.2",
+  "geopandas>=1.0",
+  "shapely>=2.0",
+  "pyproj>=3.6",
+  "folium>=0.17",
+  "geopy>=2.4",
+]
+geo-analysis = [
+  "libpysal>=4.12",
+  "esda>=2.6",
+  "osmnx>=2.0",
+]
 remote = [
   "pymongo>=4.8",
   "redis>=5.0",

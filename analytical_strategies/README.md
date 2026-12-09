@@ -76,6 +76,13 @@ dry run — so a strategy declares only its theory, its prompt and its typed out
 | [`graph_theory/`](graph_theory/README.md) | A typed graph with a validated projection and deterministic measures; a dangling edge is a defect, not an interpretation. |
 | [`political_science/`](political_science/README.md) | Parties, institutions, policy positions and competition; EP24 heritage and the FI27-within-AI26 arena. |
 
+`src/laclaugpt_data_analysis/geo/` and `spatial_discursive_material_analysis/geo_cli.py` add the optional GIS
+layer — GeoPandas frames, GeoSPARQL/OWL-Time export, PySAL weights, a street-network adapter, a read-only
+GeoPackage view and the Folium coordinate layer. It calls no model, is disabled by default, and the default
+pipeline never imports it.
+
+LaclauGPT
+
 Every entry point takes the same four commands:
 
 ```bash
