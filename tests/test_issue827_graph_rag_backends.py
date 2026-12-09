@@ -21,11 +21,11 @@ from laclaugpt_data_analysis.strategies.graphrag import retrieve
 from laclaugpt_data_analysis.strategies.settings import StrategySettings, StrategySettingsError
 
 
-def _settings(tmp_path: Path, **tools: object) -> StrategySettings:
+def _settings(tmp_path: Path, *, project_id: str = "ai26", **tools: object) -> StrategySettings:
     payload = {
         "strategy": "example",
         "enabled": True,
-        "project_id": "ai26",
+        "project_id": project_id,
         "provider": {"kind": "ollama_local", "model": "gemma4:12b"},
         "storage": {"backend": "sqlite", "sqlite_path": str(tmp_path / "strategies.sqlite3")},
         "tools": tools,
@@ -82,11 +82,11 @@ def test_sqlite_snapshot_is_project_scoped_and_fails_closed(tmp_path: Path) -> N
     SQLiteGraphStore(graph_path).write(_graph())
     settings = _settings(
         tmp_path,
+        project_id="other",
         graph_rag=True,
         graph_rag_backend="sqlite",
         graph_rag_sqlite_path=str(graph_path),
     )
-    object.__setattr__(settings, "project_id", "other")
 
     outcome = retrieve(settings, text="freedom")
 
