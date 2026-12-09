@@ -50,6 +50,7 @@ The optional Stage 3 code is implemented separately; it does not alter Stage 1 o
 - [Assemblage Graph Theory: representation and limits](assemblage_graph.md)
 - [Discourse Graphs: an optional exchange strategy (#259)](discourse_graphs.md)
 - [GraphRAG as an optional read-only strategy (#827)](graph_rag.md)
+- [Political Science: entity resolution and political classification (#833)](political_science/README.md)
 - [Can assemblages exhibit Luhmannian systems properties?](luhmann_systems_lens.md)
 - [Public, disabled Stage 3 example config](configs/ai26.example.yaml)
 - [LaclauGPT](https://github.com/TomiToivio/LaclauGPT)

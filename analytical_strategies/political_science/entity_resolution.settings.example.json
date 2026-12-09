@@ -1,0 +1,15 @@
+{
+  "_comment": "Political science strategy (#833). Disabled by default. Copy to settings.json; nothing is read unless enabled.",
+  "project_id": "ai26",
+  "political_science": {
+    "enabled": false,
+    "entity_types": ["person", "party", "parliamentary_group"],
+    "jurisdictions": ["fi"],
+    "min_score": 0.9,
+    "min_margin": 0.05,
+    "external_adapters": [],
+    "_external_adapter_options": "parliamentsampo | partyfacts | polpal | wikidata | finto — all read-only, all opt-in, all refused for restricted projects",
+    "require_reviewed_links_for_graph": true
+  },
+  "note": "The private seed migration, the reviewed gold set and any real reference snapshot are separate private work items and are not configured here."
+}

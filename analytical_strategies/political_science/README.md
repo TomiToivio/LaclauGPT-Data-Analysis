@@ -1,7 +1,115 @@
-# Political science: actors, institutions, policy positions and competition
+# Political science: entity resolution and political classification
 
-**Status:** experimental optional strategy, **disabled by default**, outputs `PROVISIONAL`. Role and arena
-vocabularies only; no party list, no validated coding scheme.
+**Status:** experimental optional strategy, **disabled by default**, outputs `PROVISIONAL`. Entity
+resolution is implemented as a separate, reviewable layer; classification remains a role and arena
+vocabulary with no party list and no validated coding scheme.
+
+The strategy has two layers. **Entity resolution** decides *who* is named, with abstention when the
+evidence does not support an identity. **Classification** then reads the record's political content:
+actors, positions, institutions and competition. Resolution comes first because a classification built
+on a silent merge is not auditable.
+
+## Why resolution comes before classification
+
+The methodology note in the issue is the reason the order is not negotiable. Palonen et al. (2026, p. 181)
+report 4,322 generated keyword/party clusters reduced to **127 human-approved** clusters. That is a reduction
+in **cluster count** — it is *not* entity-linking precision, and it is *not* a target for new data. If the
+project reads it as a quality number, it will optimise for fewer clusters, which is exactly the failure mode
+that merges a party with its parliamentary group.
+
+So: resolve identities first. Classification comes later, on top of identities that can be audited.
+
+## The distinction this module is built around
+
+| | mention | entity |
+|---|---|---|
+| what | one occurrence in one document | one identity across documents |
+| holds | surface, offsets, language, source revision, evidence id, extraction method | type, jurisdiction, names and aliases, external ids, validity dates, review status |
+| may change | never — the mention table is a record | by an explicit, reversible act |
+
+A NER model produces **mentions**. It does not decide that *Marin*, *Sanna Marin* and *Sanna Marinin* are one
+person, and it certainly does not decide that a party and its parliamentary group are the same.
+
+## Linking pipeline
+
+1. **Exact normalised name** — casefolded, de-accented, punctuation-stripped **for comparison only**. The
+   stored surface keeps its diacritics; a registry that stores *Hyvönen* as *Hyvonen* has destroyed
+   information it cannot recover.
+2. **Declared alias**, including per-language forms kept separate from spelling variants.
+3. **Fuzzy ranking**, blocked by entity type and jurisdiction. `difflib` by default — no new dependency, per
+   the issue's "inspect before adding" rule; a caller may inject RapidFuzz when installed.
+4. **Abstention**, which is the point. Below threshold, below margin between the top two, for a name of four
+   characters or fewer, or when two identities declare the same alias — no link, and a review-queue entry.
+
+**Short acronyms never link by similarity.** `Kok` is a party, a committee and a chemical formula depending on
+context; a string metric cannot see that, so it does not get a vote.
+
+**An exact collision still abstains.** If two identities legitimately declare the same alias, returning the
+first registry hit would let insertion order decide an identity. It abstains with the reason recorded.
+
+## Reversibility
+
+`EntityRegistry.merge` keeps the source record, points it at the target, copies aliases and external
+identifiers, and writes a `MergeRecord` with a reason. `split` restores it. A merge that deleted the source
+would destroy the evidence a later reviewer needs in order to disagree.
+
+Refused merges, enforced in types not conventions:
+
+- **party → parliamentary group → European group.** Three kinds, three memberships, three date ranges. Never
+  merged, however identical the acronym.
+- **across entity types** — type is an identity property, not a label.
+- **across jurisdictions** without an explicit crosswalk.
+
+Party membership and office are **dated relations**, not permanent person attributes.
+
+## The data-protection boundary
+
+`assert_project_may_use_external_adapters` refuses EP24, Hungary26 and Brazil26 outright. External services
+receive **names and type hints only**; `assert_only_names` rejects anything that looks like a passage.
+`CachedAdapter` writes versioned snapshots so a link can be re-verified without the network, and rate-limits
+itself.
+
+`assert_registry_scope` refuses cross-project registry reads rather than filtering them — filtering would
+still have loaded the other project's identities into memory.
+
+## Configuration
+
+The disabled example for the entity-resolution layer is
+`entity_resolution.settings.example.json`; it is a `Stage3Config` fragment, not the shared strategy
+runner's settings file. The runner's classification settings are in `settings.example.json`.
+
+```json
+{
+  "political_science": {
+    "enabled": false,
+    "entity_types": ["person", "party", "parliamentary_group"],
+    "jurisdictions": ["fi"],
+    "min_score": 0.90,
+    "min_margin": 0.05,
+    "external_adapters": [],
+    "require_reviewed_links_for_graph": true
+  }
+}
+```
+
+## Not implemented, and not claimed
+
+- **No spaCy baseline in this repository.** spaCy is not installed and the issue says to inspect before adding
+  dependencies. The mention model carries `extraction_method` so a spaCy, EntityRuler, ASR or OCR producer can
+  be plugged in; the linking machinery is independent of who produced the span.
+- **No real adapters.** ParliamentSampo, Party Facts, PolPaL, Wikidata and Finto are interfaces plus an offline
+  fixture. No network call is made, and no snapshot of a real service exists here.
+- **No gold set and no metrics on real data.** Precision, recall, F1, false merges, cross-language stability and
+  review workload all require the private reviewed gold set. `coverage()` reports denominators so the eventual
+  rates can be read honestly.
+- **No private seed migration.** The EP24/Hungary26/Brazil26 workbooks, the reversible import manifest and the
+  compatibility mapping are a separate private work item, as the issue states.
+
+## Classification layer: the runnable strategy
+
+The classification layer is the `political_science` analytical strategy. It uses the shared strategy
+runner and remains disabled by default. It reads completed core results for one project and emits
+actors, policy positions, institutions, competitions, an arena and a summary.
 
 ## Theory and research questions
 
@@ -83,6 +191,21 @@ python analytical_strategies/political_science/political_science.py --settings <
 Check every actor against the quoted span, then check that the role is the record's, not the reader's.
 A position is accepted only if the record either states it or reports it with an identifiable source.
 Anything inferred from context belongs in `limitations`.
+
+## Files
+
+| File | Purpose |
+| --- | --- |
+| `political_science.py` | Runnable classification strategy (shared runner). |
+| `codebook.json` | Role and arena vocabulary for classification; no party list. |
+| `settings.example.json` | Disabled runner settings for classification. |
+| `entity_resolution.codebook.json` | Entity identity schema for the #833 layer. |
+| `entity_resolution.settings.example.json` | Disabled settings for the entity-resolution layer. |
+
+The entity-resolution layer itself lives in
+`src/laclaugpt_data_analysis/stage3/political_science/` and is exposed through `Stage3Config`.
+The private seed migration, reviewed gold set and real reference snapshots remain separate private
+work items.
 
 ---
 
