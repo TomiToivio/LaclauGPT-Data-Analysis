@@ -299,20 +299,29 @@ def test_cross_project_registry_access_is_refused_not_filtered() -> None:
 
 def test_preferred_name_collision_with_alias_abstains() -> None:
     reg = _registry()
-    reg.add(EntityRecord(
-        entity_id="synthetic:other", entity_type="person", jurisdiction="fi",
-        preferred_name="Example Person", aliases=("Sanna Marin",),
-        review_status="approved",
-    ))
+    reg.add(
+        EntityRecord(
+            entity_id="synthetic:other",
+            entity_type="person",
+            jurisdiction="fi",
+            preferred_name="Example Person",
+            aliases=("Sanna Marin",),
+            review_status="approved",
+        )
+    )
     result = link_mentions([_mention("Sanna Marin")], reg)[0]
     assert result.entity_id is None and result.requires_review
 
 
 def test_proposed_identity_is_not_an_automatic_link() -> None:
     reg = EntityRegistry(project_id="ai26")
-    reg.add(EntityRecord(
-        entity_id="synthetic:person", entity_type="person", jurisdiction="fi",
-        preferred_name="Example Person",
-    ))
+    reg.add(
+        EntityRecord(
+            entity_id="synthetic:person",
+            entity_type="person",
+            jurisdiction="fi",
+            preferred_name="Example Person",
+        )
+    )
     result = link_mentions([_mention("Example Person")], reg)[0]
     assert result.entity_id is None and result.requires_review
