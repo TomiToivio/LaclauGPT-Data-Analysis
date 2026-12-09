@@ -38,6 +38,7 @@ def build_document(
     prompt_version: str = PROMPT_VERSION,
     created_at: str | None = None,
     graph_context: list[dict[str, Any]] | None = None,
+    glossary_version: str | None = None,
 ) -> dict[str, Any]:
     """Normalise, validate and envelope one interpretation. No storage side effects."""
     normalised, merges = remap_analysis(result)
@@ -65,6 +66,10 @@ def build_document(
         },
         "graph_context": list(graph_context or []),
     }
+    if glossary_version:
+        # Which glossary coded this record is part of its identity, not a detail: a memo produced under a
+        # different glossary cannot be re-coded as if it were this one.
+        document["provenance"]["glossary_version"] = glossary_version
     validate_document(document)
     return document
 
