@@ -1,0 +1,119 @@
+# Stage 0 policy for AI26 (issue #273).
+#
+# This file is the *research decision*: which topics count, which entities are canonical, which
+# languages are eligible. Code reads it; nobody's confidence sets a threshold.
+#
+# status: candidate — not yet approved for gating. `mode: enrich_only` is shadow mode: Stage 0
+# records its evidence and forwards everything, so the gate can be evaluated before it excludes.
+version: stage0-2026-12-09
+
+mode: enrich_only
+policy_version: ai26-stage0-v1
+
+language:
+  # Empty allowlist = all languages. AI26 is not Finnish-only; the global arena is English.
+  allow: []
+  block: []
+  threshold: 0.5
+  allow_unknown: true
+
+topics:
+  threshold: 0.34
+  rules:
+    - id: ai_governance
+      label: AI governance and regulation
+      keywords:
+        - tekoäly
+        - tekoälyasetus
+        - sääntely
+        - hallinta
+        - valvonta
+        - artificial intelligence
+        - ai act
+        - regulation
+        - governance
+        - oversight
+        - sandbox
+    - id: ai_and_labour
+      label: AI and work
+      keywords:
+        - työ
+        - työllisyys
+        - työpaikka
+        - ammattiliitto
+        - automatisaatio
+        - labour
+        - labor
+        - jobs
+        - workers
+        - automation
+    - id: ai_and_culture
+      label: AI and culture or creative work
+      keywords:
+        - taide
+        - kulttuuri
+        - tekijänoikeus
+        - luova
+        - art
+        - culture
+        - copyright
+        - creative
+    - id: frontier_risk
+      label: Frontier capability and risk
+      keywords:
+        - supertekoäly
+        - frontier
+        - superintelligence
+        - safety
+        - turvallisuus
+        - risk
+        - existential
+        - alignment
+    - id: data_centres
+      label: Data centres and compute
+      keywords:
+        - datakeskus
+        - konesali
+        - laskentateho
+        - sähkö
+        - data centre
+        - data center
+        - compute
+        - gpu
+        - energy
+      excludes:
+        - sähköposti
+
+entities:
+  # Canonical ids and aliases are research decisions. Add only what the study has approved.
+  fuzzy_threshold: 88.0
+  fuzzy_margin: 6.0
+  registry:
+    - canonical_id: person:petteri-orpo
+      label: Petteri Orpo
+      entity_type: person
+      aliases: ["Orpo", "pääministeri Orpo", "statsminister Orpo"]
+    - canonical_id: person:elina-valtonen
+      label: Elina Valtonen
+      entity_type: person
+      aliases: ["Valtonen", "ulkoministeri Valtonen"]
+    - canonical_id: org:valtioneuvosto
+      label: Valtioneuvosto
+      entity_type: organisation
+      aliases: ["Finnish Government", "hallitus", "statsrådet"]
+    - canonical_id: org:traficom
+      label: Traficom
+      entity_type: agency
+      aliases: ["Liikenne- ja viestintävirasto"]
+    - canonical_id: org:eduskunta
+      label: Eduskunta
+      entity_type: parliament
+      aliases: ["Parliament of Finland", "riksdagen", "Suomen eduskunta"]
+    - canonical_id: org:european-commission
+      label: European Commission
+      entity_type: institution
+      aliases: ["Euroopan komissio", "komissio", "EU Commission"]
+    - canonical_id: org:openai
+      label: OpenAI
+      entity_type: company
+      aliases: []
