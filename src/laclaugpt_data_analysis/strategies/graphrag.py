@@ -78,9 +78,11 @@ def _sqlite_outcome(settings: Any, *, query: str) -> RetrievalOutcome:
     try:
         snapshot_path = settings.resolve_path(tools.graph_rag_sqlite_path)
         graph = SQLiteGraphStore(snapshot_path).read(settings.project_id)
-        context = GraphRAGRetriever(graph, enabled=True).retrieve(
-            query, top_k=tools.graph_rag_top_k
-        )
+        context = GraphRAGRetriever(
+            graph,
+            enabled=True,
+            authorized_project_id=settings.project_id,
+        ).retrieve(query, top_k=tools.graph_rag_top_k)
     except Exception as exc:  # noqa: BLE001 - missing snapshot is unavailable, not empty
         return RetrievalOutcome(
             context=GraphContext(
