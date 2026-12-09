@@ -1,0 +1,48 @@
+{
+  "codebook": "controversy_mapping",
+  "version": "0.1.0",
+  "status": "sensitising draft — the method note is the authority, this file is an index",
+  "note": "Venturini and Munk's field guide is the method reference. Further scholarly sources will be supplied later; nothing here claims to be a complete operationalisation.",
+  "attribution_modes": {
+    "stated": "The actor's own words appear in the record.",
+    "reported": "The record reports what the actor said.",
+    "attributed": "The record attributes a position without a direct account.",
+    "unattributed": "A claim is present and no speaker is named."
+  },
+  "dimensions": {
+    "question": "The dispute, as a question.",
+    "claims": "Positions about that question.",
+    "alliances": "Stated connections between actors or claims.",
+    "disagreements": "Stated or explicitly staged oppositions.",
+    "missing_links": "What the record does not supply but the map needs.",
+    "venues": "Institutions, documents, platforms or events that stage the dispute."
+  },
+  "entries": [
+    {
+      "label": "issue_definition",
+      "description": "Competing definitions of what the dispute is even about."
+    },
+    {
+      "label": "evidence_claim",
+      "description": "A claim about what the facts are, with the support the record gives it."
+    },
+    {
+      "label": "stakeholder_claim",
+      "description": "A claim about who should decide or who is affected."
+    },
+    {
+      "label": "alliance",
+      "description": "Two actors or claims presented together as supporting each other."
+    },
+    {
+      "label": "opposition",
+      "description": "Two actors or claims presented as opposed."
+    }
+  ],
+  "coding_rules": [
+    "A claim without a quotation is not a claim; record it in `missing_links` instead.",
+    "Never infer an alliance from shared vocabulary, hashtags or co-mention.",
+    "Never grade which side is right, better supported or more reasonable.",
+    "A repost, a quotation and an endorsement are different attributions and must not be merged."
+  ]
+}

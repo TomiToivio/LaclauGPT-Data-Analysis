@@ -1,0 +1,92 @@
+{
+  "codebook": "critical_ai_studies",
+  "version": "0.1.0",
+  "status": "sensitising draft — not validated, not exhaustive, and not a classifier",
+  "note": "Labels are handles for reading, not categories a record belongs to. A record may carry several, and an absent label is not evidence of absence.",
+  "dimensions": {
+    "ideology": "Conceptions of AI, technology, progress, competition and national future.",
+    "political_economy": "Value, cost, risk, gain and the distribution of each.",
+    "data_colonialism": "Extraction of data, attention or labour from a positioned periphery.",
+    "labour": "Work, deskilling, augmentation, replacement — or the absence of the question.",
+    "infrastructure": "Computation, energy, connectivity, data centres, supply chains, ownership.",
+    "governance": "Regulation, sovereignty, safety regimes, and what is treated as settled."
+  },
+  "entries": [
+    {
+      "label": "accelerationist_framing",
+      "dimension": "ideology",
+      "description": "AI as a race or a necessity that permits no pause; delay itself is the risk."
+    },
+    {
+      "label": "safety_and_control_framing",
+      "dimension": "ideology",
+      "description": "AI as a control problem whose solution precedes or replaces political debate."
+    },
+    {
+      "label": "critical_or_emancipatory_framing",
+      "dimension": "ideology",
+      "description": "AI as a site of contestation whose direction is a political choice."
+    },
+    {
+      "label": "productivity_and_growth_claim",
+      "dimension": "political_economy",
+      "description": "Value asserted through productivity, growth or competitiveness, without naming who bears the cost."
+    },
+    {
+      "label": "cost_or_externality_named",
+      "dimension": "political_economy",
+      "description": "A cost, risk or externality is explicitly attached to a group, place or resource."
+    },
+    {
+      "label": "data_extraction",
+      "dimension": "data_colonialism",
+      "description": "Data, attention or cultural material is taken from a positioned source."
+    },
+    {
+      "label": "labour_displacement",
+      "dimension": "labour",
+      "description": "Work is described as removed, deskilled or replaced."
+    },
+    {
+      "label": "labour_augmentation",
+      "dimension": "labour",
+      "description": "Work is described as assisted or transformed rather than removed."
+    },
+    {
+      "label": "labour_absent",
+      "dimension": "labour",
+      "description": "The text discusses capability or benefit without any account of the work behind it."
+    },
+    {
+      "label": "compute_or_energy_dependency",
+      "dimension": "infrastructure",
+      "description": "Capability is tied to computation, energy, connectivity or hardware supply."
+    },
+    {
+      "label": "infrastructure_owner_named",
+      "dimension": "infrastructure",
+      "description": "Ownership or control of the infrastructure is attributed to a named actor."
+    },
+    {
+      "label": "regulation_as_constraint",
+      "dimension": "governance",
+      "description": "Regulation is framed as an obstacle to be minimised."
+    },
+    {
+      "label": "regulation_as_condition",
+      "dimension": "governance",
+      "description": "Governance is framed as a precondition for legitimate deployment."
+    },
+    {
+      "label": "sovereignty_claim",
+      "dimension": "governance",
+      "description": "National or European capacity is framed as a sovereignty question."
+    }
+  ],
+  "coding_rules": [
+    "Code only what the quoted span supports; never code from the record's metadata or author handle.",
+    "A dimension with no quotable support is recorded in `silences`, not coded.",
+    "Do not convert a coding into a political identity, party preference or vote.",
+    "Prefer the source's own vocabulary in `label` details; the codebook label is an index, not a verdict."
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "strategy": "controversy_mapping",
+  "version": "0.1.0",
+  "enabled": false,
+  "project_id": "ai26",
+  "prompt_id": "strategy.controversy_mapping.v1",
+  "codebook_path": "codebook.json",
+  "batch_size": 5,
+  "scan_limit": 100,
+  "max_attempts": 2,
+  "min_text_chars": 500,
+  "max_input_chars": 14000,
+  "core_statuses": ["analyzed"],
+  "provider": {
+    "kind": "qwen_cloud",
+    "model": "qwen3.8-flash",
+    "endpoint": "",
+    "allow_cloud_fallback": false,
+    "timeout_seconds": 300
+  },
+  "tools": {
+    "graph_rag": false,
+    "graph_rag_mode": "hybrid",
+    "graph_rag_top_k": 10,
+    "graph_rag_required": false
+  },
+  "storage": {
+    "backend": "mongo",
+    "database": "",
+    "collection": "",
+    "sqlite_path": ""
+  }
+}

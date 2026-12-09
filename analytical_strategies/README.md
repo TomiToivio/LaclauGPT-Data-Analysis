@@ -51,6 +51,59 @@ The optional Stage 3 code is implemented separately; it does not alter Stage 1 o
 - [Discourse Graphs: an optional exchange strategy (#259)](discourse_graphs.md)
 - [Can assemblages exhibit Luhmannian systems properties?](luhmann_systems_lens.md)
 - [Public, disabled Stage 3 example config](configs/ai26.example.yaml)
+- [LaclauGPT](https://github.com/TomiToivio/LaclauGPT)
+
+## Strategy index (issue #822)
+
+Each directory below is a self-contained optional strategy: one readable Python entry point, a README
+with theory, references, contracts, limitations and validation, a **disabled** `settings.example.json`
+and a `codebook.json`. They share one implementation in
+`src/laclaugpt_data_analysis/strategies/` — disabled-by-default settings, project-scoped reads,
+verbatim evidence checks, provenance, idempotent writes, per-record failure isolation and an explicit
+dry run — so a strategy declares only its theory, its prompt and its typed output.
+
+| Directory | Strategy and scope |
+| --- | --- |
+| [`analytical_strategy_example/`](analytical_strategy_example/README.md) | **Start here.** Runnable boilerplate: the smallest complete strategy, with a synthetic round trip in the test suite. |
+| [`assemblage_theory/`](assemblage_theory/README.md) | Components, relations and capacities of a discursive-material knot (Carpentier; DeLanda). Consolidates the knot and assemblage-graph notes. |
+| [`controversy_mapping/`](controversy_mapping/README.md) | The statement layer of a dispute: claims, attribution, stated alliances and disagreements, missing links (Venturini & Munk). |
+| [`cyborg_anthropology/`](cyborg_anthropology/README.md) | Posthumanist and cybernetic readings kept as distinct positions (Foucault, Butler, Latour, Hayles, Bratton, Haraway, Braidotti, Bateson, Wiener, Luhmann, Esposito). |
+| [`critical_ai_studies/`](critical_ai_studies/README.md) | **Principal optional AI26 strategy:** ideology, political economy, data colonialism, labour, infrastructure, governance — evidence-linked and provisional. |
+| [`discourse_network_analysis/`](discourse_network_analysis/README.md) | Attributed actor–concept–stance statements, then deterministic measures (Leifeld). |
+| [`graph_theory/`](graph_theory/README.md) | A typed graph with a validated projection and deterministic measures; a dangling edge is a defect, not an interpretation. |
+| [`political_science/`](political_science/README.md) | Parties, institutions, policy positions and competition; EP24 heritage and the FI27-within-AI26 arena. |
+
+Every entry point takes the same four commands:
+
+```bash
+python analytical_strategies/<name>/<name>.py --settings <file> --check     # configuration preflight
+python analytical_strategies/<name>/<name>.py --settings <file> --dry-run   # read and report, write nothing
+python analytical_strategies/<name>/<name>.py --settings <file>             # one bounded real run
+python analytical_strategies/<name>/<name>.py --settings <file> --records-jsonl records.jsonl --csv out.csv
+```
+
+Copy a directory's `settings.example.json` to a private path, set `enabled: true` and `project_id`,
+and choose the provider (`ollama_local`, `ollama_cloud`, `qwen_cloud`), the optional read-only graph
+tool and the storage backend (`mongo` canonical, `sqlite` local). No strategy is enabled by the
+repository itself, and none of them is required for a core analysis to run.
+
+**Storage, export and restore.** MongoDB is the canonical profile (collection
+`<project>__strategy_results`, unique index on `(project_id, strategy, idempotency_key)`); SQLite is the
+local/offline profile with identical semantics. `--csv` exports a view with the structured output as
+JSON. Moving an offline run to the canonical store is one command and cannot overwrite anything:
+
+```bash
+python -m laclaugpt_data_analysis.strategies.restore \
+    --sqlite data/strategies.sqlite3 --settings <settings naming the mongo target>
+```
+
+Each envelope is re-validated before it is written, the idempotency key is recomputed rather than
+trusted from the file, and an identical row is counted as a duplicate instead of being merged.
+
+**Human review:** every stored row is `PROVISIONAL` until a researcher accepts, rejects or revises it.
+Strategy outputs are proposals, not findings, and an unevidenced proposal is rejected by code.
+
+LaclauGPT
 
 The local chain reads completed JSONL, optionally normalizes labels through the pinned merge registry, builds an evidence-only knot, projects an assemblage graph, and writes a manifest plus optional JSON/CSV exports. Optional LLM extraction is blocked pending Tomi’s prompt/code handoff; FalkorDB and GraphRAG remain off by default. The deterministic shell can be reviewed now; the Stage 3 LLM prompt and any scientific interpretation still require Tomi’s handoff.
 

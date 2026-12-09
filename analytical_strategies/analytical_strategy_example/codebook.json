@@ -1,0 +1,26 @@
+{
+  "codebook": "analytical_strategy_example",
+  "version": "0.1.0",
+  "status": "placeholder — illustrative only, not a validated instrument",
+  "note": "This codebook exists so the reference strategy has the same four files as a real one. It declares no substantive theory and must not be used to code research data.",
+  "fields": [
+    {
+      "name": "distinction",
+      "description": "The difference a communication uses to observe something, stated in the source's own vocabulary where possible."
+    },
+    {
+      "name": "indicated_side",
+      "description": "The side of the distinction the communication marks as the case."
+    },
+    {
+      "name": "inferred_opposite",
+      "description": "The unmarked side, when the text itself does not name it. A reading, recorded as an inference."
+    }
+  ],
+  "entries": [
+    {
+      "label": "example_distinction",
+      "description": "Placeholder entry so the file structure is visible. Not a coding instruction."
+    }
+  ]
+}
