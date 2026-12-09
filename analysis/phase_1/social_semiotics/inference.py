@@ -61,7 +61,10 @@ ROLE_ENV = (
 def models_from_env() -> dict[str, str]:
     """One model id per role: a role-specific variable, then the shared ones, then the default."""
     shared = (
-        os.environ.get("LACLAUGPT_LLM_MODEL") or os.environ.get("DASHSCOPE_MODEL") or DEFAULT_MODEL
+        os.environ.get("LACLAUGPT_LLM_MODEL")
+        or os.environ.get("LACLAUGPT_QWENCLOUD_MODEL")
+        or os.environ.get("DASHSCOPE_MODEL")
+        or DEFAULT_MODEL
     )
     resolved: dict[str, str] = {}
     for role, variable in ROLE_ENV:
@@ -181,6 +184,11 @@ def endpoint_identity_from_env() -> tuple[str, str]:
     base_url = (
         os.environ.get("LACLAUGPT_VIDEO_BASE_URL")
         or os.environ.get("LACLAUGPT_LLM_BASE_URL")
+        # The provider name this deployment specifies for NooPunk AI26 analysis (`LACLAUGPT_QWENCLOUD_*`).
+        # Reading it here as well as in the wrapper means a direct `analysis/run.py` with only the
+        # canonical variables reaches Qwen Cloud instead of silently falling through to the localhost
+        # default, which answers nothing and reports "Connection refused" (#240, measured 2026-12-08).
+        or os.environ.get("LACLAUGPT_QWENCLOUD_BASE_URL")
         # The reference snippet's spelling: the same endpoint, named the way the working example names it.
         or os.environ.get("DASHSCOPE_BASE_URL")
         or DEFAULT_BASE_URL
@@ -217,6 +225,7 @@ def endpoint_analyze_from_env(
     api_key = (
         os.environ.get("LACLAUGPT_VIDEO_API_KEY")
         or os.environ.get("LACLAUGPT_LLM_API_KEY")
+        or os.environ.get("LACLAUGPT_QWENCLOUD_API_KEY")
         or os.environ.get("DASHSCOPE_API_KEY")
         or ""
     )
