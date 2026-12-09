@@ -1,0 +1,42 @@
+{
+  "codebook_id": "political_science_entities",
+  "version": "1.0.0",
+  "scope": "Entity identity for the parliamentary political-science strategy. This is a registry schema, not a coding scheme: it says what an identity is, not what a text means.",
+  "entity_types": {
+    "person": "A natural person. Membership and office are dated relations, never attributes.",
+    "party": "An organised political party. Distinct from any group inside a parliament.",
+    "parliamentary_group": "A group inside one chamber. Distinct from the party and from the European group.",
+    "ep_group": "A European Parliament political group. Distinct from member parties.",
+    "institution": "A body: parliament, ministry, agency, university, media outlet.",
+    "committee": "A committee or working body, with a term.",
+    "constituency": "An electoral district.",
+    "office": "A post: minister, speaker, rapporteur. Not a person.",
+    "concept": "A policy concept or theme, linked via SKOS mapping. Never merged with a person or party."
+  },
+  "distinct_kinds": {
+    "rule": "party, parliamentary_group and ep_group are never merged into one another",
+    "why": "Three different memberships with three different date ranges. Identical acronyms are the common case, not the exception."
+  },
+  "mention_fields": {
+    "required": ["mention_id", "surface", "start", "end", "language", "source_id"],
+    "rule": "offsets must agree with the surface; the surface keeps original diacritics",
+    "roles": ["speaker", "depicted", "publisher", "target", "unassigned"]
+  },
+  "linking": {
+    "order": ["exact_normalised", "declared_alias", "fuzzy_blocked", "abstain"],
+    "acronyms": "names of 4 characters or fewer link exactly only",
+    "exact_collision": "two identities sharing an alias abstain; insertion order is not evidence",
+    "defaults": {"min_score": 0.9, "min_margin": 0.05}
+  },
+  "review": {
+    "statuses": ["proposed", "approved", "rejected", "abstained"],
+    "settled": ["approved", "rejected"],
+    "rule": "only approved links may become graph identities"
+  },
+  "external_reference": {
+    "allowed_projects": "any project not in restricted_projects",
+    "restricted_projects": ["ep24", "hungary26", "brazil26"],
+    "payload": "names and type hints only; never document text, notes or restricted aliases",
+    "snapshots": "every external id carries the snapshot it came from"
+  }
+}

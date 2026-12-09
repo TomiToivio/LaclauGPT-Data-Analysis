@@ -43,6 +43,21 @@ class RagConfig(Model):
     top_k: int = Field(default=10, ge=1, le=100)
 
 
+class PoliticalScienceConfig(Model):
+    """Parliamentary political-science strategy (#833). Entity resolution first; classification later."""
+
+    enabled: bool = False
+    #: Which entity types this run may link. Empty means "whatever the registry holds".
+    entity_types: tuple[str, ...] = ()
+    jurisdictions: tuple[str, ...] = ()
+    min_score: float = 0.90
+    min_margin: float = 0.05
+    #: External reference adapters are opt-in and never default. A restricted project cannot enable them.
+    external_adapters: tuple[str, ...] = ()
+    #: A linking decision that was not reviewed may inform a report but may not become a graph identity.
+    require_reviewed_links_for_graph: bool = True
+
+
 class DiscourseGraphsConfig(Model):
     """Discourse Graphs exchange projection (#259). Optional strategy, off unless asked for."""
 
@@ -65,6 +80,7 @@ class Stage3Config(Model):
     graph: GraphExportConfig = Field(default_factory=GraphExportConfig)
     rag: RagConfig = Field(default_factory=RagConfig)
     discourse_graphs: DiscourseGraphsConfig = Field(default_factory=DiscourseGraphsConfig)
+    political_science: PoliticalScienceConfig = Field(default_factory=PoliticalScienceConfig)
 
     @model_validator(mode="after")
     def _protect_ep24(self) -> "Stage3Config":
@@ -76,6 +92,8 @@ class Stage3Config(Model):
             raise ValueError("EP24 cannot enter a shared GraphRAG index")
         if self.discourse_graphs.enabled and self.discourse_graphs.export in {"obsidian", "json"}:
             raise ValueError("EP24 cannot export a Discourse Graphs vault or exchange file")
+        if self.political_science.enabled and self.political_science.external_adapters:
+            raise ValueError("EP24 cannot send names to external reference adapters")
         return self
 
 
