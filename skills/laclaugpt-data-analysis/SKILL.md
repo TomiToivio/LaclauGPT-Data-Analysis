@@ -9,6 +9,12 @@ description: Unified scientific analysis, multimodal semiotics, discourse cartog
 
 # LaclauGPT Data Analysis agent skill
 
+**Repositories, handoff and the shared description (#244).** The inventory of roles and handoffs is
+[repository roles](https://github.com/TomiToivio/LaclauGPT/blob/main/docs/REPOSITORY_ROLES.md), and the canonical wording of the project description is
+[the shared project description](https://github.com/TomiToivio/LaclauGPT/blob/main/docs/PROJECT_DESCRIPTION.md). It owns annotation and interpretation and hands analysis objects, with evidence and review state, to Data Visualization. The README carries that description between
+`shared-description` markers; `python ../LaclauGPT/scripts/sync_shared_description.py --check README.md`
+proves a copy has not drifted.
+
 ## Attribution (issue #247)
 
 Any public message this skill produces — issue, pull request, review, comment — ends with a standalone line
