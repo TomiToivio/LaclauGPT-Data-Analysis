@@ -144,6 +144,7 @@ title, so it cannot drift from what the file says about itself. Start with
 ## Design records and frozen reference material
 
 - [Canonical discourse-theory sources and Stage 2 proposal (#779)](proposals/CANONICAL_DISCOURSE_THEORY.md)
+- [Stage 2 discourse analysis v2: prompt, glossary, memo claims and graph projections (#782)](proposals/STAGE2_DISCOURSE_ANALYSIS_V2.md)
 - [FI and EU Stage 1 source readings](proposals/FI_EU_STAGE1_SOURCES.md)
 - [Finnish and EU political-science resource index (#785)](references/FI_EU_POLITICAL_SCIENCE_INDEX.md)
 - [Issue #372 — upstream port inventory (Multimodal → AI26 Data-Analysis)](design/ISSUE_372_UPSTREAM_PORT_INVENTORY.md)
@@ -158,3 +159,12 @@ title, so it cannot drift from what the file says about itself. Start with
 - [Repository navigation for human maintainers](REPOSITORY_GUIDE.md)
 
 - [LaclauGPT Coding Style](CODING_STYLE.md)
+
+---
+
+**Human-in-the-loop editing note.** This Markdown is written collaboratively by the collective intelligence
+assemblage **Tomi Toivio (tomi.toivio@helsinki.fi) + LaclauGPT + Language + Internet**. The working formula is
+**AI = Human + LLM + Language + Internet**. Tomi Toivio remains responsible for scientific decisions and
+final text; agent contributions are proposals subject to human review.
+
+LaclauGPT
