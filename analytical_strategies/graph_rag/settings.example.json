@@ -1,0 +1,13 @@
+{
+  "strategy": "graph_rag",
+  "enabled": false,
+  "backend": "sqlite_lexical",
+  "project_id": "",
+  "top_k": 10,
+  "sdk": {
+    "version": "1.7.1",
+    "enabled": false,
+    "text_to_cypher": false,
+    "cloud_fallback": false
+  }
+}
