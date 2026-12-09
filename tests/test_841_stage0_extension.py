@@ -205,3 +205,30 @@ def test_config_defaults_are_conservative():
     config = Stage0Config()
     assert config.mode == "topic_or_entity"
     assert config.entity_fuzzy is False, "fuzzy matching must be opted into, never assumed"
+
+
+def test_cli_uses_approved_registry(tmp_path):
+    from laclaugpt_data_analysis.stage0.cli import main
+
+    records = tmp_path / "input.jsonl"
+    records.write_text(json.dumps({"source_id": "a", "text": "Testville"}) + "\n")
+    registry = tmp_path / "registry.json"
+    registry.write_text(json.dumps([{"canonical_id": "place:test", "label": "Testville"}]))
+    out = tmp_path / "out.jsonl"
+    assert main(["--input", str(records), "--registry", str(registry), "--out", str(out)]) == 0
+    mentions = json.loads(out.read_text())["stage_0"]["mentions"]
+    assert mentions[0]["canonical_id"] == "place:test"
+    assert mentions[0]["resolved"] is True
+
+
+def test_cli_refuses_duplicate_registry_ids(tmp_path):
+    from laclaugpt_data_analysis.stage0.cli import main
+
+    records = tmp_path / "input.jsonl"
+    records.write_text("{}\n")
+    registry = tmp_path / "registry.json"
+    row = {"canonical_id": "place:test", "label": "Testville"}
+    registry.write_text(json.dumps([row, row]))
+    with pytest.raises(SystemExit) as exc:
+        main(["--input", str(records), "--registry", str(registry)])
+    assert exc.value.code == 2
