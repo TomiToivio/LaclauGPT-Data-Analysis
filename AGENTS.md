@@ -177,7 +177,7 @@ Keep method/system instructions, stage/task templates, current source evidence, 
 
 ## Deployment and operations
 
-**NooPunk AI26 Data Analysis uses Qwen Cloud for text and authorized multimodal inputs.** It is user-started, not an always-on worker. Do not select or fall back to Ollama or another provider on NooPunk; report an unavailable Qwen Cloud configuration. Laskin remains the always-on Analysis worker.
+**NooPunk AI26 Data Analysis uses Qwen Cloud for text and authorized multimodal inputs.** It is **scheduled hourly on NooPunk** (`noopunk-ai26-analysis.timer` → `analysis/run.py`), not a Laskin worker. Do not select or fall back to Ollama or another provider on NooPunk; report an unavailable Qwen Cloud configuration. Laskin remains the local-Ollama Analysis node.
 
 Agents may operate localhost, CSC Roihu/Slurm, Laskin/cron, or other supported profiles, but must keep machine/execution configuration separate from scientific configuration. Distributed operation uses MongoDB for durable records/results, Redis for coordination/configuration/tasks, and S3-compatible storage such as CSC Allas for large artifacts. Local operation must remain possible without those services.
 

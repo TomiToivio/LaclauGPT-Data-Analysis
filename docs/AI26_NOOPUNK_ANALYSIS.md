@@ -39,7 +39,7 @@ identity, and NooPunk does not create its own database, bucket or codebook.
 | surface | policy |
 | --- | --- |
 | browser collection | **always on** — NooPunk's primary duty |
-| analysis | **off by default, user activated** |
+| analysis | **scheduled hourly** — Qwen Cloud required (`qwen3.8-flash`) through `analysis/run.py`; `noopunk-ai26-analysis.timer` |
 | visualization | off by default, user activated |
 
 There is deliberately **no cron entry** for analysis on this machine. `config/machines/noopunk.yaml`

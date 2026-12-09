@@ -47,6 +47,27 @@ def test_endpoint_payload(tmp_path: Path, kind):
             assert payload["messages"][1] == {"role": "user", "content": "source text"}
 
 
+def test_qwen_text_calls_disable_hidden_thinking_by_default(monkeypatch):
+    """Qwen3's reasoning budget used to truncate the written answer at finish_reason=length."""
+    monkeypatch.delenv("LACLAUGPT_QWEN_ENABLE_THINKING", raising=False)
+    with patch(
+        "analysis.phase_1.social_semiotics.inference.urlopen",
+        return_value=_reply("fine", "stop"),
+    ) as send:
+        analyze_endpoint("prompt", "text", base_url="https://example.invalid/v1", model="qwen3.8-flash")
+    assert json.loads(send.call_args.args[0].data)["enable_thinking"] is False
+
+
+def test_qwen_thinking_can_be_enabled_deliberately(monkeypatch):
+    monkeypatch.setenv("LACLAUGPT_QWEN_ENABLE_THINKING", "1")
+    with patch(
+        "analysis.phase_1.social_semiotics.inference.urlopen",
+        return_value=_reply("fine", "stop"),
+    ) as send:
+        analyze_endpoint("prompt", "text", base_url="https://example.invalid/v1", model="qwen3.8-flash")
+    assert json.loads(send.call_args.args[0].data)["enable_thinking"] is True
+
+
 def _reply(content: str, finish_reason: str) -> io.BytesIO:
     return io.BytesIO(
         json.dumps(
