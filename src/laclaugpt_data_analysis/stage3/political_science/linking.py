@@ -146,10 +146,12 @@ def link_one(
         ),
     ):
         if len(matches) == 1:
+            matches = [e for e in pool if any(key == fold(a) for a in e.all_names)]
+        if len(matches) == 1 and matches[0].review_status == "approved":
             return LinkResult(
                 mention.mention_id, matches[0].entity_id, method, score=1.0, margin=1.0
             )
-        if len(matches) > 1:
+        if matches:
             return LinkResult(
                 mention.mention_id,
                 None,
@@ -159,7 +161,7 @@ def link_one(
                 candidates=tuple(
                     Candidate(e.entity_id, e.preferred_name, 1.0) for e in matches[:3]
                 ),
-                reason=f"'{mention.surface}' matches {len(matches)} identities exactly; insertion order is not "
+                reason=f"'{mention.surface}' matches {len(matches)} identities exactly or lacks approval; insertion order is not "
                 "evidence of identity",
                 requires_review=True,
             )
@@ -221,7 +223,7 @@ def link_one(
         )
     return LinkResult(
         mention.mention_id,
-        ranked[0].entity_id,
+        None,
         "fuzzy",
         score=ranked[0].score,
         margin=margin,
