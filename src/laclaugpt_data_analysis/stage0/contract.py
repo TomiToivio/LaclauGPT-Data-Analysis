@@ -59,6 +59,8 @@ class Stage0Config(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
+    profile: Literal["baseline", "ai26_local"] = "baseline"
+    signifier_codebook: str = "codebooks/public/ai26_v2.yaml"
     project_id: str = "ai26"
     mode: str = "topic_or_entity"
     policy_version: str = "stage0-v1"

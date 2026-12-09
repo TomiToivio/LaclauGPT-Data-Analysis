@@ -1,0 +1,6 @@
+project_id: ai26
+profile: ai26_local
+policy_version: ai26-local-v1
+language_allow: [en, fi]
+allow_unknown_language: false
+signifier_codebook: codebooks/public/ai26_v2.yaml

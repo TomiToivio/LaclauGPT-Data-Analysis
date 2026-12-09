@@ -39,6 +39,10 @@ def run_stage0(
     taxonomy: TopicTaxonomy | None = None,
 ) -> list[Stage0Result]:
     """Process every item; never raise on bad input — hold it and say why."""
+    if config.profile == "ai26_local":
+        from .ai26_screen import run_ai26
+
+        return [run_ai26(raw, config, registry) for raw in items]
     results: list[Stage0Result] = []
     for raw in items:
         source_id = str(raw.get("source_id") or raw.get("source_url") or "")
