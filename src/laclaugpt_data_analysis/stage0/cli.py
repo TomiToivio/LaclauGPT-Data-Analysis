@@ -7,8 +7,7 @@
 
 The input is a JSON object per line with at least `source_id` and `text` (or `content`). The output
 is the same keys plus a `stage_0` block, so a record can be re-processed without re-fetching and a
-reviewer can see exactly what the gate concluded and why. Nothing is deleted, and no network call is
-made: the deterministic baseline is the whole of this command.
+reviewer can see exactly what the gate concluded and why. Nothing is deleted, and the baseline makes no network call; the opt-in AI26 local profile calls localhost Ollama.
 """
 
 from __future__ import annotations
@@ -22,6 +21,7 @@ from typing import Any, Iterable
 from .config_io import dump_config, load_config
 from .contract import Stage0Config, Stage0Result
 from .runner import run_stage0
+from .entities import EntityRegistry
 
 
 def _read_jsonl(path: Path) -> list[dict[str, Any]]:
@@ -56,6 +56,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--input", type=Path, required=True, help="JSONL records: source_id + text")
     parser.add_argument("--config", type=Path, default=None, help="versioned Stage 0 policy YAML")
+    parser.add_argument("--registry", type=Path, default=None, help="approved entity registry JSON array")
     parser.add_argument("--out", type=Path, default=None, help="write JSONL here instead of stdout")
     parser.add_argument(
         "--summary", action="store_true", help="print a routing/language summary to stderr"
@@ -71,7 +72,27 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     records = _read_jsonl(args.input)
-    results = run_stage0(records, config=config)
+    registry = None
+    if args.registry:
+        rows = json.loads(args.registry.read_text(encoding="utf-8"))
+        if not isinstance(rows, list) or not all(
+            isinstance(row, dict)
+            and isinstance(row.get("canonical_id"), str)
+            and row["canonical_id"].strip()
+            and isinstance(row.get("label"), str)
+            and row["label"].strip()
+            and all(
+                isinstance(row.get(key, []), list)
+                and all(isinstance(value, str) for value in row.get(key, []))
+                for key in ("aliases", "languages")
+            )
+            for row in rows
+        ):
+            parser.error("--registry must contain approved entity objects with IDs and labels")
+        if len({row["canonical_id"] for row in rows}) != len(rows):
+            parser.error("--registry contains duplicate canonical IDs")
+        registry = EntityRegistry.from_config(rows, fuzzy_threshold=config.fuzzy_threshold)
+    results = run_stage0(records, config=config, registry=registry)
 
     lines = []
     for record, result in zip(records, results, strict=True):
