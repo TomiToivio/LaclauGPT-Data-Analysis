@@ -1,0 +1,38 @@
+{
+  "codebook_version": "spatial-v1",
+  "issue": "TomiToivio/LaclauGPT-Data-Analysis#843",
+  "status": "provisional",
+  "location_roles": {
+    "mention": "the place is named and nothing more is claimed about it",
+    "event_location": "the record places an event there",
+    "headquarters": "an organisation's seat, per the record",
+    "publication_location": "where the text or media was published",
+    "territory_discussed": "the place is the object of discourse, not its setting",
+    "other": "an evidenced role outside this list; the record must name it"
+  },
+  "precision": {
+    "exact": "street address or building",
+    "city": "city or municipality",
+    "region": "region, province or constituency",
+    "country": "country level only",
+    "unknown": "no defensible precision"
+  },
+  "temporal_precision": {
+    "instant": "a single moment",
+    "day": "a day or a date without a time",
+    "range": "a bounded interval",
+    "ongoing": "started, not ended; never closed by its start date",
+    "unknown": "undated; kept in a separate cohort"
+  },
+  "edge_kinds": {
+    "evidenced_route": "a physical route or link is evidenced in the source",
+    "schematic": "a relation without an evidenced route; drawn as a scheme, never as infrastructure"
+  },
+  "prohibitions": [
+    "no coordinates without evidence or an attributed provider",
+    "no relation inferred from proximity",
+    "no place assigned to a person's residence",
+    "no private record on a public surface",
+    "no statistical inference at the level of places about individuals"
+  ]
+}
