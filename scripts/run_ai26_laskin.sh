@@ -332,6 +332,18 @@ if ! "$PY" -m laclaugpt_data_analysis.preflight; then
   fail "preflight reported a configuration problem; refusing to claim tasks"
 fi
 
+# #240/#784: a cycle that legitimately outlasts the hourly period still holds the flock when
+# the next tick starts. deploy_update then declines to fast-forward (correct, the lock is the
+# only thing it cannot override) and the strict drift gate below turns that ordinary overrun
+# into a fatal-looking "failed deployment verification" ERROR - a report that the deployment is
+# broken when the truth is that a cycle is running. Probe the lock first, after the read-only
+# preflight and before any deployment gate, and record the skip exactly as a concurrent run
+# already does. --check stays honest: it never claims work, so it still verifies deployment.
+if (( ! CHECK_ONLY )) && ! lock_is_free; then
+  log "AI26 Laskin analysis skipped: lock held; status=already_running exit_code=3"
+  exit 3
+fi
+
 # #564: on a repository where several agents push to main, a checkout is behind within the
 # hour, and rejecting every behind-only cycle turned ordinary drift into a stall. Do the
 # human's `git merge --ff-only origin/main` deterministically, but only when nothing can be
