@@ -46,10 +46,10 @@ Link the reviewed statements back to Stage 2 interpretations of signifiers or ch
 
 The optional Stage 3 code is implemented separately; it does not alter Stage 1 or Stage 2 and is disabled by default. See:
 
-- [Discursive-material knot: method note](assemblage_theory/discursive_material_knot.md)
-- [Assemblage Graph Theory: representation and limits](assemblage_theory/assemblage_graph.md)
-- [Can assemblages exhibit Luhmannian systems properties?](cyborg_anthropology/luhmann_systems_lens.md)
-- [Controversy mapping: planned analytical strategy](controversy_mapping/controversy_mapping.md)
+- [Discursive-material knot: method note](discursive_material_knot.md)
+- [Assemblage Graph Theory: representation and limits](assemblage_graph.md)
+- [Discourse Graphs: an optional exchange strategy (#259)](discourse_graphs.md)
+- [Can assemblages exhibit Luhmannian systems properties?](luhmann_systems_lens.md)
 - [Public, disabled Stage 3 example config](configs/ai26.example.yaml)
 - [LaclauGPT](https://github.com/TomiToivio/LaclauGPT)
 

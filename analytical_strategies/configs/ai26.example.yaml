@@ -30,3 +30,11 @@ rag:
   enabled: false
   mode: none
   top_k: 10
+
+# Discourse Graphs exchange projection (#259). Optional; off unless a researcher asks for it.
+# A vault is a local directory: no cloud synchronisation, no EP24 export.
+discourse_graphs:
+  enabled: false
+  export: none            # none | json | obsidian
+  vault_path: ""
+  require_reviewed_claims: true
