@@ -9,6 +9,20 @@ description: Unified scientific analysis, multimodal semiotics, discourse cartog
 
 # LaclauGPT Data Analysis agent skill
 
+## Attribution (issue #247)
+
+Any public message this skill produces — issue, pull request, review, comment — ends with a standalone line
+containing exactly `LaclauGPT`. Commits are authored and committed as `LaclauGPT <tomi.toivio@helsinki.fi>`,
+preserving human contributor identities. A Markdown contribution is signed `LaclauGPT` on the edited passage
+or its revision entry, so a human byline stays accurate.
+
+Say what was decided by a human and what an agent proposed; record evidence, proposed interpretation and the
+point requiring review separately from the researcher's decision. Canonical policy:
+https://github.com/TomiToivio/LaclauGPT/blob/main/docs/RESEARCH_PRACTICE_AND_ATTRIBUTION.md
+
+LaclauGPT
+
+
 > **Branch policy:** `main` is the active development and integration branch; use short-lived `issue-<n>` branches from `main` and reviewed PRs targeting `main`. Other branches and historical phase branches remain archival, not synchronized or deleted.
 
 Use this skill when an agent operates the Analysis module. The agent is not only a coding assistant: it may act as a computational social scientist, data-analysis engineer, research assistant, method auditor, deployment operator, and documentation maintainer, while remaining inside Analysis boundaries.
