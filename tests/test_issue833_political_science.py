@@ -136,7 +136,7 @@ def test_fuzzy_links_an_inflected_form_but_asks_for_review() -> None:
     result = link_mentions([_mention("Sanna Marinin puheenvuoro")], _registry())[0]
     assert result.method in {"fuzzy", "abstained"}
     if result.method == "fuzzy":
-        assert result.entity_id == "ps:person:fi:marin" and result.requires_review is True
+        assert result.entity_id is None and result.requires_review is True
 
 
 def test_two_equally_plausible_identities_abstain() -> None:
@@ -295,3 +295,24 @@ def test_cross_project_registry_access_is_refused_not_filtered() -> None:
     assert_registry_scope(registry, "ai26")
     with pytest.raises(RegistryScopeError, match="cross-project entity lookup is not authorised"):
         assert_registry_scope(registry, "ep24")
+
+
+def test_preferred_name_collision_with_alias_abstains() -> None:
+    reg = _registry()
+    reg.add(EntityRecord(
+        entity_id="synthetic:other", entity_type="person", jurisdiction="fi",
+        preferred_name="Example Person", aliases=("Sanna Marin",),
+        review_status="approved",
+    ))
+    result = link_mentions([_mention("Sanna Marin")], reg)[0]
+    assert result.entity_id is None and result.requires_review
+
+
+def test_proposed_identity_is_not_an_automatic_link() -> None:
+    reg = EntityRegistry(project_id="ai26")
+    reg.add(EntityRecord(
+        entity_id="synthetic:person", entity_type="person", jurisdiction="fi",
+        preferred_name="Example Person",
+    ))
+    result = link_mentions([_mention("Example Person")], reg)[0]
+    assert result.entity_id is None and result.requires_review
