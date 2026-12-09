@@ -1,0 +1,25 @@
+{
+  "strategy": "spatial_discursive_material_analysis",
+  "project_id": "ai26",
+  "analysis_enabled": false,
+  "map_visible": true,
+  "geocoding": {
+    "provider": "offline_gazetteer",
+    "remote_allowed": false,
+    "gazetteer_path": null,
+    "cache_path": "data/cache/geocoding.sqlite3",
+    "min_interval_seconds": 1.0,
+    "max_retries": 2,
+    "timeout_seconds": 10.0
+  },
+  "map": {
+    "tiles": null,
+    "include_restricted": false,
+    "timeline_layers": true,
+    "remote_assets": false
+  },
+  "crs": {
+    "exchange": "EPSG:4326",
+    "distance": "EPSG:3067"
+  }
+}

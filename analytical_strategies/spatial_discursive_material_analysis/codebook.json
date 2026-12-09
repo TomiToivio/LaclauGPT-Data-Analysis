@@ -1,0 +1,76 @@
+{
+  "codebook": "spatial_discursive_material_analysis",
+  "version": "0.1.0",
+  "status": "provisional: the location roles and the cue table below are a researcher-editable draft. They are sensitising categories, not a validated coding scheme, and a coded role is a proposal until a human reviews it.",
+  "entries": [
+    {
+      "id": "location_role",
+      "question": "What work does this place do in the text?",
+      "values": [
+        {
+          "value": "mention",
+          "definition": "The place is named and nothing more is claimed. This is the default and it is not a failure."
+        },
+        {
+          "value": "event_location",
+          "definition": "The place is where something happened, and the text says so."
+        },
+        {
+          "value": "headquarters",
+          "definition": "The place is the seat of the named institution or company."
+        },
+        {
+          "value": "publication_location",
+          "definition": "The place is where a document, article or dataset was published or issued."
+        },
+        {
+          "value": "territory_discussed",
+          "definition": "The place is the object of the claim, not its setting: what the text is about rather than where it happened."
+        },
+        {
+          "value": "other",
+          "definition": "An evidenced role outside this list. Record it in notes rather than stretching a category."
+        }
+      ]
+    },
+    {
+      "id": "precision",
+      "question": "How precise is the coordinate, and is the claim honest about it?",
+      "values": [
+        {"value": "exact", "definition": "A building or a street address."},
+        {"value": "street", "definition": "A street or a road segment."},
+        {"value": "locality", "definition": "A city, town or municipality."},
+        {"value": "region", "definition": "A county, constituency, NUTS region or equivalent."},
+        {"value": "country", "definition": "A country."},
+        {"value": "coarse", "definition": "A continent or a coarser aggregate."},
+        {"value": "unknown", "definition": "No coordinate, or a coordinate whose precision is not established."}
+      ],
+      "rule": "Never round a locality centroid up to 'exact', and never present a country centroid as an event location."
+    },
+    {
+      "id": "temporal_kind",
+      "question": "What kind of time does the event have?",
+      "values": [
+        {"value": "instant", "definition": "One moment, e.g. a publication timestamp."},
+        {"value": "interval", "definition": "A bounded period with a beginning and an end."},
+        {"value": "ongoing", "definition": "A process with a beginning and no known end. The missing end is the claim."},
+        {"value": "unknown", "definition": "The date is not established. It must not be replaced by the document publication date."}
+      ]
+    },
+    {
+      "id": "role_cues",
+      "status": "provisional and small on purpose: every cue is a claim about language that can be wrong. Add a cue only with a corpus example, and expect false positives in metaphor and in reported speech.",
+      "rule": "A matched cue yields a proposed role with confidence 0.5 and requires review. No cue leaves the role as 'mention' with confidence 0.0 rather than guessing.",
+      "cues": {
+        "headquarters": ["headquarters", "head office", "based in", "pääkonttori", "kotipaikka"],
+        "publication_location": ["published in", "issued in", "released in", "julkaistiin", "julkaissut"],
+        "event_location": ["took place", "held in", "summit in", "protest in", "järjestettiin", "tapahtui"],
+        "territory_discussed": ["in finland", "suomessa", "across europe", "euroopassa"]
+      }
+    },
+    {
+      "id": "co_location_warning",
+      "text": "Two nodes at the same coordinate are co-located. They are not articulated, equivalent or opposed. An edge between them needs evidence of a relation, and an edge with no geometry is drawn as a schematic connection, never as a route."
+    }
+  ]
+}

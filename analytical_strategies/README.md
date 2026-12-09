@@ -74,6 +74,14 @@ dry run — so a strategy declares only its theory, its prompt and its typed out
 | [`discourse_network_analysis/`](discourse_network_analysis/README.md) | Attributed actor–concept–stance statements, then deterministic measures (Leifeld). |
 | [`graph_theory/`](graph_theory/README.md) | A typed graph with a validated projection and deterministic measures; a dangling edge is a defect, not an interpretation. |
 | [`political_science/`](political_science/README.md) | Parties, institutions, policy positions and competition; EP24 heritage and the FI27-within-AI26 arena. |
+| [`spatial_discursive_material_analysis/`](spatial_discursive_material_analysis/README.md) | **Deterministic, no model:** geocoding that abstains, GeoPandas frames with explicit CRS, GeoSPARQL/OWL-Time export, PySAL smoke tests, a street-network adapter kept outside the assemblage graph, a read-only GeoPackage view and the Folium coordinate layer (Carpentier; DeLanda). |
+
+The spatial strategy is the one entry here that calls no model: it has no prompt and no provider, so it declares
+`analysis_enabled` instead of `enabled` and stays out of the LLM strategy matrix. Its four commands are the same
+in shape, with `--references-jsonl` in place of the record scan and `--export geopackage|geojson|rdf|map` for the
+artefacts. `src/laclaugpt_data_analysis/geo/` holds the implementation; the default pipeline never imports it.
+
+LaclauGPT
 
 Every entry point takes the same four commands:
 

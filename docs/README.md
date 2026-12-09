@@ -75,6 +75,7 @@ title, so it cannot drift from what the file says about itself. Start with
 - [Discourse Network Analysis (experimental)](DISCOURSE_NETWORK_ANALYSIS.md)
 - [Analytical knowledge graph contract](KNOWLEDGE_GRAPH.md)
 - [FalkorDB read-only prototype (#173)](FALKORDB_PROTOTYPE.md)
+- [Spatial discursive-material analysis: method note and limits (#843)](SPATIAL_DISCURSIVE_MATERIAL_ANALYSIS.md) — optional geography infrastructure, disabled by default: geocoding that abstains, GeoSPARQL/OWL-Time, PySAL smoke tests, a read-only GeoPackage view, the Folium coordinate layer, and the limits a map inherits (sampling bias, MAUP, ecological fallacy, co-location ≠ articulation)
 - [AI26 daily task throughput (#577)](AI26_CAPACITY_OUTAGE_577.md)
 - [Consuming the shared label-merge registry (#311)](MERGE_REGISTRY_CONSUMPTION.md)
 - [Experimental Luhmann / Social Systems analysis layer](LUHMANN_ANALYSIS.md)
