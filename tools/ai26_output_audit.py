@@ -41,6 +41,7 @@ CHECKS = (
     "complete_without_model_runs",
     "model_run_without_provenance",
     "plugin_result_disagrees_with_latest_run",
+    "missing_language",
 )
 
 #: Analysis surface families a complete record is expected to have produced something in.
@@ -99,6 +100,16 @@ def _text(record: Mapping[str, Any]) -> str:
     return str(content.get("text") or "") if isinstance(content, Mapping) else ""
 
 
+def _field(record: Mapping[str, Any], dotted: str) -> str:
+    """A nested field as text, '' when it is absent, None or blank."""
+    value: Any = record
+    for part in dotted.split("."):
+        if not isinstance(value, Mapping):
+            return ""
+        value = value.get(part)
+    return str(value).strip() if value else ""
+
+
 def audit_record(record: Mapping[str, Any]) -> dict[str, list[str]]:
     """Findings for one record, keyed by check name.
 
@@ -147,6 +158,10 @@ def audit_record(record: Mapping[str, Any]) -> dict[str, list[str]]:
                     f"{key}[{position}] ({len(missing)} of {len(references)} reference unknown evidence)")
 
     status = str(analysis.get("status") or "").lower()
+    missing_language = [name for name in ("source.language", "content.language")
+                        if not _field(record, name)]
+    if missing_language:
+        findings["missing_language"].append(", ".join(missing_language))
     if status in COMPLETE_STATUSES:
         if not any(_items(analysis, key) for key in FINDING_FIELDS):
             findings["complete_without_findings"].append(f"status={status}")

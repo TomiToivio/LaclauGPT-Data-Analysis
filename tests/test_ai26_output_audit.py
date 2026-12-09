@@ -29,7 +29,8 @@ def record(**overrides) -> dict:
     start = TEXT.index("open-source models")
     base = {
         "source_url": "https://example.invalid/video/1",
-        "content": {"text": TEXT},
+        "source": {"platform": "example", "language": "en"},
+        "content": {"text": TEXT, "language": "en"},
         "evidence": [{
             "evidence_id": "ev-1", "kind": "quote", "source_url": "https://example.invalid/video/1",
             "quote": "open-source models should stay legally available",
@@ -196,3 +197,19 @@ def test_analysis_without_any_interpretive_content_is_still_flagged():
     empty = record(analysis={"status": "complete", "relations": [], "us": []})
     report = module.audit_stream([empty])
     assert report["checks"]["complete_without_findings"] == 1
+
+
+def test_a_record_without_any_language_is_reported():
+    module = _audit()
+    blank = record(source={"platform": "example"}, content={"text": TEXT})
+    report = module.audit_stream([blank])
+    assert report["checks"]["missing_language"] == 1
+
+
+def test_source_language_present_but_content_language_blank_is_reported_separately():
+    module = _audit()
+    inconsistent = record(content={"text": TEXT, "language": None})
+    report = module.audit_stream([inconsistent])
+    assert report["checks"]["missing_language"] == 1
+    # The detail names the blank field and never the value, so the report stays publishable.
+    assert report["samples"]["missing_language"] == ["content.language"]
