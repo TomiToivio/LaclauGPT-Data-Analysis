@@ -205,3 +205,64 @@ def test_config_defaults_are_conservative():
     config = Stage0Config()
     assert config.mode == "topic_or_entity"
     assert config.entity_fuzzy is False, "fuzzy matching must be opted into, never assumed"
+
+
+def _canonical(**overrides):
+    from laclaugpt_data_analysis.canonical import CanonicalRecord
+
+    payload = {
+        "source_url": "https://example.invalid/post/1",
+        "source": {"created_at": (NOW - timedelta(hours=1)).isoformat(), "platform": "x"},
+        "content": {"text": "Hallitus säätelee tekoälyä."},
+        "review": {"status": "ACCEPTED"},
+    }
+    payload.update(overrides)
+    return CanonicalRecord.model_validate(payload)
+
+
+def test_record_preflight_reads_a_canonical_record_not_a_dict_of_hopes():
+    from laclaugpt_data_analysis.stage0.preflight import record_preflight
+
+    assert record_preflight(_canonical(), now=NOW).allowed is True
+
+    stale = _canonical(source={"created_at": (NOW - timedelta(days=10)).isoformat()})
+    assert "stale_beyond_window" in record_preflight(stale, now=NOW).reason_codes
+
+
+def test_security_in_raw_metadata_blocks_even_an_accepted_record():
+    from laclaugpt_data_analysis.stage0.preflight import record_preflight
+
+    blocked = _canonical(
+        source={"created_at": NOW.isoformat(), "raw_metadata": {"security": {"blocked": True}}}
+    )
+    verdict = record_preflight(blocked, now=NOW)
+    assert not verdict.allowed and verdict.reason_codes[0] == "security_block"
+
+
+def test_a_stage0_hold_needs_an_approval_before_the_record_may_start():
+    from laclaugpt_data_analysis.stage0.preflight import record_preflight
+
+    held = _canonical(review={"status": "PROVISIONAL"}, stage_0={"routing": "hold"})
+    assert "stage0_hold" in record_preflight(held, now=NOW).reason_codes
+
+    approved = _canonical(stage_0={"routing": "hold", "manual_decision": "approved"})
+    assert record_preflight(approved, now=NOW).allowed is True
+
+
+def test_the_worker_hook_returns_a_skip_payload_or_nothing():
+    from laclaugpt_data_analysis.stage0.preflight import stage0_gate
+
+    assert stage0_gate(_canonical(), now=NOW) is None
+    blocked = stage0_gate(
+        _canonical(source={"created_at": (NOW - timedelta(days=30)).isoformat()}), now=NOW
+    )
+    assert blocked == {"stage_0_blocked": ["stale_beyond_window"]}
+
+
+def test_the_worker_hook_is_off_by_default():
+    """The gate exists in the worker but only an explicit opt-in turns it on."""
+    source = (
+        Path(__file__).resolve().parents[1] / "src/laclaugpt_data_analysis/distributed_worker.py"
+    ).read_text(encoding="utf-8")
+    assert "LACLAUGPT_STAGE0_PREFLIGHT" in source
+    assert 'os.environ.get("LACLAUGPT_STAGE0_PREFLIGHT", "0")' in source

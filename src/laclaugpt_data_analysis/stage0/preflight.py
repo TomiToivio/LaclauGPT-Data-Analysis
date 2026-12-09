@@ -101,3 +101,59 @@ def check_dispatch(
         if reason not in seen:
             seen.append(reason)
     return DispatchVerdict(not seen, tuple(seen))
+
+
+def _get(record: Any, *path: str, default: Any = None) -> Any:
+    """Read a dotted path from a dict or an object; never raise on a missing branch."""
+    current: Any = record
+    for key in path:
+        if current is None:
+            return default
+        if isinstance(current, Mapping):
+            current = current.get(key)
+        else:
+            current = getattr(current, key, None)
+    return default if current is None else current
+
+
+def record_preflight(
+    record: Any,
+    *,
+    now: datetime | None = None,
+    max_age_hours: int = DEFAULT_MAX_AGE_HOURS,
+    require_approval: bool | None = None,
+) -> DispatchVerdict:
+    """`check_dispatch` over a canonical record, without the worker knowing its shape.
+
+    Approval is required only when the record already carries a Stage 0 routing: in shadow mode the
+    gate records what it *would* hold, and requiring an approval that no one has been asked for would
+    stop the corpus for a decision that has not been made yet.
+    """
+    stage0 = _get(record, "stage_0") or _get(record, "content", "stage_0") or {}
+    routing = str(_get(stage0, "routing", default="") or "").casefold()
+    needs_approval = bool(routing) if require_approval is None else require_approval
+
+    review_status = str(_get(record, "review", "status", default="") or "").upper()
+    approved = review_status in {"ACCEPTED", "CANONICAL"} or _get(stage0, "approved") is True
+
+    payload = {
+        "published_at": _get(record, "source", "created_at") or _get(record, "published_at"),
+        "routing": routing,
+        "approved": approved,
+        "manual_decision": _get(stage0, "manual_decision", default=""),
+        "security": _get(record, "source", "raw_metadata", "security", default={}),
+        "stage1_started_at": _get(record, "intermediate", "stage_outputs", default={}) or None,
+    }
+    return check_dispatch(
+        payload, now=now, max_age_hours=max_age_hours, require_approval=needs_approval
+    )
+
+
+def stage0_gate(
+    record: Any, *, now: datetime | None = None, max_age_hours: int = DEFAULT_MAX_AGE_HOURS
+) -> dict[str, object] | None:
+    """The worker's one-line hook: a skip payload when the record may not start, else None."""
+    verdict = record_preflight(record, now=now, max_age_hours=max_age_hours)
+    if verdict.allowed:
+        return None
+    return {"stage_0_blocked": list(verdict.reason_codes)}

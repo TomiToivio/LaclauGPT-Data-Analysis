@@ -405,7 +405,6 @@ def _int_env(name: str, default: int) -> int:
         return default
 
 
-
 def build_media_stager(settings: Settings) -> MediaStager | None:
     if settings.object_backend != "s3":
         return None
@@ -522,16 +521,25 @@ class MongoCollectionHandoff:
         # pipeline behaves like real-time processing instead of draining a backlog stratum by stratum.
         # ``priority`` keeps the pre-#775 order for rollback: it sorts by source_priority first, which
         # is what left 8,006 ready X records behind 4,885 unread documents of other strata.
-        self.claim_order = str(
-            getattr(settings, "claim_order", None) or os.environ.get("LACLAUGPT_CLAIM_ORDER", "priority")
-        ).strip().casefold()
+        self.claim_order = (
+            str(
+                getattr(settings, "claim_order", None)
+                or os.environ.get("LACLAUGPT_CLAIM_ORDER", "priority")
+            )
+            .strip()
+            .casefold()
+        )
         #: 0 disables the window. Issue #775: do not process posts older than a week when the backlog
         #: is large; the number is a deployment decision, so it is configuration rather than a constant.
         #: Video-capable hosts claim everything; text-only hosts refuse media work (#775).
-        self.media_capability = str(
-            getattr(settings, "media_capability", None)
-            or os.environ.get("LACLAUGPT_MEDIA_CAPABILITY", "video")
-        ).strip().casefold()
+        self.media_capability = (
+            str(
+                getattr(settings, "media_capability", None)
+                or os.environ.get("LACLAUGPT_MEDIA_CAPABILITY", "video")
+            )
+            .strip()
+            .casefold()
+        )
         self.max_age_days = _positive_int(
             getattr(settings, "claim_max_age_days", None)
             if getattr(settings, "claim_max_age_days", None) is not None
@@ -572,8 +580,13 @@ class MongoCollectionHandoff:
             raise KeyError(f"canonical source not found: {source_url}")
         clean = {key: value for key, value in row.items() if key in CanonicalRecord.model_fields}
         envelope = row.get("handoff") or {}
-        if envelope.get("collection_id") == tiktok_pilot.SAMPLE or row.get("collection_id") == tiktok_pilot.SAMPLE:
-            clean.setdefault("source", {}).setdefault("extensions", {})["collection_id"] = tiktok_pilot.SAMPLE
+        if (
+            envelope.get("collection_id") == tiktok_pilot.SAMPLE
+            or row.get("collection_id") == tiktok_pilot.SAMPLE
+        ):
+            clean.setdefault("source", {}).setdefault("extensions", {})["collection_id"] = (
+                tiktok_pilot.SAMPLE
+            )
             if envelope.get("status") != "ready" or envelope.get("reason") != "media_ready":
                 raise ValueError("Pilot handoff is not media-ready")
         # A producer may stamp provenance on ``source`` that this model does not declare
@@ -596,19 +609,29 @@ class MongoCollectionHandoff:
         route = self.live_task_route(task)
         if route == "unsupported" or (self.live_route == "text" and route == "video"):
             return False
-        return self.collection.find_one(
-            recent_query(
-                tiktok_pilot.scoped_query({
-                    **ready_handoff_query(
-                        project_id=self.project_id, not_before=self.not_before,
-                        platform=self.platform, before=self.before,
+        return (
+            self.collection.find_one(
+                recent_query(
+                    tiktok_pilot.scoped_query(
+                        {
+                            **ready_handoff_query(
+                                project_id=self.project_id,
+                                not_before=self.not_before,
+                                platform=self.platform,
+                                before=self.before,
+                            ),
+                            "source_url": task.record_ref,
+                            "handoff.handoff_key": task.idempotency_key,
+                        },
+                        task.run_id,
                     ),
-                    "source_url": task.record_ref, "handoff.handoff_key": task.idempotency_key,
-                }, task.run_id),
-                now=datetime.now(timezone.utc), route=route,
-            ),
-            {"_id": 1},
-        ) is not None
+                    now=datetime.now(timezone.utc),
+                    route=route,
+                ),
+                {"_id": 1},
+            )
+            is not None
+        )
 
     def ready_handoffs(
         self, run_id: str, *, limit: int, offset: int = 0, platform: str | None = None
@@ -616,17 +639,20 @@ class MongoCollectionHandoff:
         if limit < 1:
             return []
         platform = self.platform if platform is None else platform
-        query = tiktok_pilot.scoped_query(ready_handoff_query(
-            project_id=self.project_id,
-            run_id=run_id,
-            not_before=self.not_before,
-            platform=platform,
-            before=self.before,
-            # A handoff built with `__new__` (the backfill tests do this to supply a fake
-            # collection) never ran __init__, so the attribute may be absent; the default has
-            # to match __init__'s, which is off unless the deployment asked for the gate.
-            step0_required=getattr(self, "step0_required", False),
-        ), run_id)
+        query = tiktok_pilot.scoped_query(
+            ready_handoff_query(
+                project_id=self.project_id,
+                run_id=run_id,
+                not_before=self.not_before,
+                platform=platform,
+                before=self.before,
+                # A handoff built with `__new__` (the backfill tests do this to supply a fake
+                # collection) never ran __init__, so the attribute may be absent; the default has
+                # to match __init__'s, which is off unless the deployment asked for the gate.
+                step0_required=getattr(self, "step0_required", False),
+            ),
+            run_id,
+        )
         if str(getattr(self, "media_capability", "video")) == "text":
             # #775: a text-only host must not claim media work. The exclusion is on the handoff reason
             # rather than on the record's platform, because the same platform yields both, and because
@@ -698,14 +724,17 @@ class MongoCollectionHandoff:
         platform = self.platform if platform is None else platform
         cursor = (
             self.collection.find(
-                tiktok_pilot.scoped_query(ready_handoff_query(
-                    project_id=self.project_id,
-                    run_id=run_id,
-                    not_before=self.not_before,
-                    platform=platform,
-                    exclude_platforms=exclude_platforms,
-                    step0_required=getattr(self, "step0_required", False),
-                ), run_id),
+                tiktok_pilot.scoped_query(
+                    ready_handoff_query(
+                        project_id=self.project_id,
+                        run_id=run_id,
+                        not_before=self.not_before,
+                        platform=platform,
+                        exclude_platforms=exclude_platforms,
+                        step0_required=getattr(self, "step0_required", False),
+                    ),
+                    run_id,
+                ),
                 {"handoff": 1, "_id": 0},
             )
             .sort(
@@ -844,7 +873,11 @@ class AI26Handler:
         # stored `model_runs[].codebook_revision` in the AI26 corpus is "" and no
         # record can say which codebook produced it.
         self.context = _analysis_context(binding, self.project_config, self.codebook)
-        if roihu_profile.enabled() and media_enabled(self.context) and settings.object_backend != "s3":
+        if (
+            roihu_profile.enabled()
+            and media_enabled(self.context)
+            and settings.object_backend != "s3"
+        ):
             raise ValueError("Roihu media processing requires Allas/S3")
         if media_enabled(self.context):
             self.stager = stager if stager is not None else build_media_stager(settings)
@@ -863,6 +896,21 @@ class AI26Handler:
                 or self.project_config.get("video_analysis_enabled", True) is not True
             ):
                 raise ValueError("video requires explicit Roihu frame and video opt-in")
+        # Stage 0 dispatch preflight (#841). Off unless explicitly enabled: freshness, approval,
+        # security and double-dispatch checks are cheap, but turning them on for a corpus that has
+        # never been shadow-evaluated would change what the pipeline accepts. When the gate blocks,
+        # the record is skipped with its reason codes and stays in the store — never deleted.
+        if os.environ.get("LACLAUGPT_STAGE0_PREFLIGHT", "0").strip().casefold() in {
+            "1",
+            "true",
+            "yes",
+            "on",
+        }:
+            from .stage0.preflight import stage0_gate
+
+            blocked = stage0_gate(record)
+            if blocked is not None:
+                return blocked
         ledger = getattr(self.handoff, "relevance", None)
         if getattr(self.handoff, "step0_required", False):
             if ledger is None:
@@ -898,8 +946,12 @@ class AI26Handler:
             )
         tiktok_pilot.check_record(record)
         if tiktok_pilot.is_pilot(record) and not all(
-            self.project_config.get(key) is True for key in
-            ("media_analysis_enabled", "frame_analysis_enabled", "video_analysis_enabled")
+            self.project_config.get(key) is True
+            for key in (
+                "media_analysis_enabled",
+                "frame_analysis_enabled",
+                "video_analysis_enabled",
+            )
         ):
             raise ValueError("Pilot requires explicit media, frame and video opt-ins")
         analyzed = run_canonical_pipeline(
@@ -1304,7 +1356,10 @@ def seed_ready_tasks(
             route = None
             try:
                 task = binding.task_from_handoff(envelope)
-                if tiktok_pilot.pilot_run(getattr(task, "run_id", "")) or envelope.get("collection_id") == tiktok_pilot.SAMPLE:
+                if (
+                    tiktok_pilot.pilot_run(getattr(task, "run_id", ""))
+                    or envelope.get("collection_id") == tiktok_pilot.SAMPLE
+                ):
                     if not tiktok_pilot.pilot_run(getattr(task, "run_id", "")):
                         raise ValueError("Pilot cannot enter the normal queue")
                     record = handoff.resolve(task.record_ref)
@@ -1333,7 +1388,11 @@ def seed_ready_tasks(
                     )
                 return False
             ledger = getattr(handoff, "relevance", None)
-            if getattr(handoff, "step0_required", False) and ledger is not None and ledger.excluded(task):
+            if (
+                getattr(handoff, "step0_required", False)
+                and ledger is not None
+                and ledger.excluded(task)
+            ):
                 counts["non_relevant"] = counts.get("non_relevant", 0) + 1
                 return False
             if durable_store.has_result(task.idempotency_key, fingerprint):
@@ -1399,7 +1458,9 @@ def seed_ready_tasks(
         # ordering alone still loses to a tier that receives new work every hour.
         backfill_reader = getattr(handoff, "oldest_ready_handoffs", None)
         backfill_quota = min(max(backfill_limit, 0), limit)
-        if getattr(handoff, "live_route", "") and not tiktok_pilot.pilot_run(binding.manifest.run_id):
+        if getattr(handoff, "live_route", "") and not tiktok_pilot.pilot_run(
+            binding.manifest.run_id
+        ):
             backfill_quota = 0
             counts["backfill_limit"] = 0
         backfill_excluded = [
@@ -1481,24 +1542,34 @@ def build_worker(
 
         def stream(route: str) -> TaskQueue:
             return redis_queue_from_settings(
-                settings, run_id=binding.manifest.run_id + ":live-v1:" + route,
+                settings,
+                run_id=binding.manifest.run_id + ":live-v1:" + route,
                 worker_id=binding.worker_id,
             )
 
         queue = ModalityQueue(
-            stream("text"), stream("video") if handoff.live_route == "video-first" else None,
+            stream("text"),
+            stream("video") if handoff.live_route == "video-first" else None,
             handoff.live_task_route,
         )
     else:
         queue = redis_queue_from_settings(
-            settings, run_id=binding.manifest.run_id, worker_id=binding.worker_id,
+            settings,
+            run_id=binding.manifest.run_id,
+            worker_id=binding.worker_id,
         )
     durable = durable_store_from_settings(settings, run_id=binding.manifest.run_id)
     worker_provenance = {**binding.provenance(), **policy.provenance()}
-    fingerprint = ai26_generation_fingerprint(model=binding.manifest.model) if roihu_profile.enabled() else ai26_generation_fingerprint()
+    fingerprint = (
+        ai26_generation_fingerprint(model=binding.manifest.model)
+        if roihu_profile.enabled()
+        else ai26_generation_fingerprint()
+    )
     worker_provenance = {**worker_provenance, "generation_fingerprint": fingerprint}
     handler = AI26Handler(binding, settings, handoff)
-    if getattr(handoff, "live_route", "") == "video-first" and not tiktok_pilot.pilot_run(binding.manifest.run_id):
+    if getattr(handoff, "live_route", "") == "video-first" and not tiktok_pilot.pilot_run(
+        binding.manifest.run_id
+    ):
         if not media_enabled(handler.context):
             raise ValueError("video-first requires an explicitly media-enabled Analysis profile")
     worker = AI26TaskWorker(
@@ -1812,9 +1883,7 @@ def main(argv: list[str] | None = None) -> int:
                     drift["cycle_id"],
                 )
         except Exception as exc:  # a telemetry write must not fail the run, but must not be silent
-            logger.warning(
-                "AI26 taxonomy telemetry unavailable: %s: %s", type(exc).__name__, exc
-            )
+            logger.warning("AI26 taxonomy telemetry unavailable: %s: %s", type(exc).__name__, exc)
 
     failure_summary = worker.durable_store.failure_summary()
     counts["handoff_rejected"] = len(rejected_handoffs)

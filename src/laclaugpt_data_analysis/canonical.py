@@ -5,6 +5,7 @@ raw/intermediate evidence. The four-layer contract preserves: exact raw capture,
 intermediate stage outputs, current structured analysis and a human-readable researcher
 summary. Legacy dataframe fields are deterministic projections of this record.
 """
+
 from __future__ import annotations
 
 import email.utils
@@ -35,9 +36,7 @@ SCHEMA_VERSION = "1.2.0"
 #: * ``SUPERSEDED`` — replaced by a later object; kept so the disagreement and its history survive rather
 #:   than being overwritten.
 #: A review status records a decision, not the researcher's reasoning or a complete audit trail.
-ReviewStatus = Literal[
-    "PROVISIONAL", "ACCEPTED", "REJECTED", "REVISED", "CANONICAL", "SUPERSEDED"
-]
+ReviewStatus = Literal["PROVISIONAL", "ACCEPTED", "REJECTED", "REVISED", "CANONICAL", "SUPERSEDED"]
 
 
 class RawCaptureSection(Model):
@@ -328,6 +327,10 @@ class CanonicalRecord(Model):
     provenance: list[Provenance] = Field(default_factory=list)
     review: ReviewSection = Field(default_factory=ReviewSection)
     legacy: dict[str, Any] = Field(default_factory=dict)
+    #: Stage 0 preprocessing evidence and routing (#273, #841), namespaced so nothing else can
+    #: collide with it. `None` means Stage 0 has not run on this record; an empty dict would be
+    #: ambiguous, so the absence is explicit.
+    stage_0: dict[str, Any] | None = None
 
     @model_validator(mode="before")
     @classmethod
