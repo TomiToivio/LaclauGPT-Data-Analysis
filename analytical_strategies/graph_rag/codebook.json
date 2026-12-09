@@ -1,0 +1,10 @@
+{
+  "version": "0.1.0",
+  "terms": {
+    "retrieval": "Candidate contextual material, not proof",
+    "source_url": "Canonical source identity",
+    "chunk_id": "SDK passage identifier, not a canonical evidence span",
+    "insufficient_context": "No traceable retrieved material",
+    "provisional": "Requires human review"
+  }
+}
