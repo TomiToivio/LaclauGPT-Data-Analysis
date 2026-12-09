@@ -12,6 +12,8 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "analysis"))
@@ -23,7 +25,7 @@ from phase_3 import (  # noqa: E402
     to_turtle,
 )
 from phase_3.common import mentions, quoted_phrases  # noqa: E402
-from run import CONFIG, run  # noqa: E402
+from run import CONFIG, _phases_override, run  # noqa: E402
 
 PHASE_1_TEXT = (
     "The item reports a government bill on artificial intelligence and an opposition objection that "
@@ -200,3 +202,46 @@ def test_the_switchboard_can_be_printed_without_a_model(capsys):
     assert main(["--config"]) == 0
     printed = json.loads(capsys.readouterr().out)
     assert printed["phase_3"]["dna"] in {True, False}
+
+
+def test_the_phases_flag_runs_only_what_it_names(tmp_path):
+    """An operational run may be held to phases 1 and 2, and the run log must say so.
+
+    Phase 3 is a group of optional methods, so leaving ``phase_3`` out of ``--phases`` switches all of
+    them off for this invocation without editing the switchboard a researcher works from.
+    """
+    summary = run(
+        ITEMS, analyze=fake_model, workdir=tmp_path, config=_phases_override("phase_1,phase_2")
+    )
+
+    assert summary["phases"] == {"phase_1": True, "phase_2": True, "phase_3": []}
+    assert summary["ran"] == ["phase_1", "phase_2"]
+    assert not (tmp_path / "phase_3").exists()
+
+
+def test_the_phases_flag_keeps_the_declared_optional_methods_when_phase_3_is_named(tmp_path):
+    summary = run(ITEMS, analyze=fake_model, workdir=tmp_path, config=_phases_override("phase_3"))
+
+    assert summary["phases"]["phase_1"] is False and summary["phases"]["phase_2"] is False
+    assert summary["phases"]["phase_3"] == sorted(
+        method for method, on in CONFIG["phase_3"].items() if on
+    )
+
+
+def test_an_unknown_phase_name_is_refused_rather_than_ignored():
+    """A typo in a scheduler line must fail loudly; a quietly ignored name changes what ran."""
+    with pytest.raises(ValueError, match="unknown phase"):
+        _phases_override("phase_1,phase_9")
+
+
+def test_the_cli_refuses_an_unknown_phase_before_reading_items(tmp_path, capsys):
+    from run import main
+
+    items = tmp_path / "items.json"
+    items.write_text("[]", encoding="utf-8")
+
+    with pytest.raises(SystemExit) as exit_info:
+        main(["--items", str(items), "--workdir", str(tmp_path), "--phases", "phase_4"])
+
+    assert exit_info.value.code == 2
+    assert "unknown phase" in capsys.readouterr().err
