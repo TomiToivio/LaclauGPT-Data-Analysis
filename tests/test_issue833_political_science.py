@@ -325,3 +325,173 @@ def test_proposed_identity_is_not_an_automatic_link() -> None:
     )
     result = link_mentions([_mention("Example Person")], reg)[0]
     assert result.entity_id is None and result.requires_review
+
+
+# --- mention producers: spaCy baseline vs approved aliases -------------------------------
+
+
+class _FakeEnt:
+    def __init__(self, text: str, start: int, end: int, label: str) -> None:
+        self.text, self.start_char, self.end_char, self.label_ = text, start, end, label
+
+
+class _FakeDoc:
+    def __init__(self, ents: list[_FakeEnt]) -> None:
+        self.ents = ents
+
+
+class _FakePipeline:
+    """Stands in for a spaCy Language object; the producer is duck-typed for exactly this reason."""
+
+    def __init__(self, ents: list[_FakeEnt]) -> None:
+        self._ents = ents
+
+    def __call__(self, text: str) -> _FakeDoc:
+        return _FakeDoc(self._ents)
+
+
+def test_spacy_producer_keeps_offsets_language_and_revision() -> None:
+    from laclaugpt_data_analysis.stage3.political_science.producers import SpacyNerProducer
+
+    text = "Sanna Marin puhui eduskunnassa."
+    producer = SpacyNerProducer(_FakePipeline([_FakeEnt("Sanna Marin", 0, 11, "PERSON")]))
+    mentions = producer.extract(
+        text, language="fi", source_id="s1", source_revision="r7", evidence_id="e1"
+    )
+    assert len(mentions) == 1
+    m = mentions[0]
+    assert (m.start, m.end) == (0, 11) and m.surface == "Sanna Marin"
+    assert m.language == "fi" and m.source_revision == "r7" and m.evidence_id == "e1"
+
+
+def test_a_producer_refuses_spans_that_disagree_with_the_text() -> None:
+    from laclaugpt_data_analysis.stage3.political_science.producers import SpacyNerProducer
+
+    producer = SpacyNerProducer(_FakePipeline([_FakeEnt("Someone Else", 0, 11, "PERSON")]))
+    with pytest.raises(ValueError, match="cannot be trusted"):
+        producer.extract("Sanna Marin puhui.", language="fi", source_id="s1", source_revision="r7")
+
+
+def test_a_producer_needs_a_source_revision() -> None:
+    from laclaugpt_data_analysis.stage3.political_science.producers import AliasRulerProducer
+
+    with pytest.raises(ValueError, match="source revision"):
+        AliasRulerProducer(aliases=("Marin",)).extract(
+            "Marin puhui", language="fi", source_id="s1", source_revision=""
+        )
+
+
+def test_alias_ruler_prefers_the_longest_alias_and_does_not_overlap() -> None:
+    from laclaugpt_data_analysis.stage3.political_science.producers import AliasRulerProducer
+
+    producer = AliasRulerProducer(aliases=("Marin", "Sanna Marin"))
+    mentions = producer.extract(
+        "Sanna Marin puhui", language="fi", source_id="s1", source_revision="r1"
+    )
+    assert [m.surface for m in mentions] == ["Sanna Marin"]
+
+
+def test_the_two_methods_are_compared_not_blended() -> None:
+    from laclaugpt_data_analysis.stage3.political_science.producers import (
+        AliasRulerProducer,
+        SpacyNerProducer,
+        compare_producers,
+    )
+
+    text = "Sanna Marin ja SDP"
+    result = compare_producers(
+        [
+            SpacyNerProducer(_FakePipeline([_FakeEnt("Sanna Marin", 0, 11, "PERSON")])),
+            AliasRulerProducer(aliases=("Sanna Marin", "SDP")),
+        ],
+        text,
+        language="fi",
+        source_id="s1",
+        source_revision="r1",
+    )
+    assert set(result) == {"spacy-ner", "alias-ruler"}
+    assert len(result["spacy-ner"]) == 1 and len(result["alias-ruler"]) == 2
+
+
+def test_no_producer_configured_extracts_nothing() -> None:
+    from laclaugpt_data_analysis.stage3.political_science.producers import NullProducer
+
+    assert (
+        NullProducer().extract("Sanna Marin", language="fi", source_id="s", source_revision="r")
+        == ()
+    )
+
+
+# --- crosswalk validation ----------------------------------------------------------------
+
+
+def _row(**kw):
+    from laclaugpt_data_analysis.stage3.political_science.crosswalk import CrosswalkRow
+
+    base = dict(
+        entity_id="ps:party:fi:sdp",
+        scheme="partyfacts",
+        value="42",
+        snapshot="pf-2026-12",
+        source_assertion="SDP (Finland)",
+    )
+    base.update(kw)
+    return CrosswalkRow(**base)
+
+
+def test_a_valid_crosswalk_row_is_accepted() -> None:
+    from laclaugpt_data_analysis.stage3.political_science.crosswalk import validate_crosswalk
+
+    report = validate_crosswalk([_row()], _registry(), expected_types={"partyfacts": "party"})
+    assert report.ok and report.summary()["accepted"] == 1
+
+
+def test_a_party_identifier_filed_against_a_person_is_a_type_mismatch() -> None:
+    from laclaugpt_data_analysis.stage3.political_science.crosswalk import validate_crosswalk
+
+    report = validate_crosswalk(
+        [_row(entity_id="ps:person:fi:marin")], _registry(), expected_types={"partyfacts": "party"}
+    )
+    assert not report.ok and report.type_mismatch
+
+
+def test_one_identifier_mapping_to_two_entities_is_reported_not_resolved() -> None:
+    from laclaugpt_data_analysis.stage3.political_science.crosswalk import validate_crosswalk
+
+    reg = _registry()
+    reg.add(
+        EntityRecord(
+            entity_id="ps:party:fi:other",
+            entity_type="party",
+            jurisdiction="fi",
+            preferred_name="Other Party",
+        )
+    )
+    report = validate_crosswalk(
+        [_row(), _row(entity_id="ps:party:fi:other")], reg, expected_types={"partyfacts": "party"}
+    )
+    assert not report.ok and "one identifier, several entities" in report.duplicates[0][1]
+
+
+def test_a_row_without_a_snapshot_cannot_be_reverified() -> None:
+    from laclaugpt_data_analysis.stage3.political_science.crosswalk import validate_crosswalk
+
+    report = validate_crosswalk([_row(snapshot="")], _registry())
+    assert not report.ok and report.missing_snapshot
+
+
+def test_merging_crosswalks_keeps_both_snapshots_of_the_same_identifier() -> None:
+    from laclaugpt_data_analysis.stage3.political_science.crosswalk import merge_crosswalks
+
+    merged = merge_crosswalks([_row(snapshot="pf-2025-01")], [_row(snapshot="pf-2026-12")])
+    assert len(merged) == 2
+    assert {r.snapshot for r in merged} == {"pf-2025-01", "pf-2026-12"}
+
+
+def test_unknown_entity_and_unknown_scheme_are_separate_findings() -> None:
+    from laclaugpt_data_analysis.stage3.political_science.crosswalk import validate_crosswalk
+
+    report = validate_crosswalk(
+        [_row(entity_id="ps:party:fi:ghost"), _row(scheme="made-up-scheme")], _registry()
+    )
+    assert len(report.unknown_entity) == 1 and len(report.unknown_scheme) == 1
