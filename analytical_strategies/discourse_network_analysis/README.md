@@ -63,6 +63,13 @@ which is a legitimate and frequent answer.
 `actors`, `concepts` and `measures` are filled by the strategy's `postprocess` hook and are not model
 output.
 
+## DNA/rDNA feature parity research
+
+This strategy is a minimal DNA-compatible statement layer, not a complete DNA/rDNA implementation. The
+feature inventory, licence audit, canonical mapping, ranked backlog and synthetic parity test plan are in
+[DNA_FEATURE_PARITY.md](DNA_FEATURE_PARITY.md). It is a research document: no advanced DNA/rDNA feature is
+implemented or enabled by it.
+
 ## Interoperable export
 
 Every result is an envelope (`strategy-result/1`) stored in MongoDB or SQLite and exportable to CSV with
