@@ -12,9 +12,11 @@ import re
 import uuid
 from collections.abc import Mapping
 from datetime import UTC, datetime
+from typing import Any
 
 from ...knowledge_graph import AnalyticalGraph
 from ...rag import RetrievalAudit, RetrievalContext, RetrievalItem
+from .scope import node_matches, scope_status
 
 _LOCAL_INDEX_VERSION = "stage3-graph-local-v1"
 
@@ -36,12 +38,17 @@ class LocalGraphIndex:
             return str(source_ids[0])
         return node.provenance.source_url or node.id
 
-    def search(self, query: str, *, top_k: int = 10) -> list[RetrievalItem]:
+    def search(
+        self, query: str, *, top_k: int = 10, filters: Mapping[str, Any] | None = None
+    ) -> list[RetrievalItem]:
         wanted = _tokens(query)
         if not wanted:
             return []
+        active = dict(filters or {})
         scored: list[tuple[float, RetrievalItem]] = []
         for node in self.graph.nodes:
+            if active and not node_matches(node, active):
+                continue
             text = " ".join(
                 str(value)
                 for value in (node.label, node.kind, node.properties.get("roles", ""))
@@ -80,10 +87,14 @@ class GraphRAGRetriever:
         *,
         enabled: bool = False,
         index_version: str = _LOCAL_INDEX_VERSION,
+        authorized_project_id: str | None = None,
     ) -> None:
         self.graph = graph
         self.enabled = enabled
         self.index_version = index_version
+        #: The project this caller is entitled to read. ``None`` means "say so and return nothing", never
+        #: "read everything" (#825).
+        self.authorized_project_id = authorized_project_id
         self.index = LocalGraphIndex(graph) if enabled else None
 
     def retrieve(
@@ -92,7 +103,17 @@ class GraphRAGRetriever:
         filters_dict = dict(filters or {})
         if not self.enabled:
             return self._context([], method="graph-local", filters=filters_dict, status="disabled")
-        items = self.index.search(query, top_k=top_k) if self.index else []
+
+        status = scope_status(
+            requested_project=self.authorized_project_id,
+            graph_project=self.graph.project_id,
+            filters=filters_dict,
+        )
+        if status != "ok":
+            # Fail closed and say why. Returning the whole graph here is the bug this exists to prevent.
+            return self._context([], method="graph-local", filters=filters_dict, status=status)
+
+        items = self.index.search(query, top_k=top_k, filters=filters_dict) if self.index else []
         return self._context(items, method="graph-local", filters=filters_dict)
 
     def _context(

@@ -1,0 +1,31 @@
+{
+  "_comment": "Example settings for the Discourse Graphs strategy and the independent Graph RAG plugin (#825). Both are optional and off by default. Copy to settings.json and edit; nothing here is read unless the strategy is enabled.",
+  "project_id": "ai26",
+  "discourse_graphs": {
+    "enabled": false,
+    "export": "none",
+    "vault_path": "",
+    "require_reviewed_claims": true,
+    "codebook": "analytical_strategies/discourse_graphs/codebook.json",
+    "schema": "analytical_strategies/discourse_graphs/discourse_graph_v1.schema.json",
+    "storage": {
+      "backend": "json",
+      "_backend_options": "json | csv | mongodb | sqlite",
+      "collection": "discourse_graphs",
+      "path": "data/stage3/discourse_graphs"
+    },
+    "obsidian": {
+      "_comment": "Import is a diff, never an apply: researcher edits come back as proposals requiring review.",
+      "import_mode": "diff",
+      "never_write_back": true
+    }
+  },
+  "graph_rag": {
+    "enabled": false,
+    "_comment": "Independent plugin. Fails closed: without an authorised project it returns nothing and reports 'unscoped'.",
+    "authorized_project_id": "ai26",
+    "index_version": "local-graph-1",
+    "top_k": 10,
+    "require_scope": true
+  }
+}

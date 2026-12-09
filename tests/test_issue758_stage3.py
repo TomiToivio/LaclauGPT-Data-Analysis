@@ -306,7 +306,9 @@ def test_portable_export_and_rag_are_attributable(tmp_path: Path) -> None:
 
     disabled = GraphRAGRetriever(graph, enabled=False).retrieve("AI")
     assert disabled.audit.status == "disabled"
-    enabled = GraphRAGRetriever(graph, enabled=True).retrieve("AI")
+    enabled = GraphRAGRetriever(
+        graph, enabled=True, authorized_project_id=graph.project_id
+    ).retrieve("AI")
     assert enabled.audit.status == "ok"
     assert enabled.items
     assert enabled.items[0].canonical_id.startswith("https://")
