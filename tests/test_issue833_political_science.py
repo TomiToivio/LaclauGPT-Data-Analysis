@@ -495,3 +495,69 @@ def test_unknown_entity_and_unknown_scheme_are_separate_findings() -> None:
         [_row(entity_id="ps:party:fi:ghost"), _row(scheme="made-up-scheme")], _registry()
     )
     assert len(report.unknown_entity) == 1 and len(report.unknown_scheme) == 1
+
+
+# --- persisted output: evidence and provenance travel with the link ----------------------
+
+
+def _provenance():
+    from laclaugpt_data_analysis.stage3.political_science.output import LinkProvenance
+
+    return LinkProvenance(
+        producer="spacy-ner",
+        registry_version="political-science-entities-1",
+        adapters=("partyfacts",),
+        snapshots=("pf-2026-12",),
+        run_id="r1",
+    )
+
+
+def test_every_link_carries_its_mention_evidence_and_provenance() -> None:
+    from laclaugpt_data_analysis.stage3.political_science.output import to_records
+
+    mentions = [_mention("Sanna Marin", mid="m1")]
+    results = link_mentions(mentions, _registry())
+    record = to_records(mentions, results, project_id="ai26", provenance=_provenance())[0]
+    assert record.mention.evidence_id == "ev-m1" and record.mention.source_revision == "rev-1"
+    assert record.entity_id == "ps:person:fi:marin"
+    assert record.provenance.producer == "spacy-ner" and record.provenance.snapshots == (
+        "pf-2026-12",
+    )
+
+
+def test_an_abstention_is_written_not_dropped() -> None:
+    from laclaugpt_data_analysis.stage3.political_science.output import to_records
+
+    mentions = [_mention("Kok", mid="m2")]
+    results = link_mentions(mentions, _registry())
+    record = to_records(mentions, results, project_id="ai26", provenance=_provenance())[0]
+    assert record.is_abstention and record.review_status == "abstained" and record.reason
+
+
+def test_a_misaligned_pairing_is_refused() -> None:
+    from laclaugpt_data_analysis.stage3.political_science.output import to_records
+
+    mentions = [_mention("Sanna Marin", mid="m1"), _mention("Kok", mid="m2")]
+    results = link_mentions([_mention("Sanna Marin", mid="m1")], _registry())
+    with pytest.raises(ValueError, match="partial pairing"):
+        to_records(mentions, results, project_id="ai26", provenance=_provenance())
+
+
+def test_written_manifest_reports_the_abstention_count(tmp_path) -> None:
+    from laclaugpt_data_analysis.stage3.political_science.output import to_records, write_records
+
+    mentions = [_mention("Sanna Marin", mid="m1"), _mention("Kok", mid="m2")]
+    results = link_mentions(mentions, _registry())
+    records = to_records(mentions, results, project_id="ai26", provenance=_provenance())
+    manifest = write_records(records, str(tmp_path / "links.jsonl"))
+    assert manifest["records"] == 2 and manifest["linked"] == 1 and manifest["abstained"] == 1
+    lines = (tmp_path / "links.jsonl").read_text(encoding="utf-8").strip().splitlines()
+    assert len(lines) == 2 and "ev-m1" in lines[0]
+
+
+def test_config_digest_is_stable_and_order_independent() -> None:
+    from laclaugpt_data_analysis.stage3.political_science.output import config_digest
+
+    a = config_digest({"min_score": 0.9, "jurisdictions": ["fi"]})
+    b = config_digest({"jurisdictions": ["fi"], "min_score": 0.9})
+    assert a == b and a.startswith("sha256:")

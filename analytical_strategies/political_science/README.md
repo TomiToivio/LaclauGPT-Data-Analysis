@@ -98,6 +98,17 @@ is reported as a **conflict**, never resolved by "take the latest", which would 
 `merge_crosswalks` unions two files keeping both snapshots of the same identifier, because two observations at
 two times are a change, not a duplicate.
 
+## Output: the abstention is part of the record
+
+`output.to_records` writes one JSONL row per mention carrying the mention as extracted (surface, offsets,
+language, source revision, evidence id), the decision (entity, method, score, margin, or the abstention and its
+reason), the candidates it was decided against, the provenance (producer, registry version, adapters, snapshots,
+config digest, run id) and the review state.
+
+Two rules are enforced rather than documented: a misaligned mention/result pairing raises instead of being
+zipped anyway, and an abstention is written rather than dropped — a file containing only successful links
+cannot be used to measure how often the linker refused, and refusal rate is the honest headline.
+
 ## Configuration
 
 The disabled example for the entity-resolution layer is
