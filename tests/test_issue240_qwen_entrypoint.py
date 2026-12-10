@@ -235,8 +235,16 @@ def test_qwen_the_pair_reaches_the_harness_under_every_name_the_adapter_reads(tm
     assert seen["LACLAUGPT_VIDEO_MODEL"] == "qwen3.8-flash"
     assert seen["LLM_BASE_URL"] == seen["LACLAUGPT_LLM_BASE_URL"]
     assert seen["LLM_MODEL"] == "qwen3.8-flash"
-    # The harness is invoked the way analysis/run.py documents.
-    assert record["argv"] == ["--items", str(items), "--workdir", str(workdir)]
+    # The harness is invoked the way analysis/run.py documents, and the operational run names the
+    # phases it is allowed to run so the AI26 pipeline stops before the optional phase 3 (#745).
+    assert record["argv"] == [
+        "--items",
+        str(items),
+        "--workdir",
+        str(workdir),
+        "--phases",
+        "phase_1,phase_2",
+    ]
 
 
 def test_qwen_prefers_the_qwencloud_pair_when_both_families_are_configured(tmp_path, harness):

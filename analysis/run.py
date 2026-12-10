@@ -154,7 +154,18 @@ def run(
     settings = {**CONFIG, **(config or {})}
     workdir = Path(workdir)
     workdir.mkdir(parents=True, exist_ok=True)
-    summary: dict = {"workdir": str(workdir), "ran": [], "failures": []}
+    # The effective switchboard, not the module default: a reader of the run log must be able to see
+    # that phase 3 was off without opening the work directory or the calling shell.
+    summary: dict = {
+        "workdir": str(workdir),
+        "ran": [],
+        "failures": [],
+        "phases": {
+            "phase_1": bool(settings["phase_1"]),
+            "phase_2": bool(settings["phase_2"]),
+            "phase_3": sorted(method for method, on in settings["phase_3"].items() if on),
+        },
+    }
 
     documents = [
         {
@@ -226,6 +237,26 @@ def _write(path: Path, payload) -> None:
     path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
+def _phases_override(names: str) -> dict:
+    """Turn ``--phases`` into the ``config`` override that ``run`` already accepts.
+
+    Only the named phases run. Phase 3 is a group of optional methods, so naming it keeps the
+    switchboard's per-method choices while leaving it out switches every method off. An unknown
+    name is refused rather than ignored: a typo must not silently change what the run does.
+    """
+    wanted = {name.strip() for name in names.split(",") if name.strip()}
+    unknown = wanted - {"phase_1", "phase_2", "phase_3"}
+    if unknown:
+        raise ValueError(f"unknown phase(s): {', '.join(sorted(unknown))}")
+    return {
+        "phase_1": "phase_1" in wanted,
+        "phase_2": "phase_2" in wanted,
+        "phase_3": {
+            method: ("phase_3" in wanted and on) for method, on in CONFIG["phase_3"].items()
+        },
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -233,6 +264,15 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--workdir", type=Path, default=Path("data/analysis"))
     parser.add_argument("--config", action="store_true", help="print the switchboard and exit")
+    parser.add_argument(
+        "--phases",
+        help=(
+            "comma-separated phases to run in this invocation, e.g. phase_1,phase_2. "
+            "A phase left out is switched off for this run only; the switchboard above "
+            "stays the researcher's default. Naming phase_3 keeps the optional methods "
+            "this switchboard declares for it."
+        ),
+    )
     args = parser.parse_args(argv)
 
     if args.config:
@@ -242,6 +282,13 @@ def main(argv: list[str] | None = None) -> int:
     if not args.items:
         parser.error("--items is required unless --config is used")
 
+    override = None
+    if args.phases:
+        try:
+            override = _phases_override(args.phases)
+        except ValueError as error:
+            parser.error(str(error))
+
     from social_semiotics.inference import endpoint_analyze_from_env, endpoint_identity_from_env
 
     identity = endpoint_identity_from_env()
@@ -250,7 +297,7 @@ def main(argv: list[str] | None = None) -> int:
     if not isinstance(items, list):
         parser.error("--items must contain a JSON list")
 
-    summary = run(items, analyze=analyze, workdir=args.workdir)
+    summary = run(items, analyze=analyze, workdir=args.workdir, config=override)
     print(json.dumps(summary, indent=2, ensure_ascii=False))
     return 1 if summary["failures"] else 0
 

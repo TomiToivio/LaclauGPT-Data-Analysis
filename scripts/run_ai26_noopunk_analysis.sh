@@ -247,10 +247,15 @@ if [[ "$MODEL_KIND" == qwen ]]; then
   RUN_PY="${LACLAUGPT_NOOPUNK_RUN_PY:-$ROOT_DIR/analysis/run.py}"
   [[ -f "$RUN_PY" ]] || fail "analysis harness not found: $RUN_PY"
 
-  echo "[$(date -Is)] AI26 Qwen Cloud analysis: model=$MODEL pair=$QWEN_PAIR items=$ITEMS_FILE workdir=$WORKDIR"
+  # Phase 3 is the optional DNA/SNA/controversy/RDF group. The operational AI26 run stops at
+  # phase 2 (#745): `analysis/run.py` keeps the researcher's switchboard default, and this
+  # invocation overrides it, so the run log states which phases actually ran.
+  ANALYSIS_PHASES=${LACLAUGPT_ANALYSIS_PHASES:-phase_1,phase_2}
+
+  echo "[$(date -Is)] AI26 Qwen Cloud analysis: model=$MODEL pair=$QWEN_PAIR items=$ITEMS_FILE workdir=$WORKDIR phases=$ANALYSIS_PHASES"
   set +e
   timeout --signal=TERM --kill-after=30s 7200s \
-    "$PYTHON_BIN" "$RUN_PY" --items "$ITEMS_FILE" --workdir "$WORKDIR"
+    "$PYTHON_BIN" "$RUN_PY" --items "$ITEMS_FILE" --workdir "$WORKDIR" --phases "$ANALYSIS_PHASES"
   status=$?
   set -e
   # `analysis/run.py` writes SQLite stores and phase-3 artefacts under --workdir.
