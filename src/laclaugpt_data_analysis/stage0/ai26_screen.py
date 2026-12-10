@@ -82,6 +82,7 @@ def extract_entities(
             MentionRecord(
                 canonical_id=ids[0] if len(ids) == 1 else "",
                 surface=ent.text,
+                native_label=ent.label_,
                 start=ent.start_char,
                 end=ent.end_char,
                 method="spacy_alias" if len(ids) == 1 else "spacy_unresolved",
