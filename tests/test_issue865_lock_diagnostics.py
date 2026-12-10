@@ -82,7 +82,7 @@ def test_holder_fields_name_live_and_dead_pids(tmp_path):
     lock.touch()
     dead = 4194303  # above any plausible live pid on this host
     out = _run(lock, pid_line=f"{os.getpid()} {dead}")
-    assert "holder_worker=%d alive=yes" % os.getpid() in out
+    assert f"holder_worker={os.getpid()} alive=yes" in out
     assert f"holder_wrapper={dead} alive=no" in out
     assert "pid_file=present" in out
 
