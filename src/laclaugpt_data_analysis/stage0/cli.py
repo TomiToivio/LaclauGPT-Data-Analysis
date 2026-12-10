@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import sys
 from pathlib import Path
 from typing import Any, Iterable
@@ -22,6 +23,9 @@ from typing import Any, Iterable
 from .config_io import dump_config, load_config
 from .contract import Stage0Config, Stage0Result
 from .runner import run_stage0
+from .switches import load_switches
+
+LOGGER = logging.getLogger("laclaugpt.stage0.cli")
 
 
 def _read_jsonl(path: Path) -> list[dict[str, Any]]:
@@ -63,9 +67,31 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--print-config", action="store_true", help="print the resolved policy and exit"
     )
+    parser.add_argument(
+        "--switches",
+        choices=["env", "off"],
+        default="env",
+        help="read the four LACLAUGPT_STAGE0_* switches from the environment (default) or ignore them",
+    )
     args = parser.parse_args(argv)
 
+    state = load_switches() if args.switches == "env" else load_switches({})
     config = load_config(args.config) if args.config else Stage0Config()
+    # An explicit command is always allowed to run; the switches decide how much it may *do*. With
+    # no switch set, the policy file is executed exactly as written.
+    if state.enabled:
+        config = state.apply(config)
+    if state.debug:
+        logging.basicConfig(
+            level=logging.DEBUG, stream=sys.stderr, format="%(levelname)s %(name)s: %(message)s"
+        )
+    LOGGER.debug(
+        "stage0 run profile=%s mode=%s policy=%s switches=%s",
+        config.profile,
+        config.mode,
+        config.policy_version,
+        state.describe(),
+    )
     if args.print_config:
         print(dump_config(config))
         return 0

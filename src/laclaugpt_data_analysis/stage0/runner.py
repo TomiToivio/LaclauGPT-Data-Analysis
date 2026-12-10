@@ -8,6 +8,7 @@ produces a new record rather than silently overwriting the old decision.
 from __future__ import annotations
 
 import hashlib
+import logging
 from typing import Iterable, Mapping
 
 from .contract import LanguageRecord, MentionRecord, Stage0Config, Stage0Result, TopicRecord
@@ -26,6 +27,9 @@ TOOL_VERSIONS = {
 }
 
 
+LOGGER = logging.getLogger("laclaugpt.stage0.runner")
+
+
 def _input_hash(*parts: str) -> str:
     joined = "\x1f".join(parts)
     return hashlib.sha256(joined.encode("utf-8")).hexdigest()
@@ -42,6 +46,9 @@ def run_stage0(
     if config.profile == "ai26_local":
         from .ai26_screen import run_ai26
 
+        LOGGER.debug(
+            "stage0 profile=ai26_local mode=%s policy=%s", config.mode, config.policy_version
+        )
         return [run_ai26(raw, config, registry) for raw in items]
     results: list[Stage0Result] = []
     for raw in items:
@@ -50,13 +57,37 @@ def run_stage0(
         hint = str(raw.get("language") or "")
         digest = _input_hash(source_id, text)
 
+        LOGGER.debug(
+            "stage0 item source_id=%s chars=%d hint=%s mode=%s",
+            source_id,
+            len(text),
+            hint or "-",
+            config.mode,
+        )
+
         language = detect_language(text, source_hint=hint)
+        LOGGER.debug(
+            "stage0 language source_id=%s code=%s confidence=%.3f uncertain=%s mixed=%s detector=%s",
+            source_id,
+            language.code,
+            language.confidence,
+            language.uncertain,
+            language.mixed,
+            language.detector,
+        )
         mentions = (
             match_entities(text, registry, language=language.code, allow_fuzzy=config.entity_fuzzy)
             if registry is not None
             else []
         )
         topics = classify_topics(text, taxonomy, language=language.code) if taxonomy else []
+        LOGGER.debug(
+            "stage0 evidence source_id=%s mentions=%d resolved=%d topics=%s",
+            source_id,
+            len(mentions),
+            len({m.canonical_id for m in mentions if m.resolved}),
+            [t.topic_id for t in topics],
+        )
 
         resolved = {mention.canonical_id for mention in mentions if mention.resolved}
         unresolved = tuple(mention.canonical_id for mention in mentions if not mention.resolved)
@@ -79,6 +110,13 @@ def run_stage0(
             )
         )
 
+        LOGGER.debug(
+            "stage0 decision source_id=%s routing=%s reasons=%s matched=%d",
+            source_id,
+            decision.routing,
+            list(decision.reason_codes),
+            len(decision.matched_rules),
+        )
         results.append(
             Stage0Result(
                 source_id=source_id,
@@ -124,4 +162,9 @@ def run_stage0(
                 tool_versions=dict(TOOL_VERSIONS, taxonomy=taxonomy.version if taxonomy else ""),
             )
         )
+    LOGGER.debug(
+        "stage0 done items=%d routing=%s",
+        len(results),
+        {r.routing for r in results} and sorted({r.routing for r in results}),
+    )
     return results
