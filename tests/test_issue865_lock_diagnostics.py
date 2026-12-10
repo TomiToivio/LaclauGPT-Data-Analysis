@@ -24,7 +24,7 @@ END = "# <<< lock helpers (#865)"
 def _helpers() -> str:
     text = SCRIPT.read_text(encoding="utf-8")
     assert START in text and END in text, "lock helper markers are the extraction contract"
-    return text[text.index(START):text.index(END)]
+    return text[text.index(START) : text.index(END)]
 
 
 def _run(lock_file: Path, pid_line: str | None = None) -> str:
@@ -41,7 +41,9 @@ else
 fi
 echo "fields: $(lock_holder_fields)"
 """
-    out = subprocess.run(["bash", "-c", harness], capture_output=True, text=True, timeout=30, check=False)
+    out = subprocess.run(
+        ["bash", "-c", harness], capture_output=True, text=True, timeout=30, check=False
+    )
     assert out.returncode == 0, out.stderr
     return out.stdout
 
