@@ -30,6 +30,7 @@ class MentionRecord(BaseModel):
     score: float
     alternatives: list[tuple[str, float]] = Field(default_factory=list)
     resolved: bool = True
+    native_label: str | None = None
 
 
 class LanguageRecord(BaseModel):
