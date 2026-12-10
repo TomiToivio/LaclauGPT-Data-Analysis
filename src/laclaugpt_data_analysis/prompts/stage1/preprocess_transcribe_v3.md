@@ -1,0 +1,1 @@
+Inventory available metadata, source text, speech, audio, video and images. Preserve text and transcript provenance, language, speaker turns and supplied timings. Describe audible sounds separately from words; mark gaps and unintelligible speech. Do not invent acoustic properties from a transcript alone. Deterministic copies need no model call.
