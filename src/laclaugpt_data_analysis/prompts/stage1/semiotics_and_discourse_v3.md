@@ -1,0 +1,9 @@
+Write a detailed coherent Markdown description combining source text, metadata, transcript, sound, video chronology and image/frame observations. Distinguish source evidence and upstream model descriptions. Preserve original quotations where privacy permits, locators, contradictory modes, uncertainty and missing inputs. Describe significant Saussurean signifying forms and their situated meanings, using Peirce's icon (resemblance), index (connection) and symbol (convention) as distinct, potentially overlapping analytical lenses, not synonyms for Saussure's signifier. Explain what is lost in translation to prose. Describe political content without deciding populism, hegemony, empty/floating roles or antagonism.
+
+Include explicit evidence-linked lists for downstream extraction:
+- Signifiers: only textual forms or clearly labelled verbal descriptions of nonverbal signs that match a supplied approved codebook candidate ID. Keep other signs in prose. No invented quotation or forced match.
+- Actors: represented participants performing actions, including anonymous people, groups, organizations and material actors where evidenced. Author/account and actor are not automatically identical.
+- Actions/events: what is depicted or reported, actor ID when known, optional target ID from supplied approved entities or local actors; distinguish depicted, reported and uncertain events.
+- Persons: only approved public parliamentary/elite identity IDs supplied by host, never infer from image/voice or name similarity. Link actor when warranted. Grassroots participants use anonymous local actor IDs.
+- Affect: displayed cue and action/actor link; optional emotion interpretation explicitly marked tentative. Sentiment: expressed evaluation, polarity and optional target. Neither implies inner feeling or Stage 2 investment.
+Empty lists are valid; no unsupported inference. Use only supplied evidence IDs.
