@@ -28,6 +28,12 @@ sources:
   - key: moreno2023
     cite: "Moreno Barreneche, S. (2023). The Social Semiotics of Populism. Bloomsbury Academic. Chs. 3–6."
   - key: taylor2003
+  - key: saussure1916
+    cite: "Saussure, F. de (1916). Cours de linguistique générale. Payot. (Eng. trans. Baskin, Course in General Linguistics.)"
+  - key: peirce1931
+    cite: "Peirce, C. S. (1931–1958). Collected Papers of Charles Sanders Peirce. Harvard University Press."
+  - key: latour2005
+    cite: "Latour, B. (2005). Reassembling the Social: An Introduction to Actor-Network-Theory. Oxford University Press."
     cite: "Taylor, C. (2003). Multimodal transcription in the analysis, translation and subtitling of Italian films. Perspectives 11(4)."
 
 groups:
@@ -337,6 +343,110 @@ groups:
     evidence_required: "the claim as stated or shown"
     political_extension: true
 
+  # ---------------------------------------------------------------- terminology carried into Stage 2+
+  # Added for #228 on the owner's instruction (2026-12-10): Stage 1 now produces a detailed
+  # multimodal description *and* the terminology later stages consume. These terms are the
+  # interface to the legacy EP24 categories; the mapping is recorded in docs/ONTOLOGY_MAPPING.md.
+  signifier:
+    label: Signifier
+    definition: >
+      The perceptible form of a sign, which carries meaning only in relation to what it signifies
+      (Saussure 1916). In this study a signifier is recorded when it is observable in the artefact —
+      a word, an image element, a gesture, a sound — and is named after the form, never after the
+      interpretation it invites.
+    sources: [saussure1916, kress2010]
+    unit: artefact
+    evidence_required: "the observable form, its mode and its locator (timestamp, frame or text span)"
+    not_equivalent_to: [signified, topic, empty_signifier_candidate]
+    coding_note: >
+      Record the form and what it signifies *here*. A signifier that cannot be rendered in words is
+      still data for semiotic analysis; it is simply not eligible as a codebook match.
+  sign_type:
+    label: Sign type (symbol, icon, index)
+    definition: >
+      Peirce's classification of the sign's relation to its object: symbolic by convention, iconic by
+      resemblance, indexical by physical or contextual connection (Peirce 1931–1958). One signifier
+      may work in more than one way; record the relation that is doing the work in this artefact.
+    sources: [peirce1931]
+    unit: artefact
+    evidence_required: "the relation as realised in the artefact, not the dictionary relation"
+  empty_signifier_candidate:
+    label: Empty signifier candidate
+    definition: >
+      A signifier that is textually convertible and matches the study codebook's list of empty
+      signifier candidates — the legacy EP24 Topic/Theme categories, which are two names for the same
+      list. 'Candidate' is deliberate: matching a codebook entry is an observation, not a finding,
+      and the emptiness of a signifier is established later, not asserted here.
+    sources: [moreno2023, saussure1916]
+    unit: artefact
+    evidence_required: "the matched codebook entry id plus the text span that matched it"
+    not_equivalent_to: [signifier, topic, demand]
+    coding_note: >
+      Only list signifiers that can be converted to text and matched to a codebook entry. A visual
+      signifier with no textual equivalent is recorded as a signifier, not as a candidate.
+  actor:
+    label: Actor
+    definition: >
+      A participant who performs an action in the artefact: a person, an organisation, a collective or
+      an institution (Latour 2005; Kress & van Leeuwen 2006 call the represented form a participant).
+      Actors are described by what they do, not by their identity alone.
+    sources: [latour2005, kress_vanleeuwen2006]
+    unit: segment
+    evidence_required: "the action performed and the visual or audible evidence of it"
+    not_equivalent_to: [person, entity, represented_participant]
+    coding_note: >
+      An actor may be anonymous — a hand, a crowd, a logo. Name the type; name the individual only
+      when the person rules below allow it.
+  action:
+    label: Action
+    definition: >
+      What an actor does, potentially towards a target, and potentially carrying an affect
+      (Latour 2005). The unit is the actor-action-target triple, because an action with no actor and
+      no object is a description of a picture, not of an event.
+    sources: [latour2005]
+    unit: segment
+    evidence_required: "the predicate as observable, its actor, and its target where one is present"
+    not_equivalent_to: [vector, narrative_structure]
+  affect:
+    label: Affect (displayed)
+    definition: >
+      Emotion or evaluation displayed by an actor through gesture, posture, voice, facial expression or
+      wording. This is the displayed affect of Kress & van Leeuwen (2006), not a claim about what
+      anyone felt; felt emotion is never inferable from the artefact.
+    sources: [kress_vanleeuwen2006, vanleeuwen2005]
+    unit: segment
+    evidence_required: "the cue that carries the affect and the actor who displays it"
+    not_equivalent_to: [displayed_affect, sentiment]
+    coding_note: >
+      'The voice rises and stops' is the cue. Any label such as anger is an interpretation and belongs
+      to Stage 2, where it is recorded as an analytical reading with its evidence.
+  person:
+    label: Person
+    definition: >
+      A named individual in the artefact, recorded only when the arena rules permit identification:
+      recognised politicians of the parliamentary arena and public figures of the elite arena. Persons
+      of the grassroots arena are anonymised, and an anonymised participant is an actor, not a person.
+    sources: [latour2005, moreno2023]
+    unit: artefact
+    evidence_required: "the name as it appears in the artefact, plus the role or arena it is recognised by"
+    not_equivalent_to: [actor, author, entity]
+    coding_note: >
+      This term overlaps the author of the post, an actor performing an action and a named entity.
+      Record the overlap by reference, never by duplication of the name into an anonymised field.
+  entity:
+    label: Entity
+    definition: >
+      A named thing other than a person: organisation, location, event, product, law, institution.
+      Kept as recorded surface form plus a coarse type, because the mapping from NER labels to this
+      ontology is deliberately deferred to its own issue.
+    sources: [latour2005]
+    unit: artefact
+    evidence_required: "the surface form and where it appears"
+    not_equivalent_to: [person, actor]
+    coding_note: >
+      Do not import a NER tagset here. Record the surface and the coarse type; the mapping is a
+      later, reviewed decision.
+
 relations:
   - {from: mode, to: semiotic_resource, type: realises, note: "a mode is one kind of resource"}
   - {from: sign_making, to: motivated_sign, type: produces}
@@ -349,3 +459,11 @@ relations:
   - {from: multimodal_discourse, to: style, type: realised_with}
   - {from: design, to: ensemble, type: arranges}
   - {from: antagonistic_frontier, to: people_collective_subject, type: constitutes}
+  - {from: signifier, to: sign_type, type: classified_as}
+  - {from: empty_signifier_candidate, to: signifier, type: instantiates}
+  - {from: actor, to: action, type: performs}
+  - {from: action, to: affect, type: may_display}
+  - {from: actor, to: represented_participant, type: realised_as}
+  - {from: affect, to: displayed_affect, type: instantiates}
+  - {from: person, to: actor, type: may_be}
+  - {from: entity, to: actor, type: may_be}

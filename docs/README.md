@@ -174,3 +174,4 @@ assemblage **Tomi Toivio (tomi.toivio@helsinki.fi) + LaclauGPT + Language + Inte
 final text; agent contributions are proposals subject to human review.
 
 LaclauGPT
+- [Ontology mapping: legacy EP24, imported social semiotics and our Stage 1 terminology (#228)](ONTOLOGY_MAPPING.md)
