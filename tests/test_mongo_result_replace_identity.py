@@ -50,7 +50,20 @@ class FakeResultCollection:
         self.documents[str(document["idempotency_key"])] = dict(document)
 
     def find_one(self, query: dict[str, Any], projection: dict[str, Any] | None = None) -> Any:
-        document = self.documents.get(str(query["idempotency_key"]))
+        if "idempotency_key" in query:
+            document = self.documents.get(str(query["idempotency_key"]))
+        else:
+            # #862 added a second query shape: "the current row for this source_url". The fake serves both, so
+            # these tests keep exercising the real write path rather than a stubbed one.
+            document = next(
+                (
+                    stored
+                    for stored in self.documents.values()
+                    if stored.get("source_url") == query.get("source_url")
+                    and "superseded_by" not in stored
+                ),
+                None,
+            )
         if document is None:
             return None
         if projection and projection.get("_id") == 0:
