@@ -13,7 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "run_ai26_laskin.sh"
 
-PROBE = "if (( ! CHECK_ONLY )) && ! lock_is_free; then"
+PROBE = "if (( ! CHECK_ONLY )); then"
 
 
 def _script() -> str:
@@ -31,9 +31,11 @@ def test_held_lock_is_probed_before_any_deployment_gate():
 
 def test_held_lock_reports_already_running_and_exits_three():
     script = _script()
-    branch = script[script.index(PROBE):].split("\nfi", 1)[0]
+    branch = script[script.index(PROBE):].split("\nfi\n", 1)[0]
     assert "status=already_running" in branch
     assert "exit 3" in branch
+    # #865: a skip must name the holder, or it cannot be distinguished from a stall.
+    assert "lock_holder_fields" in branch
     assert "exit 0" not in branch
 
 
