@@ -63,9 +63,18 @@ def test_schema_failure_is_distinct_from_unparseable(monkeypatch):
 
 
 def test_evidence_absent_from_text_is_its_own_failure(monkeypatch):
-    post, _ = _reply(json.dumps({"matches": [
-        {"signifier": "artificial intelligence", "evidence": "a sentence that was never written"}
-    ]}))
+    post, _ = _reply(
+        json.dumps(
+            {
+                "matches": [
+                    {
+                        "signifier": "artificial intelligence",
+                        "evidence": "a sentence that was never written",
+                    }
+                ]
+            }
+        )
+    )
     monkeypatch.setattr(ai26_screen, "_post", post)
 
     with pytest.raises(ai26_screen.EvidenceMismatch):
@@ -73,9 +82,16 @@ def test_evidence_absent_from_text_is_its_own_failure(monkeypatch):
 
 
 def test_retry_success_approves_and_records_attempts(monkeypatch):
-    payload = json.dumps({"matches": [
-        {"signifier": "artificial intelligence", "evidence": "strategy on artificial intelligence"}
-    ]})
+    payload = json.dumps(
+        {
+            "matches": [
+                {
+                    "signifier": "artificial intelligence",
+                    "evidence": "strategy on artificial intelligence",
+                }
+            ]
+        }
+    )
     state = {"n": 0}
 
     def post(_endpoint, _prompt, _body):
@@ -97,7 +113,9 @@ def test_transport_failure_holds_without_leaking_text(monkeypatch):
         raise ai26_screen.TransportFailure("connection refused")
 
     monkeypatch.setattr(ai26_screen, "_post", post)
-    monkeypatch.setattr(ai26_screen, "identify", lambda _: LanguageRecord(code="en", confidence=0.99))
+    monkeypatch.setattr(
+        ai26_screen, "identify", lambda _: LanguageRecord(code="en", confidence=0.99)
+    )
     monkeypatch.setattr(ai26_screen, "extract_entities", lambda *a: [])
     monkeypatch.setattr(ai26_screen, "load_signifiers", lambda _: (ENTRIES, "hash"))
     config = Stage0Config(profile="ai26_local", signifier_codebook="ignored.yaml")
@@ -161,13 +179,19 @@ def test_truncation_is_recorded_and_never_silently_rejects(monkeypatch):
     _, provenance = ai26_screen.screen(long_text, "en", ENTRIES)
 
     assert provenance["truncated"] is True
-    assert provenance["original_length"] > provenance["screened_length"] == ai26_screen.MAX_SCREENED_CHARS
+    assert (
+        provenance["original_length"]
+        > provenance["screened_length"]
+        == ai26_screen.MAX_SCREENED_CHARS
+    )
 
 
 def test_unavailable_text_holds_and_fabricates_nothing():
     """Reference case from the issue: the TikTok record must hold, not reject and not invent topics."""
     config = Stage0Config(profile="ai26_local")
-    result = ai26_screen.run_ai26({"source_id": "7716895997799992598", "video_description": ""}, config)
+    result = ai26_screen.run_ai26(
+        {"source_id": "7716895997799992598", "video_description": ""}, config
+    )
 
     assert result.routing == "hold"
     assert result.reason_codes == ["text_unavailable"]
@@ -176,7 +200,9 @@ def test_unavailable_text_holds_and_fabricates_nothing():
 
 
 def test_malformed_response_on_the_reference_record_holds(monkeypatch):
-    monkeypatch.setattr(ai26_screen, "identify", lambda _: LanguageRecord(code="en", confidence=0.99))
+    monkeypatch.setattr(
+        ai26_screen, "identify", lambda _: LanguageRecord(code="en", confidence=0.99)
+    )
     monkeypatch.setattr(ai26_screen, "extract_entities", lambda *a: [])
     monkeypatch.setattr(ai26_screen, "load_signifiers", lambda _: (ENTRIES, "hash"))
 
@@ -196,12 +222,21 @@ def test_malformed_response_on_the_reference_record_holds(monkeypatch):
 
 
 def test_measurements_land_in_features_not_tool_versions(monkeypatch):
-    monkeypatch.setattr(ai26_screen, "identify", lambda _: LanguageRecord(code="en", confidence=0.99))
+    monkeypatch.setattr(
+        ai26_screen, "identify", lambda _: LanguageRecord(code="en", confidence=0.99)
+    )
     monkeypatch.setattr(ai26_screen, "extract_entities", lambda *a: [])
     monkeypatch.setattr(ai26_screen, "load_signifiers", lambda _: (ENTRIES, "hash"))
-    payload = json.dumps({"matches": [
-        {"signifier": "artificial intelligence", "evidence": "strategy on artificial intelligence"}
-    ]})
+    payload = json.dumps(
+        {
+            "matches": [
+                {
+                    "signifier": "artificial intelligence",
+                    "evidence": "strategy on artificial intelligence",
+                }
+            ]
+        }
+    )
     monkeypatch.setattr(ai26_screen, "_post", lambda *a: (payload, len(payload), "stop"))
 
     result = ai26_screen.run_ai26(
