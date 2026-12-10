@@ -23,7 +23,7 @@ import argparse
 import json
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable, Iterable, Sequence
+from typing import Any, Callable, Iterable, Mapping, Sequence
 
 LABELS = {"relevant", "irrelevant"}
 
@@ -134,6 +134,21 @@ def per_language_recall(
     return out
 
 
+def _surfaces(entries: Iterable[Mapping[str, Any]]) -> list[str]:
+    """Every approved surface form in a codebook entry, in both languages."""
+    surfaces: list[str] = []
+    for entry in entries:
+        for language in ("english", "finnish"):
+            block = entry.get(language) or {}
+            signifiers = block.get("signifiers") or {}
+            for value in signifiers.values() if isinstance(signifiers, Mapping) else signifiers:
+                if isinstance(value, str):
+                    surfaces.append(value)
+                elif isinstance(value, list | tuple):
+                    surfaces.extend(str(item) for item in value)
+    return [surface for surface in surfaces if surface]
+
+
 def keyword_baseline(signifier_terms: Iterable[str]) -> Callable[[LabelledItem], bool]:
     """The deterministic baseline: any approved signifier surface present in the text."""
     terms = tuple(term.casefold() for term in signifier_terms if term)
@@ -191,11 +206,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", type=Path, default=None)
     args = parser.parse_args(argv)
 
-    from preprocessing.signifiers import load_signifiers
+    from laclaugpt_data_analysis.stage0.ai26_screen import load_signifiers
 
     items = load_split(args.split)
-    signifiers = load_signifiers(args.signifiers)
-    baseline = keyword_baseline(item.surface for item in signifiers.items)
+    entries, _version = load_signifiers(str(args.signifiers))
+    baseline = keyword_baseline(_surfaces(entries))
 
     adapter = None
     if args.adapter:

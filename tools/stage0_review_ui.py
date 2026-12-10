@@ -34,7 +34,9 @@ DEFAULT_LIMIT = 50
 def _collection(uri: str, database: str, collection: str):
     from pymongo import MongoClient
 
-    client = MongoClient(uri, serverSelectionTimeoutMS=15000, connectTimeoutMS=10000, socketTimeoutMS=20000)
+    client = MongoClient(
+        uri, serverSelectionTimeoutMS=15000, connectTimeoutMS=10000, socketTimeoutMS=20000
+    )
     return client[database][collection]
 
 
@@ -128,7 +130,9 @@ class ReviewHandler(BaseHTTPRequestHandler):
             self._send(render(held_records(self.collection)))
         except Exception as exc:  # noqa: BLE001 - an admin page must show the failure, not hang
             print(f"review ui: GET failed ({type(exc).__name__})", file=sys.stderr)
-            self._send(f"<p>Could not read held records: {html.escape(type(exc).__name__)}</p>", 500)
+            self._send(
+                f"<p>Could not read held records: {html.escape(type(exc).__name__)}</p>", 500
+            )
 
     def do_POST(self) -> None:  # noqa: N802 - http.server API
         if self.path.split("?")[0] != "/review":

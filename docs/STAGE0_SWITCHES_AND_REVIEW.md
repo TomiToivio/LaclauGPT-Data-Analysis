@@ -1,30 +1,47 @@
-# Stage 0 switches, review UI and classifier comparison (#273)
+# Stage 0 switches, review UI, dispatch guards and classifier comparison (#273)
 
-Three separate things, each with one job. Nothing here is on by default.
+Stage 0 can *look*, *judge* and *act*. Those are three permissions, so they are three switches.
 
 ## The switches
 
-| Variable | Default | What it does |
+| Variable | Default | What it allows |
 | --- | --- | --- |
 | `LACLAUGPT_STAGE0_ENABLED` | off | Stage 0 runs at all |
-| `LACLAUGPT_STAGE0_OLLAMA` | off | the light local model (`gemma4:e2b`) is asked about signifiers |
-| `LACLAUGPT_STAGE0_FILTERING` | off | a `drop` decision is applied; **off** = recorded as `would_drop`, record continues |
-| `LACLAUGPT_STAGE0_DISPATCH` | off | Stage 1 refuses held records, at enqueue and at worker start |
+| `LACLAUGPT_STAGE0_MODEL` | empty | a light local model is asked about entities and signifiers (`gemma4:e2b`); empty/`off` = deterministic baseline only |
+| `LACLAUGPT_STAGE0_FILTERING` | off | a `hold`/`rejected` decision actually stops a record |
+| `LACLAUGPT_STAGE0_DISPATCH` | off | Stage 1 refuses held records at enqueue and at worker start |
 | `LACLAUGPT_STAGE0_DEBUG` | **on** | verbose `laclaugpt.stage0.*` logging |
+
+`SwitchState.apply(config)` maps filtering **off** onto the policy's own `enrich_only` mode: the
+decision is still computed and the evidence still stored, but the gate approves everything. Switches
+only ever *reduce* what Stage 0 does — reading them can turn a strict mode into `enrich_only`, never
+the reverse, so a switch cannot silently tighten a gate either.
 
 The test configuration the owner asked for is preprocessing and the model on, filtering off:
 
 ```bash
-LACLAUGPT_STAGE0_ENABLED=1 LACLAUGPT_STAGE0_OLLAMA=1 LACLAUGPT_STAGE0_FILTERING=0 \
-LACLAUGPT_STAGE0_DISPATCH=0 LACLAUGPT_STAGE0_DEBUG=1 python …
+LACLAUGPT_STAGE0_ENABLED=1 LACLAUGPT_STAGE0_MODEL=gemma4:e2b \
+LACLAUGPT_STAGE0_FILTERING=0 LACLAUGPT_STAGE0_DISPATCH=0 LACLAUGPT_STAGE0_DEBUG=1
 ```
 
-With filtering off, `stage_0.decision` says `drop` while `stage_0.routing` stays `approved` and
-`would_drop` is `true` — the gate's opinion is visible in the data before it is allowed to act on it.
+## Dispatch guards — two, on purpose
 
-Every run logs the settings once, then one line per step: text length, detected language and
-confidence, entity count, the model it asked, the signifiers found, and the settle line that shows
-decision → routing. That is the point of this phase: read the log, decide whether the gate is good.
+`stage0/guards.py` has `guard_enqueue()` and `guard_worker_start()`, both delegating to
+`preflight.check_dispatch` (which owns freshness, approval, security and processing state):
+
+- **at enqueue** — otherwise a held record still becomes a task, and a later worker change starts it;
+- **at worker start** — otherwise a message published before a policy change, or re-delivered after a
+  retry, is executed by a worker that never saw the check.
+
+The guards normalise what preflight deliberately does not: they dig `stage_0.routing` out of the
+record and read the publication time from whichever field the collector actually wrote
+(`published_at`, `source.created_at`, `provenance.captured_at`).
+
+Enforcement is implemented and **off**. Turning it on is a separate decision.
+
+One behaviour worth knowing: `preflight` lets a human approval override a relevance *hold* — that is
+its documented rule, not a bypass introduced here — while security and the age cutoff are never
+overridden.
 
 ## The review UI — local, by decision
 
@@ -34,45 +51,30 @@ decision → routing. That is the point of this phase: read the log, decide whet
 LACLAUGPT_MONGODB_URI=… python tools/stage0_review_ui.py --port 8770   # 127.0.0.1 only
 ```
 
-- It **refuses to bind off loopback** — held posts are raw research material, so the admin surface
-  exists on the workstation and nowhere else. It is not part of the public demo, not proxied, and no
-  deployment unit serves it.
+- It **refuses to bind off loopback**. Held posts are raw research material, so the admin surface
+  exists on the workstation and nowhere else: not part of the public demo, not proxied, no deployment
+  unit serves it. That is the deployment decision for this phase — local development on NooPunk.
 - It lists records whose `stage_0.routing` is `hold`, with language, reason codes and the text.
 - Approve/reject writes `review.status`, `review.reviewer`, `review.reviewed_at` and appends to
-  `review.history`. It never deletes a record, and an existing decision is never overwritten silently
-  because the history keeps every entry.
-- Deployment decision for this phase: **local development on NooPunk only**. Moving it to a hosted
-  admin surface is a separate owner decision, because it would then hold raw research text behind a
-  network boundary.
+  `review.history`. Nothing is deleted and an earlier decision is never overwritten silently.
+- The page shows a read failure instead of hanging: an admin surface that goes quiet is worse than one
+  that says it cannot reach the database.
 
 ## Classifier comparison
 
-`tools/stage0_compare.py` compares a classifier against the keyword/signifier baseline on a
+`tools/stage0_compare.py` compares a classifier with the keyword/signifier baseline on a
 **human-labelled** split:
 
 ```bash
-python tools/stage0_compare.py --split labelled.jsonl --signifiers codebooks/ai26/ai26.v3.yaml \
-  --adapter mymodule:score --threshold 0.5
+python tools/stage0_compare.py --split labelled.jsonl \
+  --signifiers codebooks/ai26/ai26.v3.yaml --adapter mymodule:score --threshold 0.5
 ```
 
-- Split format: JSONL with `source_id`, `text`, `label` (`relevant`/`irrelevant`), optional `language`.
-  The labels are the researcher's; the harness refuses a row whose label is neither.
-- The baseline is the deterministic signifier match — the same vocabulary Stage 0 uses, so the
-  comparison is against the gate, not against a straw man.
-- Reports precision, recall, F1, accuracy, TP/FP/FN/TN, **per-language recall**, and the recall gain
-  and precision change of the adapter. **Recall is reported first**, because a missed relevant post is
-  an invisible hole in the corpus while a false positive is a post a human can later drop.
-- Threshold is a parameter: the recall/precision trade-off is shown, never assumed.
-
-## Stage 1 dispatch enforcement
-
-`stage0/dispatch.py` has two guards, both gated by `LACLAUGPT_STAGE0_DISPATCH`:
-
-- `guard_enqueue()` — a held or rejected record never becomes a task;
-- `guard_worker_start()` — a claimed task is re-checked, because a message published before a policy
-  change must not be executed by a worker running after it.
-
-A record with **no** `stage_0` block is logged as unprocessed and allowed: refusing it would stop the
-pipeline the moment Stage 0 is switched on, and that is a rollout problem, not a held record.
-
-Enforcement is implemented and **off**. Turning it on is a separate decision.
+- Split: JSONL with `source_id`, `text`, `label` (`relevant`/`irrelevant`), optional `language`. The
+  labels are the researcher's; the harness refuses a row whose label is neither.
+- Baseline: the deterministic signifier match over the codebook's approved surfaces in both languages
+  — the same vocabulary Stage 0 uses, not a straw man.
+- Reports precision, recall, F1, accuracy, TP/FP/FN/TN, **per-language recall**, and the adapter's
+  recall gain and precision change. **Recall is reported first**: a missed relevant post is an
+  invisible hole in the corpus, a false positive is a post a human can later drop.
+- The threshold is a parameter, so the recall/precision trade-off is visible rather than assumed.
