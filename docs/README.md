@@ -24,6 +24,8 @@ title, so it cannot drift from what the file says about itself. Start with
 - [AUTHOR/DAY aggregation for short-message services (#594)](AI26_AUTHOR_DAY_AGGREGATION.md)
 - [AI26 arena metadata and the publication privacy boundary (#772)](AI26_ARENA_PRIVACY_BOUNDARY.md)
 - [Future enrichment: linked text, quoted posts and attached media (design only)](AI26_FUTURE_TEXT_AND_MEDIA_ENRICHMENT.md)
+- [Stage 1 v2: the activation gate and the trusted evidence handoff (#853)](STAGE1_V2_EVIDENCE_HANDOFF.md) — study-level activation that never claims a wired runtime, a sealed Stage 1→2 manifest with its refusals, graph and PROV-O trace checks
+- [Proposal: versioned Stage 1 v2 activation (#853)](proposals/STAGE1_V2_ACTIVATION_853.md) — the prompt packaging and its review checklist
 - [AI26 Step 0: the local relevance gate (#597)](AI26_STEP0_RELEVANCE_GATE.md)
 - [AI26 Step 0 relevance gate (#597)](AI26_STEP0_RELEVANCE.md)
 - [AI26 Discourse Cartographer: deterministic trends (#602)](AI26_DISCOURSE_ANALYST_TRENDS.md)
