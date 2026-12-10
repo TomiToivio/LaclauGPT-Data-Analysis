@@ -144,6 +144,27 @@ def _looks_cloud(model: str | None) -> bool:
     return bool(model) and (model.endswith("-cloud") or model.endswith(":cloud"))
 
 
+FALLBACK_MODELS_ENV = "LACLAUGPT_LLM_FALLBACK_MODELS"
+
+
+def _local_fallback_models(primary: str) -> list[str]:
+    """Smaller local models to try when the primary local model fails (#302).
+
+    Ordered as configured, de-duplicated, never the primary itself. The caller still refuses any candidate
+    that looks like a cloud model: this path exists to keep work on the host, not to move it off.
+    """
+    raw = os.environ.get(FALLBACK_MODELS_ENV, "") or ""
+    seen: set[str] = set()
+    out: list[str] = []
+    for part in raw.split(","):
+        name = part.strip()
+        if not name or name == primary or name in seen:
+            continue
+        seen.add(name)
+        out.append(name)
+    return out
+
+
 def _detected_vram_gb() -> float:
     try:
         result = subprocess.run(
@@ -416,22 +437,67 @@ class OllamaProvider:
             return client.chat(model=model_name, messages=messages, options=opts, **kwargs)
 
         def send_with_fallback():
-            """One provider exchange, applying the authorised local->cloud fallback."""
+            """One provider exchange, applying the authorised fallbacks.
+
+            Two fallbacks exist and they are not the same thing:
+
+            * **local -> smaller local** (``LACLAUGPT_LLM_FALLBACK_MODELS``) keeps the work on this host. It
+              exists because a 12B model that times out or cannot fit in VRAM makes a slot worthless, while a
+              smaller local model still produces a usable analysis on the same machine (#302).
+            * **local -> cloud** is the older, separately authorised path; the AI26 wrapper sets
+              ``LACLAUGPT_CLOUD_ALLOWED=false``, so in production it is off.
+            """
             nonlocal use_model, actual_mode, fallback_used, fallback_reason
             try:
                 return send(use_model)
             except Exception as exc:
-                can_fallback = (
-                    mode == "local"
-                    and not _looks_cloud(use_model)
-                    and _fallback_allowed(request.allow_cloud_fallback)
-                    and _retryable_local_error(exc)
+                local_soft_failure = (
+                    mode == "local" and not _looks_cloud(use_model) and _retryable_local_error(exc)
                 )
-                if not can_fallback:
+                cloud_allowed = local_soft_failure and _fallback_allowed(
+                    request.allow_cloud_fallback
+                )
+                if not local_soft_failure:
                     status = getattr(exc, "status_code", None)
                     if isinstance(status, int) and 500 <= status <= 599:
                         raise TransientProviderError(f"Ollama call failed: {exc}") from exc
                     raise ProviderError(f"Ollama call failed: {exc}") from exc
+
+                original_error = f"{type(exc).__name__}: {exc}"
+                for smaller in _local_fallback_models(use_model):
+                    # Local-only by construction: a configured fallback that names a cloud model is refused,
+                    # because silently moving restricted corpus text to a provider is never a degraded mode.
+                    # This path also does not consult the cloud authorisation switch - staying on the host
+                    # needs no permission to leave it.
+                    if _looks_cloud(smaller):
+                        logger.warning(
+                            "ignoring cloud model %s in LACLAUGPT_LLM_FALLBACK_MODELS on a local route",
+                            smaller,
+                        )
+                        continue
+                    try:
+                        logger.warning(
+                            "local Ollama %s failed (%s); retrying with smaller local model %s",
+                            use_model,
+                            exc,
+                            smaller,
+                        )
+                        response = send(smaller)
+                        use_model = smaller
+                        actual_mode = "local"
+                        fallback_used = True
+                        fallback_reason = f"{original_error} (smaller local model {smaller})"
+                        return response
+                    except Exception as smaller_exc:  # noqa: BLE001 - try the next candidate
+                        exc = smaller_exc
+                        continue
+
+                if not cloud_allowed:
+                    status = getattr(exc, "status_code", None)
+                    if isinstance(status, int) and 500 <= status <= 599:
+                        raise TransientProviderError(f"Ollama call failed: {exc}") from exc
+                    raise ProviderError(f"Ollama call failed: {exc}") from exc
+
                 cloud_model = os.environ.get(LLM_CLOUD_ENV) or LLM_DEFAULT_CLOUD
                 logger.warning(
                     "local Ollama failed with retryable error (%s); authorised fallback to %s",
