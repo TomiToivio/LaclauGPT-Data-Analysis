@@ -262,7 +262,8 @@
       "description": "Multimodal description: time-aligned four-field transcription (Taylor 2003, adapted) plus the terminology later stages consume — signifiers and codebook candidates, actor-action-affect triples, identifiable persons and named entities (#228).",
       "additionalProperties": false,
       "required": [
-        "segments"
+        "segments",
+        "summary"
       ],
       "properties": {
         "segments": {
@@ -275,8 +276,11 @@
               "start",
               "end",
               "visual_content",
-              "activity_and_events",
+              "visual_affect",
               "audio_content",
+              "audio_affect",
+              "action_content",
+              "action_affect",
               "semiotic_content"
             ],
             "properties": {
@@ -288,19 +292,18 @@
               },
               "visual_content": {
                 "type": "string",
-                "minLength": 1
-              },
-              "activity_and_events": {
-                "type": "string",
-                "minLength": 1
+                "minLength": 1,
+                "description": "What is seen: who is present, what they look like and do, and where. Framing, background, legible on-screen writing."
               },
               "audio_content": {
                 "type": "string",
-                "minLength": 1
+                "minLength": 1,
+                "description": "What is heard: who says what to whom, in what words; music, sound, silence; unintelligible speech marked as such."
               },
               "semiotic_content": {
                 "type": "string",
-                "minLength": 1
+                "minLength": 1,
+                "description": "Salient Saussurean signifiers and what they signify here, with the relation (iconic, indexical, symbolic) where it can be stated."
               },
               "intelligibility": {
                 "enum": [
@@ -309,8 +312,29 @@
                   "unintelligible",
                   "not_applicable"
                 ]
+              },
+              "visual_affect": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The affect a viewer would read from the visual: expression, posture, colour, framing. The cue, not the label."
+              },
+              "audio_affect": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The affect carried by voice, pacing, volume and sound — the cue, not an emotion label."
+              },
+              "action_content": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Actors, actions, interactions and events: who acts, on whom or what, whether two actors interact or one acts upon the other, and events without a visible actor."
+              },
+              "action_affect": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The affect displayed in the action itself: how the act is performed, and what it conveys."
               }
-            }
+            },
+            "description": "One time-aligned segment described in four categories — visual, audio, action, semiotic — each of which records what is observable and the affect displayed. The description is meant to be complete: later stages read it instead of reopening the media."
           }
         },
         "unreceivable_modes_note": {
@@ -567,6 +591,19 @@
               }
             }
           }
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A comprehensive prose summary of the whole artefact, sufficient for later stages to work without reopening the media."
+        },
+        "modes_described": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/mode"
+          },
+          "description": "The modes this description actually covers; a mode that was not received is named in unreceivable_modes_note instead."
         }
       }
     },
