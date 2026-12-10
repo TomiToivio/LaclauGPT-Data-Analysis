@@ -18,7 +18,8 @@
 #   scripts/run_ai26_laskin.sh                   same as --once (cron-safe)
 #
 # Exit codes: 0 success, 2 configuration/preflight failure, 3 already running,
-#             4 periodic-report failure, otherwise worker status is propagated.
+#             4 periodic-report failure, 5 analysis lock file cannot be opened (#865),
+#             otherwise worker status is propagated.
 set -euo pipefail
 
 ROOT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -181,11 +182,22 @@ LOCK_PID_FILE="${LOCK_FILE}.pid"
 # worker, left behind when the wrapper itself was killed. This helper refuses while the
 # wrapper is alive, refuses to signal a PID that is not an AI26 worker, and only clears
 # the lock once no live holder remains.
+# >>> lock helpers (#865)
+# A skip is only diagnosable if it names the holder. Two facts were missing and both are cheap: the pid file
+# (`<lock>.pid`, written as "worker_pid wrapper_pid") and whether those pids answer. Without them a skip could
+# not be told apart from a stall, which is exactly what the 103-minute unexplained gap on 2026-12-10 was.
+#
+# LOCK_PROBE_STATUS is the third state the old boolean threw away: 0 free, 1 held, 2 the lock file could not be
+# opened at all. An I/O or permission fault on the lock file must never be reported as contention.
+LOCK_PROBE_STATUS=0
+
 lock_is_free() {
   # The 2>/dev/null must apply to this group, not to the shell: `exec 8>>file 2>/dev/null`
   # would permanently point the script's own stderr at /dev/null and silence the refusal
   # message that makes this command usable.
+  LOCK_PROBE_STATUS=0
   if ! { exec 8>>"$LOCK_FILE"; } 2>/dev/null; then
+    LOCK_PROBE_STATUS=2
     return 1
   fi
   if flock -n 8; then
@@ -194,8 +206,27 @@ lock_is_free() {
     return 0
   fi
   exec 8>&-
+  LOCK_PROBE_STATUS=1
   return 1
 }
+
+# Holder facts for a skip line: who the pid file names, and whether each is alive.
+lock_holder_fields() {
+  local worker_pid="" wrapper_pid="" pid_file="absent" wrapper_state="unknown" worker_state="unknown"
+  if [[ -f "$LOCK_PID_FILE" ]]; then
+    pid_file="present"
+    read -r worker_pid wrapper_pid <"$LOCK_PID_FILE" 2>/dev/null || true
+  fi
+  if [[ -n "$wrapper_pid" ]]; then
+    if kill -0 "$wrapper_pid" 2>/dev/null; then wrapper_state="yes"; else wrapper_state="no"; fi
+  fi
+  if [[ -n "$worker_pid" ]]; then
+    if kill -0 "$worker_pid" 2>/dev/null; then worker_state="yes"; else worker_state="no"; fi
+  fi
+  printf 'holder_wrapper=%s alive=%s holder_worker=%s alive=%s pid_file=%s' \
+    "${wrapper_pid:-none}" "$wrapper_state" "${worker_pid:-none}" "$worker_state" "$pid_file"
+}
+# <<< lock helpers (#865)
 
 terminate_group() {
   local pid="$1" grace="$2" i
@@ -234,6 +265,10 @@ force_unlock() {
     rm -f "$LOCK_PID_FILE"
     log "lock cleared: no live holder for $LOCK_FILE"
     return 0
+  fi
+  if (( LOCK_PROBE_STATUS == 2 )); then
+    printf 'refusing to unlock: the lock file cannot be opened at all: %s\n' "$LOCK_FILE" >&2
+    return 2
   fi
   printf 'refusing to unlock: the lock is still held; inspect with: fuser -v %s\n' "$LOCK_FILE" >&2
   return 2
@@ -339,9 +374,15 @@ fi
 # broken when the truth is that a cycle is running. Probe the lock first, after the read-only
 # preflight and before any deployment gate, and record the skip exactly as a concurrent run
 # already does. --check stays honest: it never claims work, so it still verifies deployment.
-if (( ! CHECK_ONLY )) && ! lock_is_free; then
-  log "AI26 Laskin analysis skipped: lock held; status=already_running exit_code=3"
-  exit 3
+if (( ! CHECK_ONLY )); then
+  if ! lock_is_free; then
+    if (( LOCK_PROBE_STATUS == 2 )); then
+      log "AI26 Laskin analysis skipped: lock_unavailable; status=lock_error exit_code=5 site=prelock reason=cannot_open_lock_file path=$LOCK_FILE"
+      exit 5
+    fi
+    log "AI26 Laskin analysis skipped: lock held; status=already_running exit_code=3 site=prelock $(lock_holder_fields) hint=\"fuser -v $LOCK_FILE\""
+    exit 3
+  fi
 fi
 
 # #564: on a repository where several agents push to main, a checkout is behind within the
@@ -377,9 +418,12 @@ mkdir -p "$(dirname "$LOCK_FILE")" "$PRIVATE_CONFIG_DIR/logs"
 export LACLAUGPT_AI26_PROGRESS_PATH="$PRIVATE_CONFIG_DIR/logs/ai26-worker-progress.json"
 
 TICK_STAGE="lock"
-exec 9>"$LOCK_FILE"
+exec 9>"$LOCK_FILE" || {
+  log "AI26 Laskin analysis skipped: lock_unavailable; status=lock_error exit_code=5 site=flock reason=cannot_open_lock_file path=$LOCK_FILE"
+  exit 5
+}
 if ! flock -n 9; then
-  log "AI26 Laskin analysis skipped: lock held; status=already_running exit_code=3"
+  log "AI26 Laskin analysis skipped: lock held; status=already_running exit_code=3 site=flock $(lock_holder_fields) hint=\"fuser -v $LOCK_FILE\""
   exit 3
 fi
 
