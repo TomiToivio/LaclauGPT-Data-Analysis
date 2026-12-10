@@ -29,7 +29,11 @@ sources:
     cite: "Moreno Barreneche, S. (2023). The Social Semiotics of Populism. Bloomsbury Academic. Chs. 3–6."
   - key: taylor2003
   - key: saussure1916
-    cite: "Saussure, F. de (1916). Cours de linguistique générale. Payot. (Eng. trans. Baskin, Course in General Linguistics.)"
+    cite: >-
+      Saussure, F. de (1916). Cours de linguistique générale. Payot. English: Course in General
+      Linguistics, trans. Wade Baskin, ed. Perry Meisel and Haun Saussy (Columbia University Press,
+      2011). Locators in this file are Part, Chapter and Section — the EPUB edition has no printed
+      folios, so no page number is cited.
   - key: peirce1931
     cite: "Peirce, C. S. (1931–1958). Collected Papers of Charles Sanders Peirce. Harvard University Press."
   - key: latour2005
@@ -349,18 +353,58 @@ groups:
   # interface to the legacy EP24 categories; the mapping is recorded in docs/ONTOLOGY_MAPPING.md.
   signifier:
     label: Signifier
-    definition: >
-      The perceptible form of a sign, which carries meaning only in relation to what it signifies
-      (Saussure 1916). In this study a signifier is recorded when it is observable in the artefact —
-      a word, an image element, a gesture, a sound — and is named after the form, never after the
-      interpretation it invites.
+    definition: >-
+      The perceptible side of a sign: what Saussure calls the sound-image, "the psychological imprint of
+      the sound, the impression that it makes on our senses" — not the material sound, not the thing, and
+      not the concept (Saussure 1916, Part One, Ch. I, §1, where signifier [signifiant] and signified
+      [signifié] are named as the two sides of the sign). A signifier is therefore always one half of a
+      relation, and it carries no positive content of its own: "in language there are only differences
+      without positive terms" (Part One, Ch. I, §4). In this study a signifier is recorded when it is
+      observable in the artefact — a word, an image element, a gesture, a sound — named after the form and
+      glossed with what it signifies *here*, never named after the interpretation it invites.
     sources: [saussure1916, kress2010]
     unit: artefact
-    evidence_required: "the observable form, its mode and its locator (timestamp, frame or text span)"
-    not_equivalent_to: [signified, topic, empty_signifier_candidate]
-    coding_note: >
-      Record the form and what it signifies *here*. A signifier that cannot be rendered in words is
-      still data for semiotic analysis; it is simply not eligible as a codebook match.
+    evidence_required: "the observable form, its mode, its locator (timestamp, frame or text span), and what it signifies in this artefact"
+    not_equivalent_to: [signified, topic, hashtag, manifesto_topic, empty_signifier_candidate]
+    selection_policy:
+      what: >-
+        Only the most important signifiers are extracted — a bounded list per artefact, not every form.
+        The analysis asks which signifiers organise a field, and an exhaustive list answers a different,
+        weaker question.
+      bounded: "at most 8 signifiers per artefact; when more are present, the 8 with the strongest basis and the count of those omitted"
+      accepted_bases:
+        - "recurrence: the form returns within the artefact and carries weight across segments"
+        - "chaining: the artefact links it to other signifiers in an equivalence or a contrast"
+        - "contestation: two incompatible uses of the same form appear, or an actor disputes its meaning"
+        - "thematisation: the actor names it as the issue at stake"
+      provenance_of_rule: >-
+        This selection rule is OURS, not Saussure's. The Course supplies the reason to look at differences
+        rather than frequencies, but no measure of importance; a salience ranking presented as Saussurean
+        would be an invention.
+      required_per_signifier: "the basis for its selection, recorded per item"
+    forbidden_inferences:
+      - "calling a signifier empty, floating or nodal: those are Laclauian role candidates, assigned later with evidence"
+      - "inferring ideological content from the shape or frequency of a form (the bond is arbitrary, Part One, Ch. I, §2)"
+      - "treating a hashtag or a topic label as a signifier because it is a word: a hashtag is written text an actor chose and is read through both vocabularies, not merged into either"
+    coding_note: >-
+      Record the form and what it signifies *here*. A signifier that cannot be rendered in words is still
+      data for semiotic analysis; it is simply not eligible as a codebook match.
+  linguistic_value:
+    label: Linguistic value
+    definition: >-
+      What a term is worth in a system of interdependent terms, derived from its differences from the
+      others rather than from any positive content: "Language is a system of interdependent terms in which
+      the value of each term results solely from the simultaneous presence of the others" (Saussure 1916,
+      Part One, Ch. IV, §2). The consequence the method uses: "the value of a term may be modified without
+      either its meaning or its sound being affected, solely because a neighboring term has been modified"
+      (Part One, Ch. I, §4).
+    sources: [saussure1916]
+    unit: interpretation
+    evidence_required: "the term, the neighbouring terms it is contrasted with in this artefact, and the modification observed"
+    not_equivalent_to: [meaning, definition, frequency]
+    coding_note: >-
+      Value is relational, so a coded signifier is only interpretable together with the contrast set it was
+      observed in. A label recorded without its contrast set is a name, not a value.
   sign_type:
     label: Sign type (symbol, icon, index)
     definition: >

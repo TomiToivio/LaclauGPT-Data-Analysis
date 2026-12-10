@@ -33,9 +33,27 @@ an item without evidence is not an observation and must not be listed.
 
 ### Signifiers
 
-Record the **perceptible forms** that carry meaning — a word, an image element, a gesture, a sound —
-name the form, say what it signifies *here*, and classify the relation that is doing the work:
-`symbol` (by convention), `icon` (by resemblance), `index` (by physical or contextual connection).
+A signifier is the perceptible side of a sign: Saussure's sound-image — "the psychological imprint of the
+sound, the impression that it makes on our senses" — not the material sound, not the thing, and not the
+concept. So record the **form**, say what it signifies *here*, and classify the relation that is doing the
+work: `symbol` (by convention), `icon` (by resemblance), `index` (by physical or contextual connection).
+
+**Extract only the most important signifiers — at most eight per artefact.** The analysis asks which
+signifiers organise a field; an exhaustive list of words answers a weaker question. For each one, state the
+basis for selecting it:
+
+- `recurrence` — the form returns and carries weight across segments;
+- `chaining` — the artefact links it to other signifiers in an equivalence or a contrast;
+- `contestation` — two incompatible uses of the same form appear, or an actor disputes its meaning;
+- `thematisation` — the actor names it as the issue at stake.
+
+If more than eight qualify, keep the eight with the strongest basis and say in your prose how many you
+omitted. This selection rule is the project's, not Saussure's: the *Course* gives no measure of importance.
+
+Two things this forbids. Do not call a signifier **empty**, **floating** or **nodal** — those are Laclauian
+role candidates, assigned in a later step with evidence. And do not treat a hashtag or a topic label as a
+signifier merely because it is a word: a hashtag is written text an actor chose, and it is read as a topic
+candidate *and* as a signifier candidate, in separate fields, not merged into either.
 
 Then decide `text_convertible`: can this signifier be rendered as text and matched against the study
 codebook's list of empty signifier candidates? The legacy EP24 dataset calls these **Topics** and,
