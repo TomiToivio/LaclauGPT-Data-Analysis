@@ -537,6 +537,16 @@ class MongoCollectionHandoff:
             if getattr(settings, "claim_max_age_days", None) is not None
             else os.environ.get("LACLAUGPT_CLAIM_MAX_AGE_DAYS")
         )
+        #: #302: platforms this host must never claim. A comma list, normalised to lower case so
+        #: ``TikTok`` and ``tiktok`` are one platform — the platform field is written by several collectors.
+        raw_excluded = (
+            getattr(settings, "claim_exclude_platforms", None)
+            or os.environ.get("LACLAUGPT_CLAIM_EXCLUDE_PLATFORMS", "")
+            or ""
+        )
+        self.claim_exclude_platforms = tuple(
+            sorted({part.strip().casefold() for part in str(raw_excluded).split(",") if part.strip()})
+        )
         # Issue #597: Step 0 must be enforced on every execution path, so the switch lives on the
         # handoff source and not in one caller. Off by default: it is enabled per deployment.
         self.step0_required = str(
@@ -645,6 +655,20 @@ class MongoCollectionHandoff:
             published = dict(query.get("handoff.published_at") or {})
             published["$gte"] = cutoff
             query["handoff.published_at"] = published
+        excluded_platforms = tuple(getattr(self, "claim_exclude_platforms", ()) or ())
+        if excluded_platforms:
+            # #302: a platform this host must not claim is excluded here, at the query, so it is never
+            # claimed and then skipped. Merged with any platform constraint already present rather than
+            # overwriting it, because a scoped backfill sets `source.platform` too. Sorted so the query is
+            # byte-identical across runs and a log diff means a real change.
+            excluded_list = sorted(excluded_platforms)
+            existing = query.get("source.platform")
+            if existing is None:
+                query["source.platform"] = {"$nin": excluded_list}
+            elif isinstance(existing, str):
+                query["source.platform"] = {"$in": [existing], "$nin": excluded_list}
+            else:
+                query["source.platform"] = {**existing, "$nin": excluded_list}
         if str(getattr(self, "claim_order", "priority")) == "published_desc":
             # Recency is the primary key (#775): the newest document anywhere in the frame goes
             # first, whatever its stratum. source_priority survives only as a tie-break so two posts
@@ -696,6 +720,10 @@ class MongoCollectionHandoff:
         if limit < 1:
             return []
         platform = self.platform if platform is None else platform
+        excluded = {
+            *(str(name).strip().casefold() for name in (exclude_platforms or ()) if str(name).strip()),
+            *(getattr(self, "claim_exclude_platforms", ()) or ()),
+        }
         cursor = (
             self.collection.find(
                 tiktok_pilot.scoped_query(ready_handoff_query(
@@ -703,7 +731,7 @@ class MongoCollectionHandoff:
                     run_id=run_id,
                     not_before=self.not_before,
                     platform=platform,
-                    exclude_platforms=exclude_platforms,
+                    exclude_platforms=sorted(excluded),
                     step0_required=getattr(self, "step0_required", False),
                 ), run_id),
                 {"handoff": 1, "_id": 0},
