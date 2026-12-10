@@ -141,3 +141,20 @@ Distinguish empirical observations from interpretations.
 Mark uncertain observations and approximate timestamps explicitly. Do not invent speech, sounds, events or visual details.
 
 Do not conduct a comprehensive Laclauian discourse analysis. That belongs to a subsequent analytical step.
+
+9. PERSISTENT MULTIMODAL EVIDENCE RECORD (LaclauGPT #287)
+
+The description is a reusable surrogate for later text-only analysis, not a brief synopsis. Cover the entire accessible duration in chronological intervals, with explicit start/end timestamps and coverage gaps. For each interval, use these four Markdown subheadings, retaining the preceding requirements and keyframe list:
+
+- **Visual Content:** describe observable people, objects, settings, actions, gestures, gaze, framing, composition, editing and written text. Record displayed affect with its observable cues, or mark unknown.
+- **Audio Content:** distinguish supplied transcript from directly accessible audio; preserve original utterances, speaker and addressee when supported, vocal delivery, music, sound effects, silence and expressed affect. Mark unavailable audio and uncertain attribution explicitly.
+- **Action Content:** identify actor, action, affected actor/object, setting and event. Distinguish directed action from reciprocal interaction; use stable anonymous local participant labels where identity is unknown. Distinguish depicted events from reported events and interpretations. Record observable affect cues, not inferred inner states.
+- **Semiotic Content:** identify the most salient actual verbal signifier forms and their contextual candidate signified concepts, plus nonverbal semiotic resources (gestures, images, sound, dress, objects). Explain cross-modal reinforcement, contradiction or elaboration, and mark interpretation and uncertainty separately. Do not equate topic labels with signifier forms or assign empty/floating/nodal roles.
+
+Methodological grounding: Kress (2010), Multimodality, chapters 4–5 and 7–8 (motivated signs, mode, affordance, design and ensembles); van Leeuwen (2005), Introducing Social Semiotics, chapters 1 and 5–12 (resources, social practices, style, modality, rhythm, composition, linking and dialogue); Moreno Barreneche (2023), The Social Semiotics of Populism, chapters 3–6 (meaning in action, political meaning-making and collective identities). These are complementary approaches, not interchangeable with Saussure's signifier/signified or Stage 2 discourse-theoretical categories.
+
+Conclude with a coverage note identifying missing/unobserved modalities, sampling gaps and uncertain timestamps. Never invent details to fill a category. The record should permit subsequent text-only interpretation while retaining references to original evidence for targeted verification. Preserve the existing keyframe timestamp format and list. Do not introduce new Stage 2 classifications.
+
+Methodological addition collaboratively edited by Tomi Toivio + LaclauGPT + Language + Internet.
+
+LaclauGPT
