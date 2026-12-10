@@ -340,7 +340,9 @@ def render_stage0_entities(
     """
     by_label: dict[str, list[str]] = {}
     for mention in mentions:
-        label = str(getattr(mention, "native_label", "") or getattr(mention, "label", "") or "").upper()
+        label = str(
+            getattr(mention, "native_label", "") or getattr(mention, "label", "") or ""
+        ).upper()
         text = str(getattr(mention, "surface", "") or "").strip()
         if not label or not text:
             continue
