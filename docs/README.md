@@ -62,6 +62,8 @@ title, so it cannot drift from what the file says about itself. Start with
 - [Analysis runtime architecture](ANALYSIS_RUNTIME.md)
 - [Stage 0: lightweight preprocessing and the relevance gate (#273)](STAGE_0_PREPROCESSING.md)
 - [AI26 local Stage 0 screening (#841)](STAGE0_AI26_LOCAL.md) — opt-in profile: Lingua language identification with an English/Finnish gate, spaCy NER and approved alias normalization, local Gemma signifier screening; uncertain cases hold rather than reject
+- [Legacy NLP meets Phase 1 multimodality (#228)](LEGACY_NLP_INTEGRATION.md) — topics become signifier candidates (never roles), spaCy categories get one treatment each (persons matched and anonymised, places geocoded, events dated), and sentiment becomes targeted or is not reported
+- [EP24 Stage 1 NLP interoperability proposal (#866)](proposals/EP24_STAGE1_NLP_INTEROPERABILITY.md) — the review-only schema and crosswalk for typed entities, event links and targeted sentiment
 - [Stage 0 extensions: deterministic enrichment, the six policy modes, hold-not-reject, the record contract and why the shipped configuration is shadow mode](STAGE0_CLI_AND_DISPATCH.md)
 - [Stage 1 v2: approved prompts, activation gate and sealed handoff (#853)](proposals/STAGE1_V2_ACTIVATION_853.md)
 - [Bourdieu field / social-space layer](BOURDIEU_MCA_GDA.md)
