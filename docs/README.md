@@ -1,25 +1,21 @@
 > **Publication status:** Phase labels in this document are historical; the former phase roadmap is retired. Current research is not phase-gated. See the umbrella [publication policy](https://github.com/TomiToivio/LaclauGPT/blob/main/AGENTS.md).
 
 # Documentation index
-
 Every document in `docs/`, grouped by what it is for. 86 files, including the
 `methods/`, `design/` and `legacy_ep24_prompts/` subdirectories; each entry is the file's own
 title, so it cannot drift from what the file says about itself. Start with
 [ARCHITECTURE.md](ARCHITECTURE.md) if you are new to the repository.
-
 - [Research method: source evidence to human review](AI26_PHASE1_METHOD.md)
 - [One AI26 record through the analysis](RESEARCHER_WALKTHROUGH.md) — the five active stages, the file and function for each, and what a researcher can check afterwards
 - [Phase 1 multimodality: how the stages work (#228)](MULTIMODALITY_PHASE1.md) — ontology, codebook, four stage prompts, validated record, Mongo and FalkorDB mappings, and the live run that rejected two model replies
 - [Finnish election context RAG (#797)](FI_ELECTION_CONTEXT_RAG.md) — the reviewed public seed, the read-only retrieval and the opt-in Step 4 context; nothing activates automatically
 - [Stage 1 multimodal evidence proposal (#783)](proposals/stage1-multimodal/README.md) — review draft accompanying the standalone schema and validator
 - [Shared codebook in Phase 1 (#222)](SHARED_CODEBOOK_PHASE1.md)
-
 - [AI26 agent output review (#602)](AI26_AGENT_REVIEW.md)
 - [Projects: one pipeline, several studies (#140)](PROJECT_REGISTRY.md) — project profiles, the fail-closed registry rules and how a new study is added
 - [Study membership: four states per study (#653)](STUDY_MEMBERSHIP.md) — yes / no / uncertain / not_assessed, review that supersedes without erasing, and why missing is never negative
 - [Runtime profiles: Laskin, Roihu, Localhost (#642)](RUNTIME_PROFILES.md) — the profile/model matrix, selection order, and why a video job is refused outside Roihu
 ## AI26 operations and runtime
-
 - [AI26 AUTHOR/DAY pilot (#594)](AI26_AUTHOR_DAY_PILOT.md)
 - [AUTHOR/DAY aggregation for short-message services (#594)](AI26_AUTHOR_DAY_AGGREGATION.md)
 - [AI26 arena metadata and the publication privacy boundary (#772)](AI26_ARENA_PRIVACY_BOUNDARY.md)
@@ -62,13 +58,9 @@ title, so it cannot drift from what the file says about itself. Start with
 - [AI26 local media observations and upstream audit](AI26_MEDIA_PORT.md)
 - [AI26 upstream sync (#437): change matrix against Multimodal-Analysis](AI26_UPSTREAM_SYNC_437.md)
 - [Hermes handoff: AI26 Analysis on Laskin](HERMES_AI26_LASKIN_HANDOFF.md)
-
 ## Pipelines and analysis stages
-
 - [Analysis runtime architecture](ANALYSIS_RUNTIME.md)
-
 - [Stage 0: lightweight preprocessing and the relevance gate (#273)](STAGE_0_PREPROCESSING.md)
-
 - [AI26 local Stage 0 screening (#841)](STAGE0_AI26_LOCAL.md) — opt-in profile: Lingua language identification with an English/Finnish gate, spaCy NER and approved alias normalization, local Gemma signifier screening; uncertain cases hold rather than reject — deterministic enrichment (language, entities, topics), the six policy modes, hold-not-reject, the record contract and why the shipped configuration is shadow mode
 - [Bourdieu field / social-space layer](BOURDIEU_MCA_GDA.md)
 - [Experimental Castells / Network Society analysis](CASTELLS_NETWORK_SOCIETY.md)
@@ -92,13 +84,10 @@ title, so it cannot drift from what the file says about itself. Start with
 - [Redis coordination for distributed analysis](REDIS_COORDINATION.md)
 - [Optional Redis analysis task worker](REDIS_TASK_WORKER.md)
 - [Versioned analysis pipelines (#399)](VERSIONED_ANALYSIS_PIPELINES.md)
-
 ## Research record and data contracts
-
 - [CSC Allas S3 write verification](ALLAS_S3_WRITE_VERIFICATION.md)
 - [Canonical analysis record](CANONICAL_RECORD.md)
 - [AI26 parliamentary evidence (#635)](AI26_PARLIAMENTARY_EVIDENCE.md) — what a plenary speech record must carry, and how its Finnish spans and translation are kept apart
-
 - [Distributed project storage](DISTRIBUTED_PROJECT_STORAGE.md)
 - [Four-layer research record in Data Analysis](FOUR_LAYER_RESEARCH_RECORD.md)
 - [Analysis interoperability: DATS, DNA/rDNA, Python and R](INTEROPERABILITY_ANALYSIS.md)
@@ -106,17 +95,13 @@ title, so it cannot drift from what the file says about itself. Start with
 - [RDF / Linked Data interoperability](RDF_INTEROPERABILITY.md)
 - [Runtime data layout](RUNTIME_DATA.md)
 - [Discourse ontology](ontology.md)
-
 ## Deployment and hosting
-
 - [AC/DT backwards compatibility](ACDT_COMPATIBILITY.md)
 - [Deployment profiles and Hermes operation](DEPLOYMENT_AND_HERMES.md)
 - [Localhost on Windows: manual debugging profile (#642)](LOCALHOST_WINDOWS.md) — exact Ollama Cloud models, model directory and opt-in profile
 - [Phase 0 Laskin cutover](PHASE0_LASKIN_CUTOVER.md)
 - [Study deployment contracts](study-deployments.md)
-
 ## EP24, Hungary26 and legacy studies
-
 - [Offline EP24 current vs legacy comparison (#399)](EP24_COMPARISON_VALIDATION.md)
 - [EP24 issue #99: Finland/Poland reprocessing on CSC Roihu](EP24_ISSUE99_ROIHU.md)
 - [EP24 legacy prompt archive and compatibility contract](EP24_LEGACY_PROMPTS.md)
@@ -128,8 +113,9 @@ title, so it cannot drift from what the file says about itself. Start with
 - [Phase 1 codebooks and settings](PHASE1_CODEBOOKS_SETTINGS.md)
 - [Phase 2: discourse theory as a pipeline step](PHASE2_DISCOURSE_THEORY.md)
 - [Stage 0 extensions: policy file, CLI and dispatch preflight](STAGE0_CLI_AND_DISPATCH.md)
+- [Stage 0 preprocessing step: language, entities, signifiers](STAGE0_PREPROCESS_STEP.md)
+- [Stage 0 switches, review UI and classifier comparison](STAGE0_SWITCHES_AND_REVIEW.md)
 - [Finnish election context RAG](FI_ELECTION_CONTEXT_RAG.md)
-- [The shared codebook in Phase 1](SHARED_CODEBOOK_PHASE1.md)
 - [The shared codebook in Phase 1](SHARED_CODEBOOK_PHASE1.md)
 - [Phase 1 open-source analysis libraries](PHASE1_OPEN_SOURCE_LIBRARIES.md)
 - [Phase 1 reactivation runtime](PHASE1_REACTIVATION.md)
@@ -139,16 +125,12 @@ title, so it cannot drift from what the file says about itself. Start with
 - [VASAMA-OSINT reuse audit for Data Analysis](VASAMA_REUSE_AUDIT.md)
 - [EP24 Finland/Poland Phase 1 reprocessing on CSC Roihu](ep24-reprocessing.md)
 - [Issue #300: exhausted structured-output budget](issue-300-remediation.md)
-
 ## Research methods
-
 - [Researcher guide: from source to reviewed interpretation](methods/phase1_researcher_guide.md)
 - [Research method guide — from one record to a reviewed claim](methods/RESEARCH_METHOD_GUIDE.md)
 - [Critical AI Studies analysis](methods/critical_ai_studies.md)
 - [DNA-compatible statement coding](methods/dna_compatibility.md)
-
 ## Design records and frozen reference material
-
 - [Canonical discourse-theory sources and Stage 2 proposal (#779)](proposals/CANONICAL_DISCOURSE_THEORY.md)
 - [Stage 2 discourse analysis v2: prompt, glossary, memo claims and graph projections (#782)](proposals/STAGE2_DISCOURSE_ANALYSIS_V2.md)
 - [FI and EU Stage 1 source readings](proposals/FI_EU_STAGE1_SOURCES.md)
@@ -158,19 +140,13 @@ title, so it cannot drift from what the file says about itself. Start with
 - [Legacy `puhti_populism.py` prompt](legacy_ep24_prompts/puhti_populism_prompt.md)
 - [Legacy `puhti_postprocess.py` prompt](legacy_ep24_prompts/puhti_postprocess_prompt.md)
 - [Legacy `puhti_summary.py` prompts](legacy_ep24_prompts/puhti_summary_prompt.md)
-
 ## Cross-cutting notes
-
 - [Repository map: paths and responsibilities](REPOSITORY_MAP.md)
 - [Repository navigation for human maintainers](REPOSITORY_GUIDE.md)
-
 - [LaclauGPT Coding Style](CODING_STYLE.md)
-
 ---
-
 **Human-in-the-loop editing note.** This Markdown is written collaboratively by the collective intelligence
 assemblage **Tomi Toivio (tomi.toivio@helsinki.fi) + LaclauGPT + Language + Internet**. The working formula is
 **AI = Human + LLM + Language + Internet**. Tomi Toivio remains responsible for scientific decisions and
 final text; agent contributions are proposals subject to human review.
-
 LaclauGPT
