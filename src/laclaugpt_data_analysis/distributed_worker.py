@@ -436,6 +436,7 @@ def ready_handoff_query(
     before: str | None = None,
     exclude_platforms: Sequence[str] | None = None,
     step0_required: bool = False,
+    min_text_chars: int = 0,
 ) -> dict[str, Any]:
     """Build the canonical Collection -> Analysis handoff query.
 
@@ -450,6 +451,14 @@ def ready_handoff_query(
     spends its reserved slice at the very front of the frame, and the closed X stratum reaches further
     back than every live strata, so 29 of 30 backfill completions were X while the non-X tail grew. It is
     opt-in and empty by default, so nothing changes until a caller asks for it.
+
+    ``min_text_chars`` (issue #302) is the pool floor: a value above 0 restricts selection to records
+    whose ``content.text`` is a string of at least that many characters, which is exactly the pool
+    definition the coverage figure counts (`handoff.status = "ready"` AND
+    `$strLenCP(content.text) >= 300`). The default 0 keeps the selection unchanged for callers that
+    deliberately want every ready record (e.g. tests that assert the bare query shape); deployed workers
+    pass the configured pool floor so their effort and the published coverage describe the same document
+    set.
     """
     query: dict[str, Any] = {
         "project_id": project_id,
@@ -457,6 +466,13 @@ def ready_handoff_query(
         # Do not filter handoff.run_id: it is a producer/capture provenance id.
         # Project, readiness and publication floor define the eligible corpus.
     }
+    # Issue #302: the >=300-character floor is part of the pool definition the coverage figure
+    # counts. Apply it in the same selection so the worker's effort and the published pool
+    # describe the same document set. $type: string excludes absent/non-string text, and $expr
+    # is evaluated against the stored document, mirroring the pool query exactly.
+    if min_text_chars > 0:
+        query["content.text"] = {"$type": "string"}
+        query["$expr"] = {"$gte": [{"$strLenCP": "$content.text"}, min_text_chars]}
     # Step 0 is evaluated by the handler before analysis, using the revision-keyed
     # sidecar. Filtering raw records here would prevent undecided items ever reaching it.
     # Keep the argument for callers using the old query signature.
@@ -537,6 +553,17 @@ class MongoCollectionHandoff:
             if getattr(settings, "claim_max_age_days", None) is not None
             else os.environ.get("LACLAUGPT_CLAIM_MAX_AGE_DAYS")
         )
+        # Issue #302: the pool floor — the minimum content.text length a record must have to be
+        # counted in the coverage pool. The published coverage figure and the worker's selection
+        # must agree, so the deployed worker passes this into every ready-handoff query. 0 would
+        # disable the floor (fall back to the pre-#302 behaviour); the default is the pool's own
+        # 300. Settings carries a field so deployments can raise/lower it without editing code.
+        self.min_text_chars = _positive_int(
+            getattr(settings, "claim_min_text_chars", None)
+            if getattr(settings, "claim_min_text_chars", None) is not None
+            else os.environ.get("LACLAUGPT_CLAIM_MIN_TEXT_CHARS"),
+            default=300,
+        )
         # Issue #597: Step 0 must be enforced on every execution path, so the switch lives on the
         # handoff source and not in one caller. Off by default: it is enabled per deployment.
         self.step0_required = str(
@@ -602,6 +629,7 @@ class MongoCollectionHandoff:
                     **ready_handoff_query(
                         project_id=self.project_id, not_before=self.not_before,
                         platform=self.platform, before=self.before,
+                        min_text_chars=getattr(self, "min_text_chars", 0),
                     ),
                     "source_url": task.record_ref, "handoff.handoff_key": task.idempotency_key,
                 }, task.run_id),
@@ -626,6 +654,7 @@ class MongoCollectionHandoff:
             # collection) never ran __init__, so the attribute may be absent; the default has
             # to match __init__'s, which is off unless the deployment asked for the gate.
             step0_required=getattr(self, "step0_required", False),
+            min_text_chars=getattr(self, "min_text_chars", 0),
         ), run_id)
         if str(getattr(self, "media_capability", "video")) == "text":
             # #775: a text-only host must not claim media work. The exclusion is on the handoff reason
@@ -705,6 +734,7 @@ class MongoCollectionHandoff:
                     platform=platform,
                     exclude_platforms=exclude_platforms,
                     step0_required=getattr(self, "step0_required", False),
+                    min_text_chars=getattr(self, "min_text_chars", 0),
                 ), run_id),
                 {"handoff": 1, "_id": 0},
             )

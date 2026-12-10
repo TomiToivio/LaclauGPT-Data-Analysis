@@ -82,6 +82,10 @@ class Settings:
     #: Maximum publication age, in days, that a claim may reach back (#775). 0 disables the window.
     #: Only takes effect with ``claim_order = published_desc`` in practice; independent of it in code.
     claim_max_age_days: int = 0
+    #: Minimum content.text length (characters) a record must have to be claimed (#302).
+    #: Defaults to the pool's own 300 so the worker's selection and the published coverage
+    #: describe the same document set; 0 disables the floor.
+    claim_min_text_chars: int = 300
     #: Modality capability of this host (#775). ``text`` means the host must not claim media work: posts
     #: whose handoff carries ``reason=media_ready`` are left for a video-capable host rather than being
     #: claimed and skipped. ``video`` (the default) claims everything.
