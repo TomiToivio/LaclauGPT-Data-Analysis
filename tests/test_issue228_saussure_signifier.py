@@ -65,7 +65,9 @@ def test_the_source_names_the_translation_actually_read() -> None:
 def test_the_selection_rule_is_bounded() -> None:
     policy = _signifier()["selection_policy"]
     assert "at most 8" in policy["bounded"]
-    assert "omitted" in policy["bounded"], "a cap without a count of what fell outside it hides the loss"
+    assert "omitted" in policy["bounded"], (
+        "a cap without a count of what fell outside it hides the loss"
+    )
 
 
 def test_the_selection_rule_accepts_four_bases_and_names_them() -> None:
@@ -108,7 +110,10 @@ def test_the_prompt_asks_for_the_basis_and_lists_the_same_four() -> None:
     prompt = PROMPT.read_text(encoding="utf-8")
     for basis in ("recurrence", "chaining", "contestation", "thematisation"):
         assert basis in prompt
-    assert "state the\nbasis for selecting it" in prompt or "state the basis for selecting it" in prompt.replace("\n", " ")
+    assert (
+        "state the\nbasis for selecting it" in prompt
+        or "state the basis for selecting it" in prompt.replace("\n", " ")
+    )
 
 
 def test_the_prompt_forbids_the_role_and_the_merge() -> None:
