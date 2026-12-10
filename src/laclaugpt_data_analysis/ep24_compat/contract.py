@@ -95,11 +95,15 @@ class Mention(BaseModel):
         """Anonymous is the default, and it forbids naming the person."""
         if self.privacy_class == "anonymous":
             if self.canonical_id or self.display_name:
-                raise ValueError("an anonymous person must not carry a canonical id or a display name")
+                raise ValueError(
+                    "an anonymous person must not carry a canonical id or a display name"
+                )
             if self.identity_basis is not None:
                 raise ValueError("an anonymous person has no identity basis")
         if self.privacy_class == "public_figure" and self.identity_basis is None:
-            raise ValueError("a public figure needs an approved roster or a corroborated public role")
+            raise ValueError(
+                "a public figure needs an approved roster or a corroborated public role"
+            )
         return self
 
 
@@ -202,7 +206,9 @@ class Stage0Envelope(BaseModel):
     @model_validator(mode="after")
     def _unavailable_model_is_explained(self) -> "Stage0Envelope":
         if self.model_unavailable and not self.model:
-            raise ValueError("a record with no model must still name the model that was unavailable")
+            raise ValueError(
+                "a record with no model must still name the model that was unavailable"
+            )
         return self
 
 

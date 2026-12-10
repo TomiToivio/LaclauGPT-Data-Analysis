@@ -124,7 +124,9 @@ def test_a_non_neutral_sentiment_must_quote_its_evidence():
 def test_an_abstained_sentiment_must_say_why_and_stay_neutral():
     with pytest.raises(ValidationError, match="why"):
         TargetedSentiment(abstained=True)
-    ok = TargetedSentiment(abstained=True, abstention_reason="no evaluative language about the target")
+    ok = TargetedSentiment(
+        abstained=True, abstention_reason="no evaluative language about the target"
+    )
     assert ok.polarity == 0
 
 
@@ -178,7 +180,9 @@ def test_the_module_is_not_wired_into_the_live_stage0_runner():
 
 
 def test_prompts_are_drafts_and_say_so():
-    prompts = Path(__file__).resolve().parents[1] / "src" / "laclaugpt_data_analysis" / "prompts" / "ai26"
+    prompts = (
+        Path(__file__).resolve().parents[1] / "src" / "laclaugpt_data_analysis" / "prompts" / "ai26"
+    )
     drafts = sorted(prompts.glob("ep24_compat_*.md"))
     assert drafts, "the review needs the drafted prompts, not only the schema"
     for path in drafts:
