@@ -89,6 +89,7 @@ def extract_entities(
                 score=1.0 if len(ids) == 1 else 0.0,
                 alternatives=[(key, 1.0) for key in ids] if len(ids) > 1 else [],
                 resolved=len(ids) == 1,
+                label=str(getattr(ent, "label_", "") or ""),
             )
         )
     return mentions

@@ -142,6 +142,7 @@ def run_stage0(
                         score=mention.score,
                         alternatives=list(mention.alternatives),
                         resolved=mention.resolved,
+                        native_label=mention.native_label,
                     )
                     for mention in mentions
                 ],

@@ -24,12 +24,19 @@ from multimodality.step_2_video_analysis import (
 )
 
 #: Headings that make the prompt the instrument the manuscript describes.
+#:
+#: On 2026-12-10 the owner added three analytical sections — topics as signifier candidates, entities by
+#: spaCy category, and targeted sentiment — and the owner's original keyframe and output sections moved
+#: to 7 and 8 rather than keeping duplicate numbers. Their text is unchanged; only the numbering moved.
 REQUIRED_SECTIONS = (
     "1. CHRONOLOGICAL DESCRIPTION",
     "2. MULTIMODAL MEANING-MAKING",
     "3. POLITICAL AND POPULIST COMMUNICATION",
-    "4. KEYFRAME SELECTION",
-    "5. OUTPUT",
+    "4. KEY POLITICAL TOPICS AS SIGNIFIER CANDIDATES",
+    "5. POLITICAL ENTITIES",
+    "6. TARGETED SENTIMENT",
+    "7. KEYFRAME SELECTION",
+    "8. OUTPUT",
 )
 
 #: Lines whose loss would change what the model is asked to do, not merely how it is phrased.

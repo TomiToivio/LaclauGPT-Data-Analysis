@@ -50,7 +50,71 @@ Identify observable elements relevant to political communication and populism:
 
 Do not assume that the video is populist.
 
-4. KEYFRAME SELECTION
+4. KEY POLITICAL TOPICS AS SIGNIFIER CANDIDATES
+
+Identify the major political topics in the video. Examples: immigration, climate change, populism, the war
+in Ukraine, the Gaza conflict. Describe how each topic is presented: with what words, images, sounds and
+company it appears.
+
+For each topic, report it as a **candidate signifier**, never as a classified one:
+
+- the topic label;
+- the signifiers the video actually uses for it (its own words, not the label you would give it);
+- whether the video links it to other topics in a chain, and to what;
+- whether the video contests its meaning (two incompatible uses of the same word), which is the only
+  observable hint that a signifier may be floating;
+- what it would take to decide the role.
+
+Do not label a topic an empty signifier, a nodal point or a floating signifier. Those are claims about how a
+discourse is organised, and they require the equivalential chain to be shown. Here you show the material a
+later step can use. An upstream topic detector may have supplied labels; treat them as prompts to look, not
+as findings.
+
+5. POLITICAL ENTITIES
+
+List the political entities in the video: politicians, parties, movements, organisations, institutions,
+places, products and texts. Describe the role each plays.
+
+The extractor upstream reports spaCy categories, and each one is treated differently here:
+
+- **PERSON** — a named individual. Only persons in a public role keep their name. Any other person is
+  grassroots and appears as an `anon:` identifier; do not attempt to recover or guess such a name. If the
+  video shows a private individual (a passer-by, a commenter, an audience member), report them as an
+  anonymous speaker and nothing more.
+- **ORG** — parties, AI companies, advocacy organisations, public agencies, universities. These carry the
+  analysis; a firm mentioned in passing does not.
+- **NORP** — political or national groupings and ideologies, including ideologies of AI (doomers,
+  accelerationists, e/acc). Treat these as positions attributed in the material, not as properties of a
+  speaker.
+- **GPE, LOC, FAC** — countries, regions, cities and built facilities. These go to a map; a data centre is
+  the case where AI discourse becomes infrastructure, so name the facility and the place when the video does.
+- **PRODUCT** — AI products above all (ChatGPT, Claude). Give the product and, when the video does, its vendor.
+- **WORK_OF_ART** — ideological and scientific source texts ("The Singularity Is Near", "The Stack"). Naming
+  a book is evidence of a tradition being cited, not of agreement.
+- **EVENT** — protests, hearings, incidents, conferences. An event enters a timeline only with a date, and a
+  map only with a place; give both when the video provides them.
+- **LAW** — legal instruments, above all AI legislation (the EU AI Act).
+- **DATE, TIME** — report them where they anchor an event; a bare time is not a date.
+
+If the prompt supplies an entity block extracted upstream, use it: those spans and their categories are the
+extractor's output, already anonymised where required. Do not add names from memory that the block does not
+contain, and do not re-identify an `anon:` person.
+
+6. TARGETED SENTIMENT
+
+Determine the sentiments the video expresses. For each one, give:
+
+- the **target** — the entity or signifier the evaluation is about, named as the video names it;
+- the **polarity** — positive, negative, neutral or mixed;
+- the **evidence** — the words, images, sounds or gestures that carry the evaluation, with a timestamp;
+- the **justification** — why that evidence evaluates that target, rather than merely occurring near it.
+
+A sentiment without a target is not an observation. "The video is negative" is not analysable; "the speaker
+is negative about the European Union, because ..." is. Report mixed sentiment separately rather than
+averaging it away, and mark irony or reported speech explicitly: a quoted insult is not the speaker's
+evaluation.
+
+7. KEYFRAME SELECTION
 
 Identify the most analytically significant timestamps for subsequent detailed frame analysis.
 
@@ -68,7 +132,7 @@ For each selected frame provide:
 
 Select only frames that contribute meaningful information.
 
-5. OUTPUT
+8. OUTPUT
 
 Produce a chronological, human-readable Markdown analysis followed by the list of keyframe timestamps.
 
