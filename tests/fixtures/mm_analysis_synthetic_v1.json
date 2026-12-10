@@ -8,8 +8,18 @@
     "captured_at": "2026-12-08T00:00:00Z",
     "media_type": "video",
     "duration_s": 21.4,
-    "modes_present": ["video", "speech", "writing", "layout", "gesture", "face", "music"],
-    "modes_missing": ["voice_quality"]
+    "modes_present": [
+      "video",
+      "speech",
+      "writing",
+      "layout",
+      "gesture",
+      "face",
+      "music"
+    ],
+    "modes_missing": [
+      "voice_quality"
+    ]
   },
   "stages": {
     "stage1_description": {
@@ -18,31 +28,49 @@
           "start": "00:00:00.000",
           "end": "00:00:06.500",
           "visual_content": "A person in a dark jacket stands in front of a blank concrete wall, framed from the chest up, facing the camera. No on-screen text is legible.",
-          "activity_and_events": "The person speaks directly to the camera, raising the right hand to shoulder height at 00:00:04.200 and lowering it again.",
           "audio_content": "Speech is intelligible: a complaint about the price of electricity. Soft synthesiser music underneath, no lyrics.",
           "semiotic_content": "The frontal framing and direct gaze address the viewer as an addressee; the raised hand marks emphasis rather than a gesture to an object.",
-          "intelligibility": "clear"
+          "intelligibility": "clear",
+          "action_content": "The person speaks directly to the camera, raising the right hand to shoulder height at 00:00:04.200 and lowering it again.",
+          "visual_affect": "Direct address and a still, frontal posture: the speaker holds the viewer's attention without smiling.",
+          "audio_affect": "The voice is steady and slightly raised at the hand gesture; the music stays underneath and does not resolve.",
+          "action_affect": "Emphasis, not aggression: the raised hand marks the point being made."
         },
         {
           "start": "00:00:06.500",
           "end": "00:00:14.000",
           "visual_content": "A hard cut to a full-screen screenshot of a bill with two figures in large type; the same person's voice continues over it.",
-          "activity_and_events": "The bill appears; the figures change colour from black to red at 00:00:11.000.",
           "audio_content": "The same speaker says the two figures aloud; music stops at the cut.",
           "semiotic_content": "The bill functions as evidence offered to the viewer; the colour change marks the second figure as the grievance.",
-          "intelligibility": "clear"
+          "intelligibility": "clear",
+          "action_content": "The bill appears; the figures change colour from black to red at 00:00:11.000.",
+          "visual_affect": "The abrupt cut to a bill in large type reads as accusation rather than explanation.",
+          "audio_affect": "Music stops; only the voice and a short silence carry the segment.",
+          "action_affect": "The cut performs the accusation the speech only implies."
         },
         {
           "start": "00:00:14.000",
           "end": "00:00:21.400",
           "visual_content": "Cut back to the person, now at a slight oblique angle and closer; a caption reads 'they decide, we pay' across the lower third.",
-          "activity_and_events": "The person nods twice and points downward, off-screen, at 00:00:18.300.",
           "audio_content": "Speech continues; the final word is stressed and followed by silence.",
           "semiotic_content": "The oblique angle and the downward point construct a division between those who decide and those who pay; the caption states it in writing.",
-          "intelligibility": "clear"
+          "intelligibility": "clear",
+          "action_content": "The person nods twice and points downward, off-screen, at 00:00:18.300.",
+          "visual_affect": "The abrupt cut to a bill in large type reads as accusation rather than explanation.",
+          "audio_affect": "Music stops; only the voice and a short silence carry the segment.",
+          "action_affect": "The cut performs the accusation the speech only implies."
         }
       ],
-      "unreceivable_modes_note": "Vocal quality could not be assessed from the supplied transcript; facial detail is limited by resolution."
+      "unreceivable_modes_note": "Vocal quality could not be assessed from the supplied transcript; facial detail is limited by resolution.",
+      "summary": "A single speaker addresses the camera in a plain setting, complains about the price of electricity, then cuts to a bill whose figures are made to stand for the grievance. No other actor appears; the company is named but not shown.",
+      "modes_described": [
+        "video",
+        "speech",
+        "writing",
+        "face",
+        "gesture",
+        "music"
+      ]
     },
     "stage2_actors_affect": {
       "participants": [
@@ -51,7 +79,17 @@
           "kind": "person",
           "role": "actor",
           "description": "An unnamed person addressing the camera, presented as an ordinary electricity customer.",
-          "evidence": {"unit": "segment", "locator": "seg-1", "start": "00:00:00.000", "end": "00:00:06.500", "modes": ["video", "face", "gesture"]},
+          "evidence": {
+            "unit": "segment",
+            "locator": "seg-1",
+            "start": "00:00:00.000",
+            "end": "00:00:06.500",
+            "modes": [
+              "video",
+              "face",
+              "gesture"
+            ]
+          },
           "confidence": "high"
         },
         {
@@ -59,7 +97,17 @@
           "kind": "institution",
           "role": "not_applicable",
           "description": "'They' — an unnamed institutional actor referred to but never shown.",
-          "evidence": {"unit": "segment", "locator": "seg-3", "start": "00:00:14.000", "end": "00:00:21.400", "modes": ["writing", "speech"], "quote": "they decide, we pay"},
+          "evidence": {
+            "unit": "segment",
+            "locator": "seg-3",
+            "start": "00:00:14.000",
+            "end": "00:00:21.400",
+            "modes": [
+              "writing",
+              "speech"
+            ],
+            "quote": "they decide, we pay"
+          },
           "confidence": "medium"
         }
       ],
@@ -68,14 +116,32 @@
           "description": "The person addresses the viewer directly and emphasises a claim with a raised hand.",
           "structure": "narrative",
           "vector_present": true,
-          "evidence": {"unit": "segment", "locator": "seg-1", "start": "00:00:00.000", "end": "00:00:06.500", "modes": ["video", "gesture"]},
+          "evidence": {
+            "unit": "segment",
+            "locator": "seg-1",
+            "start": "00:00:00.000",
+            "end": "00:00:06.500",
+            "modes": [
+              "video",
+              "gesture"
+            ]
+          },
           "confidence": "high"
         },
         {
           "description": "A bill appears as a full-screen document and its figures are marked in red.",
           "structure": "event_without_actor",
           "vector_present": false,
-          "evidence": {"unit": "segment", "locator": "seg-2", "start": "00:00:06.500", "end": "00:00:14.000", "modes": ["image", "writing"]},
+          "evidence": {
+            "unit": "segment",
+            "locator": "seg-2",
+            "start": "00:00:06.500",
+            "end": "00:00:14.000",
+            "modes": [
+              "image",
+              "writing"
+            ]
+          },
           "confidence": "high"
         }
       ],
@@ -86,7 +152,15 @@
           "valence": "negative",
           "arousal": "high",
           "label": "indignation",
-          "evidence": {"unit": "segment", "locator": "seg-3", "start": "00:00:19.000", "end": "00:00:21.400", "modes": ["speech"]},
+          "evidence": {
+            "unit": "segment",
+            "locator": "seg-3",
+            "start": "00:00:19.000",
+            "end": "00:00:21.400",
+            "modes": [
+              "speech"
+            ]
+          },
           "confidence": "medium",
           "epistemic_type": "interpretation"
         },
@@ -95,7 +169,15 @@
           "cue_description": "Figures on the bill change from black to red.",
           "valence": "negative",
           "arousal": "medium",
-          "evidence": {"unit": "frame", "locator": "00:00:11.000", "frame": 264, "modes": ["image", "writing"]},
+          "evidence": {
+            "unit": "frame",
+            "locator": "00:00:11.000",
+            "frame": 264,
+            "modes": [
+              "image",
+              "writing"
+            ]
+          },
           "confidence": "high",
           "epistemic_type": "observation"
         }
@@ -103,8 +185,21 @@
       "interactions": [
         {
           "description": "The speaker addresses the viewer as the injured party ('we pay'), positioning the viewer alongside them.",
-          "participant_ids": ["p1", "p2"],
-          "evidence": {"unit": "segment", "locator": "seg-3", "start": "00:00:14.000", "end": "00:00:21.400", "modes": ["speech", "writing", "video"]},
+          "participant_ids": [
+            "p1",
+            "p2"
+          ],
+          "evidence": {
+            "unit": "segment",
+            "locator": "seg-3",
+            "start": "00:00:14.000",
+            "end": "00:00:21.400",
+            "modes": [
+              "speech",
+              "writing",
+              "video"
+            ]
+          },
           "confidence": "medium"
         }
       ]
@@ -119,7 +214,16 @@
           "signified": "the viewer is addressed as a participant in the complaint",
           "metafunction": "interactive",
           "relation": "indexical",
-          "evidence": {"unit": "segment", "locator": "seg-1", "start": "00:00:00.000", "end": "00:00:06.500", "modes": ["face", "video"]},
+          "evidence": {
+            "unit": "segment",
+            "locator": "seg-1",
+            "start": "00:00:00.000",
+            "end": "00:00:06.500",
+            "modes": [
+              "face",
+              "video"
+            ]
+          },
           "confidence": "high",
           "ontology_term": "gaze"
         },
@@ -131,7 +235,15 @@
           "signified": "the second figure is the loss or the injury",
           "metafunction": "representational",
           "relation": "symbolic",
-          "evidence": {"unit": "frame", "locator": "00:00:11.000", "frame": 264, "modes": ["image", "writing"]},
+          "evidence": {
+            "unit": "frame",
+            "locator": "00:00:11.000",
+            "frame": 264,
+            "modes": [
+              "image",
+              "writing"
+            ]
+          },
           "confidence": "medium",
           "ontology_term": "motivated_sign"
         },
@@ -143,7 +255,16 @@
           "signified": "a division between decision-makers and payers, stated as the takeaway",
           "metafunction": "compositional",
           "relation": "not_stated",
-          "evidence": {"unit": "segment", "locator": "seg-3", "start": "00:00:14.000", "end": "00:00:21.400", "modes": ["writing", "layout"]},
+          "evidence": {
+            "unit": "segment",
+            "locator": "seg-3",
+            "start": "00:00:14.000",
+            "end": "00:00:21.400",
+            "modes": [
+              "writing",
+              "layout"
+            ]
+          },
           "confidence": "medium",
           "ontology_term": "information_value"
         }
@@ -152,8 +273,14 @@
         "information_value": "real",
         "framing": "weak",
         "salient_elements": [
-          {"element": "the two figures on the bill", "feature": "large type and a change of colour"},
-          {"element": "the caption", "feature": "high contrast in the lower third"}
+          {
+            "element": "the two figures on the bill",
+            "feature": "large type and a change of colour"
+          },
+          {
+            "element": "the caption",
+            "feature": "high contrast in the lower third"
+          }
         ]
       },
       "interactive_structure": {
@@ -165,39 +292,115 @@
     "stage4_multimodal_discourse": {
       "discourse_candidate": {
         "statement": "Energy costs are the visible proof of a wider unfairness in which an unnamed 'they' decides and ordinary people pay.",
-        "evidence": {"unit": "artefact", "locator": "whole-video", "modes": ["speech", "writing", "image"]},
+        "evidence": {
+          "unit": "artefact",
+          "locator": "whole-video",
+          "modes": [
+            "speech",
+            "writing",
+            "image"
+          ]
+        },
         "confidence": "medium"
       },
       "genre": {
         "label": "first-person grievance testimonial",
-        "stages_observed": ["direct address to camera", "document as evidence", "caption stating the takeaway"],
-        "evidence": {"unit": "artefact", "locator": "whole-video", "modes": ["video", "speech", "writing"]}
+        "stages_observed": [
+          "direct address to camera",
+          "document as evidence",
+          "caption stating the takeaway"
+        ],
+        "evidence": {
+          "unit": "artefact",
+          "locator": "whole-video",
+          "modes": [
+            "video",
+            "speech",
+            "writing"
+          ]
+        }
       },
       "style": {
         "label": "plain-spoken, low-production direct address",
-        "recurring_choices": ["frontal close framing", "no music after the cut", "caption in plain language"],
-        "evidence": {"unit": "artefact", "locator": "whole-video", "modes": ["video", "layout"]}
+        "recurring_choices": [
+          "frontal close framing",
+          "no music after the cut",
+          "caption in plain language"
+        ],
+        "evidence": {
+          "unit": "artefact",
+          "locator": "whole-video",
+          "modes": [
+            "video",
+            "layout"
+          ]
+        }
       },
       "design": {
         "selection": "a bill, a blank wall and a single speaker; no institutional logo and no named opponent",
         "arrangement": "address → evidence → statement, in 21 seconds",
         "audience_constructed": "people who also pay bills, addressed as 'we'",
-        "evidence": {"unit": "artefact", "locator": "whole-video", "modes": ["video", "speech", "writing"]}
+        "evidence": {
+          "unit": "artefact",
+          "locator": "whole-video",
+          "modes": [
+            "video",
+            "speech",
+            "writing"
+          ]
+        }
       },
       "political_extension": {
         "assessed": true,
         "collective_subject": {
           "label": "ordinary people who pay",
-          "signifiers": ["we", "the bill", "they"],
-          "evidence": {"unit": "segment", "locator": "seg-3", "start": "00:00:14.000", "end": "00:00:21.400", "modes": ["speech", "writing"]}
+          "signifiers": [
+            "we",
+            "the bill",
+            "they"
+          ],
+          "evidence": {
+            "unit": "segment",
+            "locator": "seg-3",
+            "start": "00:00:14.000",
+            "end": "00:00:21.400",
+            "modes": [
+              "speech",
+              "writing"
+            ]
+          }
         },
         "frontier": {
-          "included": ["people who pay bills"],
-          "excluded": ["those who decide"],
-          "evidence": {"unit": "segment", "locator": "seg-3", "start": "00:00:14.000", "end": "00:00:21.400", "modes": ["speech", "writing"]}
+          "included": [
+            "people who pay bills"
+          ],
+          "excluded": [
+            "those who decide"
+          ],
+          "evidence": {
+            "unit": "segment",
+            "locator": "seg-3",
+            "start": "00:00:14.000",
+            "end": "00:00:21.400",
+            "modes": [
+              "speech",
+              "writing"
+            ]
+          }
         },
         "demands": [
-          {"claim": "the price of electricity should not be decided without those who pay it", "evidence": {"unit": "segment", "locator": "seg-3", "start": "00:00:14.000", "end": "00:00:21.400", "modes": ["speech"]}}
+          {
+            "claim": "the price of electricity should not be decided without those who pay it",
+            "evidence": {
+              "unit": "segment",
+              "locator": "seg-3",
+              "start": "00:00:14.000",
+              "end": "00:00:21.400",
+              "modes": [
+                "speech"
+              ]
+            }
+          }
         ]
       },
       "interpretation_marked": true

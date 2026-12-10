@@ -1,3 +1,4 @@
+import re
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -251,3 +252,100 @@ class Stage1OutputV2(Strict):
                 if missing:
                     raise ValueError(f"terminology item cites unknown evidence: {sorted(missing)}")
         return data
+
+
+# --------------------------------------------------------------------------- the four categories (#287)
+# The owner's Stage 1 contract: one comprehensive description in four categories — visual, audio, action,
+# semiotic — each with its own affect, plus an artefact summary. The point is that the media is not opened
+# again, so the description is the artefact for every later stage. The schema can say a field is required;
+# only these models can check that the segments tile the artefact and that an affect is a cue.
+
+_TIMESTAMP = re.compile(r"^(\d{2}):([0-5]\d):([0-5]\d)\.(\d{3})$")
+
+
+def parse_timestamp(value: str) -> int:
+    """HH:MM:SS.mmm -> milliseconds. Refused rather than coerced: a malformed stamp cannot be ordered."""
+    match = _TIMESTAMP.match(value.strip())
+    if not match:
+        raise ValueError(f"timestamp {value!r} is not HH:MM:SS.mmm")
+    hours, minutes, seconds, millis = (int(group) for group in match.groups())
+    return ((hours * 60 + minutes) * 60 + seconds) * 1000 + millis
+
+
+_CATEGORY_FIELDS = (
+    "visual_content",
+    "visual_affect",
+    "audio_content",
+    "audio_affect",
+    "action_content",
+    "action_affect",
+    "semiotic_content",
+)
+
+
+class Stage1Segment(Strict):
+    """One time-aligned segment in the four categories the owner specified."""
+
+    start: str
+    end: str
+    visual_content: str = Field(min_length=1)
+    visual_affect: str = Field(min_length=1)
+    audio_content: str = Field(min_length=1)
+    audio_affect: str = Field(min_length=1)
+    action_content: str = Field(min_length=1)
+    action_affect: str = Field(min_length=1)
+    semiotic_content: str = Field(min_length=1)
+    intelligibility: Literal["clear", "partial", "unintelligible", "no_speech"] = "clear"
+
+    @model_validator(mode="after")
+    def _categories_are_actually_described(self) -> "Stage1Segment":
+        for name in _CATEGORY_FIELDS:
+            if not str(getattr(self, name)).strip():
+                raise ValueError(
+                    f"{name} is blank: a category that was not described must not be faked"
+                )
+        return self
+
+    @model_validator(mode="after")
+    def _interval_is_ordered(self) -> "Stage1Segment":
+        start, end = parse_timestamp(self.start), parse_timestamp(self.end)
+        if end <= start:
+            raise ValueError(f"segment {self.start}–{self.end} does not advance")
+        return self
+
+
+class Stage1Description(Strict):
+    """The whole artefact: a summary that stands alone, plus segments that tile it without gaps."""
+
+    summary: str = Field(min_length=1)
+    modes_described: list[str] = Field(min_length=1)
+    segments: list[Stage1Segment] = Field(min_length=1)
+    unreceivable_modes_note: str = ""
+
+    @model_validator(mode="after")
+    def _segments_tile_the_artefact(self) -> "Stage1Description":
+        previous_end: int | None = None
+        for index, segment in enumerate(self.segments):
+            start, end = parse_timestamp(segment.start), parse_timestamp(segment.end)
+            if previous_end is not None and start != previous_end:
+                kind = "overlaps" if start < previous_end else "leaves a gap before"
+                raise ValueError(
+                    f"segment {index} ({segment.start}) {kind} the previous segment end"
+                )
+            previous_end = end
+        return self
+
+
+class Stage1OutputV3(Strict):
+    """Stage 1 after #287: the four-category description replaces the free-text transcription."""
+
+    schema_version: Literal["stage1.multimodal/3"]
+    analysis: str
+    description: Stage1Description
+    assets: list[Asset]
+    evidence: list[Evidence]
+    observations: list[Observation]
+    readings: list[Reading]
+    terminology: Terminology
+    limitations: list[str]
+    unmapped: list[str]

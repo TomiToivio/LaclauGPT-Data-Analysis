@@ -121,6 +121,7 @@ title, so it cannot drift from what the file says about itself. Start with
 - [Stage 0 and Stage 1 comparative enrichment proposal](proposals/STAGE0_STAGE1_COMPARATIVE_ENRICHMENT.md)
 - [Codebook governance: a country-researcher-owned workflow (#721)](CODEBOOK_GOVERNANCE.md)
 - [Political-science entity resolution: what is measured (#833)](POLITICAL_SCIENCE_ENTITY_RESOLUTION.md)
+- [Stage 1: one comprehensive description in four categories (#287)](STAGE1_FOUR_CATEGORIES.md)
 - [Stage 0 extensions: policy file, CLI and dispatch preflight](STAGE0_CLI_AND_DISPATCH.md)
 - [Stage 0 switches, review UI and classifier comparison](STAGE0_SWITCHES_AND_REVIEW.md)
 - [Finnish election context RAG](FI_ELECTION_CONTEXT_RAG.md)
