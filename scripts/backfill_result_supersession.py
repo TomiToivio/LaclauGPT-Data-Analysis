@@ -23,10 +23,18 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--project", default="ai26", help="project_id to repair")
     parser.add_argument("--run-id", default="default", help="run_id scope (rows are run-scoped)")
-    parser.add_argument("--collection", default=None, help="result collection (default: <project>__analysis_results)")
-    parser.add_argument("--apply", action="store_true", help="write the marker; without it nothing changes")
+    parser.add_argument(
+        "--collection",
+        default=None,
+        help="result collection (default: <project>__analysis_results)",
+    )
+    parser.add_argument(
+        "--apply", action="store_true", help="write the marker; without it nothing changes"
+    )
     parser.add_argument("--mongo-url", default=os.environ.get("LACLAUGPT_MONGODB_URI", ""))
-    parser.add_argument("--database", default=os.environ.get("LACLAUGPT_MONGODB_DATABASE", "laclaugpt"))
+    parser.add_argument(
+        "--database", default=os.environ.get("LACLAUGPT_MONGODB_DATABASE", "laclaugpt")
+    )
     args = parser.parse_args(argv)
 
     if not args.mongo_url:
@@ -52,7 +60,10 @@ def main(argv: list[str] | None = None) -> int:
     }
     print(json.dumps({"before": before, "backfill": stats, "after": after}, indent=2))
     if not args.apply:
-        print("dry run: nothing written. Re-run with --apply to mark the surplus rows.", file=sys.stderr)
+        print(
+            "dry run: nothing written. Re-run with --apply to mark the surplus rows.",
+            file=sys.stderr,
+        )
     return 0
 
 
