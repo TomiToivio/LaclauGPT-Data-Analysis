@@ -38,3 +38,13 @@ discourse_graphs:
   export: none            # none | json | obsidian
   vault_path: ""
   require_reviewed_claims: true
+
+# Provenance-linked signifier dossier (#297, the seven lenses' first experiment). Optional; the pilot
+# runs on a frozen sample of public attributable passages and writes nothing back.
+signifier_dossier:
+  enabled: false
+  sample_id: ""
+  max_passages: 50
+  min_occurrences: 2
+  require_attribution: true
+  output_dir: ""
