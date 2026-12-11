@@ -11,16 +11,24 @@ import hashlib
 import logging
 from typing import Iterable, Mapping
 
-from .contract import LanguageRecord, MentionRecord, Stage0Config, Stage0Result, TopicRecord
+from .contract import (
+    LanguageRecord,
+    MentionRecord,
+    Stage0Config,
+    Stage0Result,
+    TopicRecord,
+    TranslationRecord,
+)
 from .entities import EntityRegistry, match_entities
 from .langid import detect_language
 from .policy import PolicyInput, decide
 from .textnorm import structural_features
 from .topics import TopicTaxonomy, classify_topics
+from .translate import GlossaryTranslator, TranslationConfig
 
 #: Bumped whenever the deterministic behaviour changes; part of the provenance.
 TOOL_VERSIONS = {
-    "stage0": "1.0.0",
+    "stage0": "1.1.0",
     "langid": "stopword-profile-v1",
     "entities": "registry-v1",
     "topics": "rules-v1",
@@ -41,6 +49,7 @@ def run_stage0(
     config: Stage0Config,
     registry: EntityRegistry | None = None,
     taxonomy: TopicTaxonomy | None = None,
+    translator: GlossaryTranslator | None = None,
 ) -> list[Stage0Result]:
     """Process every item; never raise on bad input — hold it and say why."""
     if config.profile == "ai26_local":
@@ -50,6 +59,14 @@ def run_stage0(
             "stage0 profile=ai26_local mode=%s policy=%s", config.mode, config.policy_version
         )
         return [run_ai26(raw, config, registry) for raw in items]
+    if translator is None:
+        translator = GlossaryTranslator(
+            TranslationConfig(
+                mode=config.translation_mode,
+                target_language=config.translation_target,
+                glossary=config.translation_glossary,
+            )
+        )
     results: list[Stage0Result] = []
     for raw in items:
         source_id = str(raw.get("source_id") or raw.get("source_url") or "")
@@ -91,6 +108,17 @@ def run_stage0(
 
         resolved = {mention.canonical_id for mention in mentions if mention.resolved}
         unresolved = tuple(mention.canonical_id for mention in mentions if not mention.resolved)
+
+        outcome = translator.translate(text, language.code)
+        translation_record = TranslationRecord(
+            status=outcome.status,  # type: ignore[arg-type]
+            target_language=outcome.target_language,
+            gloss=outcome.gloss,
+            matched_terms=list(outcome.matched_terms),
+            tokens_total=outcome.tokens_total,
+            tokens_glossed=outcome.tokens_glossed,
+            coverage=round(outcome.coverage, 4),
+        )
 
         decision = decide(
             PolicyInput(
@@ -160,6 +188,7 @@ def run_stage0(
                 reason_codes=list(decision.reason_codes),
                 matched_rules=list(decision.matched_rules),
                 policy_version=config.policy_version,
+                translation=translation_record,
                 tool_versions=dict(TOOL_VERSIONS, taxonomy=taxonomy.version if taxonomy else ""),
             )
         )

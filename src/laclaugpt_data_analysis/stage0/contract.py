@@ -55,6 +55,20 @@ class TopicRecord(BaseModel):
     matched: list[str] = Field(default_factory=list)
 
 
+class TranslationRecord(BaseModel):
+    """A derived, offline gloss — never the source text, never a claim of full translation."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    status: Literal["off", "glossary", "no_glossary"] = "off"
+    target_language: str = "en"
+    gloss: str = ""
+    matched_terms: list[str] = Field(default_factory=list)
+    tokens_total: int = 0
+    tokens_glossed: int = 0
+    coverage: float = 0.0
+
+
 class Stage0Config(BaseModel):
     """The project-scoped, versioned policy a Stage 0 run executes."""
 
@@ -73,6 +87,10 @@ class Stage0Config(BaseModel):
     topic_threshold: float = 0.34
     entity_fuzzy: bool = False
     fuzzy_threshold: float = 88.0
+    #: Offline glossary translation (#313). ``off`` means no translation step exists.
+    translation_mode: Literal["off", "glossary"] = "off"
+    translation_target: str = "en"
+    translation_glossary: dict[str, dict[str, str]] = Field(default_factory=dict)
 
 
 class Stage0Result(BaseModel):
@@ -94,6 +112,8 @@ class Stage0Result(BaseModel):
     policy_version: str
     tool_versions: dict[str, str] = Field(default_factory=dict)
     review_history: list[dict[str, str]] = Field(default_factory=list)
+    #: Derived offline gloss (#313); absent when the policy has no translation step.
+    translation: TranslationRecord = Field(default_factory=TranslationRecord)
     processed_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
     @classmethod
