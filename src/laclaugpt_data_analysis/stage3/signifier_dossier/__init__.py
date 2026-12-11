@@ -28,6 +28,7 @@ from .compare import ViewScore, compare_views
 from .lexical import concordance, contrasting_terms
 from .llm import build_prompt, propose
 from .model import Candidate, GoldSpan, Passage, Span, ViewResult
+from .sample import FrozenSample, SampleError, freeze_sample, load_sample, write_sample
 from .symbolic import validate
 
 __all__ = [
@@ -37,10 +38,15 @@ __all__ = [
     "Span",
     "ViewResult",
     "ViewScore",
+    "FrozenSample",
+    "SampleError",
     "build_prompt",
     "compare_views",
     "concordance",
+    "freeze_sample",
+    "load_sample",
     "contrasting_terms",
     "propose",
     "validate",
+    "write_sample",
 ]

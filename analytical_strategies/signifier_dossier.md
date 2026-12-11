@@ -48,10 +48,33 @@ attributable precision, traceability to exact spans, abstentions and genuinely n
 - **No pooling.** Log-odds compare two comparable corpora; the module will happily compute across arenas,
   and the doc says why that number would be meaningless.
 
+## Freezing the sample
+
+The comparison is only valid if all three views meet the *same* data and the annotation was recorded
+against it. `sample.py` enforces both:
+
+```python
+from laclaugpt_data_analysis.stage3.signifier_dossier import freeze_sample, write_sample, load_sample
+
+sample = freeze_sample(rows, sample_id="ai26-fi-2026-12")   # 30-50 passages, speaker and URL required
+write_sample(sample, "data/runtime/signifier-dossier/sample.json")
+# later, in the comparison run:
+sample = load_sample("data/runtime/signifier-dossier/sample.json")  # refuses if the file changed
+```
+
+Refused, not warned about: fewer than 30 or more than 50 passages (the comment's bound), a passage without
+a speaker (an unattributed passage cannot support a claim about who articulated a signifier), a passage
+without a URL (a reader cannot check it), a duplicate `passage_id`, and any edit to the file after freezing —
+the digest is recomputed on load and a mismatch means the annotation met different data.
+
+The digest is over a canonical serialisation (sorted keys, UTF-8, fixed separators), so the same rows freeze
+to the same hash on any machine.
+
 ## Pilot protocol
 
 1. Freeze 30–50 public, attributable passages (Finnish parliamentary controversy), with speaker, date and
-   URL. Save as the sample; do not edit it after annotation begins.
+   URL, through `freeze_sample` — it refuses a sample that is too small, too large, unattributed,
+   unlinkable or duplicated, and its digest is what makes "the same sample" checkable later.
 2. **Annotate before seeing model output**: for a common subset, record attribution, signifier, contrast or
    opposition, and the evidence span. Record disagreement rather than resolving it silently. Mark clear
    non-evidence as `negative`.
@@ -83,6 +106,7 @@ record = compare_views(
 
 ## Status
 
-Implemented and tested (20 tests, synthetic fixtures, no network, no model). **Not yet run** on a real
-sample: the pilot needs the frozen passages and the human annotation, which are the researcher's step and
-the whole reason the comparison is meaningful.
+Implemented and tested (31 tests: 20 for the views and comparison, 11 for freezing, all on synthetic
+fixtures — no network, no model). **Not yet run** on a real sample: the pilot needs the frozen passages and
+the human annotation, which are the researcher's step and the whole reason the comparison is meaningful.
+Everything up to that point is now executable: freeze, annotate, run three views, compare.
