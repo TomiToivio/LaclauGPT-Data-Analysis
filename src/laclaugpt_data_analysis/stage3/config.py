@@ -69,6 +69,24 @@ class DiscourseGraphsConfig(Model):
     require_reviewed_claims: bool = True
 
 
+class SignifierDossierConfig(Model):
+    """Provenance-linked signifier dossier (#297, the seven lenses' first experiment).
+
+    Off unless asked for. `max_passages` is a pilot bound, not a sampling policy: the experiment runs on a
+    frozen sample of public, attributable passages and compares views on the same sample, so a larger
+    corpus changes the study rather than improving the result.
+    """
+
+    enabled: bool = False
+    sample_id: str = ""
+    max_passages: int = Field(default=50, ge=2, le=500)
+    min_occurrences: int = Field(default=2, ge=1)
+    #: A relation of a signifier to itself is abstained rather than kept; this stays true in the pilot and
+    #: changing it is a scientific decision.
+    require_attribution: bool = True
+    output_dir: str = ""
+
+
 class Stage3Config(Model):
     enabled: bool = False
     project_id: str = Field(min_length=1)
@@ -80,6 +98,7 @@ class Stage3Config(Model):
     graph: GraphExportConfig = Field(default_factory=GraphExportConfig)
     rag: RagConfig = Field(default_factory=RagConfig)
     discourse_graphs: DiscourseGraphsConfig = Field(default_factory=DiscourseGraphsConfig)
+    signifier_dossier: SignifierDossierConfig = Field(default_factory=SignifierDossierConfig)
     political_science: PoliticalScienceConfig = Field(default_factory=PoliticalScienceConfig)
 
     @model_validator(mode="after")

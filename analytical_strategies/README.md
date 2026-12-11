@@ -49,6 +49,7 @@ The optional Stage 3 code is implemented separately; it does not alter Stage 1 o
 - [Discursive-material knot: method note](discursive_material_knot.md)
 - [Assemblage Graph Theory: representation and limits](assemblage_graph.md)
 - [Discourse Graphs: an optional exchange strategy (#259)](discourse_graphs.md)
+- [Signifier dossier: the seven lenses' first experiment (#297)](signifier_dossier.md)
 - [GraphRAG as an optional read-only strategy (#827)](graph_rag.md)
 - [Political Science: entity resolution and political classification (#833)](political_science/README.md)
 - [Spatial Discursive-Material Analysis](spatial_discursive_material_analysis/README.md) — geographic infrastructure for an assemblage projection: locations, events and edges with evidence, precision and review status; a map is a projection, not the ontology (issue #843)
