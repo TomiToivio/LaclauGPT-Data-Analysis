@@ -134,7 +134,6 @@ class ProjectProfile:
         value = self.raw.get("data_boundary")
         return str(value).strip() if value not in (None, "") else "separate"
 
-
     def as_study_definition(self, *, relevance_policy_version: str = ""):
         """Build the versioned definition a membership verdict must cite (#653).
 
@@ -405,4 +404,3 @@ def programme_members(programme: str, *, projects_dir: Path | None = None) -> li
         for profile in list_projects(projects_dir=projects_dir)
         if profile.id == programme or profile.id in member_ids
     ]
-

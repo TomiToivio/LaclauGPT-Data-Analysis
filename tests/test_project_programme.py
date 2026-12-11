@@ -76,7 +76,11 @@ def test_membership_is_transitive_through_a_sub_programme(tmp_path: Path) -> Non
         },
     )
     assert programme_root("leaf", projects_dir=directory) == "top"
-    assert [p.id for p in programme_members("top", projects_dir=directory)] == ["leaf", "middle", "top"]
+    assert [p.id for p in programme_members("top", projects_dir=directory)] == [
+        "leaf",
+        "middle",
+        "top",
+    ]
 
 
 def test_member_that_does_not_exist_is_refused(tmp_path: Path) -> None:
@@ -88,7 +92,11 @@ def test_member_that_does_not_exist_is_refused(tmp_path: Path) -> None:
 def test_two_umbrellas_claiming_one_study_is_refused(tmp_path: Path) -> None:
     directory = make_registry(
         tmp_path,
-        {"first": "programme_members: [shared]\n", "second": "programme_members: [shared]\n", "shared": ""},
+        {
+            "first": "programme_members: [shared]\n",
+            "second": "programme_members: [shared]\n",
+            "shared": "",
+        },
     )
     with pytest.raises(ProjectConfigError, match="more than one umbrella"):
         programme_root("shared", projects_dir=directory)
