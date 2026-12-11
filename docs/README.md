@@ -38,6 +38,7 @@ title, so it cannot drift from what the file says about itself. Start with
 - [AI26 Laskin operations: drift, failure classes and recovery](AI26_LASKIN_OPERATIONS.md)
 - [AI26 multi-method discourse analysis](AI26_MULTIMETHOD_ANALYSIS.md)
 - [AI26 multimodal method](AI26_MULTIMODAL_METHOD.md)
+- [Input windows for PDFs, recordings and images (#321 §2)](MODALITY_WINDOWS_321.md) — the windowing half of the token/media/image limits; the allocation half stays in `prompt_budget` (#425)
 - [Multimodality, multimodal social semiotics and multimodal discourse analysis](MULTIMODALITY_GUIDE.md) — the Stage 1 working vocabulary, the order of analysis, and the rules that keep it scientific (agent version: `skills/multimodal-social-semiotics/SKILL.md`)
 - [Phase 1: multimodality — how the stages work](MULTIMODALITY_PHASE1.md)
 - [AI26 graph publication and capacity-aware daily throughput](AI26_NETWORK_PUBLICATION.md)
