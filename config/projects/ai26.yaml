@@ -20,6 +20,13 @@
 # Context is never promoted to source evidence merely by appearing in the prompt.
 
 project: ai26
+# Programme umbrella (owner directive 2026-12-10). The umbrella owns its membership list rather than
+# each member declaring a parent, for two reasons: a study cannot silently join a programme it was not
+# listed in, and a member's own profile stays free of another study's identifiers (see
+# tests/test_issue_653_study_registry.py, which forbids a planned study from appearing to borrow this
+# study's method). Membership is a programme relation: it changes no frame, no corpus and no data
+# class, and it is never an activation.
+programme_members: [ep24, fi27]
 # Study definition (#653): the lifecycle state is the declaration of record; `active` is derived
 # from it, so this study cannot be flagged active in one place and planned in another.
 version: 1
