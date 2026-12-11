@@ -299,3 +299,73 @@ def test_a_registry_scoped_to_another_project_is_refused() -> None:
             source_revision="rev-1",
             language="fi",
         )
+
+
+# ------------------------------------------------ acceptance cases from the #313 review --
+#
+# Five synthetic cases named in the LaclauGPT #313 review of this evaluator. Each one was a measurement that
+# looked plausible and was wrong; they are kept here so a later change cannot quietly reintroduce them.
+
+
+def test_one_correct_and_one_wrong_link_is_half_recall_not_full() -> None:
+    """A wrong link is a false positive *and* a false negative: the correct link did not happen."""
+    gold = {"m1": "person:sanna_marin", "m2": "person:petteri_orpo"}
+    report = score_links(
+        gold,
+        [_result("m1", "person:sanna_marin", "exact"), _result("m2", "person:someone_else", "fuzzy")],
+    )
+    assert (report.correct, report.wrong, report.missed) == (1, 1, 1)
+    assert report.precision == 0.5 and report.recall == 0.5
+    assert report.false_merge_mentions == ("m2",)
+
+
+def test_duplicate_result_rows_are_refused_before_scoring() -> None:
+    """Keeping both rows would report coverage 2.0; keeping one would hide the producer defect."""
+    with pytest.raises(ValueError, match="duplicate result rows"):
+        score_links(
+            {"m1": "person:sanna_marin"},
+            [_result("m1", "person:sanna_marin", "exact"), _result("m1", "person:sanna_marin", "exact")],
+        )
+
+
+def test_an_unresolved_mention_flagged_for_review_is_review_workload() -> None:
+    """Workload is what a reviewer must read, so it is counted before branching on whether a link was selected."""
+    report = score_links({"m1": None}, [_result("m1", None, "abstained", review=True)])
+    assert report.review_workload == 1
+    assert report.abstained == 1 and report.wrong == 0
+
+
+def test_the_same_offsets_in_two_source_units_are_not_one_span() -> None:
+    """Two documents can begin with the same words at the same offset; that is not a match."""
+    gold = [_mention("g1", "Sanna Marin", 0), _mention("g2", "Sanna Marin", 0)]
+    gold[1] = gold[1].model_copy(update={"source_id": "src-2", "mention_id": "g2"})
+    predicted = [_mention("p1", "Sanna Marin", 0)]
+    score = score_spans(gold, predicted, mode="exact")
+    assert (score.true_positives, score.false_positives, score.false_negatives) == (1, 0, 1)
+    assert score.recall == 0.5, "only the mention in src-1 was detected; the src-2 one was not"
+
+    same_unit = score_spans([gold[1]], [_mention("p1", "Sanna Marin", 0)], mode="exact")
+    assert same_unit.true_positives == 0, "a src-1 detection cannot score a src-2 gold mention"
+
+
+def test_span_scoring_does_not_depend_on_input_order() -> None:
+    gold = [_mention("g1", "Sanna Marin", 0), _mention("g2", "Petteri Orpo", 16)]
+    predicted = [_mention("p2", "Petteri Orpo", 16), _mention("p1", "Sanna Marin", 0)]
+    forward = score_spans(gold, predicted, mode="overlap")
+    backward = score_spans(list(reversed(gold)), list(reversed(predicted)), mode="overlap")
+    assert (forward.true_positives, forward.false_positives, forward.false_negatives) == (2, 0, 0)
+    assert backward == forward
+
+
+def test_a_link_attached_to_a_span_outside_the_gold_frame_is_refused() -> None:
+    """The report is conditional on its gold frame; an unattested span's link is not silently dropped."""
+    with pytest.raises(ValueError, match="absent from the gold set"):
+        evaluate(
+            gold_mentions=[_mention("g1", "Sanna Marin", 0)],
+            predicted_mentions=[_mention("g1", "Sanna Marin", 0), _mention("p9", "Marin", 6)],
+            gold_links={"g1": "person:sanna_marin"},
+            results=[
+                _result("g1", "person:sanna_marin", "exact"),
+                _result("p9", "person:sanna_marin", "alias_lookup"),
+            ],
+        )
