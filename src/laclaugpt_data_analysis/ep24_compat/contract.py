@@ -77,6 +77,9 @@ class Mention(BaseModel):
     evidence_quote: str = ""
     # Person mentions only. Absent for organisations, places and events.
     identity_basis: Literal["approved_roster", "corroborated_public_role"] | None = None
+    #: Which authorised roster backs the identity. Required when the basis is a roster, so an identity
+    #: never rests on an unnamed registry (owner decision 2026-12-10: the legacy workbook is approved).
+    roster_id: str | None = None
     privacy_class: Literal["public_figure", "anonymous"] | None = None
     display_name: str | None = None
 
@@ -104,6 +107,17 @@ class Mention(BaseModel):
             raise ValueError(
                 "a public figure needs an approved roster or a corroborated public role"
             )
+        if self.identity_basis == "approved_roster":
+            from .decisions import APPROVED_ROSTERS
+
+            if not self.roster_id:
+                raise ValueError("an approved-roster identity must name its roster")
+            if self.roster_id not in APPROVED_ROSTERS:
+                raise ValueError(
+                    f"roster {self.roster_id!r} is not approved; approved: {sorted(APPROVED_ROSTERS)}"
+                )
+        elif self.roster_id:
+            raise ValueError("only an approved-roster identity carries a roster id")
         return self
 
 
@@ -118,6 +132,17 @@ class TopicSignal(BaseModel):
     status: Literal["matched", "not_matched", "abstained"] = "abstained"
     #: ManifestoBERTa and similar are comparison instruments, never the theoretical role of the topic.
     comparison_only: bool = False
+    #: The paper-theme this signifier belongs to, when it belongs to one (owner decision 2026-12-10:
+    #: the paper's themes are the theme vocabulary for now).
+    theme_id: str | None = None
+
+    @model_validator(mode="after")
+    def _theme_is_the_paper_vocabulary(self) -> "TopicSignal":
+        if self.theme_id is not None and not self.theme_id.startswith("paper.theme."):
+            raise ValueError(
+                f"theme {self.theme_id!r} is not from the paper's theme vocabulary (paper.theme.<label>)"
+            )
+        return self
 
     @model_validator(mode="after")
     def _matched_needs_evidence(self) -> "TopicSignal":

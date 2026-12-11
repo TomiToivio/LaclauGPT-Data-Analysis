@@ -56,3 +56,11 @@ Taylor (2003) for time-aligned segmentation. The affect rule follows the ontolog
 never felt. Žižek's contribution (`docs/` in the umbrella repo, `DISCOURSE_THEORY_SCHOOL.md`) is deliberately
 **not** in this contract: the fantasy structure he describes is an interpretation and belongs to a later
 stage, not to a description of what is on screen.
+
+## The three vocabularies, after the owner's decision (2026-12-10)
+
+The three affect fields are **affect** in the Laclauian sense — the loading through which a signifier acquires
+political force — recorded as a displayed cue. The polarity instruments elsewhere in the pipeline measure
+**sentiment**; multimodal social semiotics sometimes calls what a participant displays **emotion**. The three
+are kept apart in the contract (`ep24_compat/decisions.py`) and none is renamed into another: the empirical
+work decides where they overlap, and Stage 1 runs meanwhile.
