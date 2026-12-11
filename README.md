@@ -37,8 +37,9 @@ LaclauGPT releases are archived in Zenodo.
 Transform canonical source records into evidence-linked analytical proposals using textual and multimodal LLM methods and Laclaudian discourse theory. Optional network methods remain separate from the default runner.
 
 <!-- shared-description:start -->
-**LaclauGPT** is an open-source AC/DT (Anarcho-Computational/Discourse-Theoretical) pipeline for collecting,
-analysing and visualising research data. [Tomi Toivio](https://orcid.org/0000-0002-1335-0478) created it in
+**LaclauGPT** is the research hub of **Discourse Machine** — the Anarcho-Computational/Discourse-Theoretical
+Machine (AC/DT) — an open-source pipeline for collecting, analysing and visualising research data.
+[Tomi Toivio](https://orcid.org/0000-0002-1335-0478) created it in
 [HEPP at the University of Helsinki](https://www.helsinki.fi/en/conferences/emotions-populism-and-polarised-politics-media-and-culture)
 for the 2024 European Parliament election study (EP24). It brings social science and social data science
 together through multimodality, Laclau and Mouffe's discourse theory, and large language models.
