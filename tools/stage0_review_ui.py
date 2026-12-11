@@ -29,13 +29,15 @@ from typing import Any, Iterable, Mapping
 from urllib.parse import parse_qs
 
 DEFAULT_LIMIT = 50
+#: A held-record page is a convenience; it must never tie up a worker or a browser tab.
+MAX_QUERY_MS = 8000
 
 
 def _collection(uri: str, database: str, collection: str):
     from pymongo import MongoClient
 
     client = MongoClient(
-        uri, serverSelectionTimeoutMS=15000, connectTimeoutMS=10000, socketTimeoutMS=20000
+        uri, serverSelectionTimeoutMS=10000, connectTimeoutMS=8000, socketTimeoutMS=40000
     )
     return client[database][collection]
 
@@ -43,10 +45,19 @@ def _collection(uri: str, database: str, collection: str):
 def held_records(collection: Any, *, limit: int = DEFAULT_LIMIT) -> list[dict[str, Any]]:
     """Records Stage 0 held, newest first. A held record is never hidden by a silent filter."""
     query = {"stage_0.routing": "hold", "review.status": {"$ne": "REJECTED"}}
-    cursor = collection.find(
-        query, {"content": 1, "source_url": 1, "stage_0": 1, "review": 1}
-    ).limit(limit)
-    return list(cursor)
+    cursor = (
+        collection.find(query, {"content": 1, "source_url": 1, "stage_0": 1, "review": 1})
+        .limit(limit)
+        .max_time_ms(MAX_QUERY_MS)
+    )
+    try:
+        return list(cursor)
+    except Exception as exc:  # noqa: BLE001 - the page must say why, not hang
+        raise RuntimeError(
+            f"the held-record query hit its {MAX_QUERY_MS} ms limit ({type(exc).__name__}). "
+            "A page over an unindexed stage_0.routing is a full collection scan; create the index "
+            "({stage_0.routing: 1}) or point the UI at a smaller collection."
+        ) from exc
 
 
 def record_review(
