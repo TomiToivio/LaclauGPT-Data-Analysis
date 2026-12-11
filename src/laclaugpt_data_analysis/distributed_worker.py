@@ -436,6 +436,7 @@ def ready_handoff_query(
     before: str | None = None,
     exclude_platforms: Sequence[str] | None = None,
     step0_required: bool = False,
+    collection_id: str | None = None,
 ) -> dict[str, Any]:
     """Build the canonical Collection -> Analysis handoff query.
 
@@ -450,6 +451,14 @@ def ready_handoff_query(
     spends its reserved slice at the very front of the frame, and the closed X stratum reaches further
     back than every live strata, so 29 of 30 backfill completions were X while the non-X tail grew. It is
     opt-in and empty by default, so nothing changes until a caller asks for it.
+
+    ``collection_id`` is the collection boundary (#899): ``project_id`` is shared, so a scoped or test
+    collection can sit beside the production one and satisfy every other condition. Measured on 2026-12-11,
+    ``ai26`` held 34,608 records and ``ai26_tiktok_multimodal_test`` held 40 — of which 11 were ``ready``,
+    over 300 characters and therefore eligible for production analysis. The unique index
+    ``routing_source_unique`` is ``(project_id, collection_id, source_url)``, i.e. the schema already treats
+    the collection as part of identity while this query ignored it. Opt-in and unset by default so no
+    caller's selection changes silently.
     """
     query: dict[str, Any] = {
         "project_id": project_id,
@@ -457,6 +466,10 @@ def ready_handoff_query(
         # Do not filter handoff.run_id: it is a producer/capture provenance id.
         # Project, readiness and publication floor define the eligible corpus.
     }
+    scoped_collection = str(collection_id).strip() if collection_id else ""
+    if scoped_collection:
+        # #899: a test collection shares project_id, so only this field separates it from the corpus.
+        query["collection_id"] = scoped_collection
     # Step 0 is evaluated by the handler before analysis, using the revision-keyed
     # sidecar. Filtering raw records here would prevent undecided items ever reaching it.
     # Keep the argument for callers using the old query signature.
