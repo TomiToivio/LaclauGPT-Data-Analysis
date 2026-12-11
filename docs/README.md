@@ -33,6 +33,7 @@ title, so it cannot drift from what the file says about itself. Start with
 - [#341 — Acceptance record: the AI26 Step 0–9 pipeline](AI26_ISSUE_341_ACCEPTANCE.md)
 - [Issue #382: EP24 late-fix → AI26 Laskin disposition](AI26_ISSUE_382_EP24_DELTA.md)
 - [EP24-compatible Stage 0–1 contract (proposal, review-only)](stage0/EP24_COMPATIBLE_STAGE0_1.md)
+- [The European Union parliamentary arena (#313)](stage0/EU_PARLIAMENTARY_ARENA.md)
 - [AI26 Laskin deployment and tick acceptance (#506)](AI26_LASKIN_ACCEPTANCE_506.md)
 - [AI26 analysis on Laskin](AI26_LASKIN_ANALYSIS.md)
 - [AI26 Laskin operations: drift, failure classes and recovery](AI26_LASKIN_OPERATIONS.md)

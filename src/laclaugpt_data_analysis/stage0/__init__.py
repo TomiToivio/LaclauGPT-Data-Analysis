@@ -23,14 +23,24 @@ from .policy import decide
 from .runner import run_stage0
 from .textnorm import normalize, structural_features
 from .topics import TopicTaxonomy, classify_topics
+from .translate import (
+    GlossaryTranslator,
+    TranslationConfig,
+    TranslationOutcome,
+    build_translator,
+)
 
 __all__ = [
     "Decision",
     "EntityRegistry",
+    "GlossaryTranslator",
     "LanguageGuess",
     "Stage0Config",
     "Stage0Result",
     "TopicTaxonomy",
+    "TranslationConfig",
+    "TranslationOutcome",
+    "build_translator",
     "classify_topics",
     "decide",
     "detect_language",

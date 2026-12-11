@@ -54,13 +54,44 @@ class TopicTaxonomy:
         rules = []
         for row in config.get("topics") or ():  # type: ignore[union-attr]
             row = dict(row)  # type: ignore[arg-type]
+            topic_id = str(row["id"])
+            label = str(row.get("label") or topic_id)
+            excludes = tuple(str(word) for word in row.get("excludes") or ())
+            synonyms = row.get("synonyms") or {}
+            if isinstance(synonyms, Mapping) and synonyms:
+                # Per-language synonym settings (#313): one topic id, one keyword list per
+                # language. The lists are NOT gated by the detected language — the local langid
+                # returns ``und`` for languages without a stopword profile (Polish, Hungarian, …)
+                # and a script code (``cyrillic``) for others, so a language gate would silently
+                # never fire. Presence of the terms is the evidence; the merger by topic id keeps
+                # one report per topic.
+                for words in synonyms.values():
+                    rules.append(
+                        TopicRule(
+                            topic_id=topic_id,
+                            label=label,
+                            keywords=tuple(str(word) for word in words or ()),
+                            excludes=excludes,
+                        )
+                    )
+                shared = row.get("keywords") or ()
+                if shared:
+                    rules.append(
+                        TopicRule(
+                            topic_id=topic_id,
+                            label=label,
+                            keywords=tuple(str(word) for word in shared),
+                            excludes=excludes,
+                        )
+                    )
+                continue
             rules.append(
                 TopicRule(
-                    topic_id=str(row["id"]),
-                    label=str(row.get("label") or row["id"]),
+                    topic_id=topic_id,
+                    label=label,
                     keywords=tuple(str(word) for word in row.get("keywords") or ()),
                     languages=tuple(str(code) for code in row.get("languages") or ()),
-                    excludes=tuple(str(word) for word in row.get("excludes") or ()),
+                    excludes=excludes,
                 )
             )
         threshold = config.get("threshold")
@@ -96,7 +127,7 @@ def classify_topics(text: str, taxonomy: TopicTaxonomy, *, language: str = "") -
     if not folded:
         return []
 
-    matches: list[TopicMatch] = []
+    merged: dict[str, TopicMatch] = {}
     for rule in taxonomy.rules:
         if not rule.applies_to(language):
             continue
@@ -108,12 +139,21 @@ def classify_topics(text: str, taxonomy: TopicTaxonomy, *, language: str = "") -
         score = len(hits) / max(1, len(rule.keywords))
         if len(hits) < 2 and score < taxonomy.threshold:
             continue
-        matches.append(
-            TopicMatch(
-                topic_id=rule.topic_id,
-                label=rule.label,
-                score=round(min(1.0, score), 3),
-                matched=hits,
-            )
+        candidate = TopicMatch(
+            topic_id=rule.topic_id,
+            label=rule.label,
+            score=round(min(1.0, score), 3),
+            matched=hits,
         )
-    return sorted(matches, key=lambda match: match.score, reverse=True)
+        # Per-language synonym rules share one topic id; merge them so a topic is reported once.
+        existing = merged.get(rule.topic_id)
+        if existing is None:
+            merged[rule.topic_id] = candidate
+        else:
+            merged[rule.topic_id] = TopicMatch(
+                topic_id=existing.topic_id,
+                label=existing.label,
+                score=max(existing.score, candidate.score),
+                matched=tuple(dict.fromkeys(existing.matched + candidate.matched)),
+            )
+    return sorted(merged.values(), key=lambda match: match.score, reverse=True)
