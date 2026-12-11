@@ -110,6 +110,31 @@ class ProjectProfile:
         value = (self.raw.get("questions") or {}).get("pack")
         return str(value) if value else None
 
+    @property
+    def programme_members(self) -> list[str]:
+        """The studies this umbrella lists as its members, if it is an umbrella.
+
+        The list lives on the umbrella rather than as a `parent:` key on each member. Two reasons: a
+        study cannot silently join a programme nobody listed it in, and a member's own profile stays
+        free of other studies' identifiers, which is what keeps a planned study from looking as if it
+        borrowed an active study's method.
+        """
+        value = self.raw.get("programme_members") or []
+        if isinstance(value, str):
+            value = [value]
+        return [str(item).strip() for item in value if str(item).strip()]
+
+    @property
+    def data_boundary(self) -> str:
+        """Whether this study's records may be pooled with its programme siblings.
+
+        Defaults to ``separate``, which is the safe direction: pooling is an explicit declaration, and
+        a missing declaration must never be read as permission to pool restricted material.
+        """
+        value = self.raw.get("data_boundary")
+        return str(value).strip() if value not in (None, "") else "separate"
+
+
     def as_study_definition(self, *, relevance_policy_version: str = ""):
         """Build the versioned definition a membership verdict must cite (#653).
 
@@ -318,3 +343,66 @@ def schedulable(project_id: str, *, projects_dir: Path | None = None) -> Project
 
 def project_ids(*, projects_dir: Path | None = None) -> list[str]:
     return [profile.id for profile in list_projects(projects_dir=projects_dir)]
+
+
+def _programme_parent(project_id: str, *, projects_dir: Path | None = None) -> str | None:
+    """The umbrella that lists this study as a member, if exactly one does."""
+    parents = [
+        profile.id
+        for profile in list_projects(projects_dir=projects_dir)
+        if project_id in profile.programme_members
+    ]
+    if len(parents) > 1:
+        raise ProjectConfigError(
+            f"study {project_id!r} is listed as a member by more than one umbrella: "
+            f"{', '.join(sorted(parents))}; a study belongs to one programme"
+        )
+    return parents[0] if parents else None
+
+
+def programme_root(project_id: str, *, projects_dir: Path | None = None) -> str:
+    """Follow the membership lists up to the umbrella that is nobody's member.
+
+    Fails closed on the three ways a declaration can lie: a member that is not in the registry, a study
+    listed by two umbrellas, and a chain that returns to a study it already passed through. A cycle is
+    refused rather than broken at an arbitrary point, because "the root is whichever node we stopped
+    at" makes every later membership query depend on iteration order.
+    """
+    seen: list[str] = []
+    current = project_id
+    while True:
+        if current in seen:
+            chain = " -> ".join([*seen, current])
+            raise ProjectConfigError(f"programme cycle among studies: {chain}")
+        seen.append(current)
+        profile = load_project(current, projects_dir=projects_dir)
+        if current in profile.programme_members:
+            raise ProjectConfigError(f"study {current!r} lists itself as its own member")
+        parent = _programme_parent(current, projects_dir=projects_dir)
+        if parent is None:
+            return current
+        current = parent
+
+
+def programme_members(programme: str, *, projects_dir: Path | None = None) -> list[ProjectProfile]:
+    """Every study in a programme, ordered by id, including the umbrella itself.
+
+    Membership is transitive: a member of a member is a member of the programme, because an umbrella
+    that could not cover a sub-programme would force its members to be flattened into one level.
+    """
+    umbrella = load_project(programme, projects_dir=projects_dir)
+    member_ids = set(umbrella.programme_members)
+    pending = list(member_ids)
+    while pending:
+        current = pending.pop()
+        profile = load_project(current, projects_dir=projects_dir)
+        for member in profile.programme_members:
+            if member not in member_ids:
+                member_ids.add(member)
+                pending.append(member)
+    return [
+        profile
+        for profile in list_projects(projects_dir=projects_dir)
+        if profile.id == programme or profile.id in member_ids
+    ]
+
