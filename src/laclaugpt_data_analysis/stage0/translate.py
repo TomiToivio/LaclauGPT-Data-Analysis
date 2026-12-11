@@ -110,7 +110,9 @@ class GlossaryTranslator:
 
     def translate(self, text: str, language: str) -> TranslationOutcome:
         if not self.config.enabled():
-            return TranslationOutcome(status=STATUS_OFF, target_language=self.config.target_language)
+            return TranslationOutcome(
+                status=STATUS_OFF, target_language=self.config.target_language
+            )
         if not language or language.casefold() == self.config.target_language.casefold():
             return TranslationOutcome(
                 status=STATUS_NO_GLOSSARY, target_language=self.config.target_language
@@ -125,7 +127,10 @@ class GlossaryTranslator:
         matched: list[str] = []
         glossed = 0
         for pattern, term, replacement in entries:
-            def _sub(match: re.Match[str], _replacement: str = replacement, _term: str = term) -> str:
+
+            def _sub(
+                match: re.Match[str], _replacement: str = replacement, _term: str = term
+            ) -> str:
                 nonlocal glossed
                 matched.append(_term)
                 glossed += len(_WORD.findall(match.group(0)))

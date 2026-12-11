@@ -30,9 +30,7 @@ GLOSSARY = {
 
 
 def _translator(mode: str = "glossary", glossary=GLOSSARY) -> GlossaryTranslator:
-    return GlossaryTranslator(
-        TranslationConfig(mode=mode, target_language="en", glossary=glossary)
-    )
+    return GlossaryTranslator(TranslationConfig(mode=mode, target_language="en", glossary=glossary))
 
 
 def test_original_text_is_never_the_gloss() -> None:
@@ -58,7 +56,9 @@ def test_longer_terms_win_over_shorter_ones() -> None:
         TranslationConfig(
             mode="glossary",
             target_language="en",
-            glossary={"fi": {"Euroopan": "European", "Euroopan parlamentti": "European Parliament"}},
+            glossary={
+                "fi": {"Euroopan": "European", "Euroopan parlamentti": "European Parliament"}
+            },
         )
     )
     outcome = translator.translate("Euroopan parlamentti kokoontuu.", "fi")
@@ -113,7 +113,19 @@ def test_ep24_parliamentary_policy_loads_and_admits_all_ep24_languages() -> None
 
     config, registry, taxonomy = build_config(EP24_POLICY)
     assert config.project_id == "ep24"
-    assert set(config.language_allow) == {"en", "fi", "sv", "fr", "de", "es", "pl", "pt", "hu", "bg", "hr"}
+    assert set(config.language_allow) == {
+        "en",
+        "fi",
+        "sv",
+        "fr",
+        "de",
+        "es",
+        "pl",
+        "pt",
+        "hu",
+        "bg",
+        "hr",
+    }
     assert len(taxonomy) >= 12  # the permanent EP24 theme set
     assert len(registry) >= 4  # EU institutions
     assert config.translation_mode == "glossary"
@@ -138,9 +150,21 @@ def test_ep24_policy_matches_multilingual_text_without_a_model() -> None:
     config, registry, taxonomy = build_config(EP24_POLICY)
     config = config.model_copy(update={"mode": "topic_only"})
     items = [
-        {"source_id": "de1", "text": "Die Wahl und der Wahltag sind wichtig; die Ergebnisse kommen.", "language": "de"},
-        {"source_id": "pl1", "text": "Wybory i dzień wyborów są ważne; wyniki są blisko.", "language": "pl"},
-        {"source_id": "bg1", "text": "Избори и изборен ден са важни; резултати идват.", "language": "bg"},
+        {
+            "source_id": "de1",
+            "text": "Die Wahl und der Wahltag sind wichtig; die Ergebnisse kommen.",
+            "language": "de",
+        },
+        {
+            "source_id": "pl1",
+            "text": "Wybory i dzień wyborów są ważne; wyniki są blisko.",
+            "language": "pl",
+        },
+        {
+            "source_id": "bg1",
+            "text": "Избори и изборен ден са важни; резултати идват.",
+            "language": "bg",
+        },
     ]
     results = run_stage0(items, config=config, registry=registry, taxonomy=taxonomy)
     for result in results:
