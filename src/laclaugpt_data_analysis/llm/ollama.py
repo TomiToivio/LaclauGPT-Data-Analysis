@@ -30,6 +30,7 @@ from laclaugpt_data_analysis.llm.base import (
     ChatRequest,
     LLMCallProvenance,
     LLMEmptyResponseError,
+    LLMNotScheduledError,
     LLMResponse,
     ProviderError,
     TransientProviderError,
@@ -40,6 +41,10 @@ from laclaugpt_data_analysis.llm.base import (
 logger = logging.getLogger(__name__)
 
 _TRUNCATION_REASONS = {"length", "max_tokens", "max_token", "token_limit"}
+
+#: Ollama's way of saying "I answered before the model was resident". No token was produced,
+#: so this is the scheduler refusing rather than a generation that came out blank (#885).
+_UNSCHEDULED_REASON = "load"
 
 LLM_MODE_ENV = "LLM_MODE"
 LLM_MODE_ENV_ALIASES = ("LACLAUGPT_LLM_MODE", "LACLAUGPT_OLLAMA_MODE")
@@ -358,6 +363,12 @@ def complete_with_empty_retry(send: Callable[[], Any], *, label: str = "") -> Co
     reported through :class:`Completion`; when they are exhausted this raises
     :class:`LLMEmptyResponseError` so the worker retries or terminalises the record.
 
+    One blank shape is not a generation at all: ``done_reason: "load"`` means the endpoint
+    answered before it scheduled the model, so no token was ever produced. That is raised
+    immediately as :class:`LLMNotScheduledError` (a provider-capacity condition) instead of
+    burning the empty-response retries, because waiting again cannot make a scheduler load
+    the model (issue #885).
+
     A *truncated* response is returned as-is: the budget ladder, not a retry, is the
     correct response to a length stop.
     """
@@ -371,6 +382,18 @@ def complete_with_empty_retry(send: Callable[[], Any], *, label: str = "") -> Co
         truncated = finish_reason.casefold() in _TRUNCATION_REASONS
         if content.strip() or truncated:
             return Completion(response, content, finish_reason, truncated, attempts)
+        if finish_reason.casefold() == _UNSCHEDULED_REASON:
+            logger.warning(
+                "model_not_scheduled model=%s finish_reason=%s; the endpoint answered "
+                "without running the model",
+                label or "unknown",
+                finish_reason,
+            )
+            raise LLMNotScheduledError(
+                "model not scheduled: the endpoint returned an empty completion with "
+                f"done_reason={finish_reason} and no tokens"
+                + (f" (model={label})" if label else "")
+            )
         if attempt <= retries:
             logger.warning(
                 "empty_model_response model=%s attempt=%d/%d finish_reason=%s; retrying",
