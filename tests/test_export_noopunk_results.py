@@ -49,12 +49,36 @@ def test_build_documents_maps_done_discourse_rows(tmp_path):
     _phase2(
         db,
         [
-            ("ai26", "https://x.example/1", "discourse_analysis", "done",
-             json.dumps(_sample_analysis()), "", "", "2026-12-12T10:00:00Z"),
-            ("ai26", "https://x.example/2", "discourse_analysis", "failed",
-             "", "boom", "parse_error", "2026-12-12T10:05:00Z"),
-            ("ai26", "https://x.example/3", "social_semiotics", "done",
-             json.dumps({"modes": ["writing"]}), "", "", "2026-12-12T10:06:00Z"),
+            (
+                "ai26",
+                "https://x.example/1",
+                "discourse_analysis",
+                "done",
+                json.dumps(_sample_analysis()),
+                "",
+                "",
+                "2026-12-12T10:00:00Z",
+            ),
+            (
+                "ai26",
+                "https://x.example/2",
+                "discourse_analysis",
+                "failed",
+                "",
+                "boom",
+                "parse_error",
+                "2026-12-12T10:05:00Z",
+            ),
+            (
+                "ai26",
+                "https://x.example/3",
+                "social_semiotics",
+                "done",
+                json.dumps({"modes": ["writing"]}),
+                "",
+                "",
+                "2026-12-12T10:06:00Z",
+            ),
         ],
     )
     docs = build_documents(db, run_id="ai26-noopunk-qwen-1")
@@ -110,8 +134,21 @@ class _FakeResults:
 
 def test_write_documents_inserts_once_and_skips_same_fingerprint(tmp_path):
     db = tmp_path / "phase_2.sqlite3"
-    _phase2(db, [("ai26", "https://x.example/1", "discourse_analysis", "done",
-                  json.dumps(_sample_analysis()), "", "", "2026-12-12T10:00:00Z")])
+    _phase2(
+        db,
+        [
+            (
+                "ai26",
+                "https://x.example/1",
+                "discourse_analysis",
+                "done",
+                json.dumps(_sample_analysis()),
+                "",
+                "",
+                "2026-12-12T10:00:00Z",
+            )
+        ],
+    )
     docs = build_documents(db, run_id="r1")
     fake = _FakeResults()
 
@@ -126,13 +163,39 @@ def test_write_documents_inserts_once_and_skips_same_fingerprint(tmp_path):
 
 def test_write_documents_supersedes_changed_content(tmp_path):
     db = tmp_path / "phase_2.sqlite3"
-    _phase2(db, [("ai26", "https://x.example/1", "discourse_analysis", "done",
-                  json.dumps({"old": True}), "", "", "2026-12-12T10:00:00Z")])
+    _phase2(
+        db,
+        [
+            (
+                "ai26",
+                "https://x.example/1",
+                "discourse_analysis",
+                "done",
+                json.dumps({"old": True}),
+                "",
+                "",
+                "2026-12-12T10:00:00Z",
+            )
+        ],
+    )
     fake = _FakeResults()
     first = write_documents(fake, build_documents(db, run_id="r1"))
 
-    _phase2(db, [("ai26", "https://x.example/1", "discourse_analysis", "done",
-                  json.dumps({"old": False}), "", "", "2026-12-12T11:00:00Z")])
+    _phase2(
+        db,
+        [
+            (
+                "ai26",
+                "https://x.example/1",
+                "discourse_analysis",
+                "done",
+                json.dumps({"old": False}),
+                "",
+                "",
+                "2026-12-12T11:00:00Z",
+            )
+        ],
+    )
     second = write_documents(fake, build_documents(db, run_id="r1"))
 
     assert first["current"] == 1

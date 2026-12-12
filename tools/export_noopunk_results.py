@@ -124,9 +124,7 @@ def build_documents(
     return docs
 
 
-def write_documents(
-    collection: Any, documents: Iterable[dict[str, Any]]
-) -> dict[str, int]:
+def write_documents(collection: Any, documents: Iterable[dict[str, Any]]) -> dict[str, int]:
     """Insert with the distributed writer's one-current-row semantics.
 
     ``collection`` is any pymongo-style collection (find_one / insert_one /
@@ -176,18 +174,28 @@ def mongo_collection(args: argparse.Namespace):
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--workdir", type=Path, required=True,
-                        help="Qwen batch workdir holding phase_2.sqlite3 (and items.json)")
-    parser.add_argument("--phase2", type=Path, default=None,
-                        help="explicit path to phase_2.sqlite3 (default <workdir>/phase_2.sqlite3)")
-    parser.add_argument("--run-id", required=True,
-                        help="ledger run id, e.g. ai26-noopunk-qwen-20261212T184007Z")
+    parser.add_argument(
+        "--workdir",
+        type=Path,
+        required=True,
+        help="Qwen batch workdir holding phase_2.sqlite3 (and items.json)",
+    )
+    parser.add_argument(
+        "--phase2",
+        type=Path,
+        default=None,
+        help="explicit path to phase_2.sqlite3 (default <workdir>/phase_2.sqlite3)",
+    )
+    parser.add_argument(
+        "--run-id", required=True, help="ledger run id, e.g. ai26-noopunk-qwen-20261212T184007Z"
+    )
     parser.add_argument("--project-id", default=PROJECT_ID)
     parser.add_argument("--model", default=MODEL)
     parser.add_argument("--mongo-uri", default="")
     parser.add_argument("--mongo-database", default="")
-    parser.add_argument("--apply", action="store_true",
-                        help="write to the ledger (default is dry-run)")
+    parser.add_argument(
+        "--apply", action="store_true", help="write to the ledger (default is dry-run)"
+    )
     args = parser.parse_args(argv)
     phase2 = args.phase2 or (args.workdir / "phase_2.sqlite3")
     docs = build_documents(phase2, run_id=args.run_id, project_id=args.project_id, model=args.model)
@@ -205,7 +213,9 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     collection = mongo_collection(args)
     counts = write_documents(collection, docs)
-    print(f"wrote: current={counts['current']} superseded={counts['superseded']} skipped={counts['skipped']}")
+    print(
+        f"wrote: current={counts['current']} superseded={counts['superseded']} skipped={counts['skipped']}"
+    )
     return 0
 
 
