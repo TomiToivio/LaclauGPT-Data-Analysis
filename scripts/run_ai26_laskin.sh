@@ -335,6 +335,11 @@ export LACLAUGPT_LLM_MODE=${LACLAUGPT_LLM_MODE:-local-ollama}
 export LACLAUGPT_LLM_MODEL=${LACLAUGPT_LLM_MODEL:-gemma4:12b}
 export LACLAUGPT_LLM_ENDPOINT=${LACLAUGPT_LLM_ENDPOINT:-http://127.0.0.1:11500}
 export LACLAUGPT_CALLER=${LACLAUGPT_CALLER:-laskin-cron}
+# Issue #899: scope the handoff to the production collection so a sibling test
+# collection under the same project id (ai26_tiktok_multimodal_test) is never
+# claimed by the production worker. Defaults to the ai26 collection for this host.
+export LACLAUGPT_COLLECTION_ID=${LACLAUGPT_COLLECTION_ID:-ai26}
+log "collection scope: ${LACLAUGPT_COLLECTION_ID}"
 # Cloud inference is never silently enabled for a research run.
 export LACLAUGPT_CLOUD_ALLOWED=false
 export LLM_ALLOW_CLOUD_FALLBACK=0

@@ -570,6 +570,13 @@ class MongoCollectionHandoff:
             "yes",
             "on",
         }
+        # Issue #899: production analysis must not claim documents from a sibling
+        # collection that shares the project id (e.g. ai26_tiktok_multimodal_test).
+        # Opt-in per deployment: unset keeps the historical unscoped behaviour; the
+        # Laskin wrapper (run_ai26_laskin.sh) defaults it to the production id.
+        self.collection_id = (
+            os.environ.get("LACLAUGPT_COLLECTION_ID", "") or ""
+        ).strip() or None
         if self.step0_required:
             # Activation is a deployment decision, but it must not start on a host that cannot
             # decide every record. The preflight checks the catalogue and the typed endpoint
@@ -625,6 +632,7 @@ class MongoCollectionHandoff:
                     **ready_handoff_query(
                         project_id=self.project_id, not_before=self.not_before,
                         platform=self.platform, before=self.before,
+                        collection_id=getattr(self, "collection_id", None),
                     ),
                     "source_url": task.record_ref, "handoff.handoff_key": task.idempotency_key,
                 }, task.run_id),
@@ -649,6 +657,7 @@ class MongoCollectionHandoff:
             # collection) never ran __init__, so the attribute may be absent; the default has
             # to match __init__'s, which is off unless the deployment asked for the gate.
             step0_required=getattr(self, "step0_required", False),
+            collection_id=getattr(self, "collection_id", None),
         ), run_id)
         if str(getattr(self, "media_capability", "video")) == "text":
             # #775: a text-only host must not claim media work. The exclusion is on the handoff reason
@@ -746,6 +755,7 @@ class MongoCollectionHandoff:
                     platform=platform,
                     exclude_platforms=sorted(excluded),
                     step0_required=getattr(self, "step0_required", False),
+                    collection_id=getattr(self, "collection_id", None),
                 ), run_id),
                 {"handoff": 1, "_id": 0},
             )
