@@ -81,3 +81,124 @@ def test_collection_scope_composes_with_date_bounds():
         "$gt": "2023-01-01T00:00:00Z",
         "$lt": "2026-12-12T00:00:00Z",
     }
+
+
+# --- env wiring: LACLAUGPT_COLLECTION_ID -> MongoCollectionHandoff.readers ---
+
+class _FakeCursor:
+    def __init__(self, rows):
+        self._rows = list(rows)
+
+    def sort(self, *args, **kwargs):
+        return self
+
+    def skip(self, n):
+        return self
+
+    def limit(self, n):
+        self._rows = self._rows[:n]
+        return self
+
+    def __iter__(self):
+        return iter(self._rows)
+
+
+class _FakeCollection:
+    def __init__(self, rows=()):
+        self.rows = list(rows)
+
+    def find(self, query, projection=None):
+        return _FakeCursor(self.rows)
+
+    def find_one(self, query, projection=None):
+        return self.rows[0] if self.rows else None
+
+
+class _FakeDB:
+    def __init__(self):
+        self._cols = {}
+
+    def __getitem__(self, name):
+        if name not in self._cols:
+            self._cols[name] = _FakeCollection()
+        return self._cols[name]
+
+
+class _FakeMongoClient:
+    def __init__(self):
+        self._dbs = {}
+
+    def __getitem__(self, name):
+        if name not in self._dbs:
+            self._dbs[name] = _FakeDB()
+        return self._dbs[name]
+
+
+class _Settings:
+    mongo_url = "mongodb://fake:27017"
+    mongo_database = "fake"
+    project_id = "ai26"
+
+
+def _make_handoff(monkeypatch, rows=()):
+    from laclaugpt_data_analysis import distributed_worker as dw
+
+    monkeypatch.setattr(dw, "mongo_client", lambda url: _FakeMongoClient())
+    monkeypatch.setattr(dw, "collection_records_name", lambda settings: "records")
+    handoff = dw.MongoCollectionHandoff(_Settings())
+    handoff.collection = _FakeCollection(rows=rows)
+    return dw, handoff
+
+
+def test_init_reads_collection_id_from_env(monkeypatch):
+    monkeypatch.setenv("LACLAUGPT_COLLECTION_ID", "  ai26  ")
+    _, handoff = _make_handoff(monkeypatch)
+
+    assert handoff.collection_id == "ai26"
+
+
+def test_init_leaves_collection_unscoped_when_env_unset(monkeypatch):
+    monkeypatch.delenv("LACLAUGPT_COLLECTION_ID", raising=False)
+    _, handoff = _make_handoff(monkeypatch)
+
+    assert handoff.collection_id is None
+
+
+def _capture_collection_id(monkeypatch, rows, call):
+    from laclaugpt_data_analysis import distributed_worker as dw
+
+    captured: dict = {}
+
+    def fake_query(**kwargs):
+        captured.update(kwargs)
+        return {"project_id": kwargs.get("project_id"), "handoff.status": "ready"}
+
+    monkeypatch.setattr(dw, "ready_handoff_query", fake_query)
+    monkeypatch.setattr(dw.tiktok_pilot, "scoped_query", lambda q, run_id: q)
+    _, handoff = _make_handoff(monkeypatch, rows=rows)
+    handoff.collection_id = "ai26"
+    handoff.media_capability = "text"
+    handoff.max_age_days = 0
+    handoff.claim_exclude_platforms = ()
+    call(handoff)
+    return captured.get("collection_id")
+
+
+def test_ready_handoffs_passes_collection_id(monkeypatch):
+    captured = _capture_collection_id(
+        monkeypatch,
+        rows=[{"handoff": {"handoff_key": "k1"}}],
+        call=lambda h: h.ready_handoffs("run1", limit=1),
+    )
+
+    assert captured == "ai26"
+
+
+def test_oldest_ready_handoffs_passes_collection_id(monkeypatch):
+    captured = _capture_collection_id(
+        monkeypatch,
+        rows=[{"handoff": {"handoff_key": "k1"}}],
+        call=lambda h: h.oldest_ready_handoffs("run1", limit=1),
+    )
+
+    assert captured == "ai26"
