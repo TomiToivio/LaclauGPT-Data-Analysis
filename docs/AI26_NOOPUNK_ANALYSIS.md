@@ -30,6 +30,14 @@ exactly one writer of durable results: the distributed worker. A NooPunk Qwen ru
 the corpus and writes its own analysis artefacts to disk; it does not add documents to
 `ai26__analysis_results`.
 
+**One explicit, operator-invoked exception (#898):** after a Qwen batch, the operator may
+run `tools/export_noopunk_results.py` to promote finished phase-2 rows into
+`ai26__analysis_results` under a dedicated run id (e.g. `ai26-noopunk-qwen-20261212T184007Z`),
+so the authorised dashboards can show what the cloud leg concluded. The exporter writes
+the same document shape and one-current-row/supersede semantics as the distributed
+writer (`task_queue/mongo_store.py`), is dry-run by default, and is never scheduled: it
+is a deliberate, dated promotion of a finished batch, not a second concurrent writer.
+
 
 Machine identity is execution provenance. It is never part of scientific source
 identity, and NooPunk does not create its own database, bucket or codebook.
@@ -240,6 +248,20 @@ For a **Qwen run**, everything lands under `--workdir`:
 
 The run does not add documents to MongoDB, so a Mongo check is not how a Qwen run is
 verified.
+
+**Promoting a finished batch to the ledger (#898):** when the run's phase-2 rows are
+`done` and you want the dashboards to see them, export them explicitly (dry-run first):
+
+```bash
+python tools/export_noopunk_results.py \
+  --workdir "$WORKDIR" \
+  --run-id "ai26-noopunk-qwen-$(date -u +%Y%m%dT%H%M%SZ)" \
+  # repeat with --apply to write
+```
+
+The exporter validates the store exists, maps every finished `discourse_analysis` row,
+and will not create a second current row for the same `source_url` in the same run id
+(unchanged content is skipped; changed content supersedes, keeping history).
 
 For a **worker run** (`--model local|cloud`, legacy plumbing), confirm on the shared
 store instead:
