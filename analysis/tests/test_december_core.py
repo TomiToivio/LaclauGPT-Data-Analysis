@@ -73,3 +73,49 @@ def test_structured_phase1_reaches_phase2(tmp_path):
         analyze=model, workdir=tmp_path, config={"structured_core": True},
     )
     assert not result["failures"]
+
+
+def structured_run(tmp_path, item, model=fake_model):
+    return run([{"source_id": "sample", "project_id": "ai26", **item}],
+               analyze=model, workdir=tmp_path, config={"structured_core": True})
+
+
+def test_changed_text_cannot_reuse_or_overwrite_checkpoint(tmp_path):
+    original = {"text": "first claim"}
+    assert not structured_run(tmp_path, original)["failures"]
+
+    def never(*_):
+        pytest.fail("unexpected inference")
+
+    assert structured_run(tmp_path, {"text": "changed claim"}, never)["failures"]
+    assert not structured_run(tmp_path, original, never)["failures"]
+    assert not structured_run(tmp_path, {**original, "project_id": "ep24"})["failures"]
+
+
+@pytest.mark.parametrize("key", ["image_path", "video_path"])
+def test_same_path_changed_or_missing_media(tmp_path, key):
+    media = tmp_path / "synthetic"
+    media.write_bytes(b"original")
+    item = {key: str(media), "text": "caption"}
+    assert not structured_run(tmp_path, item)["failures"]
+    media.write_bytes(b"replacement")
+    assert structured_run(tmp_path, item)["failures"]
+    media.unlink()
+    assert structured_run(tmp_path, item)["failures"]
+
+
+def test_changed_handoff_rejected(tmp_path):
+    item = {"text": "original"}
+    assert not structured_run(tmp_path, item)["failures"]
+    with sqlite3.connect(tmp_path / VERSION / "phase_1.sqlite3") as db:
+        db.execute("UPDATE step_results SET output=json_set(output, '$.structured.language[0]', 'changed') "
+                   "WHERE step='social_semiotics'")
+    assert "discourse_theory" in structured_run(tmp_path, item)["failures"][0]
+
+
+def test_unbound_results_remain_unverified(tmp_path):
+    item = {"text": "original"}
+    assert not structured_run(tmp_path, item)["failures"]
+    with sqlite3.connect(tmp_path / VERSION / "phase_1.sqlite3") as db:
+        db.execute("DROP TABLE checkpoint_inputs")
+    assert structured_run(tmp_path, item)["failures"]
