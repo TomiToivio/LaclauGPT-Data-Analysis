@@ -52,7 +52,7 @@ def _evidence(item: Phase1Handoff) -> str:
     return "\n".join(parts)
 
 
-def run(item: Phase1Handoff, *, analyze: Analyze) -> StepResult:
+def run(item: Phase1Handoff, *, analyze: Analyze, structured: bool = False) -> StepResult:
     """Run the one phase-2 analysis step for a phase-1 result."""
     if not item.social_semiotics.strip():
         return StepResult(
@@ -61,6 +61,12 @@ def run(item: Phase1Handoff, *, analyze: Analyze) -> StepResult:
             reason="no_phase1_analysis",
         )
 
+    if structured:
+        from analysis.core_output import analyze_core
+
+        output = analyze_core("discourse_theory", _evidence(item), analyze)
+        output["evidence_modes"] = list(item.modes_available)
+        return StepResult(step="discourse_analysis", status=StepStatus.DONE, output=output)
     analysis = analyze(PROMPT, _evidence(item)).strip()
     if not analysis:
         return StepResult(

@@ -67,6 +67,7 @@ def _run_step(
     analyze: Analyze,
     extract_transcript: Extractor | None,
     extract_keyframe: Extractor | None,
+    structured: bool = False,
 ) -> StepResult:
     """Dispatch one step. Every branch returns a `StepResult`; exceptions are the caller's to record."""
     if name == "preprocess":
@@ -82,7 +83,7 @@ def _run_step(
     if name == "social_semiotics":
         previous = dict(_previous(result, "preprocess"))
         previous["media"] = _media_descriptions(result)
-        return step_4_social_semiotics.run(item, previous, analyze=analyze)
+        return step_4_social_semiotics.run(item, previous, analyze=analyze, structured=structured)
     if name == "postprocess":
         previous = dict(_previous(result, "social_semiotics"))
         # Postprocess records what the analysis could and could not see, so the stored record carries its
@@ -106,6 +107,7 @@ def run_phase_1(
     extract_transcript: Extractor | None = None,
     extract_keyframe: Extractor | None = None,
     steps: tuple[str, ...] | None = None,
+    structured: bool = False,
     now: Callable[[], str] = _now,
 ) -> Phase1Result:
     """Run the five steps for one source, skipping what is already done.
@@ -133,6 +135,7 @@ def run_phase_1(
                 analyze=analyze,
                 extract_transcript=extract_transcript,
                 extract_keyframe=extract_keyframe,
+                structured=structured,
             )
         except Exception as exc:  # noqa: BLE001 - a failed step is data, not a crash
             outcome = StepResult(
