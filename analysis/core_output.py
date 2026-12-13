@@ -1,4 +1,5 @@
 """Minimal December prompt/JSON contract, shared by the existing two phases."""
+
 from __future__ import annotations
 
 import json
@@ -33,7 +34,8 @@ def system_prompt(phase: str) -> str:
     """One compact instruction and exact JSON shape; no graph dependencies."""
     authority = (
         "Kress and van Leeuwen: multimodal social semiotics"
-        if phase == "multimodality" else "Laclau and Mouffe: discourse theory"
+        if phase == "multimodality"
+        else "Laclau and Mouffe: discourse theory"
     )
     fields = FIELDS[phase]
     shape = {"analysis": "Readable synthesis", **{key: [] for key in fields}, "limitations": []}
@@ -47,7 +49,8 @@ def system_prompt(phase: str) -> str:
         "strings; empty list means no supported candidate or not assessable, explain missing "
         "modalities and uncertainty in limitations. All outputs are provisional for human review.\n"
         + "\n".join(f"{key}: {value}" for key, value in fields.items())
-        + "\nJSON shape: " + json.dumps(shape, ensure_ascii=False)
+        + "\nJSON shape: "
+        + json.dumps(shape, ensure_ascii=False)
     )
 
 
