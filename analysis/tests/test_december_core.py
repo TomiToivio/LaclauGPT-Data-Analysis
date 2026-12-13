@@ -1,4 +1,5 @@
 """Synthetic technical acceptance for the minimal December contract."""
+
 import json
 import sqlite3
 import sys
@@ -10,24 +11,29 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "analysis"))
 
-from analysis.core_output import FIELDS, VERSION, parse_output
-from run import run
+from analysis.core_output import FIELDS, VERSION, parse_output  # noqa: E402
+
+from run import run  # noqa: E402
 
 
 def fake_model(prompt, content):
     phase = "discourse_theory" if "Laclau and Mouffe" in prompt else "multimodality"
-    return json.dumps({
-        "analysis": "Synthetic political source description. " * 8,
-        "limitations": ["Only supplied material available."],
-        **{key: [] for key in FIELDS[phase]},
-    })
+    return json.dumps(
+        {
+            "analysis": "Synthetic political source description. " * 8,
+            "limitations": ["Only supplied material available."],
+            **{key: [] for key in FIELDS[phase]},
+        }
+    )
 
 
 @pytest.mark.parametrize("project", ["ai26", "ep24"])
 def test_two_phases_store_structured_output(tmp_path, project):
     result = run(
         [{"source_id": "invented", "project_id": project, "text": "Synthetic claim"}],
-        analyze=fake_model, workdir=tmp_path, config={"structured_core": True},
+        analyze=fake_model,
+        workdir=tmp_path,
+        config={"structured_core": True},
     )
     assert result["failures"] == []
     assert result["ran"] == ["phase_1", "phase_2"]
@@ -70,6 +76,8 @@ def test_structured_phase1_reaches_phase2(tmp_path):
 
     result = run(
         [{"source_id": "invented", "project_id": "ai26", "text": "Synthetic claim"}],
-        analyze=model, workdir=tmp_path, config={"structured_core": True},
+        analyze=model,
+        workdir=tmp_path,
+        config={"structured_core": True},
     )
     assert not result["failures"]
