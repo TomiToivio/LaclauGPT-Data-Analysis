@@ -18,13 +18,14 @@ def run_phase_2(
     *,
     analyze: Analyze,
     now: Callable[[], str] | None = None,
+    structured: bool = False,
 ) -> StepResult:
     """Run the single phase-2 step, unless it already completed for this source."""
     step = "discourse_analysis"
     if store.completed(item, step):
         return StepResult(step=step, status=StepStatus.SKIPPED, reason="already_completed")
     try:
-        result = step_1_discourse_analysis.run(item, analyze=analyze)
+        result = step_1_discourse_analysis.run(item, analyze=analyze, structured=structured)
     except Exception as exc:  # noqa: BLE001 - persist the failure for retry
         result = StepResult(status=StepStatus.FAILED, error=type(exc).__name__)
     store.save(item, result, updated_at=(now or _now)())

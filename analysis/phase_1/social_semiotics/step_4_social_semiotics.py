@@ -48,7 +48,7 @@ def _sources_block(item: SourceItem, previous: dict, media: dict[str, str]) -> s
     return "\n".join(lines)
 
 
-def run(item: SourceItem, previous: dict, *, analyze: Analyze) -> StepResult:
+def run(item: SourceItem, previous: dict, *, analyze: Analyze, structured: bool = False) -> StepResult:
     """Produce the human-readable social-semiotic analysis."""
     text = str(previous.get("text") or "").strip()
     transcript = str(previous.get("transcript") or "").strip()
@@ -57,7 +57,14 @@ def run(item: SourceItem, previous: dict, *, analyze: Analyze) -> StepResult:
     if not (text or transcript or has_media_description):
         return StepResult(step="social_semiotics", status=StepStatus.SKIPPED, reason="no_evidence")
 
-    analysis = analyze(PROMPT, _sources_block(item, previous, media)).strip()
+    content = _sources_block(item, previous, media)
+    if structured:
+        from analysis.core_output import analyze_core
+
+        output = analyze_core("multimodality", content, analyze)
+        output.update(language=item.language, analysis_language="en")
+        return StepResult(step="social_semiotics", status=StepStatus.DONE, output=output)
+    analysis = analyze(PROMPT, content).strip()
     if not analysis:
         return StepResult(
             step="social_semiotics",

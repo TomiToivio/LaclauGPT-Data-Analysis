@@ -41,7 +41,7 @@ from pathlib import Path
 from typing import Callable
 
 REPO = Path(__file__).resolve().parents[1]
-for _directory in (REPO / "analysis", REPO / "analysis" / "phase_1", REPO / "analysis" / "phase_2"):
+for _directory in (REPO, REPO / "analysis", REPO / "analysis" / "phase_1", REPO / "analysis" / "phase_2"):
     if str(_directory) not in sys.path:
         sys.path.insert(0, str(_directory))
 
@@ -60,6 +60,7 @@ Analyze = Callable[[str, str], str]
 CONFIG: dict = {
     "phase_1": True,
     "phase_2": True,
+    "structured_core": False,
     "phase_3": {
         "dna": True,
         "sna": False,
@@ -86,7 +87,7 @@ def _source_item_kwargs(item: dict) -> dict:
     return kwargs
 
 
-def _phase_1(items: list[dict], analyze: Analyze, workdir: Path) -> tuple[list[dict], list[str]]:
+def _phase_1(items: list[dict], analyze: Analyze, workdir: Path, structured: bool = False) -> tuple[list[dict], list[str]]:
     """Run phase 1 for every item; return the per-item results and the failures."""
     from social_semiotics import Phase1Store, SourceItem, run_phase_1
 
@@ -95,13 +96,15 @@ def _phase_1(items: list[dict], analyze: Analyze, workdir: Path) -> tuple[list[d
     failures: list[str] = []
     for item in items:
         prepared = SourceItem(**_source_item_kwargs(item))
-        result = run_phase_1(prepared, store, analyze=analyze)
+        result = run_phase_1(prepared, store, analyze=analyze, structured=structured)
         results.append(
             {
                 "source_id": prepared.source_id,
                 "project_id": prepared.project_id,
                 "text": item.get("text", ""),
                 "phase_1": result.analysis,
+                "phase_1_structured": (result.step("social_semiotics").output.get("structured")
+                                       if structured and result.step("social_semiotics") else None),
                 "modes": result.modes,
                 "failed": [step.step for step in result.failed],
             }
@@ -111,7 +114,7 @@ def _phase_1(items: list[dict], analyze: Analyze, workdir: Path) -> tuple[list[d
 
 
 def _phase_2(
-    documents: list[dict], analyze: Analyze, workdir: Path
+    documents: list[dict], analyze: Analyze, workdir: Path, structured: bool = False
 ) -> tuple[list[dict], list[str]]:
     """Run phase 2 over what phase 1 wrote; return the documents with their discourse analysis."""
     from discourse_analysis import DiscourseStore, Phase1Handoff, run_phase_2
@@ -128,11 +131,14 @@ def _phase_2(
         handoff = Phase1Handoff(
             source_id=document["source_id"],
             project_id=document["project_id"],
-            social_semiotics=document["phase_1"],
+            social_semiotics=(document["phase_1"] + "\n\nSTRUCTURED PHASE 1:\n" +
+                              json.dumps(document["phase_1_structured"], ensure_ascii=False)
+                              if structured and document.get("phase_1_structured") is not None
+                              else document["phase_1"]),
             text=document["text"],
             modes_available=[mode for mode, present in document["modes"].items() if present],
         )
-        step = run_phase_2(handoff, store, analyze=analyze)
+        step = run_phase_2(handoff, store, analyze=analyze, structured=structured)
         document["phase_2"] = str(step.output.get("analysis", ""))
         if step.status is not None and str(step.status) == "failed":
             failures.append(f"phase 2 {document['source_id']}: {step.error}")
@@ -153,6 +159,16 @@ def run(
     """
     settings = {**CONFIG, **(config or {})}
     workdir = Path(workdir)
+    structured = bool(settings.get("structured_core"))
+    if structured:
+        from analysis.core_output import VERSION
+
+        if not settings["phase_1"] or not settings["phase_2"]:
+            raise ValueError("structured core requires both phases")
+
+        # Keep new prompt checkpoints separate from existing prose runs.
+        workdir = workdir / VERSION
+        settings["phase_3"] = {}
     workdir.mkdir(parents=True, exist_ok=True)
     # The effective switchboard, not the module default: a reader of the run log must be able to see
     # that phase 3 was off without opening the work directory or the calling shell.
@@ -177,12 +193,12 @@ def run(
     ]
 
     if settings["phase_1"]:
-        documents, failures = _phase_1(items, analyze, workdir)
+        documents, failures = _phase_1(items, analyze, workdir, structured)
         summary["ran"].append("phase_1")
         summary["failures"] += failures
 
     if settings["phase_2"]:
-        documents, failures = _phase_2(documents, analyze, workdir)
+        documents, failures = _phase_2(documents, analyze, workdir, structured)
         summary["ran"].append("phase_2")
         summary["failures"] += failures
 
@@ -273,6 +289,7 @@ def main(argv: list[str] | None = None) -> int:
             "this switchboard declares for it."
         ),
     )
+    parser.add_argument("--structured-core", action="store_true", help="Use the minimal December JSON contract; phase 3 off")
     args = parser.parse_args(argv)
 
     if args.config:
@@ -288,6 +305,9 @@ def main(argv: list[str] | None = None) -> int:
             override = _phases_override(args.phases)
         except ValueError as error:
             parser.error(str(error))
+
+    if args.structured_core:
+        override = {**(override or {}), "structured_core": True}
 
     from social_semiotics.inference import endpoint_analyze_from_env, endpoint_identity_from_env
 
