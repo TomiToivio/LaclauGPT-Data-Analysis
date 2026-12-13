@@ -41,7 +41,7 @@ from pathlib import Path
 from typing import Callable
 
 REPO = Path(__file__).resolve().parents[1]
-for _directory in (REPO / "analysis", REPO / "analysis" / "phase_1", REPO / "analysis" / "phase_2"):
+for _directory in (REPO, REPO / "analysis", REPO / "analysis" / "phase_1", REPO / "analysis" / "phase_2"):
     if str(_directory) not in sys.path:
         sys.path.insert(0, str(_directory))
 
@@ -103,6 +103,8 @@ def _phase_1(items: list[dict], analyze: Analyze, workdir: Path, structured: boo
                 "project_id": prepared.project_id,
                 "text": item.get("text", ""),
                 "phase_1": result.analysis,
+                "phase_1_structured": (result.step("social_semiotics").output.get("structured")
+                                       if structured and result.step("social_semiotics") else None),
                 "modes": result.modes,
                 "failed": [step.step for step in result.failed],
             }
@@ -129,7 +131,10 @@ def _phase_2(
         handoff = Phase1Handoff(
             source_id=document["source_id"],
             project_id=document["project_id"],
-            social_semiotics=document["phase_1"],
+            social_semiotics=(document["phase_1"] + "\n\nSTRUCTURED PHASE 1:\n" +
+                              json.dumps(document["phase_1_structured"], ensure_ascii=False)
+                              if structured and document.get("phase_1_structured") is not None
+                              else document["phase_1"]),
             text=document["text"],
             modes_available=[mode for mode, present in document["modes"].items() if present],
         )
@@ -157,6 +162,9 @@ def run(
     structured = bool(settings.get("structured_core"))
     if structured:
         from analysis.core_output import VERSION
+
+        if not settings["phase_1"] or not settings["phase_2"]:
+            raise ValueError("structured core requires both phases")
 
         # Keep new prompt checkpoints separate from existing prose runs.
         workdir = workdir / VERSION
