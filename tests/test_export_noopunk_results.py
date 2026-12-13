@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import sqlite3
 
+import pytest
 from tools.export_noopunk_results import build_documents, fingerprint, write_documents
 
 
@@ -203,3 +204,28 @@ def test_write_documents_supersedes_changed_content(tmp_path):
     current = [d for d in fake.docs if "superseded_by" not in d]
     assert len(current) == 1
     assert current[0]["result"]["analysis"] == {"old": False}
+
+
+def test_only_explicit_ai26_rows_are_decoded(tmp_path):
+    db = tmp_path / "phase_2.sqlite3"
+    _phase2(db, [
+        (project, "same", "discourse_analysis", "done", output, "", "", "now")
+        for project, output in [
+            ("ai26", json.dumps(_sample_analysis())),
+            ("other", "unreadable"),
+            ("", "unreadable"),
+            ("AI26", "unreadable"),
+        ]
+    ])
+    docs = build_documents(db, run_id="synthetic")
+    assert len(docs) == 1
+    assert docs[0]["result"]["analysis"] == _sample_analysis()
+    with pytest.raises(ValueError, match="ai26"):
+        build_documents(db, run_id="synthetic", project_id="other")
+
+
+def test_writer_checks_entire_batch_before_first_write():
+    fake = _FakeResults()
+    with pytest.raises(ValueError, match="ai26"):
+        write_documents(fake, iter([{"project_id": "ai26"}, {"project_id": "other"}]))
+    assert fake.docs == []
