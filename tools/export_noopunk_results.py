@@ -52,8 +52,8 @@ def iter_done_phase2(phase2: Path) -> Iterable[dict[str, Any]]:
     try:
         rows = conn.execute(
             "SELECT project_id, source_id, status, output, error, reason"
-            " FROM step_results WHERE step = ?",
-            (STEP,),
+            " FROM step_results WHERE step = ? AND project_id COLLATE BINARY = ?",
+            (STEP, PROJECT_ID),
         ).fetchall()
     finally:
         conn.close()
@@ -63,7 +63,7 @@ def iter_done_phase2(phase2: Path) -> Iterable[dict[str, Any]]:
         if not row["source_id"] or not row["output"]:
             continue
         yield {
-            "project_id": row["project_id"] or PROJECT_ID,
+            "project_id": row["project_id"],
             "source_id": row["source_id"],
             "status": row["status"],
             "output": json.loads(row["output"]),
@@ -92,6 +92,8 @@ def build_documents(
     exported_at: datetime | None = None,
 ) -> list[dict[str, Any]]:
     """Map finished phase-2 rows to canonical ledger documents (pure mapping)."""
+    if project_id != PROJECT_ID:
+        raise ValueError("This exporter only supports ai26")
     stamped = exported_at or datetime.now(timezone.utc)
     docs: list[dict[str, Any]] = []
     for row in iter_done_phase2(phase2):
@@ -131,7 +133,10 @@ def write_documents(collection: Any, documents: Iterable[dict[str, Any]]) -> dic
     update_many).
     """
     counts = {"current": 0, "superseded": 0, "skipped": 0}
-    for doc in documents:
+    batch = list(documents)
+    if any(doc.get("project_id") != PROJECT_ID for doc in batch):
+        raise ValueError("Refusing batch outside ai26")
+    for doc in batch:
         current = collection.find_one(
             {
                 "project_id": doc["project_id"],
@@ -189,7 +194,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--run-id", required=True, help="ledger run id, e.g. ai26-noopunk-qwen-20261212T184007Z"
     )
-    parser.add_argument("--project-id", default=PROJECT_ID)
+    parser.add_argument("--project-id", choices=[PROJECT_ID], default=PROJECT_ID)
     parser.add_argument("--model", default=MODEL)
     parser.add_argument("--mongo-uri", default="")
     parser.add_argument("--mongo-database", default="")
