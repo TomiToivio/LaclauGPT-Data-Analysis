@@ -57,6 +57,21 @@ class TestOutageShape:
         assert "capacity outage ended" in report.sentence()
         assert report.intervals[-1].capacity_parks == 3
 
+    def test_the_ended_sentence_dates_the_interval_it_quotes(self):
+        """A journal-wide total printed beside a fresh timestamp reads as a fresh outage."""
+        report = summarise(
+            [
+                *JOURNAL,
+                event("2026-11-26T00:40:00+00:00", "cycle_completed"),
+                event("2026-11-26T01:40:00+00:00", "cycle_completed"),
+            ]
+        )
+        sentence = report.sentence()
+        assert not report.ongoing
+        assert "in this journal" in sentence
+        assert "2026-11-25T20:48:45+00:00" in sentence
+        assert "2026-11-26T00:40:00+00:00" in sentence
+
     def test_a_lock_alone_is_not_a_capacity_outage(self):
         report = summarise(
             [

@@ -105,6 +105,22 @@ class LLMEmptyResponseError(ProviderError):
     """
 
 
+class LLMNotScheduledError(TransientProviderError):
+    """Raised when the endpoint accepted the call but never ran the model (issue #885).
+
+    Ollama answers HTTP 200 with an empty completion and ``done_reason: "load"`` when it
+    returns before the requested model is resident, typically because a shared instance is
+    holding other tenants' models and never schedules ours. The model produced no token at
+    all, so this is a property of the *provider's scheduler*, not of the generation and not
+    of the document: it must not spend a document's retry budget, and the cycle should park
+    as ``provider_unavailable`` rather than reporting a generic task failure.
+
+    It subclasses :class:`TransientProviderError` so the existing infrastructure path
+    refunds the attempt, and its message carries a capacity marker so
+    ``provider_capacity.is_capacity_unavailable`` recognises it.
+    """
+
+
 @runtime_checkable
 class LLMProvider(Protocol):
     """Minimal provider boundary used by the pipeline stages."""

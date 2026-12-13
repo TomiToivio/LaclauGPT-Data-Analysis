@@ -31,6 +31,7 @@ def append_tick(
     reject_threshold: int = 0,
     stall_threshold: int = 0,
     progress_path: Path | None = None,
+    cycle_started: str = "",
 ) -> dict:
     """Write exactly one atomic JSONL event per invocation, including skipped ticks."""
     if exit_code == 75:
@@ -57,6 +58,26 @@ def append_tick(
         "report_status": report_status or None,
         "git_sha": git_sha or None,
     }
+    # #862 item 3: a cycle's runtime is a query, not an inference. The wrapper passes
+    # cycle_started (ISO-8601) when a worker actually began; the elapsed seconds and
+    # finished stamp make p95 runtime computable from the journal alone. Skipped ticks
+    # (no worker) carry no cycle_started and therefore no elapsed.
+    if cycle_started:
+        try:
+            started = datetime.fromisoformat(cycle_started)
+            if started.tzinfo is None:
+                started = started.replace(tzinfo=timezone.utc)
+            finished = datetime.now(timezone.utc)
+            event["cycle_started_utc"] = started.astimezone(timezone.utc).isoformat()
+            event["cycle_finished_utc"] = finished.isoformat()
+            event["cycle_elapsed_seconds"] = max(0, round((finished - started).total_seconds(), 1))
+        except (ValueError, TypeError):
+            # Never fail a cycle because a start stamp was malformed; the journal keeps
+            # the outcome and the malformed value is not propagated.
+            event["cycle_started_utc"] = None
+            event["cycle_finished_utc"] = None
+            event["cycle_elapsed_seconds"] = None
+            event["cycle_started_malformed"] = True
     progress_units = 0
     if progress_path is not None:
         # A checkpoint is only evidence of the last completed boundary, not proof
@@ -127,8 +148,12 @@ def append_tick(
                 else:
                     in_reject = False
                 stall_streak += 1
-                if state in ("already_running", "preflight_rejected", "cycle_failed",
-                              CAPACITY_OUTCOME):
+                if state in (
+                    "already_running",
+                    "preflight_rejected",
+                    "cycle_failed",
+                    CAPACITY_OUTCOME,
+                ):
                     stall_reasons[str(state)] = stall_reasons.get(str(state), 0) + 1
             if outcome == "cycle_completed":
                 # The success that ends a stall must read as zero on its own event, and it is
@@ -136,8 +161,12 @@ def append_tick(
                 stall_streak = 0
                 stall_reasons = {}
                 last_success = str(event["timestamp_utc"])
-            elif outcome in ("already_running", "preflight_rejected", "cycle_failed",
-                             CAPACITY_OUTCOME):
+            elif outcome in (
+                "already_running",
+                "preflight_rejected",
+                "cycle_failed",
+                CAPACITY_OUTCOME,
+            ):
                 # A cycle that moved work is progress even if the worker exited 1 for one
                 # retried task; only a tick that moved nothing advances the stall.
                 if stage == "complete" and progress_units > 0:
@@ -239,6 +268,11 @@ def main() -> None:
         default=0,
         help="alert when this many consecutive ticks complete no cycle, whatever the reason",
     )
+    parser.add_argument(
+        "--cycle-started",
+        default="",
+        help="ISO-8601 timestamp of when the worker cycle began (#862 item 3); skipped ticks omit it",
+    )
     args = parser.parse_args()
     append_tick(
         args.path,
@@ -252,6 +286,7 @@ def main() -> None:
         reject_threshold=args.reject_threshold,
         stall_threshold=args.stall_threshold,
         progress_path=args.progress_path,
+        cycle_started=args.cycle_started,
     )
 
 

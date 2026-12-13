@@ -119,9 +119,16 @@ class OutageReport:
                 f"{self.completed_cycles} completed of {self.events} cycle event(s)"
             )
         if self.capacity_cycles:
+            spans = [interval for interval in self.intervals if interval.is_capacity]
+            latest = spans[-1] if spans else None
+            window = (
+                f", latest {latest.started_utc} -> {latest.ended_utc} ({latest.duration_hours} h)"
+                if latest is not None
+                else ""
+            )
             return (
                 f"capacity outage ended: {self.capacity_cycles} parked cycle(s) across "
-                f"{sum(1 for i in self.intervals if i.is_capacity)} interval(s); "
+                f"{len(spans)} interval(s) in this journal{window}; "
                 f"last completed cycle {self.last_success_utc or 'never in this journal'}"
             )
         return f"no capacity outage in {self.events} cycle event(s)"

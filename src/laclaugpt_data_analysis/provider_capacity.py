@@ -47,6 +47,10 @@ CAPACITY_MARKERS: tuple[str, ...] = (
     "model not loaded",
     "status code: 503",
     "503 service unavailable",
+    # #885: Ollama returns an empty completion with done_reason=load when it answers before the
+    # model is resident. The model never ran, so this is the scheduler refusing, not a blank
+    # answer produced by a model that was asked the question.
+    "model not scheduled",
 )
 
 #: The outcome a worker records when it stops because the provider cannot serve requests.

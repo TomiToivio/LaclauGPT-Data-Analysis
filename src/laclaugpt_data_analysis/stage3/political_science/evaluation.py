@@ -15,6 +15,17 @@ makes them impossible to sidestep:
 4. **A false split is named at the entity.** If the mentions of one gold entity are attributed to two or
    more predicted identities, the identity system is inconsistent even when every individual mention
    "linked" something. That is reported per gold entity with the predicted ids.
+5. **A span is scored inside its source unit.** Two identical offsets in two different documents are two
+   different mentions; pooling them would turn a document boundary into a phantom match. Matching is
+   one-to-one, deterministic, and independent of the order the input lists arrive in.
+6. **One result row per mention.** A producer that emits two rows for the same mention is refused rather than
+   silently collapsed: keeping one hides the defect and keeping both inflates coverage above 1.0.
+7. **A review flag is counted whether or not a link was selected.** Workload is what a reviewer must look at,
+   not what the linker decided to attach.
+
+A link attached to a mention outside the gold frame is refused, so a report produced by :func:`evaluate` is
+conditional on its gold frame: it scores identities for mentions a researcher already adjudicated, and it does not
+estimate how many detected spans were never adjudicated. Report that separately.
 
 Nothing here decides whether a score is good. A gold set is a researcher's instrument; this module only
 refuses to flatter it.
@@ -22,7 +33,7 @@ refuses to flatter it.
 
 from __future__ import annotations
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from typing import Iterable, Literal, Mapping, Sequence
 
@@ -138,6 +149,15 @@ def _overlaps(a: Mention, b: Mention) -> bool:
     return union > 0 and intersection / union >= 0.5
 
 
+def _span_key(mention: Mention, *, with_offsets: bool) -> tuple:
+    """The unit a span is comparable in: one document, one revision, and (for exact mode) the offsets."""
+    return (
+        (mention.source_id, mention.source_revision, mention.start, mention.end)
+        if with_offsets
+        else (mention.source_id, mention.source_revision)
+    )
+
+
 def score_spans(
     gold: Sequence[Mention],
     predicted: Sequence[Mention],
@@ -146,28 +166,36 @@ def score_spans(
 ) -> SpanScore:
     """Span detection only — identity is ignored here on purpose.
 
-    ``exact`` compares offsets; ``overlap`` accepts a candidate whose intersection over union with the
-    gold span is at least 0.5, because a NER model's boundary disagreement and its missing entity are
-    different failures and a single exact count conflates them.
+    ``exact`` compares offsets *within a source unit*; ``overlap`` accepts a candidate whose intersection over
+    union with the gold span is at least 0.5, again only inside the same ``(source_id, source_revision)``.
+    Two documents routinely start with the same words at the same offset, and a scorer that matches across that
+    boundary reports a phantom true positive. Matching is one-to-one and order-independent: candidates are
+    sorted before they are matched, so shuffling the input cannot change the score.
     """
     if mode not in ("exact", "overlap"):
         raise ValueError(f"unknown span mode: {mode}")
 
-    matched_gold: set[int] = set()
-    true_positives = 0
-    for candidate in predicted:
-        for index, reference in enumerate(gold):
-            if index in matched_gold:
-                continue
-            hit = (
-                candidate.start == reference.start and candidate.end == reference.end
-                if mode == "exact"
-                else _overlaps(candidate, reference)
-            )
-            if hit:
+    if mode == "exact":
+        gold_counts = Counter(_span_key(mention, with_offsets=True) for mention in gold)
+        predicted_counts = Counter(_span_key(mention, with_offsets=True) for mention in predicted)
+        true_positives = sum(
+            min(count, predicted_counts.get(key, 0)) for key, count in gold_counts.items()
+        )
+    else:
+        matched_gold: set[int] = set()
+        true_positives = 0
+        for candidate in sorted(predicted, key=lambda m: (*_span_key(m, with_offsets=True), m.mention_id)):
+            for index, reference in enumerate(gold):
+                if index in matched_gold:
+                    continue
+                if _span_key(candidate, with_offsets=False) != _span_key(reference, with_offsets=False):
+                    continue
+                if not _overlaps(candidate, reference):
+                    continue
                 matched_gold.add(index)
                 true_positives += 1
                 break
+
     return SpanScore(
         true_positives=true_positives,
         false_positives=len(predicted) - true_positives,
@@ -182,14 +210,25 @@ def score_links(
     """Compare links against a gold mapping of ``mention_id -> entity_id | None``.
 
     ``None`` in gold means the mention has no identity in the registry — an abstention is then correct
-    and a link is a false merge. A result whose mention is not in gold is refused rather than ignored:
-    an evaluation that silently drops unmatched rows can report any precision it likes.
+    and a link is a false merge. A result whose mention is not in gold, or two result rows for one mention,
+    is refused rather than ignored or collapsed: an evaluation that silently drops or de-duplicates rows can
+    report any precision it likes.
+
+    A wrong link to a mention whose gold entity is known is counted twice on purpose — as a false merge in the
+    precision denominator and as a missed link in the recall denominator. The mention did receive an identity and
+    that identity was wrong, so the correct link did not happen; scoring it as neither would let a system link
+    everything wrongly and still show full recall.
     """
     known = set(gold)
     seen: set[str] = set()
     unknown = [result.mention_id for result in results if result.mention_id not in known]
     if unknown:
         raise ValueError(f"results for mentions absent from the gold set: {sorted(unknown)}")
+    duplicates = sorted(
+        mention_id for mention_id, count in Counter(r.mention_id for r in results).items() if count > 1
+    )
+    if duplicates:
+        raise ValueError(f"duplicate result rows for mentions: {duplicates}")
 
     correct = wrong = abstained = nil = review = missed = 0
     false_merges: list[str] = []
@@ -197,6 +236,9 @@ def score_links(
 
     for result in results:
         seen.add(result.mention_id)
+        # Before any branch: a flagged mention is review work whether the linker attached something or not.
+        if result.requires_review:
+            review += 1
         reference = gold[result.mention_id]
         if result.entity_id is None:
             if result.method == "nil":
@@ -214,8 +256,7 @@ def score_links(
             false_merges.append(result.mention_id)
             if reference is not None:
                 per_gold_entity[reference].add(result.entity_id)
-        if result.requires_review:
-            review += 1
+                missed += 1
 
     # Gold mentions with no result at all are misses, not absent rows.
     for mention_id, reference in gold.items():

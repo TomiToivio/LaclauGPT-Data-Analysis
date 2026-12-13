@@ -436,6 +436,7 @@ def ready_handoff_query(
     before: str | None = None,
     exclude_platforms: Sequence[str] | None = None,
     step0_required: bool = False,
+    collection_id: str | None = None,
     min_text_chars: int = 0,
 ) -> dict[str, Any]:
     """Build the canonical Collection -> Analysis handoff query.
@@ -452,13 +453,13 @@ def ready_handoff_query(
     back than every live strata, so 29 of 30 backfill completions were X while the non-X tail grew. It is
     opt-in and empty by default, so nothing changes until a caller asks for it.
 
-    ``min_text_chars`` (issue #302) is the pool floor: a value above 0 restricts selection to records
-    whose ``content.text`` is a string of at least that many characters, which is exactly the pool
-    definition the coverage figure counts (`handoff.status = "ready"` AND
-    `$strLenCP(content.text) >= 300`). The default 0 keeps the selection unchanged for callers that
-    deliberately want every ready record (e.g. tests that assert the bare query shape); deployed workers
-    pass the configured pool floor so their effort and the published coverage describe the same document
-    set.
+    ``collection_id`` is the collection boundary (#899): ``project_id`` is shared, so a scoped or test
+    collection can sit beside the production one and satisfy every other condition. Measured on 2026-12-11,
+    ``ai26`` held 34,608 records and ``ai26_tiktok_multimodal_test`` held 40 — of which 11 were ``ready``,
+    over 300 characters and therefore eligible for production analysis. The unique index
+    ``routing_source_unique`` is ``(project_id, collection_id, source_url)``, i.e. the schema already treats
+    the collection as part of identity while this query ignored it. Opt-in and unset by default so no
+    caller's selection changes silently.
     """
     query: dict[str, Any] = {
         "project_id": project_id,
@@ -466,13 +467,13 @@ def ready_handoff_query(
         # Do not filter handoff.run_id: it is a producer/capture provenance id.
         # Project, readiness and publication floor define the eligible corpus.
     }
-    # Issue #302: the >=300-character floor is part of the pool definition the coverage figure
-    # counts. Apply it in the same selection so the worker's effort and the published pool
-    # describe the same document set. $type: string excludes absent/non-string text, and $expr
-    # is evaluated against the stored document, mirroring the pool query exactly.
-    if min_text_chars > 0:
+    if project_id == "ai26" and min_text_chars > 0:
         query["content.text"] = {"$type": "string"}
-        query["$expr"] = {"$gte": [{"$strLenCP": "$content.text"}, min_text_chars]}
+        query["$expr"] = {"$gte": [{"$strLenCP": {"$cond": [{"$eq": [{"$type": "$content.text"}, "string"]}, "$content.text", ""]}}, min_text_chars]}
+    scoped_collection = str(collection_id).strip() if collection_id else ""
+    if scoped_collection:
+        # #899: a test collection shares project_id, so only this field separates it from the corpus.
+        query["collection_id"] = scoped_collection
     # Step 0 is evaluated by the handler before analysis, using the revision-keyed
     # sidecar. Filtering raw records here would prevent undecided items ever reaching it.
     # Keep the argument for callers using the old query signature.
@@ -553,16 +554,16 @@ class MongoCollectionHandoff:
             if getattr(settings, "claim_max_age_days", None) is not None
             else os.environ.get("LACLAUGPT_CLAIM_MAX_AGE_DAYS")
         )
-        # Issue #302: the pool floor — the minimum content.text length a record must have to be
-        # counted in the coverage pool. The published coverage figure and the worker's selection
-        # must agree, so the deployed worker passes this into every ready-handoff query. 0 would
-        # disable the floor (fall back to the pre-#302 behaviour); the default is the pool's own
-        # 300. Settings carries a field so deployments can raise/lower it without editing code.
-        self.min_text_chars = _positive_int(
-            getattr(settings, "claim_min_text_chars", None)
-            if getattr(settings, "claim_min_text_chars", None) is not None
-            else os.environ.get("LACLAUGPT_CLAIM_MIN_TEXT_CHARS"),
-            default=300,
+        self.min_text_chars = _positive_int(getattr(settings, "claim_min_text_chars", 0))
+        #: #302: platforms this host must never claim. A comma list, normalised to lower case so
+        #: ``TikTok`` and ``tiktok`` are one platform — the platform field is written by several collectors.
+        raw_excluded = (
+            getattr(settings, "claim_exclude_platforms", None)
+            or os.environ.get("LACLAUGPT_CLAIM_EXCLUDE_PLATFORMS", "")
+            or ""
+        )
+        self.claim_exclude_platforms = tuple(
+            sorted({part.strip().casefold() for part in str(raw_excluded).split(",") if part.strip()})
         )
         # Issue #597: Step 0 must be enforced on every execution path, so the switch lives on the
         # handoff source and not in one caller. Off by default: it is enabled per deployment.
@@ -574,6 +575,13 @@ class MongoCollectionHandoff:
             "yes",
             "on",
         }
+        # Issue #899: production analysis must not claim documents from a sibling
+        # collection that shares the project id (e.g. ai26_tiktok_multimodal_test).
+        # Opt-in per deployment: unset keeps the historical unscoped behaviour; the
+        # Laskin wrapper (run_ai26_laskin.sh) defaults it to the production id.
+        self.collection_id = (
+            os.environ.get("LACLAUGPT_COLLECTION_ID", "") or ""
+        ).strip() or None
         if self.step0_required:
             # Activation is a deployment decision, but it must not start on a host that cannot
             # decide every record. The preflight checks the catalogue and the typed endpoint
@@ -629,6 +637,7 @@ class MongoCollectionHandoff:
                     **ready_handoff_query(
                         project_id=self.project_id, not_before=self.not_before,
                         platform=self.platform, before=self.before,
+                        collection_id=getattr(self, "collection_id", None),
                         min_text_chars=getattr(self, "min_text_chars", 0),
                     ),
                     "source_url": task.record_ref, "handoff.handoff_key": task.idempotency_key,
@@ -654,6 +663,7 @@ class MongoCollectionHandoff:
             # collection) never ran __init__, so the attribute may be absent; the default has
             # to match __init__'s, which is off unless the deployment asked for the gate.
             step0_required=getattr(self, "step0_required", False),
+            collection_id=getattr(self, "collection_id", None),
             min_text_chars=getattr(self, "min_text_chars", 0),
         ), run_id)
         if str(getattr(self, "media_capability", "video")) == "text":
@@ -674,6 +684,20 @@ class MongoCollectionHandoff:
             published = dict(query.get("handoff.published_at") or {})
             published["$gte"] = cutoff
             query["handoff.published_at"] = published
+        excluded_platforms = tuple(getattr(self, "claim_exclude_platforms", ()) or ())
+        if excluded_platforms:
+            # #302: a platform this host must not claim is excluded here, at the query, so it is never
+            # claimed and then skipped. Merged with any platform constraint already present rather than
+            # overwriting it, because a scoped backfill sets `source.platform` too. Sorted so the query is
+            # byte-identical across runs and a log diff means a real change.
+            excluded_list = sorted(excluded_platforms)
+            existing = query.get("source.platform")
+            if existing is None:
+                query["source.platform"] = {"$nin": excluded_list}
+            elif isinstance(existing, str):
+                query["source.platform"] = {"$in": [existing], "$nin": excluded_list}
+            else:
+                query["source.platform"] = {**existing, "$nin": excluded_list}
         if str(getattr(self, "claim_order", "priority")) == "published_desc":
             # Recency is the primary key (#775): the newest document anywhere in the frame goes
             # first, whatever its stratum. source_priority survives only as a tie-break so two posts
@@ -725,6 +749,10 @@ class MongoCollectionHandoff:
         if limit < 1:
             return []
         platform = self.platform if platform is None else platform
+        excluded = {
+            *(str(name).strip().casefold() for name in (exclude_platforms or ()) if str(name).strip()),
+            *(getattr(self, "claim_exclude_platforms", ()) or ()),
+        }
         cursor = (
             self.collection.find(
                 tiktok_pilot.scoped_query(ready_handoff_query(
@@ -732,8 +760,9 @@ class MongoCollectionHandoff:
                     run_id=run_id,
                     not_before=self.not_before,
                     platform=platform,
-                    exclude_platforms=exclude_platforms,
+                    exclude_platforms=sorted(excluded),
                     step0_required=getattr(self, "step0_required", False),
+                    collection_id=getattr(self, "collection_id", None),
                     min_text_chars=getattr(self, "min_text_chars", 0),
                 ), run_id),
                 {"handoff": 1, "_id": 0},

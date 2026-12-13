@@ -91,18 +91,34 @@ its own review, and it is not smuggled in through an enrichment contract.
 - **No live activation.** A reviewer decides whether Stage 0 wires `ep24_compat` at all; the test suite asserts
   that `stage0/` does not import it today.
 
-## What a reviewer has to decide
+## Decisions taken — 2026-12-10 (owner)
 
-1. **Type registry.** Which type ids are approved for EP24, and who maintains them? The contract takes strings;
-   it does not decide the vocabulary.
-2. **Roster.** Which registry is authorised for person identity, and what is the corroboration standard for
-   "public role"?
-3. **Reconciliation policy.** When Stage 1 contradicts Stage 0 — the transcript says one thing, the caption
-   another — does the record carry both, or does one win? The contract can express both; the policy is not mine
-   to set.
-4. **Sentiment baseline.** Is NewsSentiment agreement reported as a validation statistic, or used to choose
-   between instruments?
+The four questions this contract could not answer were answered by the owner, and the answers are now code in
+`ep24_compat/decisions.py` with tests in `tests/test_issue866_owner_decisions.py`:
 
-Until those four are answered, Stage 0 enrichment stays review-only.
+1. **Roster — the legacy workbook is an approved roster.** A person may carry a canonical id and a display
+   name when the identity comes from the normalised EP24 workbook (LaclauGPT-Private#232). The record must
+   name the roster (`roster_id: legacy_workbook`); an identity without a named roster is refused.
+2. **Party conflicts — country and/or European Parliament group decide.** A country match separates national
+   parties sharing a name; where two candidates share a country, the EP group separates them. Three named
+   conflicts behave as recorded: the Finnish SDP naming split and the Irish `IndependentS 4 Change` typo are
+   spelling variants to be kept as aliases of one entity, while the French socialist split is two distinct
+   parties that neither dimension separates — so it stays unresolved rather than guessed.
+3. **Floating-signifier candidacy — N, and it is not inferred.** The core floating and empty signifiers are
+   predetermined in the codebooks. A role comes from a codebook entry or a reviewer's decision with a stated
+   basis; a model may not assign one.
+4. **Vocabulary — affect, sentiment and emotion are three terms with three sources.** Affect is the core
+   Laclauian term; sentiment is what sentiment analysis measures; emotion is sometimes used in multimodal
+   social semiotics. They are never interchanged, and the pipeline runs without waiting for them to be
+   reconciled — the empirical work will show where they overlap.
+5. **Themes — the paper's themes for the time being.** 122 workbook labels against the paper's 127; the
+   five-label discrepancy stays recorded, not smoothed over.
 
-LaclauGPT
+### Still a reviewer's call
+
+- **Reconciliation policy.** When Stage 1 contradicts Stage 0, the contract can carry both; which one wins is
+  a policy, not a schema.
+- **Sentiment baseline.** Whether NewsSentiment agreement is reported as a validation statistic or used to
+  choose between instruments.
+
+Until those two are answered, Stage 0 enrichment stays review-only.

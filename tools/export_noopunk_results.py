@@ -1,0 +1,228 @@
+"""Export Noopunk Qwen phase-2 results into the shared AI26 results ledger (#898).
+
+The Noopunk Qwen batch writes its analysis into SQLite stores under `--workdir`
+(`analysis/run.py`, docs/AI26_NOOPUNK_ANALYSIS.md). Nothing from that path ever
+reached `ai26__analysis_results`, so the authorised researcher dashboards, which
+read that collection only, could not see what the Qwen leg concluded.
+
+This tool is the deliberate, explicit exception to the "distributed worker owns
+durable results" rule: it is run by hand on Noopunk after a Qwen batch, reads the
+phase-2 store read-only, and inserts one canonical result document per
+`discourse_analysis` step that finished with `done`.
+
+Document shape mirrors the distributed writer (task_queue/mongo_store.py:
+project_id, run_id, idempotency_key, source_url, result, provenance,
+generation_fingerprint, created_at) so the dashboard read path needs no change.
+The same uniqueness/supersede semantics apply: one current row per
+(project_id, run_id, source_url); a re-export with a changed fingerprint
+supersedes rather than duplicates.
+
+Usage (dry-run by default):
+
+    python tools/export_noopunk_results.py \
+        --workdir data/analysis/noopunk-20261212T184007Z \
+        --run-id ai26-noopunk-qwen-20261212T184007Z \
+        --mongo-database spectacleScraper          # or env LACLAUGPT_MONGODB_DATABASE
+    # repeat with --apply to write
+
+Requires pymongo and the LACLAUGPT_MONGODB_URI env var (or --mongo-uri).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sqlite3
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Iterable, Mapping
+
+PROJECT_ID = "ai26"
+MODEL = "qwen3.8-flash"
+STEP = "discourse_analysis"
+
+
+def iter_done_phase2(phase2: Path) -> Iterable[dict[str, Any]]:
+    """One dict per finished discourse_analysis row, JSON output parsed."""
+    if not phase2.is_file():
+        raise FileNotFoundError(f"phase-2 store not found: {phase2}")
+    conn = sqlite3.connect(f"file:{phase2}?mode=ro", uri=True)
+    conn.row_factory = sqlite3.Row
+    try:
+        rows = conn.execute(
+            "SELECT project_id, source_id, status, output, error, reason"
+            " FROM step_results WHERE step = ? AND project_id COLLATE BINARY = ?",
+            (STEP, PROJECT_ID),
+        ).fetchall()
+    finally:
+        conn.close()
+    for row in rows:
+        if str(row["status"] or "").strip().casefold() != "done":
+            continue
+        if not row["source_id"] or not row["output"]:
+            continue
+        yield {
+            "project_id": row["project_id"],
+            "source_id": row["source_id"],
+            "status": row["status"],
+            "output": json.loads(row["output"]),
+            "reason": row["reason"] or "",
+        }
+
+
+def fingerprint(doc: Mapping[str, Any]) -> str:
+    """Generation fingerprint: model + serialised content of the output."""
+    import hashlib
+
+    payload = json.dumps(doc["output"], ensure_ascii=False, sort_keys=True).encode()
+    return hashlib.sha256(payload).hexdigest()[:16]
+
+
+def idempotency_key(source_id: str) -> str:
+    return f"noopunk-qwen:{source_id}"
+
+
+def build_documents(
+    phase2: Path,
+    *,
+    run_id: str,
+    project_id: str = PROJECT_ID,
+    model: str = MODEL,
+    exported_at: datetime | None = None,
+) -> list[dict[str, Any]]:
+    """Map finished phase-2 rows to canonical ledger documents (pure mapping)."""
+    if project_id != PROJECT_ID:
+        raise ValueError("This exporter only supports ai26")
+    stamped = exported_at or datetime.now(timezone.utc)
+    docs: list[dict[str, Any]] = []
+    for row in iter_done_phase2(phase2):
+        source_url = str(row["source_id"]).strip()
+        if not source_url:
+            continue
+        docs.append(
+            {
+                "project_id": project_id,
+                "run_id": run_id,
+                "idempotency_key": idempotency_key(source_url),
+                "source_url": source_url,
+                # The Qwen phase-2 output is the HSS/OPR-structured analysis the
+                # dashboard renders; keep it under the same `result.analysis` key
+                # the distributed writer uses.
+                "result": {"analysis": row["output"]},
+                "provenance": {
+                    "machine": "noopunk",
+                    "execution": "qwen-cloud",
+                    "provider": "dashscope",
+                    "model": model,
+                    "producer": "analysis/run.py",
+                    "exporter": "tools/export_noopunk_results.py",
+                    "exported_at": stamped.isoformat(),
+                },
+                "generation_fingerprint": fingerprint(row),
+                "created_at": stamped,
+            }
+        )
+    return docs
+
+
+def write_documents(collection: Any, documents: Iterable[dict[str, Any]]) -> dict[str, int]:
+    """Insert with the distributed writer's one-current-row semantics.
+
+    ``collection`` is any pymongo-style collection (find_one / insert_one /
+    update_many).
+    """
+    counts = {"current": 0, "superseded": 0, "skipped": 0}
+    batch = list(documents)
+    if any(doc.get("project_id") != PROJECT_ID for doc in batch):
+        raise ValueError("Refusing batch outside ai26")
+    for doc in batch:
+        current = collection.find_one(
+            {
+                "project_id": doc["project_id"],
+                "run_id": doc["run_id"],
+                "source_url": doc["source_url"],
+                "superseded_by": {"$exists": False},
+            },
+            {"_id": 1, "idempotency_key": 1, "generation_fingerprint": 1},
+        )
+        if current is not None:
+            if (
+                current.get("idempotency_key") == doc["idempotency_key"]
+                and current.get("generation_fingerprint") == doc["generation_fingerprint"]
+            ):
+                counts["skipped"] += 1
+                continue
+            # Different content: keep history and add a current row (#862 semantics).
+            collection.update_one(
+                {"_id": current["_id"]},
+                {"$set": {"superseded_by": doc["idempotency_key"]}},
+            )
+            counts["superseded"] += 1
+        collection.insert_one(dict(doc))
+        counts["current"] += 1
+    return counts
+
+
+def mongo_collection(args: argparse.Namespace):
+    import pymongo
+
+    uri = args.mongo_uri or os.environ.get("LACLAUGPT_MONGODB_URI", "")
+    database = args.mongo_database or os.environ.get("LACLAUGPT_MONGODB_DATABASE", "")
+    if not uri:
+        raise RuntimeError("--mongo-uri or LACLAUGPT_MONGODB_URI is required")
+    if not database:
+        raise RuntimeError("--mongo-database or LACLAUGPT_MONGODB_DATABASE is required")
+    client = pymongo.MongoClient(uri, serverSelectionTimeoutMS=15_000)
+    return client[database]["ai26__analysis_results"]
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--workdir",
+        type=Path,
+        required=True,
+        help="Qwen batch workdir holding phase_2.sqlite3 (and items.json)",
+    )
+    parser.add_argument(
+        "--phase2",
+        type=Path,
+        default=None,
+        help="explicit path to phase_2.sqlite3 (default <workdir>/phase_2.sqlite3)",
+    )
+    parser.add_argument(
+        "--run-id", required=True, help="ledger run id, e.g. ai26-noopunk-qwen-20261212T184007Z"
+    )
+    parser.add_argument("--project-id", choices=[PROJECT_ID], default=PROJECT_ID)
+    parser.add_argument("--model", default=MODEL)
+    parser.add_argument("--mongo-uri", default="")
+    parser.add_argument("--mongo-database", default="")
+    parser.add_argument(
+        "--apply", action="store_true", help="write to the ledger (default is dry-run)"
+    )
+    args = parser.parse_args(argv)
+    phase2 = args.phase2 or (args.workdir / "phase_2.sqlite3")
+    docs = build_documents(phase2, run_id=args.run_id, project_id=args.project_id, model=args.model)
+    print(f"phase2={phase2} run_id={args.run_id} documents={len(docs)}")
+    if not docs:
+        print("nothing to export: no finished discourse_analysis rows")
+        return 0
+    if not args.apply:
+        for doc in docs:
+            print(
+                f"  would export {doc['source_url']} "
+                f"({len(doc['result']['analysis'])} bytes, fingerprint {doc['generation_fingerprint']})"
+            )
+        print("dry-run: add --apply to write to the ledger")
+        return 0
+    collection = mongo_collection(args)
+    counts = write_documents(collection, docs)
+    print(
+        f"wrote: current={counts['current']} superseded={counts['superseded']} skipped={counts['skipped']}"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,407 @@
+# Stage 0 policy: the European Union parliamentary arena (#313).
+#
+# This policy reprocesses the EP24 short-video corpus through the AI26 pipeline, in the EU
+# parliamentary arena. Its scope is deliberately WIDER than the rest of AI26: AI26 is AI-only
+# outside Finland, whereas the EU parliamentary arena follows European election politics across the
+# EP24 theme set permanently (owner decision 2026-12-11; see
+# `docs/stage0/EU_PARLIAMENTARY_ARENA.md`).
+#
+# status: reviewable example. The active policy lives in the private runtime configuration; this
+# file documents the shape so a change can be reviewed as a diff, like `ai26.stage0.example.yaml`.
+# Every decision records `policy_version`; editing this file is a new version.
+#
+# Keyword sets are PUBLIC political vocabulary (standard multilingual political terrain). They are
+# retrieval cues, not findings; no corpus-derived alias list is reproduced here.
+version: eu-parliamentary-arena-2026-12-11
+
+project_id: ep24
+mode: enrich_only            # shadow first; gating needs a human-labelled audit (see #273)
+policy_version: ep24-eu-parliamentary-stage0-v1
+
+language:
+  # All EP24 languages. EP24 is multilingual by design; an AI26 language gate (en/fi) would
+  # silently delete most of the corpus.
+  allow: [en, fi, sv, fr, de, es, pl, pt, hu, bg, hr]
+  block: []
+  threshold: 0.5
+  allow_unknown: true        # unknown language is recorded, not dropped
+
+# Per-language synonym rules. Each language keeps its own short list so the coverage score is not
+# diluted by other languages' terms; the scorer merges matches by topic id. Coverage is the share
+# of a language's own terms present, with two hits always sufficient.
+topics:
+  threshold: 0.34
+  rules:
+    - id: campaign_and_campaigning
+      label: Campaign and campaigning
+      synonyms:
+        en: [campaign, campaigning, rallies, canvassing]
+        fi: [kampanja, vaalikampanja, kiertue, vaalityö]
+        sv: [valkampanj, kampanj, valturné]
+        de: [wahlkampf, kampagne, wahlkampfveranstaltung]
+        fr: [campagne, campagne électorale, meetings]
+        es: [campaña, campaña electoral, mítines]
+        pl: [kampania, kampania wyborcza, wiece]
+        pt: [campanha, campanha eleitoral, comícios]
+        hu: [kampány, választási kampány, gyűlés]
+        bg: [кампания, предизборна кампания, митинги]
+        hr: [kampanja, izborna kampanja, skupovi]
+    - id: economy_and_finance
+      label: Economy and finance
+      synonyms:
+        en: [economy, economic, finance, inflation, growth]
+        fi: [talous, taloudellinen, inflaatio, kasvu]
+        sv: [ekonomi, ekonomisk, inflation, tillväxt]
+        de: [wirtschaft, wirtschaftlich, inflation, wachstum]
+        fr: [économie, économique, inflation, croissance]
+        es: [economía, económico, inflación, crecimiento]
+        pl: [gospodarka, gospodarczy, inflacja, wzrost]
+        pt: [economia, económico, inflação, crescimento]
+        hu: [gazdaság, gazdasági, infláció, növekedés]
+        bg: [икономика, инфлация, растеж]
+        hr: [gospodarstvo, inflacija, rast]
+    - id: far_right_parties
+      label: Far-right parties
+      synonyms:
+        en: [far right, far-right, radical right, nativist]
+        fi: [laitaoikeisto, äärioikeisto, radikaali oikeisto]
+        sv: [högerextrem, radikal höger, ytterhöger]
+        de: [rechtsextrem, radikale rechte, rechte partei]
+        fr: [extrême droite, droite radicale, nationaliste]
+        es: [extrema derecha, derecha radical, nacionalista]
+        pl: [skrajna prawica, radykalna prawica, nacjonalistyczny]
+        pt: [extrema-direita, direita radical, nacionalista]
+        hu: [szélsőjobb, radikális jobb, nacionalista]
+        bg: [крайнодясно, радикална десница, националистически]
+        hr: [krajnja desnica, radikalna desnica, nacionalistički]
+    - id: voters_and_voting
+      label: Voters and voting
+      synonyms:
+        en: [voter, voters, voting, ballot, turnout]
+        fi: [äänestäjä, äänestys, äänestää, äänestysprosentti]
+        sv: [väljare, rösta, röstning, valdeltagande]
+        de: [wähler, wahl, abstimmung, wahlbeteiligung]
+        fr: [électeur, vote, voter, participation]
+        es: [votante, voto, votar, participación]
+        pl: [wyborca, głosowanie, głosować, frekwencja]
+        pt: [eleitor, voto, votar, participação]
+        hu: [szavazó, szavazás, szavazni, részvétel]
+        bg: [гласоподавател, гласуване, избирателна активност]
+        hr: [birač, glasovanje, glasovati, odaziv]
+    - id: politicians
+      label: Politicians
+      synonyms:
+        en: [politician, politicians, candidate, candidate list]
+        fi: [poliitikko, poliitikot, ehdokas, ehdokaslista]
+        sv: [politiker, kandidat, kandidatlista]
+        de: [politiker, kandidat, kandidatenliste]
+        fr: [politicien, candidat, liste électorale]
+        es: [político, candidato, lista electoral]
+        pl: [polityk, kandydat, lista wyborcza]
+        pt: [político, candidato, lista eleitoral]
+        hu: [politikus, jelölt, jelöltlista]
+        bg: [политик, кандидат, кандидатска листа]
+        hr: [političar, kandidat, kandidacijska lista]
+    - id: climate_sustainability_and_environmentalism
+      label: Climate, sustainability and environmentalism
+      synonyms:
+        en: [climate, sustainability, environment, emissions, green transition]
+        fi: [ilmasto, kestävyys, ympäristö, päästöt, vihreä siirtymä]
+        sv: [klimat, hållbarhet, miljö, utsläpp, grön omställning]
+        de: [klima, nachhaltigkeit, umwelt, emissionen, grüner wandel]
+        fr: [climat, durabilité, environnement, émissions, transition verte]
+        es: [clima, sostenibilidad, medio ambiente, emisiones, transición verde]
+        pl: [klimat, zrównoważony, środowisko, emisje, zielona transformacja]
+        pt: [clima, sustentabilidade, ambiente, emissões, transição verde]
+        hu: [éghajlat, fenntarthatóság, környezet, kibocsátás, zöld átállás]
+        bg: [климат, устойчивост, околна среда, емисии]
+        hr: [klima, održivost, okoliš, emisije]
+    - id: grievance_politics
+      label: Grievance politics
+      synonyms:
+        en: [grievance, grievances, resentment, discontent, frustration]
+        fi: [katkeruus, tyytymättömyys, turhautuminen, pettymyys]
+        sv: [missnöje, bitterhet, frustration, besvikelse]
+        de: [kränkung, unzufriedenheit, frust, ressentiment]
+        fr: [ressentiment, mécontentement, frustration, grief]
+        es: [agravio, descontento, frustración, resentimiento]
+        pl: [żal, niezadowolenie, frustracja, uraza]
+        pt: [queixa, descontentamento, frustração, ressentimento]
+        hu: [sérelme, elégedetlenség, frusztráció]
+        bg: [недоволство, разочарование, озлобление]
+        hr: [ogorčenost, nezadovoljstvo, frustracija]
+    - id: migration
+      label: Migration
+      synonyms:
+        en: [migration, immigration, migrant, asylum, border]
+        fi: [maahanmuutto, migraatio, pakolainen, turvapaikka, raja]
+        sv: [invandring, migration, asyl, gräns]
+        de: [einwanderung, migration, asyl, grenze]
+        fr: [immigration, migration, asile, frontière]
+        es: [inmigración, migración, asilo, frontera]
+        pl: [imigracja, migracja, azyl, granica]
+        pt: [imigração, migração, asilo, fronteira]
+        hu: [bevándorlás, migráció, menekült, határ]
+        bg: [имиграция, миграция, убежище, граница]
+        hr: [imigracija, migracija, azil, granica]
+    - id: security
+      label: Security
+      synonyms:
+        en: [security, defence, defense, military, nato]
+        fi: [turvallisuus, puolustus, sotilas, nato]
+        sv: [säkerhet, försvar, militär, nato]
+        de: [sicherheit, verteidigung, militär, nato]
+        fr: [sécurité, défense, militaire, otan]
+        es: [seguridad, defensa, militar, otan]
+        pl: [bezpieczeństwo, obrona, wojsko, nato]
+        pt: [segurança, defesa, militar, otan]
+        hu: [biztonság, védelem, katonai, nato]
+        bg: [сигурност, отбрана, военен, нато]
+        hr: [sigurnost, obrana, vojska, nato]
+    - id: democracy
+      label: Democracy
+      synonyms:
+        en: [democracy, democratic, rule of law, rights]
+        fi: [demokratia, demokraattinen, oikeusvaltio, oikeudet]
+        sv: [demokrati, demokratisk, rättsstat, rättigheter]
+        de: [demokratie, demokratisch, rechtsstaat, rechte]
+        fr: [démocratie, démocratique, état de droit, droits]
+        es: [democracia, democrático, estado de derecho, derechos]
+        pl: [demokracja, demokratyczny, praworządność, prawa]
+        pt: [democracia, democrático, estado de direito, direitos]
+        hu: [demokrácia, demokratikus, jogállam, jogok]
+        bg: [демокрация, демократичен, правова държава, права]
+        hr: [demokracija, demokratski, vladavina prava, prava]
+    - id: eu_institutions
+      label: EU institutions
+      synonyms:
+        en: [european commission, european parliament, european council, eu institution]
+        fi: [euroopan komissio, euroopan parlamentti, eurooppa-neuvosto, eu-toimielin]
+        sv: [europeiska kommissionen, europaparlamentet, europeiska rådet]
+        de: [europäische kommission, europäisches parlament, europäischer rat]
+        fr: [commission européenne, parlement européen, conseil européen]
+        es: [comisión europea, parlamento europeo, consejo europeo]
+        pl: [komisja europejska, parlament europejski, rada europejska]
+        pt: [comissão europeia, parlamento europeu, conselho europeu]
+        hu: [európai bizottság, európai parlament, európai tanács]
+        bg: [европейска комисия, европейски парламент, европейски съвет]
+        hr: [europska komisija, europski parlament, europsko vijeće]
+    - id: european_parliament
+      label: European Parliament
+      synonyms:
+        en: [european parliament, mep, meps, strasbourg, brussels]
+        fi: [euroopan parlamentti, meppi, mepit, strasbourg]
+        sv: [europaparlamentet, ledamot, strasbourg]
+        de: [europäisches parlament, abgeordneter, strassburg]
+        fr: [parlement européen, député européen, strasbourg]
+        es: [parlamento europeo, eurodiputado, estrasburgo]
+        pl: [parlament europejski, eurodeputowany, strasburg]
+        pt: [parlamento europeu, eurodeputado, esteve]
+        hu: [európai parlament, képviselő, strasbourg]
+        bg: [европейски парламент, евродепутат, страсбург]
+        hr: [europski parlament, europarlamentarac, strasbourg]
+    - id: euroscepticism
+      label: Euroscepticism
+      synonyms:
+        en: [eurosceptic, euroscepticism, anti-eu, leave the eu]
+        fi: [euroskeptinen, euroskeptismi, eu-vastainen, erota eu:sta]
+        sv: [euroskeptisk, euroskepticism, eu-kritisk]
+        de: [euroskeptisch, euroskeptizismus, eu-kritisch]
+        fr: [eurosceptique, euroscepticisme, anti-européen]
+        es: [euroescéptico, euroescepticismo, antieuropeo]
+        pl: [eurosceptyk, eurosceptycyzm, antyunijny]
+        pt: [eurocético, euroceticismo, antieuropeu]
+        hu: [euroszkeptikus, euroszkepticizmus, eu-ellenes]
+        bg: [евроскептик, евроскептицизъм, антиевропейски]
+        hr: [euroskeptik, euroskepticizam, antieuropski]
+    - id: eu_integration
+      label: EU integration
+      synonyms:
+        en: [eu integration, european integration, enlargement, deeper union]
+        fi: [eu-integraatio, eurooppalainen integraatio, laajentuminen]
+        sv: [eu-integration, europeisk integration, utvidgning]
+        de: [eu-integration, europäische integration, erweiterung]
+        fr: [intégration européenne, élargissement, union plus étroite]
+        es: [integración europea, ampliación, unión más estrecha]
+        pl: [integracja europejska, rozszerzenie, ściślejsza unia]
+        pt: [integração europeia, alargamento, união mais estreita]
+        hu: [európai integráció, bővítés, szorosabb unió]
+        bg: [европейска интеграция, разширяване, по-тесен съюз]
+        hr: [europska integracija, proširenje, tješnja unija]
+    - id: elections
+      label: Elections
+      synonyms:
+        en: [election, elections, polling day, results]
+        fi: [vaalit, vaalipäivä, tulokset, äänestys]
+        sv: [val, valdag, resultat]
+        de: [wahl, wahltag, ergebnis]
+        fr: [élection, jour du vote, résultats]
+        es: [elecciones, jornada electoral, resultados]
+        pl: [wybory, dzień wyborów, wyniki]
+        pt: [eleições, dia de voto, resultados]
+        hu: [választás, szavazás napja, eredmények]
+        bg: [избори, изборен ден, резултати]
+        hr: [izbori, izborni dan, rezultati]
+
+entities:
+  # Public institutions. Canonical ids follow the political-science registry kind conventions
+  # (institution / ep_group); aliases are public names; a group is never merged with a member
+  # party (see analytical_strategies/political_science/entity_resolution.codebook.json).
+  fuzzy_threshold: 88.0
+  fuzzy_margin: 6.0
+  registry:
+    - canonical_id: institution:european-parliament
+      label: European Parliament
+      entity_type: institution
+      aliases:
+        - "Euroopan parlamentti"
+        - "Europaparlamentet"
+        - "Europäisches Parlament"
+        - "Parlement européen"
+        - "Parlamento Europeo"
+        - "Parlament Europejski"
+        - "Parlamento Europeu"
+        - "Európai Parlament"
+        - "Европейски парламент"
+        - "Europski parlament"
+        - "EP"
+    - canonical_id: institution:european-commission
+      label: European Commission
+      entity_type: institution
+      aliases:
+        - "Euroopan komissio"
+        - "Europeiska kommissionen"
+        - "Europäische Kommission"
+        - "Commission européenne"
+        - "Comisión Europea"
+        - "Komisja Europejska"
+        - "Comissão Europeia"
+        - "Európai Bizottság"
+        - "Европейска комисия"
+        - "Europska komisija"
+    - canonical_id: institution:european-council
+      label: European Council
+      entity_type: institution
+      aliases:
+        - "Eurooppa-neuvosto"
+        - "Europeiska rådet"
+        - "Europäischer Rat"
+        - "Conseil européen"
+        - "Consejo Europeo"
+        - "Rada Europejska"
+        - "Conselho Europeu"
+        - "Európai Tanács"
+        - "Европейски съвет"
+        - "Europsko vijeće"
+    - canonical_id: institution:council-of-the-eu
+      label: Council of the European Union
+      entity_type: institution
+      aliases:
+        - "EU:n neuvosto"
+        - "Europeiska unionens råd"
+        - "Rat der Europäischen Union"
+        - "Conseil de l'Union européenne"
+        - "Consejo de la Unión Europea"
+        - "Rada Unii Europejskiej"
+        - "Conselho da União Europeia"
+        - "Az Európai Unió Tanácsa"
+        - "Съвет на Европейския съюз"
+        - "Vijeće Europske unije"
+
+# Offline glossary translation (#313). Glosses the theme signifiers into English on a comparison
+# copy; the source text is never replaced. Unknown terms stay untranslated and the coverage is
+# recorded on every record, so a half-glossed text cannot be read as a full translation.
+translation:
+  mode: glossary
+  target_language: en
+  glossary:
+    fi:
+      "vaalit": elections
+      "äänestäjä": voter
+      "ilmasto": climate
+      "talous": economy
+      "maahanmuutto": migration
+      "turvallisuus": security
+      "demokratia": democracy
+      "euroopan parlamentti": European Parliament
+    sv:
+      "val": elections
+      "väljare": voter
+      "klimat": climate
+      "ekonomi": economy
+      "invandring": migration
+      "säkerhet": security
+      "demokrati": democracy
+      "europaparlamentet": European Parliament
+    de:
+      "wahl": election
+      "wähler": voter
+      "klima": climate
+      "wirtschaft": economy
+      "einwanderung": migration
+      "sicherheit": security
+      "demokratie": democracy
+      "europäisches parlament": European Parliament
+    fr:
+      "élection": election
+      "électeur": voter
+      "climat": climate
+      "économie": economy
+      "immigration": immigration
+      "sécurité": security
+      "démocratie": democracy
+      "parlement européen": European Parliament
+    es:
+      "elecciones": elections
+      "votante": voter
+      "clima": climate
+      "economía": economy
+      "inmigración": immigration
+      "seguridad": security
+      "democracia": democracy
+      "parlamento europeo": European Parliament
+    pl:
+      "wybory": elections
+      "wyborca": voter
+      "klimat": climate
+      "gospodarka": economy
+      "imigracja": immigration
+      "bezpieczeństwo": security
+      "demokracja": democracy
+      "parlament europejski": European Parliament
+    pt:
+      "eleições": elections
+      "eleitor": voter
+      "clima": climate
+      "economia": economy
+      "imigração": immigration
+      "segurança": security
+      "democracia": democracy
+      "parlamento europeu": European Parliament
+    hu:
+      "választás": election
+      "szavazó": voter
+      "éghajlat": climate
+      "gazdaság": economy
+      "bevándorlás": immigration
+      "biztonság": security
+      "demokrácia": democracy
+      "európai parlament": European Parliament
+    bg:
+      "избори": elections
+      "гласоподавател": voter
+      "климат": climate
+      "икономика": economy
+      "имиграция": immigration
+      "сигурност": security
+      "демокрация": democracy
+      "европейски парламент": European Parliament
+    hr:
+      "izbori": elections
+      "birač": voter
+      "klima": climate
+      "gospodarstvo": economy
+      "imigracija": immigration
+      "sigurnost": security
+      "demokracija": democracy
+      "europski parlament": European Parliament

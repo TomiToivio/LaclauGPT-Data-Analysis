@@ -37,8 +37,9 @@ LaclauGPT releases are archived in Zenodo.
 Transform canonical source records into evidence-linked analytical proposals using textual and multimodal LLM methods and Laclaudian discourse theory. Optional network methods remain separate from the default runner.
 
 <!-- shared-description:start -->
-**LaclauGPT** is an open-source AC/DT (Anarcho-Computational/Discourse-Theoretical) pipeline for collecting,
-analysing and visualising research data. [Tomi Toivio](https://orcid.org/0000-0002-1335-0478) created it in
+**LaclauGPT** is the research hub of **Discourse Machine** — the Anarcho-Computational/Discourse-Theoretical
+Machine (AC/DT) — an open-source pipeline for collecting, analysing and visualising research data.
+[Tomi Toivio](https://orcid.org/0000-0002-1335-0478) created it in
 [HEPP at the University of Helsinki](https://www.helsinki.fi/en/conferences/emotions-populism-and-polarised-politics-media-and-culture)
 for the 2024 European Parliament election study (EP24). It brings social science and social data science
 together through multimodality, Laclau and Mouffe's discourse theory, and large language models.
@@ -205,10 +206,12 @@ The original LaclauGPT pipeline was used in the **2024 European Parliament elect
 
 <!-- project-background:end -->
 
-## Main branch and development workflow (2026-12-03)
+## Branch model: main is the development branch until a stable version (2026-12-11)
 
-- `main` is the active development and integration branch. Start each requested issue on a short-lived `feature/issue-<n>-<slug>` or `fix/issue-<n>-<slug>` branch from current `main` and open a reviewed PR against `main`.
+- **`main` is the up-to-date development and integration branch.** There is no separate integration branch: reviewed pull requests land on `main`, and `main` is the state every agent reads before starting work. It becomes stable only when Tomi declares a stable version; until then production and reproducible research use a pinned, validated commit or release.
+- **Development branches are named after the issue: `issue-<n>`** (for example `issue-892`), cut from current `main` with one reviewed pull request against `main`. Do not open a second branch for an issue that already has one; work that needs its own branch needs its own issue.
+- **All agents working an issue collaborate in that same `issue-<n>` branch.** Fetch it before your first commit, continue on it instead of creating a parallel branch, and push early; check the issue comments before starting and before pushing, state which files you are touching, and pull before you push. Two branches for one issue are two half-answers the reviewer has to join by hand.
+- **`develop` and `development` are retired.** Their history is preserved; they are not advanced, synchronized, branched from or merged into, and no pull request targets them.
+- **`stable` is reserved** for a version Tomi explicitly declares after validation.
 - Agents must not commit directly to `main`, merge their own PRs without human review, or force-push shared branches. Run the existing quality gates and relevant integration tests before requesting review.
-- Use tested releases or pinned commits for production and reproducible research. Verify cross-module compatibility, data migrations and end-to-end operation before deploying; record the release tag or commit.
-- Production Laskin, Roihu and Jeeves deployments use stable `main` or a pinned validated release. Test development builds in isolated checkouts and test datasets; never disrupt active jobs or silently change production.
-- `develop` and historical branches remain archival unless Tomi explicitly directs otherwise. Do not automatically synchronize or delete them. The current manuscript ownership and all privacy, provenance and TOMI-LOCKED rules remain unchanged.
+- Historical `phase-*`, `feature/*` and legacy branches are archival: read them for history, never develop on them. Manuscript ownership and all privacy, provenance and TOMI-LOCKED rules remain unchanged.

@@ -13,6 +13,12 @@ version: 1
 status: historical
 title: European Parliament elections 2024 — methodological case
 family_id: ep_elections
+# Listed as a member of the umbrella programme by that study's own profile (owner directive
+# 2026-12-10) for reporting and reprocessing. This does NOT relax the boundary stated above:
+# `data_boundary: separate` keeps these records out of any pooled store, and `status: historical`
+# keeps the study unschedulable. Membership is a programme relation; it is not permission to merge
+# corpora, and it is not permission to leave LaclauGPT-Private.
+data_boundary: separate
 scope: restricted methodological case; reuse through versioned adapters, never merged with AI26
 dataset:
   title: European Parliament elections 2024

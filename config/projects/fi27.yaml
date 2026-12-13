@@ -14,6 +14,11 @@ version: 1
 status: planned
 title: Finnish parliamentary election discourse
 family_id: national_elections
+# Listed as a member of the umbrella programme by that study's own profile (owner directive
+# 2026-12-10), so nothing here names it: this profile describes this study only. Within the programme
+# FI27 is the Finnish national arena, a partition with its own provenance - not extra rows for another
+# study, and not a borrowing of its method.
+data_boundary: separate
 scope: campaigns, substantive party and candidate policy debates, and mobilisation
 dataset:
   title: Finnish parliamentary election discourse

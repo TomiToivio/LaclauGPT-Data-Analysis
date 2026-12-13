@@ -27,7 +27,7 @@ def test_default_query_has_no_text_floor():
 def test_min_text_chars_applies_the_pool_floor_exactly():
     query = ready_handoff_query(project_id="ai26", min_text_chars=300)
     assert query["content.text"] == {"$type": "string"}
-    assert query["$expr"] == {"$gte": [{"$strLenCP": "$content.text"}, 300]}
+    assert query["$expr"] == {"$gte": [{"$strLenCP": {"$cond": [{"$eq": [{"$type": "$content.text"}, "string"]}, "$content.text", ""]}}, 300]}
 
 
 def test_text_floor_composes_with_platform_and_date_filters():
@@ -40,7 +40,7 @@ def test_text_floor_composes_with_platform_and_date_filters():
     assert query["source.platform"] == "x"
     assert query["handoff.published_at"] == {"$gt": "2026-09-01T00:00:00+00:00"}
     assert query["content.text"] == {"$type": "string"}
-    assert query["$expr"] == {"$gte": [{"$strLenCP": "$content.text"}, 300]}
+    assert query["$expr"] == {"$gte": [{"$strLenCP": {"$cond": [{"$eq": [{"$type": "$content.text"}, "string"]}, "$content.text", ""]}}, 300]}
 
 
 def test_text_floor_survives_pilot_scoping():
@@ -59,11 +59,10 @@ def test_zero_floor_disables_the_predicate():
     assert "$expr" not in query
 
 
-def test_settings_defaults_the_worker_floor_to_the_pool_value():
-    # The Settings field defaults to the pool's 300; a deployment can raise/lower it or
-    # disable the floor with 0.
+def test_settings_defaults_to_unrestricted_selection():
+    # The worker defaults to unrestricted selection; opt in for a dedicated text lane.
     settings = Settings()
-    assert settings.claim_min_text_chars == 300
+    assert settings.claim_min_text_chars == 0
     assert Settings(claim_min_text_chars=0).claim_min_text_chars == 0
     assert Settings(claim_min_text_chars=500).claim_min_text_chars == 500
 
@@ -114,7 +113,7 @@ def test_ready_handoffs_passes_the_worker_floor_into_the_mongo_query():
     query = handoff.collection.query
     assert query is not None
     assert query["content.text"] == {"$type": "string"}
-    assert handoff.collection.query["$expr"] == {"$gte": [{"$strLenCP": "$content.text"}, 300]}
+    assert handoff.collection.query["$expr"] == {"$gte": [{"$strLenCP": {"$cond": [{"$eq": [{"$type": "$content.text"}, "string"]}, "$content.text", ""]}}, 300]}
 
 
 def test_backfill_walk_also_carries_the_floor():
@@ -149,3 +148,7 @@ def test_worker_built_without_the_attribute_keeps_old_selection():
     assert query is not None
     assert "content.text" not in query
     assert "$expr" not in query
+
+
+def test_ep24_not_filtered_by_ai26_floor():
+    assert "$expr" not in ready_handoff_query(project_id="ep24", min_text_chars=300)

@@ -47,6 +47,7 @@ def build_config(path: Path) -> tuple[Stage0Config, EntityRegistry, TopicTaxonom
     language = data.get("language") or {}
     topics = data.get("topics") or {}
     entities = data.get("entities") or {}
+    translation = data.get("translation") or {}
 
     config = Stage0Config(
         project_id=str(data.get("project_id") or "ai26"),
@@ -59,6 +60,12 @@ def build_config(path: Path) -> tuple[Stage0Config, EntityRegistry, TopicTaxonom
         allow_unknown_language=bool(language.get("allow_unknown", True)),
         topic_threshold=float(topics.get("threshold") or 0.34),
         fuzzy_threshold=float(entities.get("fuzzy_threshold") or 88.0),
+        translation_mode=str(translation.get("mode") or "off"),  # type: ignore[arg-type]
+        translation_target=str(translation.get("target_language") or "en"),
+        translation_glossary={
+            str(lang): {str(term): str(gloss) for term, gloss in (entries or {}).items()}
+            for lang, entries in (translation.get("glossary") or {}).items()
+        },
     )
     registry = EntityRegistry.from_config(
         entities.get("registry") or [],

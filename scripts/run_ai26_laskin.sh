@@ -105,6 +105,9 @@ record_tick_on_exit() {
                 --skip-threshold "${LACLAUGPT_AI26_SKIP_ALERT_THRESHOLD:-3}"
                 --reject-threshold "${LACLAUGPT_AI26_REJECT_ALERT_THRESHOLD:-2}"
                 --stall-threshold "${LACLAUGPT_AI26_STALL_ALERT_THRESHOLD:-3}")
+    # #862 item 3: a worker that actually started stamps the cycle's beginning so the
+    # journal can carry elapsed runtime; a skip or preflight failure has no start stamp.
+    [[ -z "${CYCLE_STARTED:-}" ]] || args+=(--cycle-started "$CYCLE_STARTED")
     (( CHECK_ONLY )) && args+=(--check-only)
     local sha=""
     sha=$(git -C "$ROOT_DIR" rev-parse --short HEAD 2>/dev/null) || true
@@ -332,6 +335,11 @@ export LACLAUGPT_LLM_MODE=${LACLAUGPT_LLM_MODE:-local-ollama}
 export LACLAUGPT_LLM_MODEL=${LACLAUGPT_LLM_MODEL:-gemma4:12b}
 export LACLAUGPT_LLM_ENDPOINT=${LACLAUGPT_LLM_ENDPOINT:-http://127.0.0.1:11500}
 export LACLAUGPT_CALLER=${LACLAUGPT_CALLER:-laskin-cron}
+# Issue #899: scope the handoff to the production collection so a sibling test
+# collection under the same project id (ai26_tiktok_multimodal_test) is never
+# claimed by the production worker. Defaults to the ai26 collection for this host.
+export LACLAUGPT_COLLECTION_ID=${LACLAUGPT_COLLECTION_ID:-ai26}
+log "collection scope: ${LACLAUGPT_COLLECTION_ID}"
 # Cloud inference is never silently enabled for a research run.
 export LACLAUGPT_CLOUD_ALLOWED=false
 export LLM_ALLOW_CLOUD_FALLBACK=0
@@ -478,6 +486,7 @@ if [[ "$MANIFEST_TREE" != "$RUNTIME_TREE" || "$MANIFEST_GIT" != "$RUNTIME_GIT" ]
 fi
 
 TICK_STAGE="worker"
+CYCLE_STARTED="$(date -Iseconds --utc 2>/dev/null || date -u +'%Y-%m-%dT%H:%M:%SZ')"
 log "AI26 Laskin analysis start run=$LACLAUGPT_RUN_ID max_tasks=$MAX_TASKS cycle_max_seconds=$CYCLE_MAX_SECONDS mode=$RUN_MODE debug=${LACLAUGPT_DEBUG:-0}"
 
 # Wall-clock ceiling (issue #332). ``timeout`` runs the worker in its own

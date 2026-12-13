@@ -1,648 +1,489 @@
 {
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/TomiToivio/LaclauGPT-Data-Analysis/schemas/ep24_compatible_stage0_1.v1.schema.json",
-  "title": "EP24-compatible Stage 0-1 record (ep24-compatible-stage0-1/1)",
   "$defs": {
-    "Stage0Envelope": {
-      "$defs": {
-        "EventReference": {
-          "additionalProperties": false,
-          "description": "An event link. A date exists only when the text or the publisher supplied one.",
-          "properties": {
-            "label": {
-              "title": "Label",
-              "type": "string"
-            },
-            "date": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null,
-              "title": "Date"
-            },
-            "date_basis": {
-              "default": "unknown",
-              "enum": [
-                "explicit_text",
-                "publisher_metadata",
-                "unknown"
-              ],
-              "title": "Date Basis",
-              "type": "string"
-            },
-            "place": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null,
-              "title": "Place"
-            },
-            "geocode": {
-              "anyOf": [
-                {
-                  "additionalProperties": {
-                    "type": "number"
-                  },
-                  "type": "object"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null,
-              "title": "Geocode"
-            }
-          },
-          "required": [
-            "label"
-          ],
-          "title": "EventReference",
-          "type": "object"
+    "EventReference": {
+      "additionalProperties": false,
+      "description": "An event link. A date exists only when the text or the publisher supplied one.",
+      "properties": {
+        "label": {
+          "title": "Label",
+          "type": "string"
         },
-        "Mention": {
-          "additionalProperties": false,
-          "description": "A typed entity mention with its evidence and its resolution state.",
-          "properties": {
-            "surface": {
-              "title": "Surface",
+        "date": {
+          "anyOf": [
+            {
               "type": "string"
             },
-            "span": {
-              "$ref": "#/$defs/Span"
-            },
-            "native_label": {
-              "default": "",
-              "title": "Native Label",
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Date"
+        },
+        "date_basis": {
+          "default": "unknown",
+          "enum": [
+            "explicit_text",
+            "publisher_metadata",
+            "unknown"
+          ],
+          "title": "Date Basis",
+          "type": "string"
+        },
+        "place": {
+          "anyOf": [
+            {
               "type": "string"
             },
-            "type_id": {
-              "title": "Type Id",
-              "type": "string"
-            },
-            "type_source": {
-              "enum": [
-                "spacy_label",
-                "entity_ruler",
-                "alias_registry",
-                "llm_candidate"
-              ],
-              "title": "Type Source",
-              "type": "string"
-            },
-            "candidates": {
-              "items": {
-                "$ref": "#/$defs/TypedCandidate"
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Place"
+        },
+        "geocode": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "number"
               },
-              "title": "Candidates",
-              "type": "array"
+              "type": "object"
             },
-            "resolution": {
-              "default": "abstained",
-              "enum": [
-                "resolved",
-                "ambiguous",
-                "abstained"
-              ],
-              "title": "Resolution",
-              "type": "string"
-            },
-            "canonical_id": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null,
-              "title": "Canonical Id"
-            },
-            "evidence_quote": {
-              "default": "",
-              "title": "Evidence Quote",
-              "type": "string"
-            },
-            "identity_basis": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "approved_roster",
-                    "corroborated_public_role"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null,
-              "title": "Identity Basis"
-            },
-            "privacy_class": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "public_figure",
-                    "anonymous"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null,
-              "title": "Privacy Class"
-            },
-            "display_name": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null,
-              "title": "Display Name"
+            {
+              "type": "null"
             }
-          },
-          "required": [
-            "surface",
-            "span",
-            "type_id",
-            "type_source"
           ],
-          "title": "Mention",
-          "type": "object"
-        },
-        "Span": {
-          "additionalProperties": false,
-          "description": "A half-open character range in the *original* text.",
-          "properties": {
-            "start": {
-              "minimum": 0,
-              "title": "Start",
-              "type": "integer"
-            },
-            "end": {
-              "minimum": 0,
-              "title": "End",
-              "type": "integer"
-            }
-          },
-          "required": [
-            "start",
-            "end"
-          ],
-          "title": "Span",
-          "type": "object"
-        },
-        "TargetedSentiment": {
-          "additionalProperties": false,
-          "description": "Sentiment about a *named target*, never a document-level mood score (#228).",
-          "properties": {
-            "target_span": {
-              "anyOf": [
-                {
-                  "$ref": "#/$defs/Span"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
-            },
-            "target_id": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null,
-              "title": "Target Id"
-            },
-            "target_type": {
-              "default": "",
-              "title": "Target Type",
-              "type": "string"
-            },
-            "polarity": {
-              "default": 0,
-              "enum": [
-                -1,
-                0,
-                1
-              ],
-              "title": "Polarity",
-              "type": "integer"
-            },
-            "voice": {
-              "default": "unknown",
-              "enum": [
-                "author",
-                "quoted",
-                "reported",
-                "unknown"
-              ],
-              "title": "Voice",
-              "type": "string"
-            },
-            "model": {
-              "default": "",
-              "title": "Model",
-              "type": "string"
-            },
-            "language": {
-              "default": "",
-              "title": "Language",
-              "type": "string"
-            },
-            "abstained": {
-              "default": false,
-              "title": "Abstained",
-              "type": "boolean"
-            },
-            "abstention_reason": {
-              "default": "",
-              "title": "Abstention Reason",
-              "type": "string"
-            },
-            "evidence_quote": {
-              "default": "",
-              "title": "Evidence Quote",
-              "type": "string"
-            }
-          },
-          "title": "TargetedSentiment",
-          "type": "object"
-        },
-        "TopicSignal": {
-          "additionalProperties": false,
-          "description": "A topic is an approved signifier candidate; it is not a theoretically privileged category.",
-          "properties": {
-            "signifier_id": {
-              "title": "Signifier Id",
-              "type": "string"
-            },
-            "span": {
-              "anyOf": [
-                {
-                  "$ref": "#/$defs/Span"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
-            },
-            "evidence_quote": {
-              "default": "",
-              "title": "Evidence Quote",
-              "type": "string"
-            },
-            "status": {
-              "default": "abstained",
-              "enum": [
-                "matched",
-                "not_matched",
-                "abstained"
-              ],
-              "title": "Status",
-              "type": "string"
-            },
-            "comparison_only": {
-              "default": false,
-              "title": "Comparison Only",
-              "type": "boolean"
-            }
-          },
-          "required": [
-            "signifier_id"
-          ],
-          "title": "TopicSignal",
-          "type": "object"
-        },
-        "TypedCandidate": {
-          "additionalProperties": false,
-          "description": "One possible identity for a mention. Never auto-selected.",
-          "properties": {
-            "canonical_id": {
-              "title": "Canonical Id",
-              "type": "string"
-            },
-            "score": {
-              "maximum": 1.0,
-              "minimum": 0.0,
-              "title": "Score",
-              "type": "number"
-            },
-            "method": {
-              "enum": [
-                "spacy_alias",
-                "entity_ruler",
-                "fuzzy",
-                "registry_exact"
-              ],
-              "title": "Method",
-              "type": "string"
-            }
-          },
-          "required": [
-            "canonical_id",
-            "score",
-            "method"
-          ],
-          "title": "TypedCandidate",
-          "type": "object"
+          "default": null,
+          "title": "Geocode"
         }
       },
+      "required": [
+        "label"
+      ],
+      "title": "EventReference",
+      "type": "object"
+    },
+    "Mention": {
       "additionalProperties": false,
-      "description": "Stage 0 output for one record: immutable once written.",
+      "description": "A typed entity mention with its evidence and its resolution state.",
       "properties": {
-        "schema_version": {
-          "default": "ep24-compatible-stage0-1/1",
-          "title": "Schema Version",
+        "surface": {
+          "title": "Surface",
           "type": "string"
         },
-        "project_id": {
-          "title": "Project Id",
+        "span": {
+          "$ref": "#/$defs/Span"
+        },
+        "native_label": {
+          "default": "",
+          "title": "Native Label",
           "type": "string"
         },
-        "source_id": {
-          "title": "Source Id",
+        "type_id": {
+          "title": "Type Id",
           "type": "string"
         },
-        "input_sha256": {
-          "title": "Input Sha256",
+        "type_source": {
+          "enum": [
+            "spacy_label",
+            "entity_ruler",
+            "alias_registry",
+            "llm_candidate"
+          ],
+          "title": "Type Source",
           "type": "string"
         },
-        "language": {
-          "title": "Language",
+        "candidates": {
+          "items": {
+            "$ref": "#/$defs/TypedCandidate"
+          },
+          "title": "Candidates",
+          "type": "array"
+        },
+        "resolution": {
+          "default": "abstained",
+          "enum": [
+            "resolved",
+            "ambiguous",
+            "abstained"
+          ],
+          "title": "Resolution",
           "type": "string"
         },
-        "language_confidence": {
-          "maximum": 1.0,
-          "minimum": 0.0,
-          "title": "Language Confidence",
-          "type": "number"
+        "canonical_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Canonical Id"
         },
-        "model_unavailable": {
-          "default": false,
-          "title": "Model Unavailable",
-          "type": "boolean"
+        "evidence_quote": {
+          "default": "",
+          "title": "Evidence Quote",
+          "type": "string"
+        },
+        "identity_basis": {
+          "anyOf": [
+            {
+              "enum": [
+                "approved_roster",
+                "corroborated_public_role"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Identity Basis"
+        },
+        "roster_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Roster Id"
+        },
+        "privacy_class": {
+          "anyOf": [
+            {
+              "enum": [
+                "public_figure",
+                "anonymous"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Privacy Class"
+        },
+        "display_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Display Name"
+        }
+      },
+      "required": [
+        "surface",
+        "span",
+        "type_id",
+        "type_source"
+      ],
+      "title": "Mention",
+      "type": "object"
+    },
+    "Span": {
+      "additionalProperties": false,
+      "description": "A half-open character range in the *original* text.",
+      "properties": {
+        "start": {
+          "minimum": 0,
+          "title": "Start",
+          "type": "integer"
+        },
+        "end": {
+          "minimum": 0,
+          "title": "End",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "title": "Span",
+      "type": "object"
+    },
+    "TargetedSentiment": {
+      "additionalProperties": false,
+      "description": "Sentiment about a *named target*, never a document-level mood score (#228).",
+      "properties": {
+        "target_span": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Span"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "target_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Id"
+        },
+        "target_type": {
+          "default": "",
+          "title": "Target Type",
+          "type": "string"
+        },
+        "polarity": {
+          "default": 0,
+          "enum": [
+            -1,
+            0,
+            1
+          ],
+          "title": "Polarity",
+          "type": "integer"
+        },
+        "voice": {
+          "default": "unknown",
+          "enum": [
+            "author",
+            "quoted",
+            "reported",
+            "unknown"
+          ],
+          "title": "Voice",
+          "type": "string"
         },
         "model": {
           "default": "",
           "title": "Model",
           "type": "string"
         },
-        "prompt_ref": {
+        "language": {
           "default": "",
-          "title": "Prompt Ref",
+          "title": "Language",
           "type": "string"
         },
-        "mentions": {
-          "items": {
-            "$ref": "#/$defs/Mention"
-          },
-          "title": "Mentions",
-          "type": "array"
+        "abstained": {
+          "default": false,
+          "title": "Abstained",
+          "type": "boolean"
         },
-        "topics": {
-          "items": {
-            "$ref": "#/$defs/TopicSignal"
-          },
-          "title": "Topics",
-          "type": "array"
-        },
-        "sentiment": {
-          "items": {
-            "$ref": "#/$defs/TargetedSentiment"
-          },
-          "title": "Sentiment",
-          "type": "array"
-        },
-        "events": {
-          "items": {
-            "$ref": "#/$defs/EventReference"
-          },
-          "title": "Events",
-          "type": "array"
-        },
-        "abstentions": {
-          "items": {
-            "type": "string"
-          },
-          "title": "Abstentions",
-          "type": "array"
-        },
-        "created_at": {
+        "abstention_reason": {
           "default": "",
-          "title": "Created At",
+          "title": "Abstention Reason",
+          "type": "string"
+        },
+        "evidence_quote": {
+          "default": "",
+          "title": "Evidence Quote",
           "type": "string"
         }
       },
-      "required": [
-        "project_id",
-        "source_id",
-        "input_sha256",
-        "language",
-        "language_confidence"
-      ],
-      "title": "Stage0Envelope",
+      "title": "TargetedSentiment",
       "type": "object"
     },
-    "Stage1Reconciled": {
-      "$defs": {
-        "ModalityEvidence": {
-          "additionalProperties": false,
-          "description": "Evidence from one modality, for Stage 1 reconciliation.",
-          "properties": {
-            "modality": {
-              "enum": [
-                "text",
-                "transcript",
-                "image_alt",
-                "video_description",
-                "metadata"
-              ],
-              "title": "Modality",
-              "type": "string"
-            },
-            "span": {
-              "anyOf": [
-                {
-                  "$ref": "#/$defs/Span"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
-            },
-            "quote": {
-              "default": "",
-              "title": "Quote",
-              "type": "string"
-            },
-            "confidence": {
-              "maximum": 1.0,
-              "minimum": 0.0,
-              "title": "Confidence",
-              "type": "number"
-            }
-          },
-          "required": [
-            "modality",
-            "confidence"
-          ],
-          "title": "ModalityEvidence",
-          "type": "object"
-        },
-        "ReconciledMention": {
-          "additionalProperties": false,
-          "description": "A Stage 0 mention after Stage 1 looked at the whole record. The Stage 0 mention is never edited.",
-          "properties": {
-            "stage0_index": {
-              "minimum": 0,
-              "title": "Stage0 Index",
-              "type": "integer"
-            },
-            "resolution": {
-              "enum": [
-                "resolved",
-                "ambiguous",
-                "abstained"
-              ],
-              "title": "Resolution",
-              "type": "string"
-            },
-            "canonical_id": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null,
-              "title": "Canonical Id"
-            },
-            "agreement": {
-              "default": "unchanged",
-              "enum": [
-                "unchanged",
-                "corroborated",
-                "contradicted",
-                "extended"
-              ],
-              "title": "Agreement",
-              "type": "string"
-            },
-            "modality_evidence": {
-              "items": {
-                "$ref": "#/$defs/ModalityEvidence"
-              },
-              "title": "Modality Evidence",
-              "type": "array"
-            },
-            "notes": {
-              "default": "",
-              "title": "Notes",
-              "type": "string"
-            }
-          },
-          "required": [
-            "stage0_index",
-            "resolution"
-          ],
-          "title": "ReconciledMention",
-          "type": "object"
-        },
-        "Span": {
-          "additionalProperties": false,
-          "description": "A half-open character range in the *original* text.",
-          "properties": {
-            "start": {
-              "minimum": 0,
-              "title": "Start",
-              "type": "integer"
-            },
-            "end": {
-              "minimum": 0,
-              "title": "End",
-              "type": "integer"
-            }
-          },
-          "required": [
-            "start",
-            "end"
-          ],
-          "title": "Span",
-          "type": "object"
-        }
-      },
+    "TopicSignal": {
       "additionalProperties": false,
-      "description": "Stage 1 output: reconciliation, not overwriting.",
+      "description": "A topic is an approved signifier candidate; it is not a theoretically privileged category.",
       "properties": {
-        "schema_version": {
-          "default": "ep24-compatible-stage0-1/1",
-          "title": "Schema Version",
+        "signifier_id": {
+          "title": "Signifier Id",
           "type": "string"
         },
-        "source_id": {
-          "title": "Source Id",
+        "span": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Span"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "evidence_quote": {
+          "default": "",
+          "title": "Evidence Quote",
           "type": "string"
         },
-        "stage0_input_sha256": {
-          "title": "Stage0 Input Sha256",
+        "status": {
+          "default": "abstained",
+          "enum": [
+            "matched",
+            "not_matched",
+            "abstained"
+          ],
+          "title": "Status",
           "type": "string"
         },
-        "mentions": {
-          "items": {
-            "$ref": "#/$defs/ReconciledMention"
-          },
-          "title": "Mentions",
-          "type": "array"
+        "comparison_only": {
+          "default": false,
+          "title": "Comparison Only",
+          "type": "boolean"
         },
-        "unresolved": {
-          "items": {
-            "type": "string"
-          },
-          "title": "Unresolved",
-          "type": "array"
+        "theme_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Theme Id"
         }
       },
       "required": [
-        "source_id",
-        "stage0_input_sha256"
+        "signifier_id"
       ],
-      "title": "Stage1Reconciled",
+      "title": "TopicSignal",
+      "type": "object"
+    },
+    "TypedCandidate": {
+      "additionalProperties": false,
+      "description": "One possible identity for a mention. Never auto-selected.",
+      "properties": {
+        "canonical_id": {
+          "title": "Canonical Id",
+          "type": "string"
+        },
+        "score": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Score",
+          "type": "number"
+        },
+        "method": {
+          "enum": [
+            "spacy_alias",
+            "entity_ruler",
+            "fuzzy",
+            "registry_exact"
+          ],
+          "title": "Method",
+          "type": "string"
+        }
+      },
+      "required": [
+        "canonical_id",
+        "score",
+        "method"
+      ],
+      "title": "TypedCandidate",
       "type": "object"
     }
   },
-  "oneOf": [
-    {
-      "$ref": "#/$defs/Stage0Envelope"
+  "additionalProperties": false,
+  "description": "Stage 0 output for one record: immutable once written.",
+  "properties": {
+    "schema_version": {
+      "default": "ep24-compatible-stage0-1/1",
+      "title": "Schema Version",
+      "type": "string"
     },
-    {
-      "$ref": "#/$defs/Stage1Reconciled"
+    "project_id": {
+      "title": "Project Id",
+      "type": "string"
+    },
+    "source_id": {
+      "title": "Source Id",
+      "type": "string"
+    },
+    "input_sha256": {
+      "title": "Input Sha256",
+      "type": "string"
+    },
+    "language": {
+      "title": "Language",
+      "type": "string"
+    },
+    "language_confidence": {
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "Language Confidence",
+      "type": "number"
+    },
+    "model_unavailable": {
+      "default": false,
+      "title": "Model Unavailable",
+      "type": "boolean"
+    },
+    "model": {
+      "default": "",
+      "title": "Model",
+      "type": "string"
+    },
+    "prompt_ref": {
+      "default": "",
+      "title": "Prompt Ref",
+      "type": "string"
+    },
+    "mentions": {
+      "items": {
+        "$ref": "#/$defs/Mention"
+      },
+      "title": "Mentions",
+      "type": "array"
+    },
+    "topics": {
+      "items": {
+        "$ref": "#/$defs/TopicSignal"
+      },
+      "title": "Topics",
+      "type": "array"
+    },
+    "sentiment": {
+      "items": {
+        "$ref": "#/$defs/TargetedSentiment"
+      },
+      "title": "Sentiment",
+      "type": "array"
+    },
+    "events": {
+      "items": {
+        "$ref": "#/$defs/EventReference"
+      },
+      "title": "Events",
+      "type": "array"
+    },
+    "abstentions": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Abstentions",
+      "type": "array"
+    },
+    "created_at": {
+      "default": "",
+      "title": "Created At",
+      "type": "string"
     }
-  ]
+  },
+  "required": [
+    "project_id",
+    "source_id",
+    "input_sha256",
+    "language",
+    "language_confidence"
+  ],
+  "title": "Stage0Envelope",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
 }
