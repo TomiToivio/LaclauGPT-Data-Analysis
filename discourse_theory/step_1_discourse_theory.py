@@ -39,6 +39,15 @@ class InputRecord(StrictModel):
         return self
 
 
+class DemandClaim(StrictModel):
+    """Contextual demand classification; absence on legacy records is distinct."""
+
+    scope: Literal["democratic", "popular", "not_decidable"]
+    satisfaction: Literal["satisfied", "partially_satisfied", "refused", "pending", "not_recorded"]
+    in_chain: bool
+    addressee: str | None
+
+
 class Candidate(StrictModel):
     id: str = Field(min_length=1)
     label: str = Field(min_length=1)
@@ -48,6 +57,14 @@ class Candidate(StrictModel):
     ]
     interpretation: str = Field(min_length=1)
     evidence_ids: list[str] = Field(min_length=1)
+
+    demand_claim: DemandClaim | None = None
+
+    @model_validator(mode="after")
+    def demand_claim_kind(self):
+        if self.demand_claim is not None and self.kind != "demand":
+            raise ValueError("Demand claim requires a demand node")
+        return self
 
 
 class Relation(StrictModel):
@@ -113,6 +130,11 @@ Distinguish an ordinary opponent or disagreement from antagonism as a limit to
 the constitution of an identity. Explain the relation rather than merely label it.
 
 3. Popular identity and signifier roles
+For demand nodes, report a demand_claim with scope, satisfaction, chain membership
+and addressee. Use not_decidable when isolation or popular articulation cannot be
+established, and not_recorded when the response is unknown. Refusal and pending
+require evidence; satisfaction never determines scope. Chain membership must agree
+with populist_logic.demand_ids. Omit demand_claim on other kinds of nodes.
 Identify claims/demands, their addressees and whether they are differentially
 handled or linked through common exclusion. Assess whether a popular subject,
 a frontier and a chain of demands are actually constructed. Populism is a logic,
@@ -165,6 +187,10 @@ def validate_analysis(record: InputRecord, result: DiscourseAnalysis) -> None:
         raise ValueError("Populist logic refers to an unknown node")
     if any(nodes[ref].kind != "demand" for ref in logic.demand_ids):
         raise ValueError("Demand references must be demand nodes")
+    for node in result.nodes:
+        claim = node.demand_claim
+        if claim is not None and claim.in_chain != (node.id in logic.demand_ids):
+            raise ValueError("Demand claim chain membership disagrees with demand_ids")
     if logic.verdict == "supported_candidate":
         if (not logic.people_id or not logic.frontier_id
                 or logic.people_id == logic.frontier_id
