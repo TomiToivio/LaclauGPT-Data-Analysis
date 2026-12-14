@@ -1,7 +1,7 @@
 > **Publication status:** Phase labels in this document are historical; the former phase roadmap is retired. Current research is not phase-gated. See the umbrella [publication policy](https://github.com/TomiToivio/LaclauGPT/blob/main/AGENTS.md).
 
 # Documentation index
-Every document in `docs/`, grouped by what it is for. 86 files, including the
+Every document in `docs/`, grouped by what it is for. 87 files, including the
 `methods/`, `design/` and `legacy_ep24_prompts/` subdirectories; each entry is the file's own
 title, so it cannot drift from what the file says about itself. Start with
 [ARCHITECTURE.md](ARCHITECTURE.md) if you are new to the repository.
@@ -138,6 +138,8 @@ title, so it cannot drift from what the file says about itself. Start with
 - [EP24 Finland/Poland Phase 1 reprocessing on CSC Roihu](ep24-reprocessing.md)
 - [Issue #300: exhausted structured-output budget](issue-300-remediation.md)
 ## Research methods
+
+- [Discourse-theory terminology → field map (#370, December 2026)](DISCOURSE_THEORY_TERMINOLOGY_MAP.md)
 - [Researcher guide: from source to reviewed interpretation](methods/phase1_researcher_guide.md)
 - [Research method guide — from one record to a reviewed claim](methods/RESEARCH_METHOD_GUIDE.md)
 - [Critical AI Studies analysis](methods/critical_ai_studies.md)
