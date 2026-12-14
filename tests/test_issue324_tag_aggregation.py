@@ -116,3 +116,16 @@ def test_cli_aggregate_does_not_require_out() -> None:
     finally:
         if old is not None:
             os.environ["LACLAUGPT_MONGODB_URI"] = old
+
+
+def test_repeated_tag_does_not_inflate_overlapping_views() -> None:
+    report = aggregate_tag_views([_record("https://a", tags=["AI", "FI", "AI", {}, None])])
+    assert report["by_tag"]["AI"] == report["by_tag"]["FI"] == 1
+    assert report["denominator"] == {"records": 1, "tagged": 1, "untagged": 0}
+
+
+@pytest.mark.parametrize("value", ["AI", 42, {"AI": True}])
+def test_malformed_tag_container_stays_in_denominator(value) -> None:
+    report = aggregate_tag_views([{"source_url": "https://a", "tags": value}])
+    assert sum(report["by_tag"].values()) == 0
+    assert report["denominator"] == {"records": 1, "tagged": 0, "untagged": 1}
