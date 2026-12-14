@@ -33,6 +33,7 @@ if __package__ in (None, ""):
     # Allow the documented local invocation from the repository root (issue #436).
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from multimodality import minimal
 from multimodality.logging_setup import setup_logging
 from multimodality.qwencloud import QwenCloudError, chat_text
 from multimodality.researcher import read_text
@@ -206,6 +207,8 @@ The result will be used as evidence-rich input for a separate, more detailed Lac
 
 def load_system_prompt() -> str:
     """Return the human-written Step 4 methodological prompt (verbatim)."""
+    if minimal.profile():
+        return minimal.prompt(4)
     if PROMPT_PATH.exists():
         return PROMPT_PATH.read_text(encoding="utf-8").strip()
     LOG.warning("system_prompts/step_4_social_semiotics.md not found; using embedded copy")
@@ -245,7 +248,7 @@ def build_user_prompt(
     if metadata not in (None, {}):
         sections.append(f"METADATA\n{render_metadata(metadata)}")
     if transcript:
-        sections.append(f"TIMESTAMPED TRANSCRIPT\n{transcript}")
+        sections.append(transcript if minimal.profile() else f"TIMESTAMPED TRANSCRIPT\n{transcript}")
     if video_analysis:
         sections.append(f"CHRONOLOGICAL VIDEO ANALYSIS\n{video_analysis}")
     frames = [f for f in (frame_analyses or []) if f]
@@ -280,6 +283,8 @@ def synthesize(
         frame_analyses=frame_analyses,
         background_context=background_context,
     )
+    if minimal.profile() and analyser is chat_text:
+        return minimal.complete(4, analyser, prompt, user_prompt, model)
     return analyser(prompt, user_prompt, model=model)
 
 
@@ -335,6 +340,8 @@ def _run_dataset_mode(args: Any) -> int:
     def process(row: dict[str, Any]) -> tuple[str, dict[str, Any], str | None, dict[str, Any]]:
         source_id = str(row.get("source_id") or "unknown")
         post_dir = posts_dir / source_id.replace("/", "_")
+        if minimal.profile() and minimal.blocked(post_dir):
+            return source_id, {"skipped":"policy"}, None, {"status":"skipped:policy"}
         if not post_dir.is_dir():
             return source_id, {"skipped": "no post dir"}, None, {"status": "skipped:no-post-dir"}
 
@@ -376,7 +383,7 @@ def _run_dataset_mode(args: Any) -> int:
             {"status": "ok", "output": str(out_doc)},
         )
 
-    summary = run_step("4", rows, process, save=not args.no_save, allow_cloud=args.allow_cloud)
+    summary = run_step("4", rows, process, save=not args.no_save, allow_cloud=args.allow_cloud, gate_cloud=not minimal.profile() or minimal.cloud())
     return 0 if summary["failed"] == 0 else 1
 
 

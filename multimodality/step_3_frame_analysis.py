@@ -29,6 +29,7 @@ if __package__ in (None, ""):
     # Allow the documented local invocation from the repository root (issue #436).
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from multimodality import minimal
 from multimodality.logging_setup import setup_logging
 from multimodality.qwencloud import QwenCloudError, chat_image
 from multimodality.step_1_preprocess import render_metadata
@@ -121,6 +122,8 @@ Analyze only the supplied frame. Do not invent preceding or subsequent events, s
 
 def load_system_prompt() -> str:
     """Return the human-written Step 3 methodological prompt (verbatim)."""
+    if minimal.profile():
+        return minimal.prompt(3)
     if PROMPT_PATH.exists():
         return PROMPT_PATH.read_text(encoding="utf-8").strip()
     LOG.warning("system_prompts/step_3_frame_analysis.md not found; using embedded copy")
@@ -154,7 +157,9 @@ def analyze_frame(
         raise QwenCloudError(f"Image file not found: {image}")
 
     prompt = system_prompt if system_prompt is not None else load_system_prompt()
-    user_prompt = build_user_prompt(timestamp=timestamp, metadata=metadata)
+    user_prompt = build_user_prompt(timestamp=timestamp, metadata=None if minimal.profile() else metadata)
+    if minimal.profile() and analyser is chat_image:
+        return minimal.complete(3, analyser, prompt, user_prompt, model, image)
     return analyser(
         image,
         system_prompt=prompt,
@@ -183,6 +188,8 @@ def _run_dataset_mode(args: Any) -> int:
     def process(row: dict[str, Any]) -> tuple[str, dict[str, Any], str | None, dict[str, Any]]:
         source_id = str(row.get("source_id") or "unknown")
         post_dir = posts_dir / source_id.replace("/", "_")
+        if minimal.profile() and minimal.blocked(post_dir):
+            return source_id, {"skipped":"policy"}, None, {"status":"skipped:policy"}
         if not post_dir.is_dir():
             return source_id, {"skipped": "no post dir"}, None, {"status": "skipped:no-post-dir"}
         images = [
@@ -198,8 +205,11 @@ def _run_dataset_mode(args: Any) -> int:
 
         sections: list[str] = ["# Step 3 frame analysis", ""]
         done = 0
+        frame = minimal.frame_path(post_dir / "preprocessed.md")
+        if minimal.profile():
+            images = [frame] if frame in images else sorted(images)[:1]
         for image in sorted(images):
-            analysis = analyze_frame(image, metadata=metadata, model=args.model)
+            analysis = analyze_frame(image, timestamp="00:01" if minimal.profile() and image == frame else "", metadata=metadata, model=args.model)
             sections += [f"## {image.name}", "", analysis, ""]
             done += 1
         out_doc = post_dir / "frame-analysis.md"
@@ -211,7 +221,7 @@ def _run_dataset_mode(args: Any) -> int:
             {"status": "ok", "images": done, "output": str(out_doc)},
         )
 
-    summary = run_step("3", rows, process, save=not args.no_save, allow_cloud=args.allow_cloud)
+    summary = run_step("3", rows, process, save=not args.no_save, allow_cloud=args.allow_cloud, gate_cloud=not minimal.profile() or minimal.cloud())
     return 0 if summary["failed"] == 0 else 1
 
 
@@ -276,7 +286,7 @@ def main(argv: list[str] | None = None) -> int:
     timestamps = args.timestamp or [""] * len(args.image)
 
     sections: list[str] = ["# Multimodal social semiotics — Step 3 frame analysis", ""]
-    for i, raw in enumerate(args.image):
+    for i, raw in enumerate(args.image[:1] if minimal.profile() else args.image):
         image = Path(raw)
         if not image.is_file():
             print(f"Image file not found: {image}; skipped.")

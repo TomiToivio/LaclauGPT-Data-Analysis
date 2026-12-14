@@ -29,6 +29,7 @@ if __package__ in (None, ""):
     # Allow the documented local invocation from the repository root (issue #436).
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from multimodality import minimal
 from multimodality.logging_setup import setup_logging
 from multimodality.qwencloud import QwenCloudError, chat_text
 from multimodality.storage import save_step_result
@@ -69,6 +70,8 @@ DEFAULT_POSTPROCESS_MODEL = "qwen3.6-flash"
 
 def load_system_prompt() -> str:
     """Return the human-written Step 5 formatting prompt (verbatim)."""
+    if minimal.profile():
+        return minimal.prompt(5)
     if PROMPT_PATH.exists():
         return PROMPT_PATH.read_text(encoding="utf-8").strip()
     LOG.warning("system_prompts/step_5_postprocess.md not found; using embedded copy")
@@ -105,6 +108,21 @@ def postprocess(
         or DEFAULT_POSTPROCESS_MODEL
     )
     user_prompt = build_user_prompt(analysis)
+    if minimal.profile():
+        from multimodality.minimal_output import Extraction, finish
+
+        def request(system, user):
+            if analyser is chat_text:
+                return minimal.complete(5, analyser, system, user, model)
+            return analyser(system, user, model=model)
+
+        if manifest is None:
+            schema_text = json.dumps(Extraction.model_json_schema())
+            try:
+                return finish(parse_json(request(prompt, analysis + "\nSchema: " + schema_text)), analysis)
+            except ValueError as exc:
+                raise QwenCloudError("Invalid minimal extraction") from exc
+        prompt = "Serialize only supported observations and social_semiotic readings. Follow the trusted manifest schema."
     if manifest is not None:
         from multimodality.stage1_output import Stage1Output, validate_handoff
 
@@ -126,13 +144,13 @@ def postprocess(
             "Put unsupported statements in unmapped. Schema:\n"
             + json.dumps(schema, ensure_ascii=False)
         )
-        parsed = parse_json(analyser(prompt, user_prompt, model=resolved_model))
+        parsed = parse_json(request(prompt, user_prompt) if minimal.profile() else analyser(prompt, user_prompt, model=resolved_model))
         if set(parsed) != keys:
             raise QwenCloudError(
                 "Step 5 structured output has unexpected or missing fields"
             )
         try:
-            return validate_handoff(
+            validated = validate_handoff(
                 {
                     **parsed,
                     **manifest,
@@ -141,6 +159,10 @@ def postprocess(
                 },
                 analysis,
             ).model_dump(mode="json")
+            if minimal.profile():
+                extra = postprocess(analysis, model=model, analyser=analyser)
+                return {**extra, "handoff": validated}
+            return validated
         except ValueError as exc:
             raise QwenCloudError(f"Step 5 invalid evidence links: {exc}") from exc
 
@@ -200,6 +222,8 @@ def _run_dataset_mode(args: Any) -> int:
     ) -> tuple[str, dict[str, Any], str | None, dict[str, Any]]:
         source_id = str(row.get("source_id") or "unknown")
         post_dir = posts_dir / source_id.replace("/", "_")
+        if minimal.profile() and minimal.blocked(post_dir):
+            return source_id, {"skipped":"policy"}, None, {"status":"skipped:policy"}
         if not post_dir.is_dir():
             return (
                 source_id,
@@ -240,7 +264,7 @@ def _run_dataset_mode(args: Any) -> int:
         )
 
     summary = run_step(
-        "5", rows, process, save=not args.no_save, allow_cloud=args.allow_cloud
+        "5", rows, process, save=not args.no_save, allow_cloud=args.allow_cloud, gate_cloud=not minimal.profile() or minimal.cloud()
     )
     return 0 if summary["failed"] == 0 else 1
 
