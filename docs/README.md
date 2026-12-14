@@ -64,6 +64,7 @@ title, so it cannot drift from what the file says about itself. Start with
 ## Pipelines and analysis stages
 - [Analysis runtime architecture](ANALYSIS_RUNTIME.md)
 - [Stage 0: lightweight preprocessing and the relevance gate (#273)](STAGE_0_PREPROCESSING.md)
+- [Demand scope and satisfaction in Phase 2 (#925, #935)](STAGE2_DEMAND_ROLES.md) — democratic vs popular as an evidenced scope, satisfaction as its own question, and abstention as a verdict with a reason
 - [AI26 local Stage 0 screening (#841)](STAGE0_AI26_LOCAL.md) — opt-in profile: Lingua language identification with an English/Finnish gate, spaCy NER and approved alias normalization, local Gemma signifier screening; uncertain cases hold rather than reject
 - [Legacy NLP meets Phase 1 multimodality (#228)](LEGACY_NLP_INTEGRATION.md) — topics become signifier candidates (never roles), spaCy categories get one treatment each (persons matched and anonymised, places geocoded, events dated), and sentiment becomes targeted or is not reported
 - [Three vocabularies, three products (#866)](TOPIC_LAYERS_AND_PRODUCTS.md) — ManifestoBERTa codes, LLM topics and signifiers kept apart; manifest/translate/NewsSentiment instruments that abstain; graph, timeline and map as deterministic projections of one extraction
