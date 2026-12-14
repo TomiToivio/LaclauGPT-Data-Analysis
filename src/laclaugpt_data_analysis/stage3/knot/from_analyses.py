@@ -15,6 +15,9 @@ _OBJECT_FIELDS = (
     ("empty_signifier_candidates", "signifier", "expressive"),
     ("imaginaries", "signifier", "discursive"),
     ("formations", "other", "discursive"),
+    # A demand is a claim the source makes, not a description of the source's style, so it is
+    # `discursive` rather than `expressive`. Added with the canonical field in #918.
+    ("demands", "other", "discursive"),
     ("collective_subjects", "collective", "discursive"),
 )
 

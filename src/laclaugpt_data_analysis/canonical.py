@@ -267,6 +267,14 @@ class AnalysisSection(Model):
     classifications: list[ClassificationResult] = Field(default_factory=list)
     embeddings: list[EmbeddingResult] = Field(default_factory=list)
     formations: list[DiscourseObject] = Field(default_factory=list)
+    # The demand is the unit of *On Populist Reason*: a request addressed to someone, which either
+    # stays isolated or enters an equivalential chain. It was proposed by the discourse stage
+    # (`DiscourseProposal.demands`) and silently dropped by every projection until #918. Note what
+    # this field does NOT carry: the democratic/popular distinction and the satisfaction status.
+    # No stage produces them yet -- `Candidate.kind` has the single value "demand" -- and an
+    # always-empty field would read downstream as "not yet classified" when the truth is "never
+    # asked". Adding them needs a Stage 2 contract change, not a projection.
+    demands: list[DiscourseObject] = Field(default_factory=list)
     signifiers: list[DiscourseObject] = Field(default_factory=list)
     nodal_points: list[DiscourseObject] = Field(default_factory=list)
     floating_signifiers: list[DiscourseObject] = Field(default_factory=list)

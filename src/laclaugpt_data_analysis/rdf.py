@@ -215,6 +215,9 @@ def materialize_record(
     object_uris: dict[str, Any] = {}
     object_groups = [
         (record.analysis.formations, ns.DiscourseFormation),
+        # The demand is a discourse-theoretical object in its own right (#918); it was
+        # proposed by the discourse stage and missing from every projection.
+        (record.analysis.demands, ns.Demand),
         (record.analysis.signifiers, ns.Signifier),
         (record.analysis.nodal_points, ns.NodalPoint),
         (record.analysis.floating_signifiers, ns.FloatingSignifier),
@@ -441,7 +444,7 @@ def validate_dataset(dataset, *, shapes_path: str | Path | None = None) -> Valid
         # Phase 1 analytical objects and relation chains (issue #144).
         phase1_classes = (
             ns.Discourse, ns.SociotechnicalImaginary, ns.CollectiveSubject, ns.Other,
-            ns.Affect, ns.DiscourseFormation, ns.Signifier, ns.DiscursiveFrontier,
+            ns.Affect, ns.DiscourseFormation, ns.Signifier, ns.DiscursiveFrontier, ns.Demand,
         )
         for rdf_type in phase1_classes:
             for node in graph.subjects(rdflib.namespace.RDF.type, rdf_type):

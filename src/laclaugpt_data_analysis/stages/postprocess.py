@@ -305,6 +305,10 @@ def postprocess_record(
     )
     record.analysis.nodal_points = _objects(record, discourse.nodal_point_candidates, "nodal_point")
     record.analysis.formations = _objects(record, discourse.formation_candidates, "formation")
+    # Demands are read by the discourse stage and were dropped here until #918. They stay a plain
+    # list of objects: no `kind` (democratic/popular) and no satisfaction, because no stage
+    # produces either, and an always-empty metadata key is worse than an absent one.
+    record.analysis.demands = _objects(record, discourse.demands, "demand")
     # Themes must be distinct from signifiers/formations and grounded in source
     # text. Keep the first evidence-backed proposal for each normalized label.
     reserved_labels = _reserved_theme_labels(record, discourse)
