@@ -1,0 +1,354 @@
+# Minimum viable discourse-theory glossary → field map (#370, December 2026)
+#
+# One job: for every term of the reviewed Stage 2 glossary, name the field that already carries it —
+# in the locked scientific core and in the canonical analysis record — or say precisely that no field
+# carries it. This file adds no vocabulary, proposes no schema change and activates nothing.
+#
+# `stage2` paths are resolved against DiscourseAnalysis in discourse_theory/step_1_discourse_theory.py
+# (TOMI-LOCKED, read-only here) and must end in an enum value the core actually defines.
+# `canonical` paths are resolved against AnalysisSection in src/laclaugpt_data_analysis/canonical.py.
+# Both checks are executed by phase2/glossary/field_map.py and tests/test_issue370_terminology_mapping.py:
+# if the core's enums or the canonical fields change, the map fails loudly instead of drifting.
+version: discourse-term-field-map-2026-12-14
+issue: TomiToivio/LaclauGPT#370
+glossary: discourse-theory-glossary-2026-12-09
+glossary_file: phase2/glossary/discourse_theory_v1.yaml
+locked_core: discourse_theory/step_1_discourse_theory.py
+canonical_model: src/laclaugpt_data_analysis/canonical.py#AnalysisSection
+canonical_contract: "TomiToivio/LaclauGPT docs/CANONICAL_DATA_CONTRACT.md §9 (epistemic stages) and §10 (analysis vocabulary)"
+narrative_note: docs/DISCOURSE_THEORY_TERMINOLOGY_MAP.md
+access_note: >
+  Citations are the ones verified for issue #782 and in the private reading notes; this file re-derives
+  no page number. What was actually read, in which edition, and what remains unread is stated in
+  docs/DISCOURSE_THEORY_TERMINOLOGY_MAP.md. Bibliographic metadata is not a reading.
+
+# The three epistemic states #370 asks to keep apart. Each one has a carrier that already exists; the
+# fourth state (a researcher-approved reading) exists only in the canonical record, which is why the
+# Stage 2 → canonical bridge has to set it explicitly.
+epistemic_states:
+  evidence:
+    carrier: "Evidence(id, source_id, text, locator, kind) in the Stage 2 input envelope"
+    enforced_by: "validate_analysis() rejects any candidate, relation or role citing an unknown evidence id"
+  provisional_inference:
+    carrier: "Candidate.interpretation, Relation.interpretation, SignifierRole.interpretation, DiscourseAnalysis.interpretation"
+    canonical_carrier: "DiscourseObject.review_status / Relation.review_status = PROVISIONAL"
+    enforced_by: "the interpretation fields are required by the locked model; review status defaults to PROVISIONAL"
+  confirmed_interpretation:
+    carrier: "ReviewSection.status = ACCEPTED | CANONICAL, with reviewer, reviewed_at and review_events[]"
+    epistemic_type: "CONFIRMED_INTERPRETATION (CANONICAL_DATA_CONTRACT §9)"
+    enforced_by: "human review only; no pipeline promotes a state, and the contract fixture test forbids it"
+
+# The terms issue #370 names explicitly. The test asserts each one appears in `terms` below.
+issue_terms:
+  - signifier
+  - empty_signifier
+  - floating_signifier
+  - articulation
+  - nodal_point
+  - democratic_demand
+  - popular_demand
+  - equivalence_and_difference
+  - antagonism
+  - hegemony
+  - popular_identity
+  - frontier
+
+terms:
+  - id: signifier
+    glossary_citation: null
+    stage2: 'nodes[].kind == "signifier"'
+    canonical: analysis.signifiers
+    status: mapped
+    glossary_gap: true
+    note: >
+      The issue names "signifier" but the reviewed glossary has no bare signifier term, only the empty and
+      floating variants. The field exists. Adding the term is a prompt change (the glossary is rendered into
+      the Stage 2 prompt), so it needs approval and a verified citation; it is not done here.
+
+  - id: articulation
+    glossary_citation: "Hegemony and Socialist Strategy, p. 105"
+    stage2: 'relations[].kind == "articulates"'
+    canonical: analysis.relations
+    status: mapped
+    note: >
+      A relation, never a co-occurrence: the locked prompt and validator require an interpretation and evidence
+      for it. The canonical layer keeps it as relation_type, a free string, so the vocabulary is not enforced
+      there.
+
+  - id: discourse
+    glossary_citation: "Hegemony and Socialist Strategy, p. 105"
+    stage2: interpretation
+    canonical: null
+    status: partial
+    note: >
+      In Stage 2 a discourse is the record as a whole — its nodes, relations and interpretation — not a field,
+      which matches HSS: a discourse is a structured totality, and a corpus is evidence of it, never the thing
+      itself. The canonical AnalysisSection has no discourses field: analysis.discourses is retired and kept
+      only so historical records still load (canonical.py, preserve_retired_discourses).
+    gap:
+      smallest_fix: "None proposed. Do not reintroduce analysis.discourses; record the discourse-level claim in analysis.summary and the Stage 2 interpretation."
+      affected_interface: "canonical AnalysisSection / Stage 3 readers"
+      approval: not_requested
+      test: "tests/test_issue370_terminology_mapping.py::test_retired_discourses_field_stays_retired"
+
+  - id: element
+    glossary_citation: "Hegemony and Socialist Strategy, p. 105"
+    stage2: 'signifier_roles[].role == "element"'
+    canonical: null
+    status: partial
+    note: >
+      Carried in the locked Stage 2 record only. The canonical record has no element/moment field, so a
+      projection to the canonical layer would lose the distinction between an unarticulated difference and an
+      articulated position.
+    gap:
+      smallest_fix: "Add `signifier_roles: list[Relation]`-style typed field, or carry role in DiscourseObject.metadata['signifier_role'] — the metadata route needs no schema change."
+      affected_interface: "canonical AnalysisSection"
+      approval: needed
+      test: "tests/test_issue370_terminology_mapping.py::test_partial_terms_declare_their_missing_side"
+
+  - id: moment
+    glossary_citation: "Hegemony and Socialist Strategy, p. 105"
+    stage2: 'signifier_roles[].role == "moment"'
+    canonical: null
+    status: partial
+    note: "Same gap as element: the pair only makes sense together, and the canonical layer carries neither."
+    gap:
+      smallest_fix: "Same as element: carry the role through the projection, via a typed field or DiscourseObject.metadata['signifier_role']."
+      affected_interface: "canonical AnalysisSection"
+      approval: needed
+      test: "tests/test_issue370_terminology_mapping.py::test_partial_terms_declare_their_missing_side"
+
+  - id: field_of_discursivity
+    glossary_citation: "Hegemony and Socialist Strategy, p. 96"
+    stage2: null
+    canonical: null
+    status: absent
+    note: >
+      A condition of every discourse (the surplus of meaning that prevents closure), not an observation about
+      one source. An analysis that recorded it per source would be recording what it could not see.
+    gap:
+      smallest_fix: "None. Recommend no field; the partiality it names is already enforced by the prompt's ban on completeness claims."
+      affected_interface: "none"
+      approval: not_requested
+      test: "tests/test_issue370_terminology_mapping.py::test_absent_terms_declare_no_proposed_field"
+
+  - id: nodal_point
+    glossary_citation: "Hegemony and Socialist Strategy, p. 112"
+    stage2: 'signifier_roles[].role == "nodal"'
+    canonical: analysis.nodal_points
+    status: mapped
+    note: >
+      Stage 2 also allows the organising relation itself as relations[].kind == "organizes_meaning"; the locked
+      prompt forbids proposing one without evidence of partial organisation of meaning.
+
+  - id: antagonism
+    glossary_citation: "Hegemony and Socialist Strategy, ch. 3"
+    stage2: 'relations[].kind == "obstructs_identity"'
+    canonical: analysis.antagonisms
+    status: mapped
+    note: >
+      The opposed pole is a node of kind opponent. The prompt separates ordinary disagreement from antagonism
+      as a limit to an identity's constitution, and the canonical note in LEGACY_DISCOURSE_PARITY.md says
+      negative sentiment alone is insufficient.
+
+  - id: frontier
+    glossary_citation: "On Populist Reason, ch. 4"
+    stage2: populist_logic.frontier_id
+    canonical: analysis.frontier
+    status: mapped
+    note: "A first-class pointer in the locked model, not an optional annotation: a supported populist candidate needs it."
+
+  - id: hegemony
+    glossary_citation: "Hegemony and Socialist Strategy, ch. 3"
+    stage2: hegemonic_candidate
+    canonical: null
+    status: partial
+    note: >
+      Stage 2 can name a candidate articulation by node id; it cannot establish hegemony, which needs historical
+      and corpus evidence (said in the locked prompt). The canonical record has no field for the candidate, so a
+      projection loses it.
+    gap:
+      smallest_fix: "Carry the candidate id in the canonical analysis via a typed field or, without schema change, in the Stage 2 document's provenance/analysis summary."
+      affected_interface: "canonical AnalysisSection"
+      approval: needed
+      test: "tests/test_issue370_terminology_mapping.py::test_partial_terms_declare_their_missing_side"
+
+  - id: democratic_demand
+    glossary_citation: "On Populist Reason, p. 86"
+    stage2: 'nodes[].kind == "demand"'
+    canonical: null
+    status: partial
+    note: >
+      Stage 2 carries demands as nodes and marks which ones enter the equivalential chain through
+      populist_logic.demand_ids; a demand outside that list is the isolated, democratic demand. The canonical
+      AnalysisSection has no demands field at all, which is the single largest gap for the theory: the demand is
+      the unit from which everything else in On Populist Reason follows.
+    gap:
+      smallest_fix: "Add `demands: list[DiscourseObject]` to AnalysisSection and map Stage 2 demand nodes into it."
+      affected_interface: "canonical AnalysisSection, Stage 3 knot readers, visualization projections"
+      approval: needed
+      test: "tests/test_issue370_terminology_mapping.py::test_canonical_has_no_demands_field_today"
+
+  - id: popular_demand
+    glossary_citation: "On Populist Reason, p. 86"
+    stage2: populist_logic.demand_ids
+    canonical: analysis.equivalence_chains
+    status: partial
+    note: >
+      A popular demand is a demand inside an equivalential chain: the locked model records the chain members and
+      requires an equivalence relation between two of them for a supported populist candidate. The canonical
+      record can hold the chain but not the demand it links.
+    gap:
+      smallest_fix: "Same as democratic_demand: demands must exist canonically before a chain can point at them with typed targets."
+      affected_interface: "canonical AnalysisSection"
+      approval: needed
+      test: "tests/test_issue370_terminology_mapping.py::test_canonical_has_no_demands_field_today"
+
+  - id: equivalence_and_difference
+    glossary_citation: "On Populist Reason, ch. 4"
+    stage2: 'relations[].kind == "equivalence"'
+    canonical: analysis.equivalence_chains
+    status: mapped
+    note: >
+      Difference is the sibling enum value relations[].kind == "maintains_difference" and the canonical
+      analysis.difference_chains field. Neither is synonymy: the glossary coding test asks which distinctions
+      survive the link.
+
+  - id: popular_identity
+    glossary_citation: "On Populist Reason, p. 86"
+    stage2: populist_logic.people_id
+    canonical: analysis.collective_subjects
+    status: partial
+    note: >
+      Stage 2 records the popular subject as a node of kind collective_identity and points at it as people_id.
+      The canonical record can hold a collective subject but has no people/populus field and no way to say that a
+      part claims to be the whole; analysis.formula_of_populism is an untyped dict.
+    gap:
+      smallest_fix: "Type formula_of_populism against the locked PopulistLogic rather than leaving it a free dict."
+      affected_interface: "canonical AnalysisSection (formula_of_populism)"
+      approval: needed
+      test: "tests/test_issue370_terminology_mapping.py::test_partial_terms_declare_their_missing_side"
+
+  - id: empty_signifier
+    glossary_citation: "On Populist Reason, ch. 4"
+    stage2: 'signifier_roles[].role == "tendentially_empty"'
+    canonical: analysis.empty_signifier_candidates
+    status: mapped
+    note: >
+      Not the same as a floating signifier and not the same as vagueness: the locked prompt requires that the
+      signifier represent a wider heterogeneous chain or an absent fullness. Canonical candidates remain
+      candidates; corpus validation is required before anything is promoted.
+
+  - id: floating_signifier
+    glossary_citation: "On Populist Reason, ch. 5"
+    stage2: 'signifier_roles[].role == "floating"'
+    canonical: analysis.floating_signifiers
+    status: mapped
+    note: >
+      Contested by rival articulations, which Stage 2 records as relations[].kind == "contests_meaning" — the
+      rival projects and their evidence, not a list of dictionary meanings.
+
+  - id: heterogeneity
+    glossary_citation: "On Populist Reason, ch. 5"
+    stage2: null
+    canonical: null
+    status: absent
+    note: >
+      What resists incorporation into a space of representation. analysis.abstentions is the analyst declining to
+      code, which is a different thing; using it here would mislabel one as the other.
+    gap:
+      smallest_fix: "None proposed for December. Keep as a corpus-level research question."
+      affected_interface: "none"
+      approval: not_requested
+      test: "tests/test_issue370_terminology_mapping.py::test_absent_terms_declare_no_proposed_field"
+
+  - id: dislocation
+    glossary_citation: "Hegemony and Socialist Strategy, ch. 3, with On Populist Reason ch. 4"
+    stage2: null
+    canonical: null
+    status: absent
+    note: >
+      A disruption of an order that leaves identities unsettled. The nearest enum value, obstructs_identity,
+      records antagonism — a blockage, not a dislocation — so mapping one to the other would be a category error.
+    gap:
+      smallest_fix: "None proposed for December: a dislocation is inferred across sources and time, not observed in one post."
+      affected_interface: "none"
+      approval: not_requested
+      test: "tests/test_issue370_terminology_mapping.py::test_absent_terms_declare_no_proposed_field"
+
+  - id: representation
+    glossary_citation: "On Populist Reason, ch. 6"
+    stage2: 'relations[].kind == "represents_chain"'
+    canonical: null
+    status: partial
+    note: >
+      Stage 2 records that a signifier represents a chain; the transformation of the represented by the
+      representative (the chapter's actual argument) has no field anywhere.
+    gap:
+      smallest_fix: "None proposed. The transformation is an interpretive claim about a process, not a per-source observation."
+      affected_interface: "none"
+      approval: not_requested
+      test: "tests/test_issue370_terminology_mapping.py::test_partial_terms_declare_their_missing_side"
+
+  - id: affective_investment
+    glossary_citation: "On Populist Reason, chs. 4-5"
+    stage2: 'relations[].kind == "invests_affect"'
+    canonical: analysis.affects
+    status: partial
+    note: >
+      Stage 2 records the attachment as a node of kind affective_attachment and the relation invests_affect.
+      The canonical analysis.affects holds DiscourseObjects whose kind is a free string, and
+      LEGACY_DISCOURSE_PARITY.md is explicit that sentiment is not affective investment, so the typed investment
+      relation does not survive the projection.
+    gap:
+      smallest_fix: "Give DiscourseObject.kind a controlled vocabulary for affects, or project invests_affect as a Relation with relation_type."
+      affected_interface: "canonical AnalysisSection"
+      approval: needed
+      test: "tests/test_issue370_terminology_mapping.py::test_partial_terms_declare_their_missing_side"
+
+  - id: agonism
+    glossary_citation: "Mouffe, The Democratic Paradox (2000); On the Political (2005)"
+    stage2: null
+    canonical: null
+    status: extension
+    note: >
+      An extension from Mouffe's later work, not part of the Laclauian core, and the glossary renderer leaves
+      extensions out of the Stage 2 prompt. No field is expected.
+
+# Consolidated gaps. Each one names the interface it affects and whether an implementation would need approval.
+gaps:
+  - id: canonical-demands
+    terms: [democratic_demand, popular_demand]
+    what: "The canonical AnalysisSection carries no demands, so the theory's unit of analysis cannot be stored there."
+    affected_interface: "src/laclaugpt_data_analysis/canonical.py::AnalysisSection; Stage 3 knot readers; visualization"
+    smallest_fix: "Add demands: list[DiscourseObject] and project Stage 2 demand nodes into it."
+    approval: needed
+    owning_issue: "TomiToivio/LaclauGPT-Data-Analysis#918"
+  - id: canonical-stage2-projection
+    terms: [element, moment, hegemony, popular_identity, representation, affective_investment]
+    what: "Several Stage 2 distinctions are dropped when a reading is projected to the canonical record."
+    affected_interface: "canonical AnalysisSection"
+    smallest_fix: "Carry signifier_role, hegemonic_candidate and the typed populist logic through the projection."
+    approval: needed
+    owning_issue: "TomiToivio/LaclauGPT-Data-Analysis#918"
+  - id: review-state-bridge
+    terms: []
+    what: "The Stage 2 document has no review field; the phase2 envelope's review object is untyped; the canonical record has a typed review_status."
+    affected_interface: "phase2 envelope schema; canonical ReviewSection"
+    smallest_fix: "Constrain phase2 review to the canonical ReviewStatus vocabulary and require a reviewer and timestamp for ACCEPTED."
+    approval: needed
+    owning_issue: "TomiToivio/LaclauGPT-Data-Analysis#918"
+  - id: glossary-signifier
+    terms: [signifier]
+    what: "The issue names signifier; the reviewed glossary does not define it."
+    affected_interface: "phase2/glossary/discourse_theory_v1.yaml, rendered into the Stage 2 prompt"
+    smallest_fix: "Add a signifier entry with a verified citation; because the glossary is rendered into the prompt this is a prompt change."
+    approval: needed
+    owning_issue: "not filed: the fix is a one-line glossary edit awaiting the owner's decision"
+  - id: no-field-recommended
+    terms: [field_of_discursivity, heterogeneity, dislocation]
+    what: "No per-source field exists, and none should be added for December."
+    affected_interface: "none"
+    smallest_fix: "None. Documented as theory that operates above the single source."
+    approval: not_requested
+    owning_issue: "none"
