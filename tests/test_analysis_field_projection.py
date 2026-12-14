@@ -41,6 +41,9 @@ PROJECTED_BY_CANONICAL_PIPELINE = {
     "antagonisms",
     "collective_subjects",
     "completed_at",
+    # #918: the demand is projected from DiscourseProposal.demands in stages/postprocess.py.
+    # It was proposed by the discourse stage for months and dropped by every projection.
+    "demands",
     "difference_chains",
     "empty_signifier_candidates",
     "entities",
