@@ -226,6 +226,9 @@ def select_current_results(
 ) -> list[dict[str, Any]]:
     """Return one current result per ``source_url``; never write or mark stored rows.
 
+    An explicitly empty ``source_urls`` scope returns no rows without querying storage.
+    Only ``None`` means no source filter.
+
     ``since``/``until`` filter the *result* creation time. A report window over source dates
     must be applied after decoding the selected record; it is a different clock (#416).
     """
@@ -235,6 +238,8 @@ def select_current_results(
         raise ValueError("until must be timezone-aware")
     if limit is not None and limit < 1:
         raise ValueError("limit must be positive")
+    if source_urls is not None and len(source_urls) == 0:
+        return []
     pipeline = _pipeline(
         project_id=project_id,
         run_id=run_id,
