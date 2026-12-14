@@ -39,6 +39,9 @@ from pathlib import Path
 from typing import Any, Iterable, Mapping
 
 PROJECT_ID = "ai26"
+#: Bumped when the published document shape changes, so a corrected export supersedes rather than
+#: skipping on an unchanged analysis.
+ENVELOPE_VERSION = "canonical-record/1"
 MODEL = "qwen3.8-flash"
 STEP = "discourse_analysis"
 
@@ -51,7 +54,7 @@ def iter_done_phase2(phase2: Path) -> Iterable[dict[str, Any]]:
     conn.row_factory = sqlite3.Row
     try:
         rows = conn.execute(
-            "SELECT project_id, source_id, status, output, error, reason"
+            "SELECT project_id, source_id, status, output, error, reason, updated_at"
             " FROM step_results WHERE step = ? AND project_id COLLATE BINARY = ?",
             (STEP, PROJECT_ID),
         ).fetchall()
@@ -68,14 +71,22 @@ def iter_done_phase2(phase2: Path) -> Iterable[dict[str, Any]]:
             "status": row["status"],
             "output": json.loads(row["output"]),
             "reason": row["reason"] or "",
+            "updated_at": row["updated_at"] or "",
         }
 
 
-def fingerprint(doc: Mapping[str, Any]) -> str:
-    """Generation fingerprint: model + serialised content of the output."""
+def fingerprint(doc: Mapping[str, Any], *, envelope: str = ENVELOPE_VERSION) -> str:
+    """Generation fingerprint: the serialised output *and* the envelope it is published in.
+
+    Hashing only the output meant a corrected envelope could never replace a row it had already
+    written: the output was identical, so the writer skipped the document and the broken shape
+    survived. The envelope version is part of what is published, so it is part of the fingerprint.
+    """
     import hashlib
 
-    payload = json.dumps(doc["output"], ensure_ascii=False, sort_keys=True).encode()
+    payload = json.dumps(
+        {"output": doc["output"], "envelope": envelope}, ensure_ascii=False, sort_keys=True
+    ).encode()
     return hashlib.sha256(payload).hexdigest()[:16]
 
 
@@ -87,11 +98,29 @@ def build_documents(
     phase2: Path,
     *,
     run_id: str,
+    records: Mapping[str, Mapping[str, Any]],
     project_id: str = PROJECT_ID,
     model: str = MODEL,
     exported_at: datetime | None = None,
 ) -> list[dict[str, Any]]:
-    """Map finished phase-2 rows to canonical ledger documents (pure mapping)."""
+    """Map finished phase-2 rows onto the canonical result envelope (pure mapping).
+
+    ``result`` is the **canonical record document** for the source, with the Qwen narrative and
+    analysis state attached -- not a bag holding only the phase-2 output.
+
+    That distinction is the whole point of this function. The first version of this exporter wrote
+    ``result = {"analysis": <phase-2 output>}`` on the assumption that the distributed writer used
+    the same key. It does not: the distributed writer stores the *whole* record, so every reader
+    (``ai26_database.load_ai26_snapshot`` and the dashboards built on it) looks for
+    ``result.content``, ``result.evidence``, ``result.analysis.status`` and
+    ``result.human_readable.markdown``. Results written the old way reached the ledger and were
+    still invisible: six Noopunk rows sat in ``ai26__analysis_results`` while the researcher view
+    reported the same documents as ``collection-only``.
+
+    So: take the record the collection leg already stored, attach what analysis added, and publish
+    that. A row whose source record cannot be found is *not* exported -- a result without its
+    content and evidence is exactly the invisible row this repairs.
+    """
     if project_id != PROJECT_ID:
         raise ValueError("This exporter only supports ai26")
     stamped = exported_at or datetime.now(timezone.utc)
@@ -100,16 +129,55 @@ def build_documents(
         source_url = str(row["source_id"]).strip()
         if not source_url:
             continue
+        record = records.get(source_url)
+        if not record:
+            continue
+        result = {key: value for key, value in record.items() if key != "_id"}
+        text = str((result.get("content") or {}).get("text") or "")
+        if not text:
+            continue
+        completed = str(row.get("updated_at") or "").strip() or stamped.isoformat()
+        output = row["output"] if isinstance(row["output"], dict) else {"analysis": row["output"]}
+        narrative = str(output.get("analysis") or "").strip()
+        if not narrative:
+            continue
+
+        analysis = dict(result.get("analysis") or {})
+        analysis["status"] = "analyzed"
+        analysis["completed_at"] = completed
+        # Never invent a summary: the collection leg already wrote one, and an empty field is an
+        # honest "not summarised" where a fabricated sentence would be a scientific claim.
+        analysis.setdefault("summary", "")
+        analysis["model_runs"] = [
+            *(analysis.get("model_runs") or []),
+            {
+                "requested_mode": "qwen-cloud",
+                "requested_model": model,
+                "resolved_model": model,
+                "actual_mode": "qwen-cloud",
+                "provider": "dashscope",
+                "completed_at": completed,
+                "prompt_id": output.get("prompt_id"),
+                "prompt_version": output.get("prompt_version"),
+                "prompt_sha256": output.get("prompt_sha256"),
+                "evidence_modes": output.get("evidence_modes"),
+            },
+        ]
+        result["analysis"] = analysis
+
+        human = dict(result.get("human_readable") or {})
+        human["markdown"] = narrative
+        human["generated_at"] = completed
+        human["generator"] = f"qwen-cloud:{model}"
+        result["human_readable"] = human
+
         docs.append(
             {
                 "project_id": project_id,
                 "run_id": run_id,
                 "idempotency_key": idempotency_key(source_url),
                 "source_url": source_url,
-                # The Qwen phase-2 output is the HSS/OPR-structured analysis the
-                # dashboard renders; keep it under the same `result.analysis` key
-                # the distributed writer uses.
-                "result": {"analysis": row["output"]},
+                "result": result,
                 "provenance": {
                     "machine": "noopunk",
                     "execution": "qwen-cloud",
@@ -164,7 +232,22 @@ def write_documents(collection: Any, documents: Iterable[dict[str, Any]]) -> dic
     return counts
 
 
-def mongo_collection(args: argparse.Namespace):
+def load_records(args: argparse.Namespace, source_urls: Iterable[str]) -> dict[str, dict[str, Any]]:
+    """Read the source records a batch analysed, so the result envelope can be the record itself."""
+    wanted = [url for url in dict.fromkeys(source_urls) if url]
+    if not wanted:
+        return {}
+    collection = mongo_collection(args, name="ai26__records")
+    found: dict[str, dict[str, Any]] = {}
+    cursor = collection.find({"source_url": {"$in": wanted}})
+    for document in cursor:
+        url = str(document.get("source_url") or "").strip()
+        if url:
+            found[url] = document
+    return found
+
+
+def mongo_collection(args: argparse.Namespace, *, name: str = "ai26__analysis_results"):
     import pymongo
 
     uri = args.mongo_uri or os.environ.get("LACLAUGPT_MONGODB_URI", "")
@@ -174,7 +257,7 @@ def mongo_collection(args: argparse.Namespace):
     if not database:
         raise RuntimeError("--mongo-database or LACLAUGPT_MONGODB_DATABASE is required")
     client = pymongo.MongoClient(uri, serverSelectionTimeoutMS=15_000)
-    return client[database]["ai26__analysis_results"]
+    return client[database][name]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -203,8 +286,22 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
     phase2 = args.phase2 or (args.workdir / "phase_2.sqlite3")
-    docs = build_documents(phase2, run_id=args.run_id, project_id=args.project_id, model=args.model)
-    print(f"phase2={phase2} run_id={args.run_id} documents={len(docs)}")
+    wanted = [str(row["source_id"]).strip() for row in iter_done_phase2(phase2)]
+    records = load_records(args, wanted)
+    docs = build_documents(
+        phase2,
+        run_id=args.run_id,
+        records=records,
+        project_id=args.project_id,
+        model=args.model,
+    )
+    print(
+        f"phase2={phase2} run_id={args.run_id} documents={len(docs)} "
+        f"rows={len(wanted)} records_found={len(records)}"
+    )
+    unpublished = sorted({url for url in wanted if url and url not in records})
+    if unpublished:
+        print(f"  not exported (no source record with content): {len(unpublished)}")
     if not docs:
         print("nothing to export: no finished discourse_analysis rows")
         return 0
@@ -212,7 +309,8 @@ def main(argv: list[str] | None = None) -> int:
         for doc in docs:
             print(
                 f"  would export {doc['source_url']} "
-                f"({len(doc['result']['analysis'])} bytes, fingerprint {doc['generation_fingerprint']})"
+                f"(markdown {len(doc['result']['human_readable']['markdown'])} chars, "
+                f"fingerprint {doc['generation_fingerprint']})"
             )
         print("dry-run: add --apply to write to the ledger")
         return 0
