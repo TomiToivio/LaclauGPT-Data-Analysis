@@ -44,6 +44,7 @@ from multimodality.minimal import (
 
 LOCAL_ONLY_PROJECTS = {"ep24"}
 CLOUD_PROVIDERS = {"qwen_cloud", "ollama_cloud"}
+MEDIA_TYPES = {"video", "audio", "image"}
 
 
 @dataclass
@@ -99,6 +100,12 @@ def process(
             material.source_url,
             "skipped",
             reason="local-only study: cloud providers are not authorised",
+        )
+    if config.skip_media and material.media_type in MEDIA_TYPES:
+        return ItemResult(
+            material.source_url,
+            "skipped",
+            reason="this host does not process multimedia posts",
         )
     folder = Path(out_root) / material.key
     folder.mkdir(parents=True, exist_ok=True)
@@ -316,7 +323,7 @@ def main(argv: list[str] | None = None) -> int:
         "items": [r.__dict__ for r in results],
     }
     print(json.dumps(summary, ensure_ascii=False, indent=2))
-    return 0 if summary["completed"] and not summary["failed"] else 1
+    return 0 if not summary["failed"] else 1
 
 
 if __name__ == "__main__":

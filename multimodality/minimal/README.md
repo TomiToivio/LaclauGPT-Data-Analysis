@@ -158,7 +158,7 @@ from earlier runs seed the next run's normalisation.
 ## What is verified, and what is not
 
 ```bash
-.venv/bin/python -m pytest tests/test_multimodality_minimal.py -q   # 32 offline tests
+.venv/bin/python -m pytest tests/test_multimodality_minimal.py -q   # 33 offline tests
 ```
 
 The tests cover provider resolution and refusal, the keyframe/transcript ledger, missing

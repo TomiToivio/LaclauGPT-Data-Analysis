@@ -628,6 +628,24 @@ def test_run_processes_a_video_record_end_to_end(tmp_path, monkeypatch):
     )
 
 
+def test_run_skips_multimedia_posts_on_a_host_that_does_not_process_them(tmp_path):
+    media = tmp_path / "clip.mp4"
+    media.write_bytes(b"\x00")
+    material = shared.Material.from_dict(
+        {
+            "source_url": "https://example.org/post/9",
+            "project_id": "ai26",
+            "media_path": str(media),
+            "media_type": "video",
+        }
+    )
+    result = run.process(
+        material, providers.resolve(host="laskin"), tmp_path, complete=FakeComplete()
+    )
+    assert result.status == "skipped" and "multimedia" in result.reason
+    assert not (tmp_path / material.key).exists()
+
+
 def test_run_refuses_to_send_ep24_to_a_cloud_provider(tmp_path):
     material = shared.Material.from_dict(
         {
