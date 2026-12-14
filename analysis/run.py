@@ -96,6 +96,14 @@ def _phase_1(items: list[dict], analyze: Analyze, workdir: Path, structured: boo
     failures: list[str] = []
     for item in items:
         prepared = SourceItem(**_source_item_kwargs(item))
+        if structured:
+            from analysis.core_output import bind_checkpoint
+
+            try:
+                bind_checkpoint(store.path, "multimodality", prepared.model_dump())
+            except (OSError, ValueError):
+                failures.append("multimodality: unreadable or incompatible evidence, verify inputs and use a fresh workdir")
+                continue
         result = run_phase_1(prepared, store, analyze=analyze, structured=structured)
         results.append(
             {
@@ -138,6 +146,14 @@ def _phase_2(
             text=document["text"],
             modes_available=[mode for mode, present in document["modes"].items() if present],
         )
+        if structured:
+            from analysis.core_output import bind_checkpoint
+
+            try:
+                bind_checkpoint(store.path, "discourse_theory", handoff.model_dump())
+            except (OSError, ValueError):
+                failures.append("discourse_theory: unreadable or incompatible evidence, verify inputs and use a fresh workdir")
+                continue
         step = run_phase_2(handoff, store, analyze=analyze, structured=structured)
         document["phase_2"] = str(step.output.get("analysis", ""))
         if step.status is not None and str(step.status) == "failed":

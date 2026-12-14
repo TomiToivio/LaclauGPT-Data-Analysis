@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import json
-from hashlib import sha256
+import sqlite3
+from contextlib import closing
+from hashlib import file_digest, sha256
+from pathlib import Path
 
 VERSION = "december-core-v1"
 FIELDS = {
@@ -81,3 +84,35 @@ def analyze_core(phase: str, content: str, analyze) -> dict:
         "prompt_sha256": sha256(prompt.encode("utf-8")).hexdigest(),
         "review_status": "provisional",
     }
+
+
+def bind_checkpoint(path: Path, phase: str, inputs: dict) -> None:
+    """Bind each structured store to frozen evidence before trusting a completed step."""
+    media = {}
+    for key in ("image_path", "video_path"):
+        if inputs.get(key):
+            with Path(inputs[key]).open("rb") as stream:
+                media[key] = file_digest(stream, "sha256").hexdigest()
+    payload = json.dumps([VERSION, system_prompt(phase), inputs, media], sort_keys=True)
+    digest = sha256(payload.encode()).hexdigest()
+    identity = inputs["project_id"], inputs["source_id"]
+    with closing(sqlite3.connect(path, timeout=15)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        db.execute(
+            "CREATE TABLE IF NOT EXISTS checkpoint_inputs ("
+            "project_id TEXT NOT NULL, source_id TEXT NOT NULL, digest TEXT NOT NULL, "
+            "PRIMARY KEY (project_id, source_id))"
+        )
+        saved = db.execute(
+            "SELECT digest FROM checkpoint_inputs WHERE project_id=? AND source_id=?", identity
+        ).fetchone()
+        if saved is not None:
+            if saved[0] != digest:
+                raise ValueError("checkpoint inputs changed")
+            return
+        # A previous runner left no input hash. Never attest those rows retroactively.
+        if db.execute(
+            "SELECT 1 FROM step_results WHERE project_id=? AND source_id=? LIMIT 1", identity
+        ).fetchone():
+            raise ValueError("unverified checkpoint")
+        db.execute("INSERT INTO checkpoint_inputs VALUES (?, ?, ?)", (*identity, digest))

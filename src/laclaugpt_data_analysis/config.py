@@ -126,7 +126,7 @@ class Settings:
     #: Maximum publication age, in days, that a claim may reach back (#775). 0 disables the window.
     #: Only takes effect with ``claim_order = published_desc`` in practice; independent of it in code.
     claim_max_age_days: int = 0
-    # Opt-in AI26 text lane only; keep unrestricted workers for other records.
+    # Opt-in AI26 text lane only; retain unrestricted workers for other records.
     claim_min_text_chars: int = 0
     #: Modality capability of this host (#775). ``text`` means the host must not claim media work: posts
     #: whose handoff carries ``reason=media_ready`` are left for a video-capable host rather than being

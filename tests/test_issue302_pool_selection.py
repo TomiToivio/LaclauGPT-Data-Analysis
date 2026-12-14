@@ -10,9 +10,19 @@ published coverage described a different document set than the worker's effort (
 from __future__ import annotations
 
 import pytest
-
 from laclaugpt_data_analysis.config import Settings
 from laclaugpt_data_analysis.distributed_worker import ready_handoff_query
+
+
+def _expected_floor(chars):
+    safe_text = {
+        "$cond": [
+            {"$eq": [{"$type": "$content.text"}, "string"]},
+            "$content.text",
+            "",
+        ]
+    }
+    return {"$gte": [{"$strLenCP": safe_text}, chars]}
 
 
 def test_default_query_has_no_text_floor():
@@ -27,7 +37,7 @@ def test_default_query_has_no_text_floor():
 def test_min_text_chars_applies_the_pool_floor_exactly():
     query = ready_handoff_query(project_id="ai26", min_text_chars=300)
     assert query["content.text"] == {"$type": "string"}
-    assert query["$expr"] == {"$gte": [{"$strLenCP": {"$cond": [{"$eq": [{"$type": "$content.text"}, "string"]}, "$content.text", ""]}}, 300]}
+    assert query["$expr"] == _expected_floor(300)
 
 
 def test_text_floor_composes_with_platform_and_date_filters():
@@ -40,7 +50,7 @@ def test_text_floor_composes_with_platform_and_date_filters():
     assert query["source.platform"] == "x"
     assert query["handoff.published_at"] == {"$gt": "2026-09-01T00:00:00+00:00"}
     assert query["content.text"] == {"$type": "string"}
-    assert query["$expr"] == {"$gte": [{"$strLenCP": {"$cond": [{"$eq": [{"$type": "$content.text"}, "string"]}, "$content.text", ""]}}, 300]}
+    assert query["$expr"] == _expected_floor(300)
 
 
 def test_text_floor_survives_pilot_scoping():
@@ -113,7 +123,7 @@ def test_ready_handoffs_passes_the_worker_floor_into_the_mongo_query():
     query = handoff.collection.query
     assert query is not None
     assert query["content.text"] == {"$type": "string"}
-    assert handoff.collection.query["$expr"] == {"$gte": [{"$strLenCP": {"$cond": [{"$eq": [{"$type": "$content.text"}, "string"]}, "$content.text", ""]}}, 300]}
+    assert handoff.collection.query["$expr"] == _expected_floor(300)
 
 
 def test_backfill_walk_also_carries_the_floor():

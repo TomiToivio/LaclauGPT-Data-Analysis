@@ -469,7 +469,14 @@ def ready_handoff_query(
     }
     if project_id == "ai26" and min_text_chars > 0:
         query["content.text"] = {"$type": "string"}
-        query["$expr"] = {"$gte": [{"$strLenCP": {"$cond": [{"$eq": [{"$type": "$content.text"}, "string"]}, "$content.text", ""]}}, min_text_chars]}
+        safe_text = {
+            "$cond": [
+                {"$eq": [{"$type": "$content.text"}, "string"]},
+                "$content.text",
+                "",
+            ]
+        }
+        query["$expr"] = {"$gte": [{"$strLenCP": safe_text}, min_text_chars]}
     scoped_collection = str(collection_id).strip() if collection_id else ""
     if scoped_collection:
         # #899: a test collection shares project_id, so only this field separates it from the corpus.
