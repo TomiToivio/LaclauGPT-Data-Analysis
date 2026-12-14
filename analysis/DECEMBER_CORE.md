@@ -15,3 +15,11 @@ Structured retries require frozen source fields, readable unchanged media files,
 Edited collaboratively by Tomi Toivio (tomi.toivio@helsinki.fi) + LaclauGPT + Language + Internet.
 
 LaclauGPT
+
+## Optional strategies (#913)
+
+The standard runner now defaults to the two scientific stages. To reproduce the previous DNA and RDF selection, append `--strategy dna --strategy rdf` to a standard run. Use a fresh work directory for each selection. Existing artifacts are retained. The Python configuration can still select individual methods. Structured mode always runs the core alone.
+
+Check `optional_failures` in the summary for strategy names and exception types. Core exit status is independent of these errors. Only consume artifacts from methods recorded in the current run. Check isolation offline with `python -m unittest discover -s analysis/tests -p test_strategy_isolation.py`.
+
+LaclauGPT
