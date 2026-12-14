@@ -29,9 +29,10 @@ from __future__ import annotations
 import argparse
 import json
 import os
-from datetime import datetime, timedelta, timezone
+from collections.abc import Iterable, Iterator
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any, Iterable, Iterator
+from typing import Any
 
 from .ai26_arena_boundary import arena_ids
 
@@ -141,7 +142,7 @@ def iter_records(collection: Any, *, scan: int, tag: str | None = None) -> Itera
     """
     if tag is not None and tag not in VALID_TAGS:
         raise ValueError(f"unknown tag {tag!r}; expected one of {', '.join(VALID_TAGS)}")
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     floor = (now - timedelta(days=7)).isoformat()
     query = {
         "project_id": DEFAULT_PROJECT_ID,
@@ -193,12 +194,14 @@ def aggregate_tag_views(documents: Iterable[dict[str, Any]]) -> dict[str, Any]:
         seen.add(source_id)
         records += 1
 
-        tagged = False
-        for tag in document.get("tags") or []:
-            if tag in by_tag:  # schema-constrained enum; anything else is not a view
-                by_tag[tag] += 1
-                tagged = True
-        if tagged:
+        # A source contributes at most once to each view, even on legacy input.
+        raw_tags = document.get("tags")
+        tags = set()
+        if isinstance(raw_tags, list | tuple):
+            tags = {tag for tag in raw_tags if isinstance(tag, str) and tag in by_tag}
+        for tag in tags:
+            by_tag[tag] += 1
+        if tags:
             tagged_records += 1
 
         arenas = arena_ids(document)
