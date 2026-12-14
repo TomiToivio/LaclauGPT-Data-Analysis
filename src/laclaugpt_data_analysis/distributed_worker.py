@@ -616,11 +616,9 @@ class MongoCollectionHandoff:
 
     def live_task_route(self, task: TaskEnvelope) -> str:
         record = self.resolve(task.record_ref)
-        from .modality_routing import build_modality_plan
-
-        if build_modality_plan(record).declared_videos:
-            return "video"
-        return "unsupported" if record.content.media_references else "text"
+        # Existing stream name is retained for compatibility, but images and
+        # audio must not disappear from the multimodal queue.
+        return "video" if record.content.media_references else "text"
 
     def live_task_eligible(self, task: TaskEnvelope) -> bool:
         route = self.live_task_route(task)
