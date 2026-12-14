@@ -70,14 +70,36 @@ def _paths(folder: Path) -> dict[str, Path]:
     }
 
 
-def _context_block(path: str | None) -> str:
-    """Optional retrieved context, supplied by the caller as a file.
+def _context_block(
+    path: str | None,
+    *,
+    metadata: dict[str, Any] | None = None,
+    terms: list[str] | None = None,
+    fixture_path: str | None = None,
+    rag: bool = False,
+) -> str:
+    """Optional context for Step 4, either supplied or retrieved.
 
-    Retrieval is a supporting operation, so the runner takes the block rather than
-    embedding a retrieval implementation: a study that has a knowledge base passes what it
-    retrieved and the record says the context was supplied.
+    Three cases, all off by default: a block the caller already retrieved (``--context``),
+    an offline fixture (``--rag-fixture``), and the live read-only graph (``--rag``), which
+    reuses ``multimodality.rag_context`` and therefore the same opt-in switches (#797).
+    Retrieval is a supporting operation: it never fails the step, and the Step 4 prompt is
+    told this is background, not evidence of what the artefact says.
     """
-    return shared.read_text(path) if path else ""
+    if path:
+        return shared.read_text(path)
+    if not (rag or fixture_path):
+        return ""
+    from multimodality import rag_context
+
+    try:
+        fixture = rag_context.load_fixture(fixture_path) if fixture_path else None
+        client = rag_context.client_from_env() if fixture is None else None
+        selected = rag_context.terms_from_metadata(metadata or {}, terms or ())
+        return rag_context.context_block(terms=selected, client=client, fixture=fixture)
+    except Exception as exc:  # noqa: BLE001 - optional context must not end a run
+        print(f"context retrieval unavailable ({type(exc).__name__}); continuing without it")
+        return ""
 
 
 def process(
@@ -231,6 +253,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--metadata", help="JSON metadata file")
     parser.add_argument("--transcript", help="Existing transcript file (local-only studies)")
     parser.add_argument("--context", help="Optional retrieved context block")
+    parser.add_argument(
+        "--rag", action="store_true", help="Retrieve background context (opt-in graph)"
+    )
+    parser.add_argument(
+        "--rag-fixture", help="Recorded context facts (JSON array) for an offline run"
+    )
+    parser.add_argument(
+        "--rag-term", action="append", default=[], help="Extra context term; repeatable"
+    )
     parser.add_argument("--provider", help="ollama_local | vllm | ollama_cloud | qwen_cloud")
     parser.add_argument("--host", help="laskin | noopunk | roihu | localhost")
     parser.add_argument("--text-model")
@@ -256,7 +287,6 @@ def main(argv: list[str] | None = None) -> int:
     if args.limit:
         materials = materials[: args.limit]
     out_root = Path(args.out) if args.out else shared.out_root()
-    context_block = _context_block(args.context)
     transcribe = step_1_extract.qwen_cloud_transcriber if config.name == "qwen_cloud" else None
 
     if args.dry_run:
@@ -294,6 +324,13 @@ def main(argv: list[str] | None = None) -> int:
                 ItemResult(material.source_url, "skipped", "already completed", str(folder))
             )
             continue
+        context_block = _context_block(
+            args.context,
+            metadata=material.metadata,
+            terms=args.rag_term,
+            fixture_path=args.rag_fixture,
+            rag=args.rag,
+        )
         try:
             results.append(
                 process(

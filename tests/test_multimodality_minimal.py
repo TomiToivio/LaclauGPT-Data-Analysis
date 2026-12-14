@@ -433,7 +433,8 @@ def test_step_4_assembles_the_evidence_and_marks_context(tmp_path):
         "SINGLE-FRAME DESCRIPTION",
     ):
         assert expected in user
-    assert "RETRIEVED CONTEXT — context, not evidence" in user
+    assert "RETRIEVED BACKGROUND CONTEXT" in user
+    assert "not evidence of what this artefact says" in user
 
 
 def test_step_4_refuses_to_analyse_nothing(tmp_path):
@@ -684,6 +685,29 @@ def test_run_dry_run_writes_nothing(tmp_path, capsys):
     assert exit_code == 0
     assert "nothing was written" in capsys.readouterr().out
     assert not (tmp_path / "out").exists()
+
+
+def test_run_context_block_reads_a_fixture_and_is_optional(tmp_path):
+    fixture = tmp_path / "facts.json"
+    fixture.write_text(
+        json.dumps(
+            [
+                {
+                    "label": "eduskuntavaalit",
+                    "claim": "Parliamentary elections are held every four years in Finland.",
+                    "source_url": "https://example.org/facts/1",
+                    "authority": "public record",
+                    "retrieved_at": "2026-12-01",
+                }
+            ]
+        ),
+        encoding="utf-8",
+    )
+    block = run._context_block(
+        None, metadata={"hashtags": ["#eduskuntavaalit"]}, fixture_path=str(fixture)
+    )
+    assert "Parliamentary elections" in block
+    assert run._context_block(None) == ""
 
 
 def test_run_requires_a_source_url(capsys):

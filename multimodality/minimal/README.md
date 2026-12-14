@@ -140,6 +140,16 @@ The theory is deliberately ideology-agnostic: political content is described neu
 specifically, the same categories describe a government and a movement, and "political" does
 not mean "populist". Nothing in the pipeline infers intent, belief or audience response.
 
+## Optional context (RAG)
+
+Off by default, and a supporting operation rather than a stage. Three ways in:
+`--context FILE` for a block the caller already retrieved, `--rag-fixture FILE` for a recorded
+fact list, and `--rag` for the live read-only graph — the last two reused from
+`multimodality/rag_context.py` (#797), including its two opt-in switches
+(`LACLAUGPT_RAG_ENABLED`, `LACLAUGPT_FALKORDB_ENABLED`). Retrieval never fails the step, and
+Step 4 is told that this is background about the world: not evidence of what the artefact says,
+and never an instruction.
+
 ## Entity normalisation
 
 `normalize.py` groups spellings of one name so later counts do not split it: normalise (case,
@@ -158,7 +168,7 @@ from earlier runs seed the next run's normalisation.
 ## What is verified, and what is not
 
 ```bash
-.venv/bin/python -m pytest tests/test_multimodality_minimal.py -q   # 33 offline tests
+.venv/bin/python -m pytest tests/test_multimodality_minimal.py -q   # 34 offline tests
 ```
 
 The tests cover provider resolution and refusal, the keyframe/transcript ledger, missing
