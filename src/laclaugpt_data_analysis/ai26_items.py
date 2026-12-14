@@ -121,13 +121,24 @@ def build_items(
     return items
 
 
-def iter_records(collection: Any, *, scan: int) -> Iterator[dict[str, Any]]:
-    """Yield at most ``scan`` candidate records, newest first.
+#: The unified topical tags (#324). One tag at a time: the owner's export rule is that a view shows a single
+#: tag (all AI content, all Finnish content), never a pooled set whose denominators nobody can state.
+VALID_TAGS: tuple[str, ...] = ("AI", "HU", "BR", "KE", "VE", "FI", "EU")
+
+
+def iter_records(collection: Any, *, scan: int, tag: str | None = None) -> Iterator[dict[str, Any]]:
+    """Yield at most ``scan`` candidate records, newest first, optionally restricted to one tag.
 
     Newest first because a bounded canary should exercise recent corpus shape;
     a fixed scan window also keeps the read cost predictable on a 28k-document
     collection.
+
+    ``tag`` restricts the scan to records carrying that unified tag. It is applied at the *query*, not after
+    the read: filtering in Python after a capped scan would silently shrink the eligible population and make
+    "no AI records in the window" indistinguishable from "the AI records were outside the first N".
     """
+    if tag is not None and tag not in VALID_TAGS:
+        raise ValueError(f"unknown tag {tag!r}; expected one of {', '.join(VALID_TAGS)}")
     now = datetime.now(timezone.utc)
     floor = (now - timedelta(days=7)).isoformat()
     query = {
@@ -137,6 +148,9 @@ def iter_records(collection: Any, *, scan: int) -> Iterator[dict[str, Any]]:
         "handoff.published_at": {"$gte": floor, "$lte": now.isoformat()},
         "content.media_references.0": {"$exists": False},
     }
+    if tag is not None:
+        # `tags` is multi-valued: a record may be FI + AI + EU, and each view counts it once.
+        query["tags"] = tag
     projection = {"source_url": 1, "project_id": 1, "content": 1, "source": 1}
     cursor = collection.find(query, projection).sort(
         [("handoff.published_at", -1), ("source_url", 1)]
@@ -161,6 +175,12 @@ def main(argv: list[str] | None = None) -> int:
         "--include-media",
         action="store_true",
         help="keep records with media references (their media will not be readable)",
+    )
+    parser.add_argument(
+        "--tag",
+        choices=VALID_TAGS,
+        default=None,
+        help="restrict the scan to one unified topical tag (#324); omit for the project's own selection",
     )
     args = parser.parse_args(argv)
     if args.limit < 1:
@@ -188,7 +208,7 @@ def main(argv: list[str] | None = None) -> int:
         collection = client[database][args.collection]
         scanned = 0
         candidates: list[dict[str, Any]] = []
-        for document in iter_records(collection, scan=args.scan):
+        for document in iter_records(collection, scan=args.scan, tag=args.tag):
             scanned += 1
             candidates.append(document)
         items = build_items(
