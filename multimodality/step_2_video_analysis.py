@@ -31,6 +31,7 @@ if __package__ in (None, ""):
     # Allow the documented local invocation from the repository root (issue #436).
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from multimodality import minimal
 from multimodality.logging_setup import setup_logging
 from multimodality.qwencloud import QwenCloudError, chat_video
 from multimodality.researcher import read_text
@@ -206,6 +207,8 @@ LaclauGPT"""
 
 def load_system_prompt() -> str:
     """Return the human-written Step 2 methodological prompt (verbatim)."""
+    if minimal.profile():
+        return minimal.prompt(2)
     if PROMPT_PATH.exists():
         return PROMPT_PATH.read_text(encoding="utf-8").strip()
     LOG.warning("system_prompts/step_2_video_analysis.md not found; using embedded copy")
@@ -235,7 +238,7 @@ def build_user_prompt(
     if metadata not in (None, {}):
         parts.append(f"Metadata:\n{render_metadata(metadata)}")
     if transcript:
-        parts.append(f"Timestamped transcript of the spoken content:\n{transcript}")
+        parts.append(transcript if minimal.profile() else f"Timestamped transcript of the spoken content:\n{transcript}")
     if stage0_entities:
         parts.append(stage0_entities)
     if not parts:
@@ -265,6 +268,8 @@ def analyze_video(
 
     prompt = system_prompt if system_prompt is not None else load_system_prompt()
     user_prompt = build_user_prompt(transcript=transcript, main_text=main_text, metadata=metadata)
+    if minimal.profile() and analyser is chat_video:
+        return minimal.complete(2, analyser, prompt, user_prompt, model, video)
     return analyser(
         video,
         system_prompt=prompt,
@@ -302,11 +307,13 @@ def _run_dataset_mode(args: Any) -> int:
         source_id = str(row.get("source_id") or "unknown")
         document = row.get("document")
         post_dir = posts_dir / source_id.replace("/", "_")
+        if minimal.profile() and minimal.blocked(post_dir):
+            return source_id, {"skipped":"policy"}, None, {"status":"skipped:policy"}
         video = (
             next(
                 (
                     p
-                    for p in post_dir.iterdir()
+                    for p in sorted(post_dir.iterdir())
                     if p.suffix.lower() in (".mp4", ".mov", ".webm", ".mkv", ".avi")
                 ),
                 None,
@@ -321,6 +328,8 @@ def _run_dataset_mode(args: Any) -> int:
         meta_path = post_dir / "metadata.json"
         if meta_path.is_file():
             metadata = json.loads(meta_path.read_text(encoding="utf-8"))
+        if minimal.profile():
+            transcript = read_text(post_dir / "preprocessed.md")
         analysis = analyze_video(video, transcript=transcript, metadata=metadata, model=args.model)
         out_doc = post_dir / "video-analysis.md"
         out_doc.write_text(f"# Step 2 whole-video analysis\n\n{analysis}\n", encoding="utf-8")
@@ -331,7 +340,7 @@ def _run_dataset_mode(args: Any) -> int:
             {"status": "ok", "video": str(video), "output": str(out_doc)},
         )
 
-    summary = run_step("2", rows, process, save=not args.no_save, allow_cloud=args.allow_cloud)
+    summary = run_step("2", rows, process, save=not args.no_save, allow_cloud=args.allow_cloud, gate_cloud=not minimal.profile() or minimal.cloud())
     return 0 if summary["failed"] == 0 else 1
 
 

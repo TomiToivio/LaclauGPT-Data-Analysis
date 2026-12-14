@@ -55,6 +55,7 @@ except ImportError:  # pragma: no cover - environment dependent
     httpx = None
 
 from multimodality import allas as allas_media
+from multimodality import minimal
 from multimodality.logging_setup import setup_logging
 from multimodality.qwencloud import QwenCloudError, Transcription, transcribe_audio
 from multimodality.storage import StepResultWriter, out_dir
@@ -309,6 +310,24 @@ def preprocess_one(
     }
 
     attachments = sorted(p for p in path.iterdir() if p.is_file() and not p.name.startswith("."))
+    if minimal.profile():
+        target = minimal.frame_path(output)
+        attachments = [
+            p for p in attachments if p != target and p != output
+            and p.name not in {"video-analysis.md", "frame-analysis.md", "social-semiotics.md",
+                               "CLOUD_GATED.txt", "metadata.json", "postprocessed.json"}
+        ]
+        videos = [p for p in attachments if kind_of(p) == "video"]
+        if minimal.text_only() and any(kind_of(p) in {"audio","video","image"} for p in attachments):
+            return {**results, "skipped": "multimodal", "output": None}
+        if videos:
+            results["frame"] = minimal.extract(videos[0], output)
+            if not results["frame"]:
+                section_lines.append("No frame available at 1.000 s.")
+        else:
+            target.unlink(missing_ok=True)
+        if transcribe is transcribe_media_any:
+            transcribe = minimal.whisper_local
     if not attachments:
         LOG.warning("No attachments found in %s", path)
 
@@ -390,7 +409,7 @@ def preprocess_one(
     document = [
         "# Multimodal social semiotics — Step 1 preprocessing",
         "",
-        f"- Source: `{path}`",
+        "Local source" if minimal.profile() else f"- Source: `{path}`",
     ]
     if main_text:
         document += ["", "## Main text", "", main_text]
@@ -513,6 +532,12 @@ def run_dataset(
 
         media_key = row_media_key(row)
         media_local: Path | None = None
+        if minimal.text_only() and media_key:
+            (post_dir / "MSS_SKIP_MEDIA").touch()
+            summary["skipped_media"] = summary.get("skipped_media", 0) + 1
+            continue
+        if minimal.profile():
+            (post_dir / "MSS_SKIP_MEDIA").unlink(missing_ok=True)
         if media_key and fetch_media:
             media_local = allas_media.fetch(media_key)
             if media_local is None:
@@ -526,7 +551,7 @@ def run_dataset(
         if (
             media_local is not None
             and media_local.is_file()
-            and not (restricted and not allow_cloud)
+            and (minimal.profile() == "roihu" or not (restricted and not allow_cloud))
         ):
             shutil.copy2(media_local, post_dir / media_local.name)
         elif restricted and not allow_cloud and media_local is not None:
@@ -546,6 +571,8 @@ def run_dataset(
         )
 
         main_text = str(row.get("whisper_transcript", "") or "").strip() or None
+        if minimal.profile() and main_text:
+            main_text = "Supplied Whisper transcript:\n" + main_text
         document = post_dir / "preprocessed.md"
         try:
             result = preprocess_one(
@@ -553,8 +580,11 @@ def run_dataset(
                 output=document,
                 metadata=metadata,
                 main_text=main_text,
-                transcribe=transcription_fn,
+                transcribe=(None if main_text else minimal.whisper_local) if minimal.profile() else transcription_fn,
             )
+            if result.get("skipped"):
+                summary["skipped_media"] = summary.get("skipped_media", 0) + 1
+                continue
             summary["processed"] += 1
         except Exception as exc:  # noqa: BLE001 - one bad row must not kill the run
             summary["failed"] += 1
@@ -677,7 +707,7 @@ def main(argv: list[str] | None = None) -> int:
         for source in args.media:
             print(
                 "Transcript:\n"
-                + json.dumps(transcribe_media_any(source), ensure_ascii=False, indent=2)
+                + json.dumps((minimal.whisper_local if minimal.profile() else transcribe_media_any)(source), ensure_ascii=False, indent=2)
             )
         return 0
 
