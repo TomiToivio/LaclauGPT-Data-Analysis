@@ -33,6 +33,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Iterable, Iterator
 
+from .ai26_arena_boundary import arena_ids
+
 #: Below this, the source is a stub (a headline, a link, "see thread") and an
 #: analysis of it would describe the stub rather than the discourse. The number
 #: is a floor for "there is something to analyse", not a quality judgement.
@@ -151,11 +153,79 @@ def iter_records(collection: Any, *, scan: int, tag: str | None = None) -> Itera
     if tag is not None:
         # `tags` is multi-valued: a record may be FI + AI + EU, and each view counts it once.
         query["tags"] = tag
-    projection = {"source_url": 1, "project_id": 1, "content": 1, "source": 1}
-    cursor = collection.find(query, projection).sort(
-        [("handoff.published_at", -1), ("source_url", 1)]
-    ).limit(scan)
+    projection = {"source_url": 1, "project_id": 1, "content": 1, "source": 1, "tags": 1}
+    cursor = (
+        collection.find(query, projection)
+        .sort([("handoff.published_at", -1), ("source_url", 1)])
+        .limit(scan)
+    )
     yield from cursor
+
+
+def aggregate_tag_views(documents: Iterable[dict[str, Any]]) -> dict[str, Any]:
+    """Aggregate canonical records into the unified tag views (#324).
+
+    The owner's view rule is one tag at a time, and a record that carries
+    FI + AI + EU appears in all three views. This function states the counts
+    per tag, per arena and per language **with their denominators**: the
+    number of distinct eligible records seen, the number tagged, and the
+    number untagged. Arena is read through the boundary contract
+    (``ai26_arena_boundary.arena_ids``) so an unassigned role is ``unknown``,
+    never public by default; a record may declare more than one arena and is
+    then counted in each, with ``arena_overlap`` stating how many records
+    that applies to.
+
+    Syntactic records (no ``source_url``) and repeated observations of the
+    same ``source_url`` are skipped: the denominator is distinct records,
+    because that is the unit a tag view counts.
+    """
+    by_tag: dict[str, int] = {tag: 0 for tag in VALID_TAGS}
+    by_arena: dict[str, int] = {}
+    by_language: dict[str, int] = {}
+    seen: set[str] = set()
+    records = 0
+    tagged_records = 0
+    arena_overlap = 0
+    for document in documents:
+        source_id = str(document.get("source_url") or "").strip()
+        if not source_id or source_id in seen:
+            continue
+        seen.add(source_id)
+        records += 1
+
+        tagged = False
+        for tag in document.get("tags") or []:
+            if tag in by_tag:  # schema-constrained enum; anything else is not a view
+                by_tag[tag] += 1
+                tagged = True
+        if tagged:
+            tagged_records += 1
+
+        arenas = arena_ids(document)
+        if len(arenas) > 1:
+            arena_overlap += 1
+        for arena in arenas:
+            by_arena[arena] = by_arena.get(arena, 0) + 1
+
+        content = document.get("content") or {}
+        source = document.get("source") or {}
+        language = str(content.get("language") or source.get("language") or "").strip()
+        by_language[language or "unknown"] = by_language.get(language or "unknown", 0) + 1
+
+    report: dict[str, Any] = {
+        "denominator": {
+            "records": records,
+            "tagged": tagged_records,
+            "untagged": records - tagged_records,
+        },
+        "by_tag": by_tag,
+        "by_arena": by_arena,
+        "by_language": by_language,
+    }
+    if arena_overlap:
+        # Arena counts may overlap; the reader must know before dividing.
+        report["arena_overlap"] = arena_overlap
+    return report
 
 
 def _write_items(path: Path, items: list[dict[str, Any]]) -> None:
@@ -165,7 +235,7 @@ def _write_items(path: Path, items: list[dict[str, Any]]) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--out", type=Path, required=True, help="items JSON to write")
+    parser.add_argument("--out", type=Path, default=None, help="items JSON to write")
     parser.add_argument("--limit", type=int, default=3, help="maximum items to emit")
     parser.add_argument("--scan", type=int, default=800, help="records to inspect")
     parser.add_argument("--collection", default=DEFAULT_COLLECTION)
@@ -182,11 +252,18 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="restrict the scan to one unified topical tag (#324); omit for the project's own selection",
     )
+    parser.add_argument(
+        "--aggregate",
+        action="store_true",
+        help="print the per-tag / per-arena / per-language counts over the scanned records instead of writing items",
+    )
     args = parser.parse_args(argv)
     if args.limit < 1:
         parser.error("--limit must be at least 1")
     if args.scan < args.limit:
         parser.error("--scan must be at least --limit")
+    if not args.aggregate and args.out is None:
+        parser.error("--out is required unless --aggregate is given")
 
     uri = os.environ.get("LACLAUGPT_MONGODB_URI", "").strip()
     if not uri:
@@ -211,6 +288,11 @@ def main(argv: list[str] | None = None) -> int:
         for document in iter_records(collection, scan=args.scan, tag=args.tag):
             scanned += 1
             candidates.append(document)
+        if args.aggregate:
+            report = aggregate_tag_views(candidates)
+            report["denominator"]["scanned"] = scanned
+            print(json.dumps(report, ensure_ascii=False, indent=2))
+            return 0
         items = build_items(
             candidates,
             limit=args.limit,
