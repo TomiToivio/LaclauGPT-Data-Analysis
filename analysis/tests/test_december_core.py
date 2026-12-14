@@ -37,6 +37,7 @@ def test_two_phases_store_structured_output(tmp_path, project):
     )
     assert result["failures"] == []
     assert result["ran"] == ["phase_1", "phase_2"]
+    outputs = {}
     for phase, step, kind in [
         ("phase_1", "social_semiotics", "multimodality"),
         ("phase_2", "discourse_analysis", "discourse_theory"),
@@ -47,6 +48,11 @@ def test_two_phases_store_structured_output(tmp_path, project):
         assert output["schema_version"] == VERSION
         assert output["review_status"] == "provisional"
         assert set(output["structured"]) == {*FIELDS[kind], "limitations"}
+        outputs[kind] = output
+    from laclaugpt_data_analysis.ontology import attach_core, project
+    view = attach_core(project({"source_id": "invented"}), **outputs)
+    assert view["discourse_theory"]["evidence_modes"] == outputs["discourse_theory"]["evidence_modes"]
+    assert view["multimodality"]["analysis_language"] == "en"
     assert not (tmp_path / VERSION / "phase_3").exists()
 
 
