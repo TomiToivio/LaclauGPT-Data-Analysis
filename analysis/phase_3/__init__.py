@@ -12,10 +12,21 @@ that is switched off is not imported at all, so it cannot fail a run it was not 
 | RDF | `rdf/rdf.py` | one graph linking the same entity across both analysis steps |
 """
 
-from .controversy.controversy import analyse_controversies
-from .dna.dna import build_discourse_network
-from .rdf.rdf import to_turtle
-from .sna.sna import build_social_network
+from importlib import import_module
+
+_MODULES = {
+    "analyse_controversies": ".controversy.controversy",
+    "build_discourse_network": ".dna.dna",
+    "to_turtle": ".rdf.rdf",
+    "build_social_network": ".sna.sna",
+}
+
+
+def __getattr__(name):
+    if name not in _MODULES:
+        raise AttributeError(name)
+    return getattr(import_module(_MODULES[name], __name__), name)
+
 
 __all__ = [
     "analyse_controversies",
