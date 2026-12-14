@@ -29,6 +29,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Iterable, Iterator
 
@@ -127,8 +128,19 @@ def iter_records(collection: Any, *, scan: int) -> Iterator[dict[str, Any]]:
     a fixed scan window also keeps the read cost predictable on a 28k-document
     collection.
     """
+    now = datetime.now(timezone.utc)
+    floor = (now - timedelta(days=7)).isoformat()
+    query = {
+        "project_id": DEFAULT_PROJECT_ID,
+        "collection_id": DEFAULT_PROJECT_ID,
+        "handoff.status": "ready",
+        "handoff.published_at": {"$gte": floor, "$lte": now.isoformat()},
+        "content.media_references.0": {"$exists": False},
+    }
     projection = {"source_url": 1, "project_id": 1, "content": 1, "source": 1}
-    cursor = collection.find({}, projection).sort("_id", -1).limit(scan)
+    cursor = collection.find(query, projection).sort(
+        [("handoff.published_at", -1), ("source_url", 1)]
+    ).limit(scan)
     yield from cursor
 
 
