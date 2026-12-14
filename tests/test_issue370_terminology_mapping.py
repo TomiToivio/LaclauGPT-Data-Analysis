@@ -197,15 +197,34 @@ class MapIntegrityTests(unittest.TestCase):
 
 
 class CanonicalGapTests(unittest.TestCase):
-    def test_canonical_has_no_demands_field_today(self) -> None:
-        """If demands are added, this test fails and the map must be updated with them."""
+    def test_canonical_now_has_the_demands_field(self) -> None:
+        """The guard inverted when #918 closed the gap it was watching.
+
+        It used to assert that `demands` was absent, so that adding the field would fail the test and
+        force this map to be updated. The field exists now; what must still be guarded is the part that
+        is *not* solved -- the record carries demands, but not a democratic/popular kind and not a
+        satisfaction status, because no stage produces either.
+        """
         from laclaugpt_data_analysis.canonical import AnalysisSection
 
-        self.assertNotIn(
-            "demands",
-            AnalysisSection.model_fields,
-            msg="demands now exist canonically: update term_field_map_v1.yaml (democratic_demand, popular_demand)",
+        self.assertIn("demands", AnalysisSection.model_fields)
+
+    def test_popular_demand_chain_targets_are_still_untyped(self) -> None:
+        """The half of the demand gap that #918 did not close.
+
+        A demand is now stored (`analysis.demands`), but a chain still points at opaque refs, so
+        nothing can resolve a member to the demand object it names, and no stage records whether a
+        demand was satisfied.
+        """
+        from laclaugpt_data_analysis.canonical import AnalysisSection, RelationChain
+
+        self.assertIn("member_refs", RelationChain.model_fields)
+        self.assertEqual(
+            str(RelationChain.model_fields["member_refs"].annotation),
+            "list[str]",
+            msg="chain targets became typed: update popular_demand and remove this guard",
         )
+        self.assertNotIn("satisfied", AnalysisSection.model_fields)
 
     def test_retired_discourses_field_stays_retired(self) -> None:
         from laclaugpt_data_analysis.canonical import AnalysisSection
