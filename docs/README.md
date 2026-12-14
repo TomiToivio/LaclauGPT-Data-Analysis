@@ -166,3 +166,4 @@ assemblage **Tomi Toivio (tomi.toivio@helsinki.fi) + LaclauGPT + Language + Inte
 final text; agent contributions are proposals subject to human review.
 LaclauGPT
 - [Ontology mapping: legacy EP24, imported social semiotics and our Stage 1 terminology (#228)](ONTOLOGY_MAPPING.md)
+- [Private source view for the two phases (#866)](ONTOLOGY_VIEW.md) — the opt-in pandas adapter that converts EP24 frames and incoming posts to the shared two-phase view, with the field and evidence rules it must not lose
