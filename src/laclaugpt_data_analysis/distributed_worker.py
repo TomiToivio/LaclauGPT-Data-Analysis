@@ -437,6 +437,7 @@ def ready_handoff_query(
     exclude_platforms: Sequence[str] | None = None,
     step0_required: bool = False,
     collection_id: str | None = None,
+    min_text_chars: int = 0,
 ) -> dict[str, Any]:
     """Build the canonical Collection -> Analysis handoff query.
 
@@ -466,6 +467,16 @@ def ready_handoff_query(
         # Do not filter handoff.run_id: it is a producer/capture provenance id.
         # Project, readiness and publication floor define the eligible corpus.
     }
+    if project_id == "ai26" and min_text_chars > 0:
+        query["content.text"] = {"$type": "string"}
+        safe_text = {
+            "$cond": [
+                {"$eq": [{"$type": "$content.text"}, "string"]},
+                "$content.text",
+                "",
+            ]
+        }
+        query["$expr"] = {"$gte": [{"$strLenCP": safe_text}, min_text_chars]}
     scoped_collection = str(collection_id).strip() if collection_id else ""
     if scoped_collection:
         # #899: a test collection shares project_id, so only this field separates it from the corpus.
@@ -550,6 +561,7 @@ class MongoCollectionHandoff:
             if getattr(settings, "claim_max_age_days", None) is not None
             else os.environ.get("LACLAUGPT_CLAIM_MAX_AGE_DAYS")
         )
+        self.min_text_chars = _positive_int(getattr(settings, "claim_min_text_chars", 0))
         #: #302: platforms this host must never claim. A comma list, normalised to lower case so
         #: ``TikTok`` and ``tiktok`` are one platform — the platform field is written by several collectors.
         raw_excluded = (
@@ -633,6 +645,7 @@ class MongoCollectionHandoff:
                         project_id=self.project_id, not_before=self.not_before,
                         platform=self.platform, before=self.before,
                         collection_id=getattr(self, "collection_id", None),
+                        min_text_chars=getattr(self, "min_text_chars", 0),
                     ),
                     "source_url": task.record_ref, "handoff.handoff_key": task.idempotency_key,
                 }, task.run_id),
@@ -658,6 +671,7 @@ class MongoCollectionHandoff:
             # to match __init__'s, which is off unless the deployment asked for the gate.
             step0_required=getattr(self, "step0_required", False),
             collection_id=getattr(self, "collection_id", None),
+            min_text_chars=getattr(self, "min_text_chars", 0),
         ), run_id)
         if str(getattr(self, "media_capability", "video")) == "text":
             # #775: a text-only host must not claim media work. The exclusion is on the handoff reason
@@ -756,6 +770,7 @@ class MongoCollectionHandoff:
                     exclude_platforms=sorted(excluded),
                     step0_required=getattr(self, "step0_required", False),
                     collection_id=getattr(self, "collection_id", None),
+                    min_text_chars=getattr(self, "min_text_chars", 0),
                 ), run_id),
                 {"handoff": 1, "_id": 0},
             )

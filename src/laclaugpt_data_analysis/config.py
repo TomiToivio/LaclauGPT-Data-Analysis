@@ -126,6 +126,8 @@ class Settings:
     #: Maximum publication age, in days, that a claim may reach back (#775). 0 disables the window.
     #: Only takes effect with ``claim_order = published_desc`` in practice; independent of it in code.
     claim_max_age_days: int = 0
+    # Opt-in AI26 text lane only; retain unrestricted workers for other records.
+    claim_min_text_chars: int = 0
     #: Modality capability of this host (#775). ``text`` means the host must not claim media work: posts
     #: whose handoff carries ``reason=media_ready`` are left for a video-capable host rather than being
     #: claimed and skipped. ``video`` (the default) claims everything.
@@ -255,6 +257,7 @@ def load_settings() -> Settings:
         .strip()
         .casefold(),
         claim_max_age_days=_int_env_or_full("LACLAUGPT_CLAIM_MAX_AGE_DAYS", 0),
+        claim_min_text_chars=_int_env_or_full("LACLAUGPT_CLAIM_MIN_TEXT_CHARS", 0),
         media_capability=(_env_prefixed_or_full("LACLAUGPT_MEDIA_CAPABILITY") or "video")
         .strip()
         .casefold(),
