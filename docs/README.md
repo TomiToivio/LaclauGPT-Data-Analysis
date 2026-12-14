@@ -139,6 +139,8 @@ title, so it cannot drift from what the file says about itself. Start with
 - [Issue #300: exhausted structured-output budget](issue-300-remediation.md)
 ## Research methods
 
+- [Core scientific stages: human-readable review specification (#929, #925)](CORE_STAGES_ONTOLOGY_REVIEW.md) — the draft Stage 1 and Stage 2 specification awaiting Tomi's lock; describes the proposal, not active behaviour
+- [Private source view for the two scientific phases (#929)](ONTOLOGY_VIEW.md) — the opt-in pandas adapter, its fields and evidence rules
 - [Discourse-theory terminology → field map (#370, December 2026)](DISCOURSE_THEORY_TERMINOLOGY_MAP.md)
 - [Researcher guide: from source to reviewed interpretation](methods/phase1_researcher_guide.md)
 - [Research method guide — from one record to a reviewed claim](methods/RESEARCH_METHOD_GUIDE.md)

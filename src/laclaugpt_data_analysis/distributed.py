@@ -1,4 +1,5 @@
 """Shared Redis/MongoDB/S3 namespace derivation for distributed LaclauGPT projects."""
+
 from __future__ import annotations
 
 import re
@@ -18,6 +19,10 @@ _MONGO_KINDS = {
     # reads it before a document may enter steps 1-9. The contract test walks the source for literal
     # `mongo_collection("...")` names, so a namespace shipped without an entry here fails there.
     "relevance_decisions",
+    # Issue #929: a Stage 2 step-2 projection is a reading with its own prompt and its own failure
+    # mode, so it gets its own collection instead of sharing `analyses`. Registered here so the
+    # projection name is derived from the same vocabulary as every other collection.
+    "projections",
     # Cross-module pipeline states from issue #20. These correspond to
     # Collection -> Analysis-in-progress -> Visualization-ready records.
     "raw",
@@ -60,6 +65,7 @@ def _segment(value: str, *, label: str) -> str:
 @dataclass(frozen=True, slots=True)
 class ProjectNamespace:
     """The Redis, MongoDB and object-store naming scheme for one project. Every derived name starts here so two projects cannot collide."""
+
     project_id: str
     redis_prefix: str = "laclaugpt"
     mongo_database: str = "laclaugpt"
