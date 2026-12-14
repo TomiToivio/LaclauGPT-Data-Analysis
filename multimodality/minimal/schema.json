@@ -1,0 +1,827 @@
+{
+  "$defs": {
+    "Action": {
+      "additionalProperties": false,
+      "description": "What an actor does, and to whom or what.\n\n``target`` holds the id of another actor when the target is represented, else a\nshort label, else null. Later stages need the target, so it is required to be\nconsidered even when the answer is \"none\".",
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "actor_id": {
+          "minLength": 1,
+          "title": "Actor Id",
+          "type": "string"
+        },
+        "action": {
+          "minLength": 1,
+          "title": "Action",
+          "type": "string"
+        },
+        "target": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target"
+        },
+        "modes": {
+          "items": {
+            "enum": [
+              "speech",
+              "writing",
+              "image",
+              "moving_image",
+              "layout",
+              "gesture",
+              "face",
+              "sound",
+              "music",
+              "voice_quality"
+            ],
+            "type": "string"
+          },
+          "title": "Modes",
+          "type": "array"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          },
+          "title": "Evidence",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "actor_id",
+        "action"
+      ],
+      "title": "Action",
+      "type": "object"
+    },
+    "Actor": {
+      "additionalProperties": false,
+      "description": "A represented participant, with the role it plays in the action structure.",
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "person",
+            "group",
+            "organisation",
+            "institution",
+            "object",
+            "animal",
+            "text_element",
+            "unknown"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "role": {
+          "default": "actor",
+          "enum": [
+            "actor",
+            "goal",
+            "reactor",
+            "phenomenon",
+            "carrier",
+            "attribute",
+            "not_applicable"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          },
+          "title": "Evidence",
+          "type": "array"
+        },
+        "confidence": {
+          "default": "low",
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "title": "Confidence",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "kind"
+      ],
+      "title": "Actor",
+      "type": "object"
+    },
+    "Affect": {
+      "additionalProperties": false,
+      "description": "Displayed affect: the cue in the material, and any label as an interpretation.",
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "actor_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Actor Id"
+        },
+        "cue": {
+          "enum": [
+            "facial_expression",
+            "gesture",
+            "posture",
+            "voice_quality",
+            "music",
+            "colour",
+            "wording",
+            "none"
+          ],
+          "title": "Cue",
+          "type": "string"
+        },
+        "display": {
+          "description": "What is observable, not the inner state",
+          "minLength": 1,
+          "title": "Display",
+          "type": "string"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "valence": {
+          "default": "unknown",
+          "enum": [
+            "negative",
+            "neutral",
+            "positive",
+            "mixed",
+            "unknown"
+          ],
+          "title": "Valence",
+          "type": "string"
+        },
+        "interpretation": {
+          "default": true,
+          "title": "Interpretation",
+          "type": "boolean"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          },
+          "title": "Evidence",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "cue",
+        "display"
+      ],
+      "title": "Affect",
+      "type": "object"
+    },
+    "Analysis": {
+      "additionalProperties": false,
+      "description": "The social-semiotic reading of one artefact.",
+      "properties": {
+        "context": {
+          "description": "What the artefact is and the situation it addresses",
+          "minLength": 1,
+          "title": "Context",
+          "type": "string"
+        },
+        "actors": {
+          "items": {
+            "$ref": "#/$defs/Actor"
+          },
+          "title": "Actors",
+          "type": "array"
+        },
+        "actions": {
+          "items": {
+            "$ref": "#/$defs/Action"
+          },
+          "title": "Actions",
+          "type": "array"
+        },
+        "affects": {
+          "items": {
+            "$ref": "#/$defs/Affect"
+          },
+          "title": "Affects",
+          "type": "array"
+        },
+        "signifiers": {
+          "items": {
+            "$ref": "#/$defs/Signifier"
+          },
+          "title": "Signifiers",
+          "type": "array"
+        },
+        "interaction": {
+          "$ref": "#/$defs/Interaction"
+        },
+        "composition": {
+          "$ref": "#/$defs/Composition"
+        },
+        "multimodal_relations": {
+          "items": {
+            "$ref": "#/$defs/MultimodalRelation"
+          },
+          "title": "Multimodal Relations",
+          "type": "array"
+        },
+        "narrative": {
+          "default": "",
+          "title": "Narrative",
+          "type": "string"
+        },
+        "limitations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Limitations",
+          "type": "array"
+        }
+      },
+      "required": [
+        "context"
+      ],
+      "title": "Analysis",
+      "type": "object"
+    },
+    "Composition": {
+      "additionalProperties": false,
+      "description": "How the elements are arranged, and which of them the arrangement makes salient.",
+      "properties": {
+        "salient": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Salient",
+          "type": "array"
+        },
+        "framing": {
+          "default": "not_observable",
+          "enum": [
+            "strong",
+            "weak",
+            "absent",
+            "not_observable"
+          ],
+          "title": "Framing",
+          "type": "string"
+        },
+        "information_value": {
+          "default": "not_observable",
+          "enum": [
+            "given",
+            "new",
+            "ideal",
+            "real",
+            "centre",
+            "margin",
+            "not_observable"
+          ],
+          "title": "Information Value",
+          "type": "string"
+        },
+        "layout": {
+          "default": "",
+          "title": "Layout",
+          "type": "string"
+        }
+      },
+      "title": "Composition",
+      "type": "object"
+    },
+    "EntityResolution": {
+      "additionalProperties": false,
+      "description": "The deterministic label normalisation applied after the model answered.",
+      "properties": {
+        "canonical_labels": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Canonical Labels",
+          "type": "array"
+        },
+        "merges": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Merges",
+          "type": "array"
+        }
+      },
+      "title": "EntityResolution",
+      "type": "object"
+    },
+    "Evidence": {
+      "additionalProperties": false,
+      "description": "Where in the material a claim can be checked.",
+      "properties": {
+        "kind": {
+          "enum": [
+            "transcript",
+            "video_description",
+            "keyframe",
+            "metadata",
+            "text"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "locator": {
+          "description": "Timestamp, keyframe label or field name",
+          "minLength": 1,
+          "title": "Locator",
+          "type": "string"
+        },
+        "quote": {
+          "default": "",
+          "title": "Quote",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "locator"
+      ],
+      "title": "Evidence",
+      "type": "object"
+    },
+    "Interaction": {
+      "additionalProperties": false,
+      "description": "Viewer positioning, only where it is observable in the material.",
+      "properties": {
+        "gaze": {
+          "default": "not_observable",
+          "enum": [
+            "demand",
+            "offer",
+            "not_observable"
+          ],
+          "title": "Gaze",
+          "type": "string"
+        },
+        "social_distance": {
+          "default": "not_observable",
+          "enum": [
+            "intimate",
+            "close_social",
+            "far_social",
+            "public",
+            "not_observable"
+          ],
+          "title": "Social Distance",
+          "type": "string"
+        },
+        "angle": {
+          "default": "not_observable",
+          "enum": [
+            "frontal",
+            "oblique",
+            "high",
+            "eye_level",
+            "low",
+            "not_observable"
+          ],
+          "title": "Angle",
+          "type": "string"
+        },
+        "note": {
+          "default": "",
+          "title": "Note",
+          "type": "string"
+        }
+      },
+      "title": "Interaction",
+      "type": "object"
+    },
+    "Keyframe": {
+      "additionalProperties": false,
+      "description": "The one frame this pipeline extracted, identified by digest rather than by path.",
+      "properties": {
+        "requested_at_s": {
+          "default": 1.0,
+          "title": "Requested At S",
+          "type": "number"
+        },
+        "actual_at_s": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Actual At S"
+        },
+        "sha256": {
+          "default": "",
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "title": "Keyframe",
+      "type": "object"
+    },
+    "MultimodalRelation": {
+      "additionalProperties": false,
+      "description": "How two modes stand to each other in this artefact.",
+      "properties": {
+        "relation": {
+          "enum": [
+            "reinforcement",
+            "complementarity",
+            "tension",
+            "contradiction",
+            "transduction"
+          ],
+          "title": "Relation",
+          "type": "string"
+        },
+        "description": {
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "modes": {
+          "items": {
+            "enum": [
+              "speech",
+              "writing",
+              "image",
+              "moving_image",
+              "layout",
+              "gesture",
+              "face",
+              "sound",
+              "music",
+              "voice_quality"
+            ],
+            "type": "string"
+          },
+          "title": "Modes",
+          "type": "array"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          },
+          "title": "Evidence",
+          "type": "array"
+        }
+      },
+      "required": [
+        "relation",
+        "description"
+      ],
+      "title": "MultimodalRelation",
+      "type": "object"
+    },
+    "Provenance": {
+      "additionalProperties": false,
+      "description": "What produced this record, so a reader can rerun or discount it.",
+      "properties": {
+        "provider": {
+          "default": "",
+          "title": "Provider",
+          "type": "string"
+        },
+        "model": {
+          "default": "",
+          "title": "Model",
+          "type": "string"
+        },
+        "endpoint": {
+          "default": "",
+          "title": "Endpoint",
+          "type": "string"
+        },
+        "prompt_id": {
+          "default": "",
+          "title": "Prompt Id",
+          "type": "string"
+        },
+        "prompt_sha256": {
+          "default": "",
+          "title": "Prompt Sha256",
+          "type": "string"
+        },
+        "schema_version": {
+          "default": "mm-minimal-1",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "ontology_version": {
+          "default": "minimal-social-semiotics-1",
+          "title": "Ontology Version",
+          "type": "string"
+        },
+        "created_at": {
+          "default": "",
+          "title": "Created At",
+          "type": "string"
+        },
+        "generator": {
+          "default": "multimodality.minimal",
+          "title": "Generator",
+          "type": "string"
+        }
+      },
+      "title": "Provenance",
+      "type": "object"
+    },
+    "Review": {
+      "additionalProperties": false,
+      "description": "A model draft is not a reviewed result.",
+      "properties": {
+        "status": {
+          "default": "model_draft",
+          "enum": [
+            "model_draft",
+            "researcher_reviewed",
+            "rejected"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "title": "Review",
+      "type": "object"
+    },
+    "Signifier": {
+      "additionalProperties": false,
+      "description": "A salient sign, with its Laclau-compatible candidate status.\n\nThe candidate field is a *candidate*, not a classification: a signifier becomes\nempty or floating through its use in an articulatory practice, which is a\ncorpus-level finding the discourse stage makes. Here a model may only note that\nthe material gives grounds to examine it.",
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "surface": {
+          "description": "The signifier as it appears",
+          "minLength": 1,
+          "title": "Surface",
+          "type": "string"
+        },
+        "signified": {
+          "description": "What it is used to mean here",
+          "minLength": 1,
+          "title": "Signified",
+          "type": "string"
+        },
+        "modes": {
+          "items": {
+            "enum": [
+              "speech",
+              "writing",
+              "image",
+              "moving_image",
+              "layout",
+              "gesture",
+              "face",
+              "sound",
+              "music",
+              "voice_quality"
+            ],
+            "type": "string"
+          },
+          "title": "Modes",
+          "type": "array"
+        },
+        "political_or_ideological": {
+          "default": false,
+          "title": "Political Or Ideological",
+          "type": "boolean"
+        },
+        "laclau_candidate": {
+          "default": "none",
+          "enum": [
+            "none",
+            "empty",
+            "floating",
+            "nodal"
+          ],
+          "title": "Laclau Candidate",
+          "type": "string"
+        },
+        "reasoning": {
+          "default": "",
+          "title": "Reasoning",
+          "type": "string"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          },
+          "title": "Evidence",
+          "type": "array"
+        },
+        "confidence": {
+          "default": "low",
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "title": "Confidence",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "surface",
+        "signified"
+      ],
+      "title": "Signifier",
+      "type": "object"
+    },
+    "Source": {
+      "additionalProperties": false,
+      "description": "Stable identity of the analysed material; ``source_url`` is never replaced.",
+      "properties": {
+        "source_url": {
+          "minLength": 1,
+          "title": "Source Url",
+          "type": "string"
+        },
+        "record_id": {
+          "default": "",
+          "title": "Record Id",
+          "type": "string"
+        },
+        "project_id": {
+          "default": "",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "platform": {
+          "default": "",
+          "title": "Platform",
+          "type": "string"
+        },
+        "captured_at": {
+          "default": "",
+          "title": "Captured At",
+          "type": "string"
+        },
+        "language": {
+          "default": "",
+          "title": "Language",
+          "type": "string"
+        },
+        "media_type": {
+          "default": "text_only",
+          "enum": [
+            "video",
+            "image",
+            "audio",
+            "text_only"
+          ],
+          "title": "Media Type",
+          "type": "string"
+        },
+        "duration_s": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Duration S"
+        },
+        "modes_present": {
+          "items": {
+            "enum": [
+              "speech",
+              "writing",
+              "image",
+              "moving_image",
+              "layout",
+              "gesture",
+              "face",
+              "sound",
+              "music",
+              "voice_quality"
+            ],
+            "type": "string"
+          },
+          "title": "Modes Present",
+          "type": "array"
+        },
+        "modes_missing": {
+          "items": {
+            "enum": [
+              "speech",
+              "writing",
+              "image",
+              "moving_image",
+              "layout",
+              "gesture",
+              "face",
+              "sound",
+              "music",
+              "voice_quality"
+            ],
+            "type": "string"
+          },
+          "title": "Modes Missing",
+          "type": "array"
+        }
+      },
+      "required": [
+        "source_url"
+      ],
+      "title": "Source",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "One analysed artefact, structured for later stages.",
+  "properties": {
+    "schema_version": {
+      "const": "mm-minimal-1",
+      "default": "mm-minimal-1",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "source": {
+      "$ref": "#/$defs/Source"
+    },
+    "keyframe": {
+      "$ref": "#/$defs/Keyframe"
+    },
+    "analysis": {
+      "$ref": "#/$defs/Analysis"
+    },
+    "provenance": {
+      "$ref": "#/$defs/Provenance"
+    },
+    "entity_resolution": {
+      "$ref": "#/$defs/EntityResolution"
+    },
+    "review": {
+      "$ref": "#/$defs/Review"
+    }
+  },
+  "required": [
+    "source",
+    "analysis"
+  ],
+  "title": "MinimalRecord",
+  "type": "object"
+}
