@@ -39,10 +39,37 @@ def _phase2(path, rows):
 
 
 def _sample_analysis() -> dict:
+    """The phase-2 discourse output shape: a markdown narrative plus prompt provenance."""
     return {
-        "nodal_points": [{"label": "the people", "evidence": "quote"}],
-        "antagonisms": [{"us": "the people", "them": "the elite"}],
+        "analysis": "# 1. POLITICAL SITUATION\n\nA synthetic narrative.",
+        "evidence_modes": ["text"],
+        "prompt_id": "ai26.discourse.stage2",
+        "prompt_path": "prompts/stage2.md",
+        "prompt_sha256": "0" * 64,
+        "prompt_version": "stage2-2026-12",
     }
+
+
+def _record(url: str = "https://x.example/1", *, text: str = "A synthetic source text.") -> dict:
+    """The record the collection leg stored: the result envelope is built from this."""
+    return {
+        "_id": "synthetic-object-id",
+        "schema_version": "1.1.0",
+        "source_url": url,
+        "content": {"text": text, "title": "Synthetic", "language": "fi"},
+        "source": {"platform": "rss", "author": "Synthetic"},
+        "evidence": [
+            {"evidence_id": "nodal_point:1:evidence:1", "kind": "llm_proposed_source_evidence"}
+        ],
+        "analysis": {"status": "collection-only", "summary": ""},
+        "human_readable": {"summary": "A synthetic record.", "markdown": "# Research record"},
+        "review": {"status": None},
+        "legacy": {},
+    }
+
+
+def _records(*urls: str) -> dict:
+    return {url: _record(url) for url in urls}
 
 
 def test_build_documents_maps_done_discourse_rows(tmp_path):
@@ -82,12 +109,24 @@ def test_build_documents_maps_done_discourse_rows(tmp_path):
             ),
         ],
     )
-    docs = build_documents(db, run_id="ai26-noopunk-qwen-1")
+    docs = build_documents(
+        db, run_id="ai26-noopunk-qwen-1", records=_records("https://x.example/1")
+    )
     assert [d["source_url"] for d in docs] == ["https://x.example/1"]
     doc = docs[0]
     assert doc["project_id"] == "ai26"
     assert doc["run_id"] == "ai26-noopunk-qwen-1"
-    assert doc["result"]["analysis"] == _sample_analysis()
+    # The stored result is the canonical record envelope, with the Qwen narrative attached where
+    # every reader looks for it (analysis state + human_readable markdown).
+    result = doc["result"]
+    assert result["content"]["text"] == "A synthetic source text."
+    assert result["evidence"] and result["source"]["platform"] == "rss"
+    assert "analysis" not in result["analysis"], "the phase-2 dict must not be nested inside itself"
+    assert result["analysis"]["status"] == "analyzed"
+    assert result["analysis"]["completed_at"] == "2026-12-12T10:00:00Z"
+    assert result["human_readable"]["markdown"] == _sample_analysis()["analysis"]
+    assert result["analysis"]["model_runs"][-1]["resolved_model"] == "qwen3.8-flash"
+    assert "_id" not in result
     assert doc["provenance"]["machine"] == "noopunk"
     assert doc["provenance"]["model"] == "qwen3.8-flash"
     assert "created_at" in doc
@@ -150,7 +189,7 @@ def test_write_documents_inserts_once_and_skips_same_fingerprint(tmp_path):
             )
         ],
     )
-    docs = build_documents(db, run_id="r1")
+    docs = build_documents(db, run_id="r1", records=_records("https://x.example/1"))
     fake = _FakeResults()
 
     first = write_documents(fake, docs)
@@ -172,7 +211,7 @@ def test_write_documents_supersedes_changed_content(tmp_path):
                 "https://x.example/1",
                 "discourse_analysis",
                 "done",
-                json.dumps({"old": True}),
+                json.dumps({"analysis": "narrative A"}),
                 "",
                 "",
                 "2026-12-12T10:00:00Z",
@@ -180,7 +219,9 @@ def test_write_documents_supersedes_changed_content(tmp_path):
         ],
     )
     fake = _FakeResults()
-    first = write_documents(fake, build_documents(db, run_id="r1"))
+    first = write_documents(
+        fake, build_documents(db, run_id="r1", records=_records("https://x.example/1"))
+    )
 
     _phase2(
         db,
@@ -190,38 +231,45 @@ def test_write_documents_supersedes_changed_content(tmp_path):
                 "https://x.example/1",
                 "discourse_analysis",
                 "done",
-                json.dumps({"old": False}),
+                json.dumps({"analysis": "narrative B"}),
                 "",
                 "",
                 "2026-12-12T11:00:00Z",
             )
         ],
     )
-    second = write_documents(fake, build_documents(db, run_id="r1"))
+    second = write_documents(
+        fake, build_documents(db, run_id="r1", records=_records("https://x.example/1"))
+    )
 
     assert first["current"] == 1
     assert second == {"current": 1, "superseded": 1, "skipped": 0}
     current = [d for d in fake.docs if "superseded_by" not in d]
     assert len(current) == 1
-    assert current[0]["result"]["analysis"] == {"old": False}
+    assert current[0]["result"]["human_readable"]["markdown"] == "narrative B"
 
 
 def test_only_explicit_ai26_rows_are_decoded(tmp_path):
     db = tmp_path / "phase_2.sqlite3"
-    _phase2(db, [
-        (project, "same", "discourse_analysis", "done", output, "", "", "now")
-        for project, output in [
-            ("ai26", json.dumps(_sample_analysis())),
-            ("other", "unreadable"),
-            ("", "unreadable"),
-            ("AI26", "unreadable"),
-        ]
-    ])
-    docs = build_documents(db, run_id="synthetic")
+    _phase2(
+        db,
+        [
+            (project, "same", "discourse_analysis", "done", output, "", "", "now")
+            for project, output in [
+                ("ai26", json.dumps(_sample_analysis())),
+                ("other", "unreadable"),
+                ("", "unreadable"),
+                ("AI26", "unreadable"),
+            ]
+        ],
+    )
+    docs = build_documents(db, run_id="synthetic", records=_records("same"))
     assert len(docs) == 1
-    assert docs[0]["result"]["analysis"] == _sample_analysis()
+    assert docs[0]["result"]["human_readable"]["markdown"] == _sample_analysis()["analysis"]
     with pytest.raises(ValueError, match="ai26"):
-        build_documents(db, run_id="synthetic", project_id="other")
+        build_documents(
+            db, run_id="synthetic", records=_records("https://x.example/1"), project_id="other"
+        )
 
 
 def test_writer_checks_entire_batch_before_first_write():
@@ -229,3 +277,64 @@ def test_writer_checks_entire_batch_before_first_write():
     with pytest.raises(ValueError, match="ai26"):
         write_documents(fake, iter([{"project_id": "ai26"}, {"project_id": "other"}]))
     assert fake.docs == []
+
+
+def test_a_row_without_its_source_record_is_not_published(tmp_path):
+    """The regression that mattered: six rows sat in the ledger and stayed invisible.
+
+    Writing only the phase-2 output produced `result = {"analysis": {...}}`, which has no
+    `content`, no `evidence` and no `analysis.status`, so every reader treated the document as
+    collection-only. A row whose record cannot be found must therefore not be exported at all.
+    """
+    db = tmp_path / "phase_2.sqlite3"
+    _phase2(
+        db,
+        [
+            (
+                "ai26",
+                "https://x.example/known",
+                "discourse_analysis",
+                "done",
+                json.dumps({"analysis": "narrative"}),
+                "",
+                "",
+                "2026-12-12T10:00:00Z",
+            ),
+            (
+                "ai26",
+                "https://x.example/orphan",
+                "discourse_analysis",
+                "done",
+                json.dumps({"analysis": "narrative"}),
+                "",
+                "",
+                "2026-12-12T10:00:00Z",
+            ),
+        ],
+    )
+
+    docs = build_documents(db, run_id="r1", records=_records("https://x.example/known"))
+
+    assert [d["source_url"] for d in docs] == ["https://x.example/known"]
+
+
+def test_a_record_without_content_text_is_not_published(tmp_path):
+    db = tmp_path / "phase_2.sqlite3"
+    _phase2(
+        db,
+        [
+            (
+                "ai26",
+                "https://x.example/1",
+                "discourse_analysis",
+                "done",
+                json.dumps({"analysis": "narrative"}),
+                "",
+                "",
+                "2026-12-12T10:00:00Z",
+            )
+        ],
+    )
+    record = _record("https://x.example/1", text="")
+
+    assert build_documents(db, run_id="r1", records={"https://x.example/1": record}) == []
