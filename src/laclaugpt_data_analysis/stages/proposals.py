@@ -17,7 +17,7 @@ content, it only accepts a differently-shaped rendering of the same answer.
 """
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -109,12 +109,25 @@ class DiscursiveElement(BaseModel):
 
     `confidence` and `uncertainty` are the model's own; the pipeline records them
     as proposals and never promotes them into findings.
+
+    For a demand (`kind == "demand"` at the canonical projection), `scope`,
+    `satisfaction`, `in_chain` and `addressee` are optional: when the reading
+    supplies them the projection carries them into the demand object's metadata,
+    and when it does not the keys are absent — an absent key means "never asked",
+    which is different from the explicit `not_decidable` / `not_recorded`.
     """
 
     label: str
     evidence: list[str] = Field(default_factory=list)
     confidence: float = Field(default=0.0, ge=0, le=1)
     uncertainty: str = ""
+    scope: Literal["democratic", "popular", "not_decidable"] | None = None
+    satisfaction: Literal[
+        "satisfied", "partially_satisfied", "refused", "pending", "not_recorded"
+    ] | None = None
+    satisfaction_source: Literal["observed", "claimed"] | None = None
+    in_chain: bool | None = None
+    addressee: str | None = None
 
 
 class DiscursiveRelation(BaseModel):

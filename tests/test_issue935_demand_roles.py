@@ -6,6 +6,8 @@ treating co-occurrence as articulation, or silence as dissatisfaction.
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 from pydantic import ValidationError
 
@@ -154,3 +156,156 @@ def test_the_record_keeps_the_abstention_rather_than_dropping_the_field():
     assert record["satisfaction"]["verdict"] == "not_established"
     assert record["satisfaction"]["reason"]
     assert record["review_status"] == "provisional"
+
+
+# --- Reconciliation with the additive locked DemandClaim (#929, Stage 2) ----------
+# The standalone contract and the locked `demand_claim` must land on the same canonical
+# metadata shape. These tests pin the ONE crosswalk; see `demand_roles.py`.
+
+from laclaugpt_data_analysis.analysis.demand_roles import (  # noqa: E402
+    CROSSWALK_SUPPLIED_KEYS,
+    demand_assertion_canonical_metadata,
+)
+
+
+def _demand_assertion(**kw: Any) -> DemandAssertion:
+    """A valid assertion with sensible defaults; tests override what they probe."""
+    defaults = dict(
+        demand_id="d1",
+        label="x",
+        scope=DemandScope.DEMOCRATIC,
+        scope_evidence=[SPAN],
+        satisfaction=Satisfaction.NOT_ESTABLISHED,
+        satisfaction_reason="no response located",
+    )
+    defaults.update(kw)
+    return DemandAssertion(**defaults)
+
+
+def test_crosswalk_covers_every_value_one_to_one():
+    """No value in either vocabulary may drift: each enum member maps 1:1."""
+    # Scope: the locked vocabulary uses explicit cannot-tell values.
+    assert demand_assertion_canonical_metadata(_demand_assertion())["scope"] == "democratic"
+    assert demand_assertion_canonical_metadata(
+        _demand_assertion(
+            scope=DemandScope.POPULAR,
+            chain=ChainEvidence(
+                linked_demand_ids=["d1", "d2"], links=["d1 and d2 share an addressee"]
+            ),
+        )
+    )["scope"] == "popular"
+    assert demand_assertion_canonical_metadata(
+        _demand_assertion(scope=DemandScope.UNDETERMINED, scope_reason="no links located")
+    )["scope"] == "not_decidable"
+
+    # Satisfaction: met/refused/partial/pending keep their senses; abstention is a value.
+    for source_enum, locked_value in (
+        (Satisfaction.MET, "satisfied"),
+        (Satisfaction.REFUSED, "refused"),
+        (Satisfaction.PARTIAL, "partially_satisfied"),
+        (Satisfaction.PENDING, "pending"),
+        (Satisfaction.NOT_ESTABLISHED, "not_recorded"),
+    ):
+        kwargs = dict(satisfaction=source_enum)
+        if source_enum is not Satisfaction.NOT_ESTABLISHED:
+            kwargs.update(
+                satisfaction_source=SatisfactionSource.OBSERVED,
+                satisfaction_evidence=[SPAN],
+            )
+        assert (
+            demand_assertion_canonical_metadata(_demand_assertion(**kwargs))["satisfaction"]
+            == locked_value
+        )
+
+    # Source: reported vs observed response evidence survives into the locked vocabulary.
+    assert (
+        demand_assertion_canonical_metadata(
+            _demand_assertion(
+                satisfaction=Satisfaction.MET,
+                satisfaction_source=SatisfactionSource.CLAIMED,
+                satisfaction_evidence=[SPAN],
+            )
+        )["satisfaction_source"]
+        == "claimed"
+    )
+
+    # Every canonical key is one the locked projection itself supplies.
+    assert set(CROSSWALK_SUPPLIED_KEYS) == {
+        "scope", "satisfaction", "satisfaction_source", "in_chain", "addressee",
+    }
+
+
+def test_same_facts_land_on_the_same_canonical_metadata():
+    """A demand expressed in both contracts reaches the same analysis.demands[].metadata."""
+    from laclaugpt_data_analysis.canonical import CanonicalRecord
+    from laclaugpt_data_analysis.stages.postprocess import postprocess_record
+    from laclaugpt_data_analysis.stages.proposals import DiscourseProposal, SummaryProposal
+
+    text = "The tenants ask the council to freeze rents for two years."
+    label = "freeze rents for two years"
+    scope = "democratic"
+    satisfaction = "pending"
+    satisfaction_source = "claimed"
+    addressee = "the council"
+
+    # Locked path: DiscursiveElement carries the reading, the canonical projection copies it.
+    record = CanonicalRecord(source_url="https://example.org/rents")
+    record.content.text = text
+    proposal = DiscourseProposal.model_validate(
+        {
+            "demands": [
+                {
+                    "label": label,
+                    "evidence": [text],
+                    "scope": scope,
+                    "satisfaction": satisfaction,
+                    "satisfaction_source": satisfaction_source,
+                    "in_chain": False,
+                    "addressee": addressee,
+                }
+            ]
+        }
+    )
+    canonical = postprocess_record(record, SummaryProposal(), proposal)
+    metadata = canonical.analysis.demands[0].metadata
+
+    # Standalone path: the same facts as a DemandAssertion, through the ONE crosswalk.
+    assertion = DemandAssertion(
+        demand_id="d1",
+        label=label,
+        addressee=addressee,
+        scope=DemandScope.DEMOCRATIC,
+        scope_evidence=[SPAN],
+        satisfaction=Satisfaction.PENDING,
+        satisfaction_source=SatisfactionSource.CLAIMED,
+        satisfaction_evidence=[SPAN],
+    )
+    crosswalk_metadata = demand_assertion_canonical_metadata(assertion)
+
+    # The canonical record adds its own envelope keys; every crosswalk key must land
+    # with the same value on the demand object.
+    for key, value in crosswalk_metadata.items():
+        assert metadata.get(key) == value
+    assert set(crosswalk_metadata) == {
+        "scope", "satisfaction", "satisfaction_source", "in_chain", "addressee",
+    }
+
+
+def test_crosswalk_keeps_the_as_record_shape_unchanged():
+    """Reconciliation is additive: the provisional as_record() shape must stay intact."""
+    demand = DemandAssertion(
+        demand_id="d1",
+        label="fund the clinic",
+        scope=DemandScope.DEMOCRATIC,
+        scope_evidence=[SPAN],
+        satisfaction=Satisfaction.REFUSED,
+        satisfaction_source=SatisfactionSource.OBSERVED,
+        satisfaction_evidence=[SPAN],
+    )
+    record = demand.as_record()
+    assert record["kind"] == "demand"
+    assert record["scope"] == {
+        "role": "democratic", "evidence": [SPAN.model_dump()], "chain": None, "reason": "",
+    }
+    assert record["satisfaction"]["verdict"] == "refused"
+    assert record["satisfaction"]["source"] == "observed"

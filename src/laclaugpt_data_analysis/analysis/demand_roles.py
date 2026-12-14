@@ -172,3 +172,49 @@ class DemandAssertion(BaseModel):
             "review_status": self.review_status,
             "notes": self.notes,
         }
+
+
+# --- Reconciliation with the additive locked DemandClaim (#929, Stage 2) ---------
+# The locked Stage 2 model (PR #939) carries demand scope/satisfaction through an
+# optional `Candidate.demand_claim`; the canonical projection copies it into
+# `analysis.demands[].metadata` under flat keys. This standalone contract speaks its
+# own enum names. The crosswalk below is the ONE mapping between the two vocabularies
+# so a consumer reading `analysis.demands[].metadata` sees the same shape regardless of
+# which contract produced the reading. It is read-only: no attribute is mutated, and
+# `as_record()` keeps its existing shape (provisional, not wired).
+
+CROSSWALK_SUPPLIED_KEYS = ("scope", "satisfaction", "satisfaction_source", "in_chain", "addressee")
+
+
+def demand_assertion_canonical_metadata(assertion: DemandAssertion) -> dict[str, str | bool]:
+    """Project a `DemandAssertion` into the canonical demand metadata shape.
+
+    Keys match what `postprocess` writes for a demand whose reading supplied the
+    locked `demand_claim` fields: an absent key means "never asked", exactly as in the
+    locked path. Abstentions map to the locked vocabulary's explicit values
+    (`undetermined` -> `not_decidable`, `not_established` -> `not_recorded`), which are
+    verdicts, not omissions.
+    """
+    scope_map = {
+        DemandScope.DEMOCRATIC: "democratic",
+        DemandScope.POPULAR: "popular",
+        DemandScope.UNDETERMINED: "not_decidable",
+    }
+    satisfaction_map = {
+        Satisfaction.MET: "satisfied",
+        Satisfaction.REFUSED: "refused",
+        Satisfaction.PARTIAL: "partially_satisfied",
+        Satisfaction.PENDING: "pending",
+        Satisfaction.NOT_ESTABLISHED: "not_recorded",
+    }
+    metadata: dict[str, str | bool] = {"scope": scope_map[assertion.scope]}
+    metadata["satisfaction"] = satisfaction_map[assertion.satisfaction]
+    if assertion.satisfaction_source is not None:
+        metadata["satisfaction_source"] = assertion.satisfaction_source.value
+    if assertion.scope is DemandScope.POPULAR:
+        metadata["in_chain"] = True
+    elif assertion.scope is DemandScope.DEMOCRATIC:
+        metadata["in_chain"] = False
+    if assertion.addressee is not None:
+        metadata["addressee"] = assertion.addressee
+    return metadata

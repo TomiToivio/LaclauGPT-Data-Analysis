@@ -109,6 +109,15 @@ def _objects(
                 # Preserve novel prose without assigning an invented ideology.
                 description = item.label
                 metadata["requires_label_review"] = True
+        if kind == "demand":
+            # #935: the reading may declare whether the demand stayed democratic or
+            # entered a chain, whether it was met, and who it was addressed to.
+            # Only keys the reading actually supplied are carried: an absent key
+            # means "never asked", which is not the same as not_decidable.
+            for key in ("scope", "satisfaction", "satisfaction_source", "in_chain", "addressee"):
+                value = getattr(item, key, None)
+                if value is not None:
+                    metadata[key] = value
         results.append(
             DiscourseObject(
                 object_id=f"{kind}:{index}",

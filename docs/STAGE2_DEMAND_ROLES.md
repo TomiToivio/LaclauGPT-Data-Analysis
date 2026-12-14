@@ -46,4 +46,15 @@ two-demand chain supports popular; a single demand cannot be popular; co-occurre
 reason; a verdict needs a span and a source; claimed ≠ observed; partial is its own verdict; the abstention
 survives into the record.
 
+## Reconciliation with the locked `demand_claim` (#929)
+
+The additive locked `Candidate.demand_claim` (PR #939) and this standalone contract describe the same two
+questions. `demand_assertion_canonical_metadata()` is the ONE crosswalk between the vocabularies: a consumer
+reading `analysis.demands[].metadata` sees the same flat shape (scope, satisfaction, satisfaction_source,
+in_chain, addressee) whether the reading was produced through the locked model or through `DemandAssertion`.
+Abstentions map to the locked vocabulary's explicit values (`undetermined` → `not_decidable`,
+`not_established` → `not_recorded`) and are verdicts, not omissions; `SatisfactionSource` survives as
+`satisfaction_source`. The crosswalk is read-only — `as_record()` is unchanged — and the provisional status of
+this contract is untouched. This is a reconciliation note, not a lock.
+
 LaclauGPT

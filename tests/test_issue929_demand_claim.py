@@ -1,10 +1,13 @@
 """Synthetic regression tests for the additive demand contract."""
 import pytest
-from pydantic import ValidationError
-
 from discourse_theory.step_1_discourse_theory import (
-    Candidate, DemandClaim, DiscourseAnalysis, InputRecord, validate_analysis,
+    Candidate,
+    DemandClaim,
+    DiscourseAnalysis,
+    InputRecord,
+    validate_analysis,
 )
+from pydantic import ValidationError
 
 
 def candidate(**changes):
@@ -54,5 +57,6 @@ def test_chain_membership_disagreement():
         "hegemonic_candidate": None, "interpretation": "Request",
         "limitations": ["Synthetic fixture"],
     })
-    with pytest.raises(ValueError, match="chain membership"):
-        validate_analysis(record, result)
+    validate_analysis(record, result)
+    assert result.populist_logic.verdict == "insufficient_evidence"
+    assert "in_chain=True" in result.populist_logic.explanation

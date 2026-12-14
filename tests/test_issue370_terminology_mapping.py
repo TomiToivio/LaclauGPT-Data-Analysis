@@ -209,12 +209,15 @@ class CanonicalGapTests(unittest.TestCase):
 
         self.assertIn("demands", AnalysisSection.model_fields)
 
-    def test_popular_demand_chain_targets_are_still_untyped(self) -> None:
-        """The half of the demand gap that #918 did not close.
+    def test_popular_demand_chain_targets_are_carried_with_satisfaction(self) -> None:
+        """The half of the demand gap #935 closed.
 
-        A demand is now stored (`analysis.demands`), but a chain still points at opaque refs, so
-        nothing can resolve a member to the demand object it names, and no stage records whether a
-        demand was satisfied.
+        A popular demand is now recorded at the demand level: the locked model
+        carries `demand_claim.scope`/`satisfaction`/`in_chain`/`addressee` and the
+        canonical projection carries them on the demand object metadata, so a
+        chain can be read against demands that know whether they were met.
+        member_refs remain string refs; satisfaction lives in demand metadata,
+        not as a model field.
         """
         from laclaugpt_data_analysis.canonical import AnalysisSection, RelationChain
 
@@ -222,7 +225,7 @@ class CanonicalGapTests(unittest.TestCase):
         self.assertEqual(
             str(RelationChain.model_fields["member_refs"].annotation),
             "list[str]",
-            msg="chain targets became typed: update popular_demand and remove this guard",
+            msg="member_refs became typed: update popular_demand and the term map",
         )
         self.assertNotIn("satisfied", AnalysisSection.model_fields)
 
