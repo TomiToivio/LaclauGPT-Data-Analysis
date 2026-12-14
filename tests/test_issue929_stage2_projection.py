@@ -349,3 +349,183 @@ def test_dataframe_keeps_its_columns_when_there_are_no_documents():
 
     assert len(frame) == 0
     assert "demand_role_popular" in frame.columns
+
+
+# --- persistence: the actual writer, idempotent, and honest about privacy ------------------------
+
+
+class FakeCollection:
+    """The two methods phase2.store uses, with real upsert semantics and no server."""
+
+    name = "phase2__projections"
+
+    def __init__(self):
+        self.docs = {}
+        self.indexes = []
+
+    def update_one(self, filter, update, upsert=False):
+        key = filter["analysis_id"]
+        inserted = key not in self.docs
+        doc = dict(update.get("$set") or {})
+        if inserted:
+            doc.update(update.get("$setOnInsert") or {})
+        else:
+            doc["created_at"] = self.docs[key].get("created_at")
+        self.docs[key] = doc
+        return type(
+            "R",
+            (),
+            {
+                "upserted_id": key if inserted else None,
+                "upserted_count": 1 if inserted else 0,
+                "matched_count": 0 if inserted else 1,
+            },
+        )()
+
+    def find_one(self, filter):
+        return self.docs.get(filter["analysis_id"])
+
+    def create_index(self, keys, unique=False, name=None):
+        self.indexes.append(name or str(keys))
+        return name
+
+
+def test_save_writes_a_validated_document_and_reads_it_back():
+    collection = FakeCollection()
+    document = build()
+
+    summary = proj.save(collection, document)
+
+    assert summary["inserted"] is True
+    assert summary["stage"] == proj.STAGE
+    stored = proj.load(collection, document["analysis_id"])
+    assert stored is not None
+    assert stored["analysis_id"] == document["analysis_id"]
+    assert stored["evidence_receipt"]["source_evidence_ids"] == ["e1", "e2", "e3"]
+
+
+def test_saving_the_same_reading_twice_is_idempotent():
+    collection = FakeCollection()
+    first = build(created_at="2026-12-14T10:00:00+00:00")
+    proj.save(collection, first)
+    second = build(created_at="2026-12-14T18:00:00+00:00")
+    summary = proj.save(collection, second)
+
+    assert summary["inserted"] is False
+    assert len(collection.docs) == 1
+    # The first observation time survives: a re-run is the same reading, not a new one.
+    assert collection.docs[first["analysis_id"]]["created_at"] == "2026-12-14T10:00:00+00:00"
+
+
+def test_a_different_model_is_a_different_document():
+    collection = FakeCollection()
+    proj.save(collection, build())
+    proj.save(
+        collection,
+        proj.build_projection_document(
+            record(),
+            base_projection(),
+            model="another-model",
+            project_id="ai26",
+            collection_id="ai26",
+        ),
+    )
+
+    assert len(collection.docs) == 2
+
+
+def test_save_refuses_an_invalid_document_before_writing():
+    collection = FakeCollection()
+    document = build()
+    document["evidence_receipt"]["input_sha256"] = "0" * 64
+
+    with pytest.raises(ValueError, match="disagree about the input digest"):
+        proj.save(collection, document)
+    assert collection.docs == {}
+
+
+def test_a_document_carries_no_source_text():
+    document = build()
+
+    proj.check_privacy(document)
+    for node in document["graph"]["nodes"]:
+        assert "text" not in node
+    assert "text" not in document["evidence_receipt"]
+
+
+def test_privacy_check_refuses_an_embedded_source_text():
+    document = build()
+    document["graph"]["nodes"][0]["text"] = "Verbatim source text must not be duplicated here."
+
+    with pytest.raises(ValueError, match="carries text"):
+        proj.check_privacy(document)
+
+
+def test_context_off_by_default_and_named_when_used():
+    assert build()["context_status"] == "none"
+    with_context = proj.build_projection_document(
+        InputRecord(
+            source_id="synthetic:primary",
+            evidence=[
+                evidence("e1", "Tenants need the repairs finished."),
+                evidence("e2", "Care workers need fair pay."),
+                evidence("e3", "Together we demand housing that works for everyone."),
+                evidence("c1", "Reviewed background context.", kind="context"),
+            ],
+        ),
+        base_projection(),
+        model="synthetic-model",
+        project_id="ai26",
+        collection_id="ai26",
+        context_status="prefetch",
+    )
+    assert with_context["context_status"] == "prefetch"
+    assert with_context["evidence_receipt"]["context_evidence_ids"] == ["c1"]
+    # Context is named separately and can never discharge source evidence.
+    assert with_context["evidence_receipt"]["source_evidence_ids"] == ["e1", "e2", "e3"]
+
+
+def test_a_denied_context_is_not_the_same_state_as_off():
+    denied = proj.build_projection_document(
+        record(),
+        base_projection(),
+        model="m",
+        project_id="ai26",
+        collection_id="ai26",
+        context_status="denied",
+    )
+    assert denied["context_status"] == "denied"
+    assert denied["context_status"] != build()["context_status"]
+
+
+def test_context_prefetch_without_context_evidence_is_refused():
+    document = build()
+    document["context_status"] = "prefetch"
+
+    with pytest.raises(ValueError, match="no context evidence"):
+        proj.check_context(document)
+
+
+def test_context_evidence_must_be_named_by_the_state():
+    document = build()
+    document["evidence_receipt"]["context_evidence_ids"] = ["c1"]
+
+    with pytest.raises(ValueError, match="must name it"):
+        proj.check_context(document)
+
+
+def test_unknown_context_state_is_refused():
+    document = build()
+    document["context_status"] = "maybe"
+
+    with pytest.raises(ValueError, match="unknown context_status"):
+        proj.check_context(document)
+
+
+def test_projections_get_their_own_collection_from_the_shared_registry():
+    from laclaugpt_data_analysis.distributed import ProjectNamespace
+
+    assert proj.collection_name() == "phase2__projections"
+    assert proj.collection_name("ai26") == ProjectNamespace(project_id="ai26").mongo_collection(
+        proj.PROJECTION_KIND
+    )

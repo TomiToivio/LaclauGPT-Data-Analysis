@@ -268,6 +268,8 @@ def build_projection_document(
         "context_status": context_status or "none",
     }
     validate_projection_document(document)
+    check_privacy(document)
+    check_context(document)
     return document
 
 
@@ -410,3 +412,105 @@ def documents_to_frame(documents: Iterable[Mapping[str, Any]]):
         "demands",
     ]
     return pd.DataFrame(rows, columns=columns)
+
+
+# --- persistence ---------------------------------------------------------------------------------
+
+#: The collection a projection document belongs in. Separate from ``phase2__analyses`` on purpose:
+#: a projection is a different reading with a different prompt and a different failure mode, and
+#: mixing them would make "how many records were interpreted" depend on which stage wrote last.
+#: The name is derived from the shared namespace registry (``ProjectNamespace.mongo_collection``)
+#: so there is one collection vocabulary, not two.
+PROJECTION_COLLECTION = "phase2__projections"
+PROJECTION_KIND = "projections"
+
+#: Context states a projection may record. ``denied`` is a real state: an adapter was asked for and
+#: refused, and that is not the same as RAG being off.
+CONTEXT_STATES = ("none", "prefetch", "denied")
+
+
+def collection_name(project_id: str | None = PROJECTION_COLLECTION.split("__")[0]) -> str:
+    """``<project>__projections``, the same derivation ``DistributedNamespace`` uses."""
+    return f"{project_id}__{PROJECTION_KIND}"
+
+
+def save(
+    collection: Any,
+    document: Mapping[str, Any],
+    *,
+    ensure_index: bool = True,
+) -> dict[str, Any]:
+    """Validate and persist one projection document; returns what the caller can log.
+
+    The document is validated *before* the write, so a structurally broken reading never reaches a
+    collection that a dashboard reads. Persistence itself is ``phase2.store``'s upsert: the same
+    identity replaces the same document and keeps its first ``created_at``, which is what makes a
+    re-run idempotent rather than a second reading.
+    """
+    from . import store
+
+    validate_projection_document(document)
+    if ensure_index:
+        store.ensure_indexes(collection)
+    summary = store.upsert_document(collection, dict(document))
+    summary["collection"] = getattr(collection, "name", None)
+    summary["stage"] = document["stage"]
+    return summary
+
+
+def load(collection: Any, identity: str) -> dict[str, Any] | None:
+    """Read one projection back and re-validate it; an unreadable document is an error, not a gap."""
+    from . import store
+
+    document = store.get_document(collection, identity)
+    if document is not None:
+        validate_projection_document(document)
+    return document
+
+
+def _privacy_violations(document: Mapping[str, Any]) -> list[str]:
+    """Fields that would put source text or an identity into a stored projection.
+
+    A projection document stores evidence *ids* and digests, never the evidence text: the text
+    already lives in the record it belongs to, and copying it into a second collection multiplies
+    every disclosure and every deletion. Node labels are the model's short paraphrases and are
+    kept; the narrative is the reading itself and is kept. Evidence text is not.
+    """
+    violations: list[str] = []
+    for node in (document.get("graph") or {}).get("nodes") or []:
+        for forbidden in ("text", "evidence_text", "author", "author_id", "user_id", "email"):
+            if forbidden in node:
+                violations.append(f"graph node {node.get('id')} carries {forbidden}")
+    receipt = document.get("evidence_receipt") or {}
+    for forbidden in ("text", "texts", "content"):
+        if forbidden in receipt:
+            violations.append(f"evidence receipt carries {forbidden}")
+    if not receipt.get("source_evidence_ids"):
+        violations.append("evidence receipt names no source evidence")
+    return violations
+
+
+def check_privacy(document: Mapping[str, Any]) -> None:
+    """Raise when a projection document would carry source text or a personal identifier."""
+    violations = _privacy_violations(document)
+    if violations:
+        raise ValueError("; ".join(violations))
+
+
+def check_context(document: Mapping[str, Any]) -> None:
+    """Context is a named state, and ``prefetch`` requires evidence that something was prefetched.
+
+    ``none`` (off) and ``denied`` (asked and refused) must stay distinguishable, because collapsing
+    them would make a policy refusal look like a configuration choice.
+    """
+    state = document.get("context_status") or "none"
+    if state not in CONTEXT_STATES:
+        raise ValueError(f"unknown context_status {state!r}; expected one of {CONTEXT_STATES}")
+    receipt = document.get("evidence_receipt") or {}
+    has_context = bool(receipt.get("context_evidence_ids"))
+    if state == "prefetch" and not has_context:
+        raise ValueError("context_status=prefetch but no context evidence was supplied")
+    if state != "prefetch" and has_context:
+        raise ValueError(
+            f"context evidence supplied but context_status={state!r}; the state must name it"
+        )
