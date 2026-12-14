@@ -49,7 +49,9 @@ class SequencedProvider:
         )
 
 
-def synthetic_record(source_url: str = "https://example.invalid/item/1") -> CanonicalRecord:
+def synthetic_record(
+    source_url: str = "https://example.invalid/item/1",
+) -> CanonicalRecord:
     return CanonicalRecord(
         source_url=source_url,
         raw_capture={"payload": {"unknown_collector_field": "must survive"}},
@@ -80,7 +82,9 @@ def fake_payloads(demand_label: str = "democratic control") -> list:
             )
         ],
         nodal_point_candidates=[
-            DiscursiveElement(label="AI", evidence=["AI should serve democratic society."], confidence=0.7)
+            DiscursiveElement(
+                label="AI", evidence=["AI should serve democratic society."], confidence=0.7
+            )
         ],
         formation_candidates=[
             DiscursiveElement(
