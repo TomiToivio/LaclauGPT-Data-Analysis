@@ -26,7 +26,7 @@ from typing import Any, Callable
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from multimodality.minimal import shared
+from multimodality.minimal_pipeline import shared
 
 ALL_MODES = (
     "speech",

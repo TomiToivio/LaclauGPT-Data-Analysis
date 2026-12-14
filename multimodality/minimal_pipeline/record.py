@@ -243,7 +243,7 @@ class Provenance(BaseModel):
     schema_version: str = SCHEMA_VERSION
     ontology_version: str = ONTOLOGY_VERSION
     created_at: str = ""
-    generator: str = "multimodality.minimal"
+    generator: str = "multimodality.minimal_pipeline"
 
 
 class EntityResolution(BaseModel):

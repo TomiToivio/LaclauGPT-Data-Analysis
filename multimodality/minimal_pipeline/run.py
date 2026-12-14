@@ -1,6 +1,6 @@
 """Run the minimal Multimodality stage over one record or a JSONL batch (#905).
 
-    python -m multimodality.minimal.run --input records.jsonl --host noopunk --limit 5
+    python -m multimodality.minimal_pipeline.run --input records.jsonl --host noopunk --limit 5
 
 Five steps, one directory per record, one record per artefact:
 
@@ -32,7 +32,7 @@ from typing import Any
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from multimodality.minimal import (
+from multimodality.minimal_pipeline import (
     providers,
     shared,
     step_1_extract,

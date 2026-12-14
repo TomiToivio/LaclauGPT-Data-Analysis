@@ -30,8 +30,8 @@ from pydantic import ValidationError
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from multimodality.minimal import normalize, providers, shared
-from multimodality.minimal import record as record_module
+from multimodality.minimal_pipeline import normalize, providers, shared
+from multimodality.minimal_pipeline import record as record_module
 
 STEP_NAME = "minimal"
 STORE_PROMPT_FILE = "05_structured_output.md"
