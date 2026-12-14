@@ -197,7 +197,7 @@ def aggregate_tag_views(documents: Iterable[dict[str, Any]]) -> dict[str, Any]:
         # A source contributes at most once to each view, even on legacy input.
         raw_tags = document.get("tags")
         tags = set()
-        if isinstance(raw_tags, (list, tuple)):
+        if isinstance(raw_tags, list | tuple):
             tags = {tag for tag in raw_tags if isinstance(tag, str) and tag in by_tag}
         for tag in tags:
             by_tag[tag] += 1
