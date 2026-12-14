@@ -234,11 +234,9 @@ def build_projection_document(
     repairs an interpretation. It also refuses a projection whose narrative cited context as
     evidence, which is the one rule the step-2 validator exists to enforce.
     """
-    step2 = _step2()
-    if not isinstance(projection, step2.StructuredProjection):
-        raise TypeError("projection must be a StructuredProjection, not a narrative or a dict")
-    step2.validate_projection(record, projection)
-    validate_analysis(record, projection)
+    contract = projection_contract(projection)
+    contract["validate_projection"](record, projection)
+    contract["validate_analysis"](record, projection)
 
     hashes = prompt_hashes()
     receipt = evidence_receipt(record)
@@ -276,6 +274,39 @@ def build_projection_document(
     check_privacy(document)
     check_context(document)
     return document
+
+
+def projection_contract(projection: Any) -> dict[str, Any]:
+    """Find the validator that belongs to the projection's own class.
+
+    A projection can come from one of two legitimate contracts: the step-2 prototype, or the richer
+    review projection in ``analysis/review_projection.py`` that adds isolation and response evidence
+    (#934). Those classes may even be loaded from two different module objects, so an ``isinstance``
+    check against one named class rejects the other for no scientific reason.
+
+    The rule is therefore: validate with the contract that *produced* the projection, and never
+    coerce it down to the prototype — coercion would silently drop the extra evidence fields, which
+    are exactly the integrity links the review path exists to keep.
+    """
+    if not hasattr(projection, "model_dump"):
+        raise TypeError(
+            "projection must be a Stage 2 projection model, not a narrative or a mapping"
+        )
+    module = sys.modules.get(type(projection).__module__)
+    candidates = [module, _step2()]
+    for candidate in candidates:
+        if candidate is None:
+            continue
+        validate_projection = getattr(candidate, "validate_projection", None)
+        if validate_projection is None:
+            continue
+        # ``validate_analysis`` here is the locked one imported at module scope, used only when the
+        # projection's own module does not carry a validator of its own.
+        checker = getattr(candidate, "validate_analysis", None) or validate_analysis
+        return {"validate_projection": validate_projection, "validate_analysis": checker}
+    raise TypeError(
+        "projection must be a Stage 2 projection with a validator, not a narrative or a dict"
+    )
 
 
 def validate_projection_document(document: Mapping[str, Any]) -> None:
