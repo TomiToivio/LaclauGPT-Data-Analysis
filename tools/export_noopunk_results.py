@@ -39,6 +39,9 @@ from pathlib import Path
 from typing import Any, Iterable, Mapping
 
 PROJECT_ID = "ai26"
+#: Bumped when the published document shape changes, so a corrected export supersedes rather than
+#: skipping on an unchanged analysis.
+ENVELOPE_VERSION = "canonical-record/1"
 MODEL = "qwen3.8-flash"
 STEP = "discourse_analysis"
 
@@ -72,11 +75,18 @@ def iter_done_phase2(phase2: Path) -> Iterable[dict[str, Any]]:
         }
 
 
-def fingerprint(doc: Mapping[str, Any]) -> str:
-    """Generation fingerprint: model + serialised content of the output."""
+def fingerprint(doc: Mapping[str, Any], *, envelope: str = ENVELOPE_VERSION) -> str:
+    """Generation fingerprint: the serialised output *and* the envelope it is published in.
+
+    Hashing only the output meant a corrected envelope could never replace a row it had already
+    written: the output was identical, so the writer skipped the document and the broken shape
+    survived. The envelope version is part of what is published, so it is part of the fingerprint.
+    """
     import hashlib
 
-    payload = json.dumps(doc["output"], ensure_ascii=False, sort_keys=True).encode()
+    payload = json.dumps(
+        {"output": doc["output"], "envelope": envelope}, ensure_ascii=False, sort_keys=True
+    ).encode()
     return hashlib.sha256(payload).hexdigest()[:16]
 
 
