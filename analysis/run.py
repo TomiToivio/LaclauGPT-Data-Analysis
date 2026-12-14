@@ -11,7 +11,7 @@ Everything is configured in one plain dictionary. Turning a phase-3 method on or
     CONFIG = {
         "phase_1": True,
         "phase_2": True,
-        "phase_3": {"dna": True, "sna": False, "controversy": False, "rdf": True},
+        "phase_3": {"dna": False, "sna": False, "controversy": False, "rdf": False},
         "signifiers": ["tekoäly", "kilpailukyky"],   # the words DNA tracks
         "actors": ["Orpo", "Marin"],                 # the people SNA tracks
     }
@@ -45,14 +45,6 @@ for _directory in (REPO, REPO / "analysis", REPO / "analysis" / "phase_1", REPO 
     if str(_directory) not in sys.path:
         sys.path.insert(0, str(_directory))
 
-from phase_3 import (  # noqa: E402
-    analyse_controversies,
-    build_discourse_network,
-    build_social_network,
-    to_turtle,
-)
-from phase_3.common import quoted_phrases  # noqa: E402
-
 #: `analyze(prompt, content) -> str`. Injected, so this file knows no provider, endpoint or credential.
 Analyze = Callable[[str, str], str]
 
@@ -62,10 +54,10 @@ CONFIG: dict = {
     "phase_2": True,
     "structured_core": False,
     "phase_3": {
-        "dna": True,
+        "dna": False,
         "sna": False,
         "controversy": False,
-        "rdf": True,
+        "rdf": False,
     },
     # Declared vocabulary. Empty lists produce empty graphs rather than guesses.
     "signifiers": [],
@@ -218,51 +210,56 @@ def run(
         summary["ran"].append("phase_2")
         summary["failures"] += failures
 
-    # Phase 3 reads the two analyses; a document with neither is not evidence for anything.
     readable = [
         document for document in documents if document.get("phase_1") or document.get("phase_2")
     ]
-    signifiers = list(settings.get("signifiers") or [])
-    actors = list(settings.get("actors") or [])
-    output = workdir / "phase_3"
-    methods = settings["phase_3"]
-
-    if methods.get("dna"):
-        output.mkdir(parents=True, exist_ok=True)
-        _write(output / "dna.json", build_discourse_network(readable, signifiers))
-        summary["ran"].append("phase_3.dna")
-
-    if methods.get("sna"):
-        output.mkdir(parents=True, exist_ok=True)
-        _write(output / "sna.json", build_social_network(readable, actors))
-        summary["ran"].append("phase_3.sna")
-
-    if methods.get("controversy"):
-        output.mkdir(parents=True, exist_ok=True)
-        _write(output / "controversy.json", analyse_controversies(readable, signifiers))
-        summary["ran"].append("phase_3.controversy")
-
-    if methods.get("rdf"):
-        output.mkdir(parents=True, exist_ok=True)
-        (output / "graph.ttl").write_text(
-            to_turtle(readable, signifiers=signifiers, actors=actors), encoding="utf-8"
-        )
-        summary["ran"].append("phase_3.rdf")
-
-    # The candidate signifiers the models themselves quoted, for a researcher to read before declaring
-    # any. Not written when nothing was produced, so an empty file never looks like a finding.
-    quotations = sorted(
-        {phrase for document in readable for phrase in quoted_phrases(document.get("phase_2", ""))}
-    )
-    # Only when a method was actually asked for: with every optional method off, phase 3 must leave
-    # no artefact at all, so "off" is verifiable by looking at the directory.
-    if quotations and any(methods.values()):
-        output.mkdir(parents=True, exist_ok=True)
-        _write(output / "quoted_phrases.json", quotations)
-        summary["quoted_phrases"] = len(quotations)
-
     summary["documents"] = len(readable)
+    if summary["phases"]["phase_3"]:
+        _optional(readable, settings, workdir / "phase_3", summary)
     return summary
+
+
+def _optional(readable, settings, output, summary):
+    """Keep optional errors separate from core failures and isolate inputs per method."""
+    from copy import deepcopy
+
+    for name in ("dna", "sna", "controversy", "rdf", "quoted_phrases"):
+        if name != "quoted_phrases" and not settings["phase_3"].get(name):
+            continue
+        try:
+            docs = deepcopy(readable)
+            signs = list(settings.get("signifiers") or [])
+            actors = list(settings.get("actors") or [])
+            output.mkdir(parents=True, exist_ok=True)
+            if name == "dna":
+                from phase_3 import build_discourse_network
+
+                _write(output / "dna.json", build_discourse_network(docs, signs))
+            elif name == "sna":
+                from phase_3 import build_social_network
+
+                _write(output / "sna.json", build_social_network(docs, actors))
+            elif name == "controversy":
+                from phase_3 import analyse_controversies
+
+                _write(output / "controversy.json", analyse_controversies(docs, signs))
+            elif name == "rdf":
+                from phase_3 import to_turtle
+
+                graph = to_turtle(docs, signifiers=signs, actors=actors)
+                (output / "graph.ttl").write_text(graph, encoding="utf-8")
+            else:
+                from phase_3.common import quoted_phrases
+
+                phrases = sorted({p for d in docs for p in quoted_phrases(d.get("phase_2", ""))})
+                if phrases:
+                    _write(output / "quoted_phrases.json", phrases)
+                    summary["quoted_phrases"] = len(phrases)
+                continue
+            summary["ran"].append(f"phase_3.{name}")
+        except Exception as exc:
+            # Do not expose source content from an exception in operational logs.
+            summary.setdefault("optional_failures", {})[name] = type(exc).__name__
 
 
 def _write(path: Path, payload) -> None:
@@ -306,6 +303,8 @@ def main(argv: list[str] | None = None) -> int:
         ),
     )
     parser.add_argument("--structured-core", action="store_true", help="Use the minimal December JSON contract; phase 3 off")
+    parser.add_argument("--strategy", choices=tuple(CONFIG["phase_3"]), action="append",
+                        help="Enable an optional strategy. Repeat for multiple strategies.")
     args = parser.parse_args(argv)
 
     if args.config:
@@ -321,6 +320,11 @@ def main(argv: list[str] | None = None) -> int:
             override = _phases_override(args.phases)
         except ValueError as error:
             parser.error(str(error))
+
+    if args.strategy:
+        if args.structured_core or (args.phases and "phase_3" not in args.phases.split(",")):
+            parser.error("--strategy requires phase_3 and is incompatible with --structured-core")
+        override = {**(override or {}), "phase_3": {key: True for key in args.strategy}}
 
     if args.structured_core:
         override = {**(override or {}), "structured_core": True}
