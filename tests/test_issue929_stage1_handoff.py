@@ -266,36 +266,41 @@ def test_a_handoff_naming_evidence_outside_the_record_is_refused():
 
 
 def proj_document_projection():
-    """The smallest internally valid projection over the handoff record."""
-    from phase2.projection import _step1, _step2
+    """The smallest internally valid projection over the handoff record.
 
-    step1 = _step1()
-    step2 = _step2()
-    return step2.StructuredProjection(
-        source_id="synthetic:primary",
-        nodes=[
-            step1.Candidate(
-                id="n1",
-                label="repairs",
-                kind="demand",
-                interpretation="A claim about repairs.",
-                evidence_ids=["s1e:e1"],
-            )
-        ],
-        relations=[],
-        signifier_roles=[],
-        populist_logic=step1.PopulistLogic(
-            verdict="not_supported",
-            explanation="Nothing asserted.",
-            evidence_ids=["s1e:e1"],
-            people_id=None,
-            frontier_id=None,
-            demand_ids=[],
-        ),
-        hegemonic_candidate=None,
-        interpretation="A synthetic reading.",
-        limitations=["Single synthetic record."],
-        demand_assessments=[],
-        symbolic_consolidation_evidence_ids=[],
-        frontier_evidence_ids=[],
+    Built from a plain dict and validated by the step-2 model itself: the test must not depend on
+    which module object happens to be loaded first, because a second import path would hand it a
+    different ``Candidate`` class and every isinstance check would fail for the wrong reason.
+    """
+    from phase2.projection import _step2
+
+    return _step2().StructuredProjection.model_validate(
+        {
+            "source_id": "synthetic:primary",
+            "nodes": [
+                {
+                    "id": "n1",
+                    "label": "repairs",
+                    "kind": "demand",
+                    "interpretation": "A claim about repairs.",
+                    "evidence_ids": ["s1e:e1"],
+                }
+            ],
+            "relations": [],
+            "signifier_roles": [],
+            "populist_logic": {
+                "verdict": "not_supported",
+                "explanation": "Nothing asserted.",
+                "evidence_ids": ["s1e:e1"],
+                "people_id": None,
+                "frontier_id": None,
+                "demand_ids": [],
+            },
+            "hegemonic_candidate": None,
+            "interpretation": "A synthetic reading.",
+            "limitations": ["Single synthetic record."],
+            "demand_assessments": [],
+            "symbolic_consolidation_evidence_ids": [],
+            "frontier_evidence_ids": [],
+        }
     )
