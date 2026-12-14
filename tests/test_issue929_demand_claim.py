@@ -1,10 +1,13 @@
 """Synthetic regression tests for the additive demand contract."""
 import pytest
-from pydantic import ValidationError
-
 from discourse_theory.step_1_discourse_theory import (
-    Candidate, DemandClaim, DiscourseAnalysis, InputRecord, validate_analysis,
+    Candidate,
+    DemandClaim,
+    DiscourseAnalysis,
+    InputRecord,
+    validate_analysis,
 )
+from pydantic import ValidationError
 
 
 def candidate(**changes):

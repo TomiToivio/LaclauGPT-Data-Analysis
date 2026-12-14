@@ -125,6 +125,7 @@ class DiscursiveElement(BaseModel):
     satisfaction: Literal[
         "satisfied", "partially_satisfied", "refused", "pending", "not_recorded"
     ] | None = None
+    satisfaction_source: Literal["observed", "claimed"] | None = None
     in_chain: bool | None = None
     addressee: str | None = None
 

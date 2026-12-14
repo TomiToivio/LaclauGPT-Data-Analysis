@@ -137,6 +137,22 @@
               "title": "Satisfaction",
               "type": "string"
             },
+            "satisfaction_source": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "observed",
+                    "claimed"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Satisfaction Source"
+            },
             "in_chain": {
               "title": "In Chain",
               "type": "boolean"

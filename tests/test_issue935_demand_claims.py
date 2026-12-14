@@ -65,6 +65,41 @@ def test_demand_claim_not_decidable_round_trips_without_becoming_none():
     assert restored.demand_claim.in_chain is False
 
 
+def test_demand_claim_observed_vs_claimed_source_round_trips():
+    """The reported-vs-observed distinction survives a round trip and defaults to None."""
+    import importlib.util
+    import sys
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parents[1] / "discourse_theory" / "step_1_discourse_theory.py"
+    spec = importlib.util.spec_from_file_location("step_1_discourse_theory", path)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+
+    observed = module.Candidate(
+        id="d1", label="freeze rents", kind="demand", interpretation="x",
+        evidence_ids=["e1"],
+        demand_claim=module.DemandClaim(
+            scope="democratic", satisfaction="refused",
+            satisfaction_source="observed", in_chain=False,
+        ),
+    )
+    restored = module.Candidate.model_validate_json(observed.model_dump_json())
+    assert restored.demand_claim.satisfaction_source == "observed"
+
+    # Legacy absent source stays None — "never asked" is not collapsed into either value.
+    legacy = module.Candidate(
+        id="d2", label="fund the clinic", kind="demand", interpretation="x",
+        evidence_ids=["e1"],
+        demand_claim=module.DemandClaim(
+            scope="democratic", satisfaction="pending", in_chain=False,
+        ),
+    )
+    assert legacy.demand_claim.satisfaction_source is None
+
+
 def test_demand_claim_rejected_on_a_non_demand_kind():
     """The claim is a demand property; a signifier must not carry one."""
     import importlib.util

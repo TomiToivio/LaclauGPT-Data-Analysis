@@ -114,7 +114,7 @@ def _objects(
             # entered a chain, whether it was met, and who it was addressed to.
             # Only keys the reading actually supplied are carried: an absent key
             # means "never asked", which is not the same as not_decidable.
-            for key in ("scope", "satisfaction", "in_chain", "addressee"):
+            for key in ("scope", "satisfaction", "satisfaction_source", "in_chain", "addressee"):
                 value = getattr(item, key, None)
                 if value is not None:
                     metadata[key] = value

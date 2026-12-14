@@ -57,6 +57,7 @@ class DemandClaim(StrictModel):
     satisfaction: Literal[
         "satisfied", "partially_satisfied", "refused", "pending", "not_recorded"
     ]
+    satisfaction_source: Literal["observed", "claimed"] | None = None
     in_chain: bool
     addressee: str | None = None
 
