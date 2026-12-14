@@ -114,6 +114,11 @@ dev = [
   "ruff==0.11.13",
   "numpy>=1.26",
   "scipy>=1.14",
+  # #928 follow-up: `tests/test_ontology_view.py` imports pandas at module import, and pandas lives
+  # only in the `analysis` extra, so `pip install -e '.[dev]'` (what the tests workflow installs)
+  # collected the module and failed with ModuleNotFoundError -- red on main, on an untouched test.
+  # The view is real functionality, so CI should test it rather than skip it.
+  "pandas>=2.2",
   "networkx>=3.3",
   "rdflib>=7.1,<8",
   "pyshacl>=0.30,<1",
