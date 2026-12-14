@@ -574,7 +574,7 @@
           "type": "string"
         },
         "generator": {
-          "default": "multimodality.minimal",
+          "default": "multimodality.minimal_pipeline",
           "title": "Generator",
           "type": "string"
         }

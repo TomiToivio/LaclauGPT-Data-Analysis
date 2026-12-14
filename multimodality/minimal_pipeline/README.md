@@ -17,26 +17,34 @@ runs on every provider the project uses, and stops before discourse theory.
 `run.py` runs the five steps over one record or a JSONL batch, with resume, a dry run and one
 directory per artefact.
 
+**Name.** This package was merged as `multimodality/minimal/` (#916) and renamed to
+`multimodality/minimal_pipeline/` because `multimodality/minimal.py` (#915) already exists: that
+module is the same idea wired differently — a profile selected with `MSS_PROFILE` that changes the
+behaviour of the existing `step_*.py` files, with its prompts in `multimodality/minimal_prompts/`.
+Two modules cannot share one import name, and #915's is the one the existing steps import. This
+package is a standalone five-step runner; which of the two becomes the default path is the owner's
+decision, not something a rename should settle.
+
 ## Running it
 
 ```bash
 # CSC Roihu: vLLM serving Qwen3-VL (docs/ROIHU_EP24_MODELS.md)
-python -m multimodality.minimal.run --input records.jsonl --host roihu --limit 20
+python -m multimodality.minimal_pipeline.run --input records.jsonl --host roihu --limit 20
 
 # NooPunk: Qwen Cloud, the AI26 Analysis provider
-python -m multimodality.minimal.run --input records.jsonl --host noopunk
+python -m multimodality.minimal_pipeline.run --input records.jsonl --host noopunk
 
 # Laskin: local Ollama, and multimodal posts are skipped by policy
-python -m multimodality.minimal.run --input records.jsonl --host laskin --resume
+python -m multimodality.minimal_pipeline.run --input records.jsonl --host laskin --resume
 
 # one record, with a transcript the study already has (no cloud ASR)
-python -m multimodality.minimal.run --source-url https://example.org/p/1 --project-id ep24 \
+python -m multimodality.minimal_pipeline.run --source-url https://example.org/p/1 --project-id ep24 \
   --media /approved/clip.mp4 --media-type video --transcript /approved/clip.txt --provider ollama_local
 ```
 
 `--dry-run` resolves the provider, checks the media and prints what would run; it opens no
 endpoint and no database. `--resume` skips a record whose `step_5_record.json` already exists.
-Artifacts are written under `data/multimodality/minimal/<key>/` (git-ignored, private).
+Artifacts are written under `data/multimodality/minimal_pipeline/<key>/` (git-ignored, private).
 
 ## Provider settings
 

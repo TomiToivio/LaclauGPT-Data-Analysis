@@ -11,7 +11,7 @@ import sqlite3
 from pathlib import Path
 
 import pytest
-from multimodality.minimal import (
+from multimodality.minimal_pipeline import (
     normalize,
     providers,
     run,
@@ -22,7 +22,7 @@ from multimodality.minimal import (
     step_4_semiotics,
     step_5_store,
 )
-from multimodality.minimal import (
+from multimodality.minimal_pipeline import (
     record as record_module,
 )
 

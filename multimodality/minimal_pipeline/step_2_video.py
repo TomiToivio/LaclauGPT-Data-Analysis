@@ -21,7 +21,7 @@ from typing import Any
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from multimodality.minimal import providers, shared
+from multimodality.minimal_pipeline import providers, shared
 
 PROMPT_FILE = "02_video_description.md"
 
