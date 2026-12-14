@@ -18,7 +18,7 @@
   ],
   "properties": {
     "schema_version": {
-      "const": "phase2-1"
+      "const": "phase2-2"
     },
     "analysis_id": {
       "type": "string",
@@ -90,6 +90,17 @@
               "minItems": 1,
               "title": "Evidence Ids",
               "type": "array"
+            },
+            "demand_claim": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/DemandClaim"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
             }
           },
           "required": [
@@ -100,6 +111,55 @@
             "evidence_ids"
           ],
           "title": "Candidate",
+          "type": "object"
+        },
+        "DemandClaim": {
+          "additionalProperties": false,
+          "description": "What kind of demand a candidate is, and whether it was met.\n\nOnly meaningful when ``Candidate.kind == \"demand\"``. ``scope`` and\n``satisfaction`` use explicit \"cannot tell\" values (``not_decidable``,\n``not_recorded``) rather than ``None``: saying \"I could not tell\" is a\nreading; an absent field says \"never asked\".\n\n``in_chain`` is declared by the reading (never inferred from\n``populist_logic.demand_ids``), so the two can disagree \u2014 the validator\nmarks the logic ``insufficient_evidence`` where they do, and the demand\nlist wins rather than the reading silently overriding it.",
+          "properties": {
+            "scope": {
+              "enum": [
+                "democratic",
+                "popular",
+                "not_decidable"
+              ],
+              "title": "Scope",
+              "type": "string"
+            },
+            "satisfaction": {
+              "enum": [
+                "satisfied",
+                "partially_satisfied",
+                "refused",
+                "pending",
+                "not_recorded"
+              ],
+              "title": "Satisfaction",
+              "type": "string"
+            },
+            "in_chain": {
+              "title": "In Chain",
+              "type": "boolean"
+            },
+            "addressee": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Addressee"
+            }
+          },
+          "required": [
+            "scope",
+            "satisfaction",
+            "in_chain"
+          ],
+          "title": "DemandClaim",
           "type": "object"
         },
         "PopulistLogic": {

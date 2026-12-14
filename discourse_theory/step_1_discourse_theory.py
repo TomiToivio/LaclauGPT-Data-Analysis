@@ -39,6 +39,28 @@ class InputRecord(StrictModel):
         return self
 
 
+class DemandClaim(StrictModel):
+    """What kind of demand a candidate is, and whether it was met.
+
+    Only meaningful when ``Candidate.kind == "demand"``. ``scope`` and
+    ``satisfaction`` use explicit "cannot tell" values (``not_decidable``,
+    ``not_recorded``) rather than ``None``: saying "I could not tell" is a
+    reading; an absent field says "never asked".
+
+    ``in_chain`` is declared by the reading (never inferred from
+    ``populist_logic.demand_ids``), so the two can disagree — the validator
+    marks the logic ``insufficient_evidence`` where they do, and the demand
+    list wins rather than the reading silently overriding it.
+    """
+
+    scope: Literal["democratic", "popular", "not_decidable"]
+    satisfaction: Literal[
+        "satisfied", "partially_satisfied", "refused", "pending", "not_recorded"
+    ]
+    in_chain: bool
+    addressee: str | None = None
+
+
 class Candidate(StrictModel):
     id: str = Field(min_length=1)
     label: str = Field(min_length=1)
@@ -48,6 +70,13 @@ class Candidate(StrictModel):
     ]
     interpretation: str = Field(min_length=1)
     evidence_ids: list[str] = Field(min_length=1)
+    demand_claim: DemandClaim | None = None
+
+    @model_validator(mode="after")
+    def demand_claim_needs_demand_kind(self):
+        if self.demand_claim is not None and self.kind != "demand":
+            raise ValueError("demand_claim is only valid on a demand candidate")
+        return self
 
 
 class Relation(StrictModel):
@@ -118,6 +147,11 @@ handled or linked through common exclusion. Assess whether a popular subject,
 a frontier and a chain of demands are actually constructed. Populism is a logic,
 not a party family, pejorative label or obligatory output. If evidence does not
 support it, say not_supported or insufficient_evidence; do not invent a people.
+For each demand, record whether it stayed isolated (democratic), entered an
+equivalential chain (popular), or could not be decided; record whether it was
+satisfied, partially satisfied, refused, still pending, or not recorded; say
+whether it is in a chain and who it is addressed to. Prefer the explicit value
+not_decidable or not_recorded over silence when evidence cannot answer.
 A tendentially empty signifier represents a wider heterogeneous chain or absent
 fullness; ambiguity alone is insufficient. A floating signifier is contested by
 rival articulations; identify the rival projects and evidence, not just multiple
@@ -178,6 +212,24 @@ def validate_analysis(record: InputRecord, result: DiscourseAnalysis) -> None:
             for edge in result.relations
         ):
             raise ValueError("Supported populist logic requires an equivalence relation")
+    # The reading declares in_chain on each demand; the chain list is authoritative.
+    # Where they disagree, the demand list wins and the logic cannot claim support:
+    # the record is internally inconsistent, so the verdict is downgraded rather
+    # than letting the reading silently override the chain (issue #935).
+    for node in result.nodes:
+        claim = node.demand_claim
+        if claim is None or node.kind != "demand":
+            continue
+        declared = claim.in_chain
+        listed = node.id in logic.demand_ids
+        if declared != listed:
+            logic.verdict = "insufficient_evidence"
+            logic.explanation = (
+                f"{logic.explanation.rstrip()} Demand {node.id} declares "
+                f"in_chain={declared} but the chain list says {listed}; "
+                "the demand list wins and the logic is marked insufficient_evidence."
+            ).strip()
+            break
 
 
 def analyse(record: InputRecord, model: str) -> DiscourseAnalysis:

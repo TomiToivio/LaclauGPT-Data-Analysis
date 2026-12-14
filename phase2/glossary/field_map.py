@@ -22,7 +22,7 @@ import yaml
 #: The map sits beside this module, next to the glossary it annotates.
 DEFAULT_PATH = Path(__file__).parent / "term_field_map_v1.yaml"
 
-STATUSES = ("mapped", "partial", "absent", "extension")
+STATUSES = ("mapped", "fully_carried", "partial", "absent", "extension")
 GAP_KEYS = ("smallest_fix", "affected_interface", "approval", "test")
 APPROVAL_VALUES = ("needed", "not_requested", "granted")
 
@@ -152,9 +152,13 @@ def check(document: dict[str, Any] | None = None) -> list[str]:
         elif not term.get("glossary_gap"):
             problems.append(f"{name}: not in the glossary and not declared as a glossary gap")
 
-        if term["status"] == "mapped":
+        if term["status"] in {"mapped", "fully_carried"}:
             if not term.get("stage2") or not term.get("canonical"):
-                problems.append(f"{name}: mapped terms need both a stage2 and a canonical field")
+                problems.append(
+                    f"{name}: {term['status']} terms need both a stage2 and a canonical field"
+                )
+            if term["status"] == "fully_carried" and term.get("gap"):
+                problems.append(f"{name}: fully_carried term must not declare a gap")
         for key in ("stage2", "canonical"):
             expression = term.get(key)
             if not expression:

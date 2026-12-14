@@ -233,7 +233,7 @@ def test_graph_context_is_optional_and_never_breaks_a_run():
 
 def test_schema_json_is_generated_from_the_locked_model():
     schema = document_schema()
-    assert schema["properties"]["schema_version"]["const"] == "phase2-1"
+    assert schema["properties"]["schema_version"]["const"] == "phase2-2"
     assert "DiscourseAnalysis" in str(schema["properties"]["analysis"]) or "nodes" in str(
         schema["properties"]["analysis"]
     )

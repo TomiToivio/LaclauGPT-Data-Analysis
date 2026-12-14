@@ -16,8 +16,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
-SCHEMA_VERSION = "phase2-1"
-PROMPT_VERSION = "phase2-discourse-theory-v1"
+SCHEMA_VERSION = "phase2-2"
+PROMPT_VERSION = "phase2-discourse-theory-v2"
 NORMALIZATION_KEY_VERSION = "label-v1"
 
 _LOCKED = Path(__file__).resolve().parents[1] / "discourse_theory" / "step_1_discourse_theory.py"
