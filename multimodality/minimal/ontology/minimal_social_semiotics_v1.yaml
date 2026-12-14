@@ -1,0 +1,215 @@
+schema_version: "1"
+ontology_id: minimal-social-semiotics
+version: minimal-social-semiotics-1
+issued: 2026-12-14
+issue: "TomiToivio/LaclauGPT-Data-Analysis#905"
+status: implemented-minimal
+scope: >
+  The vocabulary the minimal Multimodality stage uses: enough to describe an artefact as a
+  multimodal ensemble, to name its participants, actions, targets, displayed affect and
+  signifiers, and to hand a later Laclauian stage candidates it can test. Deliberately much
+  smaller than multimodal_social_semiotics_v1.yaml, which remains the extended ontology.
+governing_rules:
+  - "A term is defined once here. Prompts, schema fields and code refer to its id."
+  - "Evidence first: every item in a record carries a locator. An observation without evidence is not an observation."
+  - "Describe the cue, not the inner state. Displayed affect is observable; emotion, intention and belief are not."
+  - "Do not classify an ideology. Political content is described neutrally; the same theory describes every position."
+  - "A signifier may be recorded as an empty, floating or nodal *candidate*. Whether it is one is a corpus-level finding."
+  - "A term is not carried across modes by metaphor: images do not have words, writing does not have vectors."
+  - "Absence is data: an unavailable mode, an unobservable dimension and a silent video are recorded, never filled in."
+
+sources:
+  - key: kress2010
+    cite: "Kress, G. (2010). Multimodality: A Social Semiotic Approach to Contemporary Communication. Routledge."
+    locator_note: "Chapter-level locators. Page positions were verified only in the private library copy; no page number is invented here."
+  - key: kress_vanleeuwen2001
+    cite: "Kress, G. & van Leeuwen, T. (2001). Multimodal Discourse: The Modes and Media of Contemporary Communication. Arnold."
+  - key: kress_vanleeuwen2006
+    cite: "Kress, G. & van Leeuwen, T. (2006). Reading Images: The Grammar of Visual Design (2nd ed.). Routledge."
+    locator_note: "Chapter-level locators by chapter title."
+  - key: vanleeuwen2005
+    cite: "van Leeuwen, T. (2005). Introducing Social Semiotics. Routledge."
+  - key: moreno2023
+    cite: "Moreno Barreneche, S. (2023). The Social Semiotics of Populism. Bloomsbury Academic. Chs. 3-6."
+    locator_note: "Used only for the bridge from social semiotics to Laclau's vocabulary."
+
+groups:
+
+  # ------------------------------------------------------------ semiotic resources
+  mode:
+    label: Mode
+    definition: >
+      A socially shaped and culturally given semiotic resource for making meaning: speech,
+      writing, image, moving image, layout, gesture, face, sound, music, voice quality.
+    sources: [kress2010]
+    coding: "Name the mode, never the file format. A video is several modes, not one."
+  semiotic_resource:
+    label: Semiotic resource
+    definition: >
+      A socially made means for meaning with discernible regularities of use, never fixed
+      into rules.
+    sources: [kress2010, vanleeuwen2005]
+    coding: "An unusual use is data, not an error, and not a violation of a rule."
+  affordance:
+    label: Affordance
+    definition: >
+      The potentials and limitations of a mode, arising from its materiality together with
+      its history of social shaping.
+    sources: [kress2010]
+    coding: "Say what a mode can and cannot do here; never claim a universal affordance."
+  motivated_sign:
+    label: Motivated sign
+    definition: >
+      A sign in which the relation of form and meaning is shaped by the sign-maker's interest,
+      not arbitrary.
+    sources: [kress2010]
+    coding: "Ask why this form for this meaning. Signs are made, not decoded from a code."
+  design:
+    label: Design
+    definition: >
+      The selection and arrangement of semiotic resources for a specific message, audience
+      and occasion.
+    sources: [kress2010]
+    coding: "A post is a design, not a deviation from a genre norm."
+  ensemble:
+    label: Ensemble and orchestration
+    definition: >
+      The modal multiplicity of a text, and the apt, mutually attuned selection of the modes
+      that carries it.
+    sources: [kress2010]
+    coding: "A transcript is a partial ensemble; say which modes are missing."
+  transduction:
+    label: Transduction and transformation
+    definition: >
+      Transduction moves meaning between modes and changes its entities; transformation
+      reorders elements within one mode.
+    sources: [kress2010]
+    coding: "State what the change of mode lost, not only that both versions exist."
+
+  # ------------------------------------------------------------ visual structure
+  represented_participant:
+    label: Represented participant
+    definition: >
+      A person, group, object or text element represented within the image or the video's
+      visual track.
+    sources: [kress_vanleeuwen2006]
+    coding: "Record the participant and its role: actor, goal, reactor, phenomenon, carrier, attribute."
+  interactive_participant:
+    label: Interactive participant
+    definition: >
+      The viewer the image addresses, positioned through gaze, distance, angle and framing.
+    sources: [kress_vanleeuwen2006]
+    coding: "Only what the image actually does. Do not infer an audience response."
+  narrative_structure:
+    label: Narrative structure
+    definition: >
+      An arrangement in which participants are connected by action: an actor does something,
+      and a goal is acted upon.
+    sources: [kress_vanleeuwen2006]
+    coding: "A vector is a visual relation, not a verb. Name the action only where the frame supports it."
+  conceptual_structure:
+    label: Conceptual structure
+    definition: >
+      An arrangement that classifies, analyses or symbolises rather than narrates: a carrier
+      with attributes, a taxonomy, a symbolic attribute.
+    sources: [kress_vanleeuwen2006]
+    coding: "Not every image tells a story; a conceptual arrangement is a finding, not a gap."
+  gaze:
+    label: Gaze (demand and offer)
+    definition: >
+      Whether a represented participant looks at the viewer, addressing them (demand), or the
+      image offers the scene without that address (offer).
+    sources: [kress_vanleeuwen2006]
+    coding: "Looking at the lens is observable; whether it persuades anyone is not."
+  social_distance:
+    label: Social distance
+    definition: >
+      The degree of closeness constructed by framing: intimate, close social, far social, public.
+    sources: [kress_vanleeuwen2006]
+    coding: "Judge from the shot, not from the content."
+  attitude:
+    label: Attitude (angle)
+    definition: >
+      The angle from which the viewer is invited to look: frontal or oblique, high, eye level,
+      or low.
+    sources: [kress_vanleeuwen2006]
+    coding: "Do not equate a low angle with actual power."
+  information_value:
+    label: Information value
+    definition: >
+      The meaning carried by placement: given or new (left/right), ideal or real (top/bottom),
+      centre or margin.
+    sources: [kress_vanleeuwen2006]
+    coding: "Only where the layout supports it; a full-bleed talking head has little to say here."
+  salience:
+    label: Salience
+    definition: >
+      The relative prominence of elements, produced by size, sharpness, contrast, colour,
+      placement and overlap.
+    sources: [kress_vanleeuwen2006]
+    coding: "Name the feature that produces the prominence, not just the element."
+  framing:
+    label: Framing
+    definition: >
+      The devices that hold elements together as a unit or separate them: lines, spaces,
+      colour discontinuities, cuts.
+    sources: [kress_vanleeuwen2006]
+    coding: "Strong framing separates; weak framing connects."
+  modality_marker:
+    label: Modality marker
+    definition: >
+      A feature through which a representation presents itself as more or less real: colour
+      saturation and differentiation, contextualisation, detail, depth, light.
+    sources: [kress_vanleeuwen2006, vanleeuwen2005]
+    coding: "Modality is about how the image presents itself, not about whether it is true."
+
+  # ------------------------------------------------------------ project fields
+  displayed_affect:
+    label: Displayed affect
+    definition: >
+      An affective cue that is observable in the material — facial expression, gesture, posture,
+      voice quality, music, colour, wording — together with what it is used to convey.
+    source: project
+    note: >
+      A field of this project, not a book term. It exists because later stages need affect while
+      the evidence rules forbid claims about inner states: the cue is recorded, the label is
+      marked as interpretation.
+    coding: "Cue first, interpretation marked. Never 'the audience felt'."
+  political_or_ideological_content:
+    label: Political or ideological content
+    definition: >
+      What the artefact addresses, claims, demands, opposes or celebrates as political:
+      institutions, policies, groups, elections, conflict, values, calls to act.
+    source: project
+    note: "A field of this project. It carries no classification of the speaker's ideology."
+    coding: "Describe neutrally and specifically. Every political position is described by the same theory."
+  signifier:
+    label: Signifier
+    definition: >
+      The material, observable form of a sign: a word, slogan, image, symbol, number, object,
+      gesture or interface element, and what it is used to mean here.
+    sources: [kress2010, moreno2023]
+    coding: "Record the surface form verbatim, in its original language."
+  empty_signifier_candidate:
+    label: Empty signifier candidate
+    definition: >
+      A signifier the material gives grounds to examine as one whose particular meaning is
+      thinned so that it can stand for a broader, unfulfilled fullness.
+    sources: [moreno2023]
+    coding: >
+      A candidate only. Frequency, vagueness or emotional charge do not establish emptiness;
+      that is a corpus-level finding for the discourse stage.
+  floating_signifier_candidate:
+    label: Floating signifier candidate
+    definition: >
+      A signifier the material gives grounds to examine as one contested between
+      articulations, whose meaning is not fixed by this artefact alone.
+    sources: [moreno2023]
+    coding: "Candidate only. Record which articulations appear to compete, with their evidence."
+  nodal_signifier_candidate:
+    label: Nodal signifier candidate
+    definition: >
+      A signifier the material gives grounds to examine as a point around which other
+      signifiers are ordered.
+    sources: [moreno2023]
+    coding: "Candidate only, and only where the artefact itself shows the ordering."
