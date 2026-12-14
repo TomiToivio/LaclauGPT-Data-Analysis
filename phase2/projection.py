@@ -226,6 +226,7 @@ def build_projection_document(
     prompt_version: str = PROJECTION_VERSION,
     created_at: str | None = None,
     context_status: str | None = None,
+    stage1_receipt: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Envelope one validated projection as a canonical, reproducible document.
 
@@ -267,6 +268,10 @@ def build_projection_document(
         "graph": graph_projection(projection, source_id=record.source_id),
         "context_status": context_status or "none",
     }
+    if stage1_receipt is not None:
+        # Which modalities were absent, and which Stage 1 readings were withheld, is part of what a
+        # reading of this record means. Stored with the document rather than left in a log.
+        document["stage1_handoff"] = dict(stage1_receipt)
     validate_projection_document(document)
     check_privacy(document)
     check_context(document)
@@ -313,6 +318,14 @@ def validate_projection_document(document: Mapping[str, Any]) -> None:
     for edge in document["graph"]["edges"]:
         if edge["source"] not in endpoints or edge["target"] not in endpoints:
             raise ValueError("graph edge refers to a node that is not in this document")
+    handoff = document.get("stage1_handoff")
+    if handoff:
+        recordable = set(receipt["source_evidence_ids"])
+        claimed = set(handoff.get("source_evidence_ids") or []) | set(
+            handoff.get("observation_ids") or []
+        )
+        if not claimed <= recordable:
+            raise ValueError("stage1_handoff names evidence that is not in this document")
     hashes = document["provenance"].get("prompt_hashes") or {}
     for key in ("step1_sha256", "step2_sha256"):
         value = hashes.get(key, "")
