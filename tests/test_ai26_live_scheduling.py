@@ -111,3 +111,40 @@ def test_modality_queue_video_first_even_when_text_is_pending():
     assert video.acks == ["1"] and text.acks == []
     second = queue.claim()
     assert second is not None and second.message_id == "text:1"
+
+
+def test_all_declared_attachments_use_priority_stream():
+    now = datetime(2026, 12, 14, tzinfo=timezone.utc)
+    assert recent_query({}, now=now, route="video")["$and"][2] == {
+        "content.media_references.0": {"$exists": True}
+    }
+    assert recent_query({}, now=now, route="text")["$and"][2] == {
+        "content.media_references.0": {"$exists": False}
+    }
+
+
+def test_canary_uses_publication_date_not_insertion_order():
+    from laclaugpt_data_analysis.ai26_items import iter_records
+
+    class Cursor:
+        def sort(self, spec):
+            assert spec == [("handoff.published_at", -1), ("source_url", 1)]
+            return self
+
+        def limit(self, count):
+            assert count == 10
+            return []
+
+    class Collection:
+        def find(self, query, projection):
+            assert query["project_id"] == query["collection_id"] == "ai26"
+            assert query["handoff.status"] == "ready"
+            assert query["content.media_references.0"] == {"$exists": False}
+            bounds = query["handoff.published_at"]
+            from datetime import timedelta
+            assert datetime.fromisoformat(bounds["$lte"]) - datetime.fromisoformat(
+                bounds["$gte"]
+            ) == timedelta(days=7)
+            return Cursor()
+
+    assert list(iter_records(Collection(), scan=10)) == []

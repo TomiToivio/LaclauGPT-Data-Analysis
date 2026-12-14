@@ -7,16 +7,9 @@ from typing import Any, Callable
 
 from .task_queue.models import ClaimedTask, TaskEnvelope, TaskQueue
 
-VIDEO = {
-    "content.media_references": {
-        "$elemMatch": {
-            "$or": [
-                {field: {"$regex": "video|movie|clip", "$options": "i"}}
-                for field in ("kind", "media_type", "metadata.mime_type")
-            ]
-        }
-    }
-}
+# Retain the existing "video" stream name for transport compatibility; it
+# carries all declared source attachments, including images and audio.
+VIDEO = {"content.media_references.0": {"$exists": True}}
 TEXT = {"content.media_references.0": {"$exists": False}}
 NEWEST_SORT = [("handoff.published_at", -1), ("source_url", 1)]
 
