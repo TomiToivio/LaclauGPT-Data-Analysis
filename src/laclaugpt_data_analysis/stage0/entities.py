@@ -42,6 +42,7 @@ class Mention:
     score: float
     alternatives: tuple[tuple[str, float], ...] = field(default=())
     resolved: bool = True
+    native_label: str | None = None
 
 
 class EntityRegistry:
