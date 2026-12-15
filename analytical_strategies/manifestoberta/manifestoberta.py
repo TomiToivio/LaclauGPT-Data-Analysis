@@ -67,9 +67,7 @@ def finalise(output: ManifestoBERTaOutput) -> ManifestoBERTaOutput:
     counts: dict[str, int] = {}
     for coding in output.codings:
         counts[coding.domain] = counts.get(coding.domain, 0) + 1
-    output.dominant_domain = (
-        max(counts, key=counts.get) if counts else "unclear"
-    )
+    output.dominant_domain = max(counts, key=counts.get) if counts else "unclear"
     return output
 
 
