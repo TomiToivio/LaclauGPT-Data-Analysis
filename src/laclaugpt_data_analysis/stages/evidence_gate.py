@@ -22,7 +22,6 @@ The gate is deliberately conservative about what counts as evidence. Metadata
 (title, handle, domain, link card) is *not* source evidence: it may route a
 record, but it cannot substantiate a claim about what the source argues.
 """
-
 from __future__ import annotations
 
 from datetime import UTC, datetime
@@ -51,13 +50,10 @@ def _text_items(record: CanonicalRecord) -> dict[str, list[str]]:
         return {"text": [(content.text or "").strip()]}
     return {
         "text": [(content.text or "").strip()],
-        "sampled_visual_observations": [
-            text for row in visual_observations(record) for text in row["observation"].values()
-        ],
+        "sampled_visual_observations": [text for row in visual_observations(record)
+                                        for text in row["observation"].values()],
         "translated_text": [(content.translated_text or "").strip()],
-        "transcripts": [
-            item.text.strip() for item in content.transcripts if (item.text or "").strip()
-        ],
+        "transcripts": [item.text.strip() for item in content.transcripts if (item.text or "").strip()],
         "ocr": [item.text.strip() for item in content.ocr if (item.text or "").strip()],
         "frames": [
             (item.description or "").strip()

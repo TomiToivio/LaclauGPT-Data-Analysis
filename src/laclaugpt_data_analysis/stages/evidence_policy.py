@@ -82,7 +82,6 @@ def verify_quotes(source_text: str, quotes: list[str]) -> tuple[list[str], list[
             locatable.append(text)
     return locatable, unlocatable
 
-
 def apply_verbatim_policy(
     source_text: str,
     quotes: list[str],
@@ -114,7 +113,6 @@ def apply_verbatim_policy(
     # the caller has one machine-readable state rather than an empty list.
     outcome.abstained = not outcome.accepted and not still_bad
     return outcome
-
 
 __all__ = [
     "VERBATIM_ABSTENTION",
@@ -177,11 +175,7 @@ def apply_corrections(proposal: object, replacements: dict[str, str]) -> tuple[o
         for item in value:
             evidence = getattr(item, "evidence", None)
             if isinstance(evidence, list) and any(q.strip() in replacements for q in evidence):
-                items.append(
-                    item.model_copy(
-                        update={"evidence": [replacements.get(q.strip(), q) for q in evidence]}
-                    )
-                )
+                items.append(item.model_copy(update={"evidence": [replacements.get(q.strip(), q) for q in evidence]}))
                 updated += sum(1 for q in evidence if q.strip() in replacements)
                 changed = True
             else:

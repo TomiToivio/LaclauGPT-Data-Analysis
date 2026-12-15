@@ -39,7 +39,6 @@ Outputs
   and model-run metadata;
 * appends to `record.analysis.model_runs`.
 """
-
 from __future__ import annotations
 
 import json
@@ -75,7 +74,8 @@ def _summary_markdown(proposal: MultimodalSummaryProposal) -> str:
     ]
     if proposal.intermodal_relations:
         relations = "\n".join(
-            f"- {item.relation_type}: {item.description}" for item in proposal.intermodal_relations
+            f"- {item.relation_type}: {item.description}"
+            for item in proposal.intermodal_relations
         )
         parts.extend(("## Intermodal relations", relations))
     if proposal.limitations:
@@ -118,9 +118,7 @@ def summarize_record(
         # Pixel observations are provisional previous analysis, not source quotations.
         envelope.previous_analysis.text = (
             "Provisional visual observations from sampled pixels:\n"
-            + json.dumps(observations, ensure_ascii=False)
-            + "\n"
-            + envelope.previous_analysis.text
+            + json.dumps(observations, ensure_ascii=False) + "\n" + envelope.previous_analysis.text
         )
     user_prompt, prompt_report = render_prompt(envelope, stage="social_semiotic_summary")
     proposal, response = chat_structured(

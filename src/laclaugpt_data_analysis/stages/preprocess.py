@@ -39,7 +39,6 @@ The same record, mutated in place:
   `preprocess_contract` (always) recording that source and legacy fields were
   preserved.
 """
-
 from __future__ import annotations
 
 from ..canonical import CanonicalRecord

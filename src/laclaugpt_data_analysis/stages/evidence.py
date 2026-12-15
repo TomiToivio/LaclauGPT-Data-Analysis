@@ -32,7 +32,6 @@ Quotes shorter than `_MIN_QUOTE_CHARS` are refused even when they match: a very
 short string occurs by chance in almost any text, and letting one pass would
 allow a stray fragment to masquerade as a substantiated quotation.
 """
-
 from __future__ import annotations
 
 import re
@@ -120,9 +119,8 @@ def locate_quote(source_text: str, quote: str) -> tuple[int | None, int | None]:
 _ELLIPSIS = re.compile(r"\s*(?:\.\.\.|\u2026)\s*")
 
 
-def _locate_elided(
-    normalised_source: str, normalised_quote: str, offsets: list[int]
-) -> tuple[int | None, int | None]:
+def _locate_elided(normalised_source: str, normalised_quote: str,
+                   offsets: list[int]) -> tuple[int | None, int | None]:
     """Match a quote the model joined across a gap, e.g. "first words... last words".
 
     Models elide the middle of a long passage rather than quoting it whole. Treating that as a
@@ -131,7 +129,8 @@ def _locate_elided(
     quotations without accepting paraphrase.
     """
     segments = [
-        segment for segment in _ELLIPSIS.split(normalised_quote) if len(segment) >= _MIN_QUOTE_CHARS
+        segment for segment in _ELLIPSIS.split(normalised_quote)
+        if len(segment) >= _MIN_QUOTE_CHARS
     ]
     if len(segments) < 2:
         return None, None

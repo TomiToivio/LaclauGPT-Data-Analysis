@@ -36,7 +36,6 @@ Outputs
 * `record.analysis.model_runs` — appended per frame;
 * stage output `frame_analysis_skipped` when there was nothing visual to analyse.
 """
-
 from __future__ import annotations
 
 from datetime import UTC, datetime
@@ -101,15 +100,11 @@ def analyze_frames(
     for frame in record.content.frames:
         # A reference to a frame is not itself visual evidence.
         if is_ai26 and not getattr(provider, "has_local_frame", lambda _: False)(frame.id):
-            append_stage(
-                record,
-                "frame_analysis_skipped",
-                {
-                    "frame_id": frame.id,
-                    "status": "missing_media",
-                    "reason": "no_local_frame_pixels",
-                },
-            )
+            append_stage(record, "frame_analysis_skipped", {
+                "frame_id": frame.id,
+                "status": "missing_media",
+                "reason": "no_local_frame_pixels",
+            })
             continue
         # Describe each frame independently before the item-level synthesis.
         rendered_task = task_resource.render(
@@ -124,7 +119,9 @@ def analyze_frames(
             codebook_entries=codebook_entries,
             prompt_version=prompt_version,
         )
-        user_prompt, prompt_report = render_prompt(envelope, stage="social_semiotic_frame")
+        user_prompt, prompt_report = render_prompt(
+            envelope, stage="social_semiotic_frame"
+        )
         proposal, response = chat_structured(
             provider,
             MultimodalFrameProposal,

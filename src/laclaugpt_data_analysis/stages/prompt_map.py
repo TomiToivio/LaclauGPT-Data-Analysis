@@ -15,7 +15,6 @@ Reading this module answers:
 * where the descriptive pre-analysis phases and the theory phase differ;
 * why a stage is unavailable for a profile.
 """
-
 from __future__ import annotations
 
 # Prompts shared across corpora for the descriptive first pass.
