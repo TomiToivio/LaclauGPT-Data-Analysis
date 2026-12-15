@@ -195,7 +195,7 @@ def test_records_without_identity_are_ignored() -> None:
 
 
 def test_manifest_carries_no_research_content() -> None:
-    """Ids, countries, stage numbers and diagnostics only: a dry-run manifest is not a dataset."""
+    """Ids, countries, stage numbers and reason codes only: a dry-run manifest is not a dataset."""
     manifest = el.select_reprocess(
         [row(record_id="r1", asr_transcript="a long verbatim transcript of the source")], [6]
     )
@@ -204,7 +204,6 @@ def test_manifest_carries_no_research_content() -> None:
         "country",
         "stage",
         "reason_code",
-        "diagnostic",
         "execution_status",
         "output_available",
         "retry_eligible",
@@ -312,3 +311,44 @@ def test_the_harvest_is_not_wired_into_the_live_orchestrator() -> None:
         PACKAGE.parent / "pipelines" / "ep24" / "src" / "ep24_stage_orchestrator.py"
     ).read_text(encoding="utf-8")
     assert "ep24_compat" not in orchestrator
+
+
+def test_exclusions_and_unknown_steps() -> None:
+    for field, value in [
+        ("processing_status", "DELETE"),
+        ("laclau_status", "running"),
+        ("laclau_status", "in_progress"),
+        ("laclau_status", "skipped"),
+    ]:
+        assert not el.assess(row(asr_transcript="x", **{field: value}), 6).retry_eligible
+    with pytest.raises(ValueError):
+        el.assess(row(), 10)
+
+
+def test_filter_and_elisions_are_consistent_across_rows() -> None:
+    rows = [row(record_id=i, laclau_status="sensitive detail") for i in ("a", "b")]
+    rows.append(row(country="", asr_transcript="text"))
+    plan = el.select_reprocess(
+        rows,
+        [6, 6],
+        countries=["Finland"],
+        elided_by_country={"FINLAND": iter(["laclau_summary_md"])},
+    )
+    assert plan["counts"]["selected"] == 0
+    assert plan["counts"]["skipped"] == 2
+    assert "sensitive detail" not in str(plan)
+    assert not el.select_reprocess(rows, [6], countries=[])["selected"]
+
+
+
+def test_frame_quality_flag_is_not_an_artifact() -> None:
+    verdict = el.assess(row(frame_analysis_status="error", frame_quality_status="REPROCESS"), 2)
+    assert not verdict.output_available
+    assert verdict.retry_eligible
+
+
+@pytest.mark.parametrize("step, status_field", [(7, "dna_status"), (8, "sna_status")])
+def test_recorded_errors_respect_retry_policy(step: int, status_field: str) -> None:
+    verdict = el.assess(row(**{status_field: "error"}), step, retry_errors=False)
+    assert verdict.execution_status == el.FAILED
+    assert not verdict.retry_eligible

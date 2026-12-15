@@ -45,7 +45,7 @@ USABLE_STATUSES = frozenset({SUCCEEDED, PARTIAL})
 OUTPUT_FIELDS: dict[int, tuple[str, ...]] = {
     0: ("processing_status",),
     1: ("asr_transcript", "ocr_1", "frame_file"),
-    2: ("frame_analysis_1", "frame_quality_status"),
+    2: ("frame_analysis_1",),
     3: (
         "vllm_video_analysis",
         "vllm_structured_output",
@@ -69,8 +69,8 @@ STATUS_FIELDS: dict[int, str] = {
     4: "summary_quality_status",
     5: "",
     6: "laclau_status",
-    7: "",
-    8: "",
+    7: "dna_status",
+    8: "sna_status",
     9: "",
 }
 
@@ -174,6 +174,10 @@ def assess(
     * no output, no status, no usable input -> skipped (recorded, not retried)
     * no output, no status, usable input -> not_run, retryable
     """
+    if step not in OUTPUT_FIELDS:
+        raise ValueError("Expected historical EP24 step 0–9")
+    if _text(row.get("processing_status")).lower() == "delete":
+        return Assessment(step, SKIPPED, False, "excluded", False, "deleted")
     has_output = output_present(row, step)
     status = _status(row, step)
     ok_input, input_note = usable_input(row, step)
@@ -203,6 +207,10 @@ def assess(
             False,
             "unverifiable_output",
         )
+
+    if status in {"running", "in_progress", "skip", "skipped"}:
+        state = RUNNING if status in {"running", "in_progress"} else SKIPPED
+        return Assessment(step, state, False, state, False, state)
 
     if status and status not in SUCCESS_WORDS:
         # A recorded failure with no artifact. Retryable, because nothing usable exists.
@@ -244,18 +252,20 @@ def select_reprocess(
     """Build the manifest a selective rerun needs: what to run, what to skip, and why.
 
     Deterministic: sorted by country then record id then stage, so two runs produce the same manifest and a
-    diff is meaningful. The manifest carries ids, stage numbers, reason codes and diagnostics — no source
+    diff is meaningful. The manifest carries ids, stage numbers, reason codes and normalised execution status — no source
     text, no titles, no research content.
     """
-    wanted_countries = {c.lower() for c in countries} if countries else None
+    steps = tuple(dict.fromkeys(steps))
+    elisions = {c.strip().lower(): set(fields) for c, fields in (elided_by_country or {}).items()}
+    wanted_countries = {c.strip().lower() for c in countries} if countries is not None else None
     selected: list[dict[str, Any]] = []
     skipped: list[dict[str, Any]] = []
     for row in rows:
-        record_id = str(row.get(record_id_field) or "")
+        record_id = _text(row.get(record_id_field))
         if not record_id:
             continue
-        country = str(row.get(country_field) or "").lower()
-        if wanted_countries is not None and country and country not in wanted_countries:
+        country = _text(row.get(country_field)).lower()
+        if wanted_countries is not None and country not in wanted_countries:
             continue
         for step in steps:
             verdict = assess(
@@ -263,14 +273,13 @@ def select_reprocess(
                 step,
                 retry_errors=retry_errors,
                 include_empty=include_empty,
-                elided_fields=(elided_by_country or {}).get(country, ()),
+                elided_fields=elisions.get(country, ()),
             )
             entry = {
                 "record_id": record_id,
                 "country": country,
                 "stage": step,
                 "reason_code": verdict.reason_code,
-                "diagnostic": verdict.diagnostic,
                 "execution_status": verdict.execution_status,
                 "output_available": verdict.output_available,
                 "retry_eligible": verdict.retry_eligible,

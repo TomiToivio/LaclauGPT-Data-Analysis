@@ -20,3 +20,37 @@ No live data access, deployment or new collection. Remaining behavioral regressi
 Every ported module carries the source revision and licence in its docstring, imports no storage or dataframe driver, and is covered by destination tests written from the legacy contract rather than copied blind. The remaining gap is pinned in the open: `tests/test_ep24_eligibility_legacy.py::test_the_harvest_is_not_wired_into_the_live_orchestrator` asserts that `ep24_stage_orchestrator.py` still gates a stage on its predecessor's status, so `ep24_compat.eligibility` is available and tested but not yet the live decision.
 
 AI (愛) - Don't Collapse The Wave Function!
+
+## Offline EP24 retry review (#955)
+
+Adapted [ep24_eligibility.py](https://github.com/TomiToivio/LaclauGPT-Multimodal-Analysis/blob/5978efc74cf30cd985b4670f133170d2d581c426/ep24_eligibility.py)
+and [its tests](https://github.com/TomiToivio/LaclauGPT-Multimodal-Analysis/blob/5978efc74cf30cd985b4670f133170d2d581c426/tests/test_ep24_eligibility_342.py)
+from Tomi Toivio / LaclauGPT, CC0 1.0 Universal. The Data Analysis baseline
+`66d869e` had identity counts but lacked this per-record, per-step retry selector.
+
+Use one flat row per record in one authorized snapshot. Historical steps 0–9
+are distinct from the current analytical phases. This example proposes only
+the first record because the second already has an output.
+
+```python
+from laclaugpt_data_analysis.ep24_compat.eligibility import select_reprocess, summary_line
+
+rows = [
+    {"record_id": "a", "country": "FI", "asr_transcript": "example"},
+    {"record_id": "b", "country": "FI", "laclau_status": "error", "laclau_summary_md": "kept"},
+]
+plan = select_reprocess(rows, [6], countries=["FI"])
+assert [item["record_id"] for item in plan["selected"]] == ["a"]
+print(summary_line(plan))
+```
+
+Pass relocated column names via `elided_by_country` for split exports.
+The selector holds unverifiable results for review and excludes deleted rows,
+running and skipped states from selection. A country filter excludes unlabelled rows.
+Rows without IDs are ignored. Recorded errors can be candidates even when inputs
+are absent. Check inputs, permissions and current claims before any replay.
+Keep manifests private because they contain record IDs.
+
+The pure Mongo prefilter is retained from the parallel harvest; live query execution and job submission remain outside this offline port.
+No production wiring or data access. Run the synthetic checks with
+`PYTHONPATH=src python -m pytest tests/test_ep24_eligibility_legacy.py tests/test_ep24_status_identity_legacy.py`.

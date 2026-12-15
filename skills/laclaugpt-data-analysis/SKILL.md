@@ -4,6 +4,8 @@ description: Unified scientific analysis, multimodal semiotics, discourse cartog
 ---
 ## Legacy repository lifecycle — 15 December 2026
 
+Start with [LaclauGPT](https://github.com/TomiToivio/LaclauGPT) for project guidance and issue routing. Port useful Multimodal-Analysis code here in Data Analysis. See the [port inventory and offline EP24 retry example](../../docs/LEGACY_HARVEST_382.md).
+
 Under [umbrella #382](https://github.com/TomiToivio/LaclauGPT/issues/382), [Multimodal-Analysis](https://github.com/TomiToivio/LaclauGPT-Multimodal-Analysis) and [TikTok-Scraper](https://github.com/TomiToivio/LaclauGPT-TikTok-Scraper) are read-only historical research archives, not active development targets. Route all analysis changes to [Data Analysis](https://github.com/TomiToivio/LaclauGPT-Data-Analysis) and collection changes to [Data Collection](https://github.com/TomiToivio/LaclauGPT-Data-Collection). Harvest only missing useful behavior from pinned historical revisions with attribution, license and tests; never write code or schedule maintenance in the archives. Preserve citations and history. EP24 compatibility remains optional; generic core and privacy gates unchanged. Formal archive settings are tracked separately in #382.
 
 Collaboratively maintained by Tomi Toivio + LaclauGPT + Language + Internet.
