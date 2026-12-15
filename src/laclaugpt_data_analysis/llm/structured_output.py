@@ -110,6 +110,8 @@ def _schema_example(model_cls: type[T]) -> str:
         branches = node.get("anyOf")
         if branches:
             non_null = [branch for branch in branches if branch.get("type") != "null"]
+            if len(non_null) < len(branches):
+                return "null"
             return render((non_null or branches)[0], depth)
         node_type = node.get("type")
         if node_type == "boolean":
@@ -272,8 +274,10 @@ def build_structured_prompt(user_prompt: str, model_cls: type[T]) -> str:
         "Return ONLY a single JSON object (no markdown fences, no commentary) "
         "with EXACTLY the following field names and nesting:\n"
         f"{shape}\n"
-        "Every listed field must be present (use [] for empty lists and \"\" for "
-        "empty strings — never null); do not invent extra fields or nest fields differently."
+        "Every listed field must be present. Use [] for empty lists and \"\" for "
+        "empty strings where allowed. Use JSON null for an absent value only when "
+        "its schema permits null; never invent an enum value or evidence to avoid null. "
+        "Do not invent extra fields or nest fields differently."
     )
 
 
