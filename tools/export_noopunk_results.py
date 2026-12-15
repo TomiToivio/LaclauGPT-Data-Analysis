@@ -31,6 +31,7 @@ Requires pymongo and the LACLAUGPT_MONGODB_URI env var (or --mongo-uri).
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import sqlite3
@@ -194,17 +195,56 @@ def build_documents(
     return docs
 
 
+def generation_id(document: Mapping[str, Any]) -> str:
+    """Deterministic identity of one *generation* of a source's result.
+
+    The live collection's unique index keys an individual row; an append-only
+    history needs every generation to be its own row, so the key includes the
+    content fingerprint. Same source, same content, same id; new content, new id.
+    """
+    parts = (
+        str(document.get("project_id") or ""),
+        str(document.get("run_id") or ""),
+        str(document.get("idempotency_key") or ""),
+        str(document.get("generation_fingerprint") or ""),
+    )
+    return hashlib.sha256("|".join(parts).encode("utf-8")).hexdigest()
+
+
+def _supports_transactions(collection: Any) -> bool:
+    """True when the client exposes sessions (MongoDB replica set / mongos)."""
+    database = getattr(collection, "database", None)
+    client = getattr(database, "client", None)
+    return client is not None and hasattr(client, "start_session")
+
+
 def write_documents(collection: Any, documents: Iterable[dict[str, Any]]) -> dict[str, int]:
     """Insert with the distributed writer's one-current-row semantics.
 
     ``collection`` is any pymongo-style collection (find_one / insert_one /
-    update_many).
+    update_one) whose client may or may not support transactions.
+
+    Ordering is the point. The supersede of the previous current row and the
+    insert of its replacement happen in **one transaction**, so a failed insert
+    can no longer leave a source with no current row. When the deployment
+    cannot run transactions and a supersede is required, the writer refuses
+    before writing anything (fail closed) instead of gambling with the current
+    row. A first write for a source needs no supersede and is always safe.
+
+    Note for operators: the append-only history assumes the unique index keys
+    on ``(project_id, run_id, generation_id)`` (or includes ``generation_id``).
+    An index that still keys only on the idempotency key will reject the
+    replacement insert; the transaction then rolls the supersede back, which is
+    the safe failure this module tests for.
     """
     counts = {"current": 0, "superseded": 0, "skipped": 0}
     batch = list(documents)
     if any(doc.get("project_id") != PROJECT_ID for doc in batch):
         raise ValueError("Refusing batch outside ai26")
-    for doc in batch:
+    transactional = _supports_transactions(collection)
+    for document in batch:
+        doc = dict(document)
+        doc["generation_id"] = generation_id(doc)
         current = collection.find_one(
             {
                 "project_id": doc["project_id"],
@@ -221,13 +261,28 @@ def write_documents(collection: Any, documents: Iterable[dict[str, Any]]) -> dic
             ):
                 counts["skipped"] += 1
                 continue
-            # Different content: keep history and add a current row (#862 semantics).
-            collection.update_one(
-                {"_id": current["_id"]},
-                {"$set": {"superseded_by": doc["idempotency_key"]}},
-            )
+            if not transactional:
+                raise RuntimeError(
+                    "Refusing a non-atomic supersede: this MongoDB client supports no "
+                    "transactions, and marking the previous row superseded before an "
+                    "insert can strand the source with no current row. Use a replica-set "
+                    "deployment (or a client with sessions) for re-exports with changed "
+                    "content; the first write of a source is unaffected."
+                )
+            # Different content: keep history and add a current row (#862 semantics),
+            # with the supersede and the insert committed together.
+            with collection.database.client.start_session() as session:
+                with session.start_transaction():
+                    collection.insert_one(doc, session=session)
+                    collection.update_one(
+                        {"_id": current["_id"]},
+                        {"$set": {"superseded_by": doc["generation_id"]}},
+                        session=session,
+                    )
             counts["superseded"] += 1
-        collection.insert_one(dict(doc))
+            counts["current"] += 1
+            continue
+        collection.insert_one(doc)
         counts["current"] += 1
     return counts
 
