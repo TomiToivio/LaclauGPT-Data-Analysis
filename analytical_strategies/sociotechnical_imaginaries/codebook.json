@@ -1,0 +1,33 @@
+{
+  "codebook": "sociotechnical_imaginaries",
+  "status": "provisional",
+  "entries": [
+    {
+      "id": "future_vision",
+      "label": "Future vision",
+      "definition": "A collectively staged vision of a desirable (or rejected) future. Following Jasanoff & Kim (2009, 2015): an imaginary is institutionally stabilised and bound to science/technology, so a bare promise is not yet an imaginary unless the record ties it to a techno-scientific project.",
+      "positive_examples": [
+        "AI will make every citizen's public services faster and fairer",
+        "a European sovereign cloud will secure our digital autonomy"
+      ],
+      "negative_examples": [
+        "the weather will be rainy tomorrow"
+      ],
+      "evidence": "verbatim quote required",
+      "uncertainty": "a technology is bound to a vision only when the record itself joins them"
+    },
+    {
+      "id": "counter_imaginary",
+      "label": "Counter-imaginary",
+      "definition": "A resisted or rejected alternative future staged against the dominant vision.",
+      "positive_examples": [
+        "surveillance would turn every citizen into a data point"
+      ],
+      "negative_examples": [
+        "some experts disagreed with the report"
+      ],
+      "evidence": "verbatim quote required",
+      "uncertainty": "disagreement alone is not a counter-imaginary; an alternative future must be staged"
+    }
+  ]
+}

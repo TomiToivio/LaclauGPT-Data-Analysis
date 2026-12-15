@@ -1,0 +1,35 @@
+{
+  "codebook": "manifestoberta",
+  "status": "provisional",
+  "entries": [
+    {
+      "id": "policy_domain",
+      "label": "Policy domain",
+      "definition": "The Manifesto Project (MARPOR/CMP) policy domain a record's claim falls under. The scheme is the conceptual core operationalised by ManifestoBERTa (fine-tuned RoBERTa over manifesto sentences) and the MANIFESTO-MODELS family. A domain is recorded only when the record itself states the issue.",
+      "positive_examples": [
+        "we will cut corporate taxes to create jobs",
+        "every citizen deserves a public pension",
+        "the state must secure the electricity grid"
+      ],
+      "negative_examples": [
+        "the committee met on Tuesday"
+      ],
+      "evidence": "verbatim quote required",
+      "uncertainty": "stance is stated support/oppose/neutral only; never inferred"
+    },
+    {
+      "id": "manifesto_category",
+      "label": "Manifesto category code",
+      "definition": "The closest MARPOR/CMP code when the record supports one (e.g. 401 free enterprise, 405 corporation, 506 welfare state expansion, 411 technology and infrastructure). The strategy records the code a researcher would assign; it is a coding aid, not a claim that the text was machine-classified by the model.",
+      "positive_examples": [
+        "lower taxes on business",
+        "expand public healthcare"
+      ],
+      "negative_examples": [
+        "the debate was lively"
+      ],
+      "evidence": "verbatim quote required",
+      "uncertainty": "code assignment is provisional until human validation"
+    }
+  ]
+}
