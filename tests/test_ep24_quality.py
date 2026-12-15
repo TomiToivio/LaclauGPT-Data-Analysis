@@ -98,3 +98,98 @@ def test_compare_reports_traceability_without_claiming_better(tmp_path: Path) ->
     assert report["field_comparison"]["summary_analysis"]["changed_on_shared_records"] == 1
     assert report["new_provenance_coverage"]["canonical_json"] == 1
     assert any("not automatically improved" in note for note in report["interpretation"])
+
+
+def test_matched_receipt_excludes_missing_and_ambiguous_ids(tmp_path, capsys):
+    from laclaugpt_data_analysis.ep24_quality import main
+
+    base = {
+        "country": "Portugal",
+        "input_snapshot": "private-tag",
+        "whisper_transcript": "private-asr",
+    }
+    old, new = tmp_path / "old.csv", tmp_path / "new.csv"
+    _write_csv(old, [dict(base, video_id=k, ocr_1="text") for k in ("secret", "dup", "", "old")])
+    _write_csv(
+        new,
+        [
+            dict(base, video_id=k, whisper_transcript="")
+            for k in ("dup", "dup", "secret", "nan", "new")
+        ],
+    )
+    args = [
+        "match",
+        "--country",
+        "portugal",
+        "--snapshot",
+        "private-tag",
+        "--id-field",
+        "video_id",
+        "--old",
+        str(old),
+        "--new",
+        str(new),
+    ]
+    assert main(args) == 0
+    output = capsys.readouterr().out
+    assert all(
+        value not in output for value in ("private-tag", "private-asr", "secret", str(tmp_path))
+    )
+    result = json.loads(output)
+    assert result["matched"] == result["ambiguous_shared_ids"] == 1
+    assert result["old_only_ids"] == result["new_only_ids"] == 1
+    assert result["old"]["missing_id"] == result["new"]["missing_id"] == 1
+    assert result["new"]["duplicate_rows"] == 1
+    assert result["coverage"]["whisper_transcript"]["lost"] == 1
+    assert "ocr_1" in result["new_missing_columns"]
+    assert "ocr_1" not in result["coverage"]
+
+
+def test_matched_receipt_refuses_mixed_inputs(tmp_path):
+    import pytest
+
+    from laclaugpt_data_analysis.ep24_quality import matched_receipt
+
+    old, new = tmp_path / "old.csv", tmp_path / "new.csv"
+    row = {"country": "Finland", "input_snapshot": "a", "new_id": "id"}
+    _write_csv(old, [row])
+    for change in ({"country": "Poland"}, {"input_snapshot": "b"}):
+        _write_csv(new, [row, row | change])
+        with pytest.raises(ValueError):
+            matched_receipt(old, new, "finland", "a", "new_id")
+    with pytest.raises(ValueError):
+        matched_receipt(old, old, "finland", "a", "new_id")
+
+
+def test_locked_attempt_does_not_hide_cached_success(tmp_path, capsys):
+    from laclaugpt_data_analysis.ep24_quality import main
+
+    old, new = tmp_path / "old.csv", tmp_path / "new.csv"
+    row = {
+        "country": "Poland",
+        "input_snapshot": "x",
+        "video_id": "a",
+        "status": "cached",
+        "ocr_1": "text",
+    }
+    _write_csv(old, [row])
+    locked = dict(row, status="locked")
+    _write_csv(new, [row, locked, dict(locked, video_id="b"), dict(locked, video_id="")])
+    args = [
+        "match",
+        "--country",
+        "poland",
+        "--snapshot",
+        "x",
+        "--id-field",
+        "video_id",
+        "--old",
+        str(old),
+        "--new",
+        str(new),
+    ]
+    assert main(args) == 2
+    report = json.loads(capsys.readouterr().out)
+    assert report["matched"] == 0
+    assert report["new"]["locked_ids_with_success"] == 1
+    assert report["new"]["locked_ids_without_success"] == 1

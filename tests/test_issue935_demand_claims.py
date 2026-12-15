@@ -249,3 +249,24 @@ def test_term_map_says_demands_are_fully_carried():
     assert terms["popular_demand"]["status"] == "fully_carried"
     assert "gap" not in terms["popular_demand"]
     assert field_map.check(document) == []
+
+def test_ai26_invalid_satisfaction_is_not_silently_reinterpreted():
+    """Synthetic #390 failure modes. Keep malformed JSON separate from enum errors."""
+    import pytest
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError) as malformed:
+        DiscourseProposal.model_validate_json('{"demands": [')
+    assert malformed.value.errors()[0]["type"] == "json_invalid"
+
+    with pytest.raises(ValidationError) as invalid:
+        _proposal(
+            [{"label": "rent freeze", "satisfaction": "unknown", "satisfaction_source": "unknown"}]
+        )
+    assert {error["loc"] for error in invalid.value.errors()} == {
+        ("demands", 0, "satisfaction"),
+        ("demands", 0, "satisfaction_source"),
+    }
+    demand = _proposal([{"label": "rent freeze", "satisfaction": "not_recorded"}]).demands[0]
+    assert demand.satisfaction == "not_recorded"
+    assert demand.satisfaction_source is None
