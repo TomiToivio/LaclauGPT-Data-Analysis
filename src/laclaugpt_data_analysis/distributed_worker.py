@@ -31,6 +31,7 @@ from .checksums import sha256_file
 from .codebooks import load_codebook
 from .config import Settings, load_settings
 from .debug_mode import configure_logging
+from .failure_diagnostics import describe_failure, format_failure
 from .live_scheduling import NEWEST_SORT, ModalityQueue, recent_query
 from .llm.base import (
     LLMEmptyResponseError,
@@ -1069,7 +1070,12 @@ class AI26TaskWorker(TaskWorker):
                 # Persist and quarantine them immediately so a stale revision cannot
                 # poison the head of either the fresh or reclaimed queue.
                 self.last_failure_class = type(exc).__name__
-                error = f"{self.last_failure_class}: {exc}"
+                # #359: name the class, the reason and the stage. The provider's own message is
+                # not copied: for a chat completion it can quote the request (our prompt) or the
+                # upstream body (source text).
+                error = format_failure(
+                    describe_failure(exc, stage=getattr(task, "task_type", ""))
+                )
                 self.durable_store.write_failure(
                     task,
                     error,
@@ -1147,7 +1153,8 @@ class AI26TaskWorker(TaskWorker):
             return "completed" if inserted else "duplicate"
         except Exception as exc:
             self.last_failure_class = type(exc).__name__
-            error = f"{self.last_failure_class}: {exc}"
+            failure = describe_failure(exc, stage=getattr(task, "task_type", ""))
+            error = format_failure(failure)
             infrastructure = is_infrastructure_failure(exc)
             # One classifier for the whole pipeline: the narrow substring missed `scheduler:`,
             # `model not loaded` and the 503 forms the same outage takes (#569).
@@ -1161,7 +1168,18 @@ class AI26TaskWorker(TaskWorker):
             terminal = isinstance(exc, LLMTruncationError) or (
                 not infrastructure and task.attempt >= self.max_attempts
             )
-            diagnostics = _failure_diagnostics(exc)
+            diagnostics = {
+                **_failure_diagnostics(exc),
+                # Structure that survives even when the provider returned no body at all:
+                # without a reason code a 502 and a schema rejection look identical (#359).
+                "error_class": failure["error_class"],
+                "reason_code": failure["reason_code"],
+                "stage": failure["stage"],
+            }
+            if failure.get("max_tokens") is not None:
+                diagnostics["max_tokens"] = failure["max_tokens"]
+            if failure.get("response_chars") is not None:
+                diagnostics.setdefault("response_chars", failure["response_chars"])
             if infrastructure:
                 diagnostics = {**diagnostics, "infrastructure": True}
             capacity = is_capacity_unavailable(exc)
