@@ -15,7 +15,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any, Iterable
 
-COUNTRY_NAMES = {"finland": "Finland", "poland": "Poland"}
+COUNTRY_NAMES = {"finland": "Finland", "poland": "Poland", "portugal": "Portugal"}
 ID_FIELDS = ("new_id", "video_id", "old_id", "video_filename", "allas_filename")
 STRATA_FIELDS = ("source_type", "author_username", "political_preference")
 EVIDENCE_FIELDS = (
@@ -206,8 +206,102 @@ def compare_csvs(old_path: str | Path, new_path: str | Path) -> dict[str, Any]:
     }
 
 
+MATCH_FIELDS = (*EVIDENCE_FIELDS, *INTERPRETIVE_FIELDS, "phase1", "phase2", "abstentions_json", "error")
+
+
+def _match_index(path: Path, country: str, snapshot: str, id_field: str):
+    """Keep ambiguous identities visible, without selecting a winning attempt."""
+    index = {}
+    locked = set()
+    successful = set()
+    counts = {"rows": 0, "missing_id": 0, "duplicate_rows": 0}
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        reader = csv.DictReader(handle, strict=True)
+        fields = reader.fieldnames or []
+        required = {"country", "input_snapshot", id_field}
+        if len(set(fields)) != len(fields) or not required.issubset(fields):
+            raise ValueError("Missing or duplicate comparison columns")
+        for row in reader:
+            if None in row or None in row.values():
+                raise ValueError("Invalid comparison row width")
+            if _clean(row["country"]) != country or _clean(row["input_snapshot"]) != snapshot:
+                raise ValueError("Unexpected country or input snapshot")
+            counts["rows"] += 1
+            key = _clean(row[id_field])
+            status = _clean(row.get("status")).casefold()
+            if key and status == "locked":
+                locked.add(key)
+            if key and status in {"ok", "cached"}:
+                successful.add(key)
+            if not key:
+                counts["missing_id"] += 1
+            elif key in index:
+                counts["duplicate_rows"] += 1
+                index[key] = None
+            else:
+                index[key] = row
+    if not counts["rows"]:
+        raise ValueError("Empty comparison input")
+    counts["ambiguous_ids"] = sum(row is None for row in index.values())
+    if "status" in fields:
+        counts["locked_ids_with_success"] = len(locked & successful)
+        counts["locked_ids_without_success"] = len(locked - successful)
+    counts["distinct_ids"] = len(index)
+    return index, counts, fields
+
+
+def matched_receipt(old: Path, new: Path, country: str, snapshot: str, id_field: str) -> dict:
+    """Compare one authorized cohort. Never emit paths, IDs or cell contents."""
+    snapshot = _clean(snapshot)
+    if not snapshot or id_field not in ID_FIELDS or old.samefile(new):
+        raise ValueError("Require a snapshot, stable ID field and independent files")
+    before, old_counts, old_fields = _match_index(old, COUNTRY_NAMES[country], snapshot, id_field)
+    after, new_counts, new_fields = _match_index(new, COUNTRY_NAMES[country], snapshot, id_field)
+    shared = before.keys() & after.keys()
+    matched = [key for key in shared if before[key] is not None and after[key] is not None]
+    coverage = {}
+    for field in MATCH_FIELDS:
+        if field not in old_fields or field not in new_fields:
+            continue
+        counts = Counter()
+        for key in matched:
+            left = _clean(before[key][field])
+            right = _clean(after[key][field])
+            if left and right:
+                counts["changed" if left != right else "unchanged"] += 1
+            elif left:
+                counts["lost"] += 1
+            elif right:
+                counts["gained"] += 1
+            else:
+                counts["both_empty"] += 1
+        coverage[field] = {
+            k: counts[k] for k in ("changed", "unchanged", "lost", "gained", "both_empty")
+        }
+    return {
+        "country": country,
+        "id_field": id_field,
+        "old": old_counts,
+        "new": new_counts,
+        "old_only_ids": len(before.keys() - after.keys()),
+        "new_only_ids": len(after.keys() - before.keys()),
+        "ambiguous_shared_ids": len(shared) - len(matched),
+        "matched": len(matched),
+        "old_missing_columns": sorted(set(MATCH_FIELDS) - set(old_fields)),
+        "new_missing_columns": sorted(set(MATCH_FIELDS) - set(new_fields)),
+        "coverage": coverage,
+    }
+
+
 def _markdown_report(title: str, payload: dict[str, Any]) -> str:
-    lines = [f"# {title}", "", "```json", json.dumps(payload, ensure_ascii=False, indent=2), "```", ""]
+    lines = [
+        f"# {title}",
+        "",
+        "```json",
+        json.dumps(payload, ensure_ascii=False, indent=2),
+        "```",
+        "",
+    ]
     return "\n".join(lines)
 
 
@@ -241,7 +335,21 @@ def main(argv: Iterable[str] | None = None) -> int:
     compare.add_argument("--new", required=True)
     compare.add_argument("--output", required=True)
 
+    match = sub.add_parser("match")
+    match.add_argument("--country", choices=sorted(COUNTRY_NAMES), required=True)
+    match.add_argument("--snapshot", required=True)
+    match.add_argument("--id-field", choices=ID_FIELDS, required=True)
+    match.add_argument("--old", type=Path, required=True)
+    match.add_argument("--new", type=Path, required=True)
+
     args = parser.parse_args(list(argv) if argv is not None else None)
+    if args.command == "match":
+        try:
+            receipt = matched_receipt(args.old, args.new, args.country, args.snapshot, args.id_field)
+        except (OSError, ValueError, csv.Error):
+            parser.error("Check private input files, country, snapshot, ID and CSV structure")
+        print(json.dumps(receipt, sort_keys=True, indent=2))
+        return 0 if receipt["matched"] and receipt["coverage"] else 2
     if args.command == "audit-legacy":
         payload = audit_legacy_csv(args.source, args.country)
         _write_report(payload, args.output, f"EP24 legacy audit: {COUNTRY_NAMES[args.country]}")
