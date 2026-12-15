@@ -35,6 +35,7 @@ from .evidence_gate import abstain_without_source_evidence
 from .frame import analyze_frames
 from .graph import build_discourse_graph
 from .laclau import discourse_analysis
+from .optional import run_optional_stages
 from .postprocess import postprocess_record
 from .preprocess import preprocess_record
 from .proposals import DiscourseProposal
@@ -48,7 +49,6 @@ from .shared import (
     codebook_revision_source,
     enabled,
     now_iso,
-    record_plugin_failure,
     validate_project_analysis_config,
 )
 from .summary import summarize_record
@@ -215,38 +215,17 @@ def run_canonical_pipeline(
 
     # Optional methods run only after the canonical analysis. Preserve the
     # existing precedence: critical AI takes priority over DNA statement coding.
-    # #949/#380: an extension is opt-in, and neither its absence nor its failure may block the
-    # canonical core. The calls are therefore isolated: a raising plugin is recorded in
-    # `analysis.plugin_failures` and the run continues with its Phase 0-2 result intact. Without
-    # this guard the whole document failed because an optional method did.
-    if enabled(ctx, "critical_ai", default=False):
-        from ..critical_ai import run_optional_critical_ai
-
-        try:
-            run_optional_critical_ai(
-                record,
-                provider=provider,
-                context=ctx,
-                codebook_entries=entries,
-                model=model,
-                allow_cloud_fallback=allow_cloud_fallback,
-            )
-        except Exception as exc:  # noqa: BLE001 - isolation is the point
-            record_plugin_failure(record, "critical_ai", exc)
-    elif enabled(ctx, "dna_statement_coding", default=False):
-        from ..dna_statement_coding import run_optional_dna_statement_coding
-
-        try:
-            run_optional_dna_statement_coding(
-                record,
-                provider=provider,
-                context=ctx,
-                codebook_entries=entries,
-                model=model_for("dna", model),
-                allow_cloud_fallback=allow_cloud_fallback,
-            )
-        except Exception as exc:  # noqa: BLE001 - isolation is the point
-            record_plugin_failure(record, "dna_statement_coding", exc)
+    # Optional methods run only after the canonical analysis, isolated so that an extension's
+    # failure cannot block the core (#949/#380). See stages/optional.py.
+    run_optional_stages(
+        record,
+        provider=provider,
+        ctx=ctx,
+        entries=entries,
+        model=model,
+        model_for=model_for,
+        allow_cloud_fallback=allow_cloud_fallback,
+    )
 
     # 6. Project and persist.
     #    The evidence gate runs before projection so that the graph, the sinks and the stored
