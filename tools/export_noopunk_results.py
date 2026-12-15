@@ -194,11 +194,46 @@ def build_documents(
     return docs
 
 
-def write_documents(collection: Any, documents: Iterable[dict[str, Any]]) -> dict[str, int]:
-    """Insert with the distributed writer's one-current-row semantics.
+def _replace_generation(collection: Any, doc: dict[str, Any], session: Any) -> str:
+    """Replace one current generation in a transaction, or do nothing on repeat."""
+    import hashlib
 
-    ``collection`` is any pymongo-style collection (find_one / insert_one /
-    update_many).
+    query = {
+        "project_id": doc["project_id"],
+        "run_id": doc["run_id"],
+        "source_url": doc["source_url"],
+        "superseded_by": {"$exists": False},
+    }
+    current = collection.find_one(query, session=session)
+    if current is None:
+        raise RuntimeError("Current generation disappeared; reconcile the run before retrying")
+    if current.get("generation_fingerprint") == doc["generation_fingerprint"]:
+        return "skipped"
+    identity = json.dumps(
+        [doc["idempotency_key"], str(current["_id"]), doc["generation_fingerprint"]],
+        ensure_ascii=False,
+    )
+    successor = dict(doc)
+    successor["idempotency_key"] = "noopunk-generation:" + hashlib.sha256(
+        identity.encode()
+    ).hexdigest()
+    inserted = collection.insert_one(successor, session=session)
+    changed = collection.update_one(
+        {"_id": current["_id"], "superseded_by": {"$exists": False}},
+        {"$set": {"superseded_by": inserted.inserted_id}},
+        session=session,
+    )
+    if changed.matched_count != 1:
+        raise RuntimeError("Current generation changed during replacement")
+    return "superseded"
+
+
+def write_documents(collection: Any, documents: Iterable[dict[str, Any]]) -> dict[str, int]:
+    """Append generations without losing the previous result on a failed insert.
+
+    The operator must hold the existing single-writer lease. A new source keeps
+    its historical key. Replacing a generation requires MongoDB transactions;
+    a standalone server must reject the replacement without any mutation.
     """
     counts = {"current": 0, "superseded": 0, "skipped": 0}
     batch = list(documents)
@@ -212,23 +247,22 @@ def write_documents(collection: Any, documents: Iterable[dict[str, Any]]) -> dic
                 "source_url": doc["source_url"],
                 "superseded_by": {"$exists": False},
             },
-            {"_id": 1, "idempotency_key": 1, "generation_fingerprint": 1},
+            {"_id": 1, "generation_fingerprint": 1},
         )
-        if current is not None:
-            if (
-                current.get("idempotency_key") == doc["idempotency_key"]
-                and current.get("generation_fingerprint") == doc["generation_fingerprint"]
-            ):
-                counts["skipped"] += 1
-                continue
-            # Different content: keep history and add a current row (#862 semantics).
-            collection.update_one(
-                {"_id": current["_id"]},
-                {"$set": {"superseded_by": doc["idempotency_key"]}},
-            )
-            counts["superseded"] += 1
-        collection.insert_one(dict(doc))
-        counts["current"] += 1
+        if current is None:
+            collection.insert_one(dict(doc))
+            counts["current"] += 1
+        elif current.get("generation_fingerprint") == doc["generation_fingerprint"]:
+            counts["skipped"] += 1
+        else:
+            # No fallback to a non-atomic two-write operation.
+            with collection.database.client.start_session() as session:
+                outcome = session.with_transaction(
+                    lambda active: _replace_generation(collection, doc, active)
+                )
+            counts[outcome] += 1
+            if outcome == "superseded":
+                counts["current"] += 1
     return counts
 
 
