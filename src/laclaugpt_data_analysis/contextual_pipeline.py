@@ -1,4 +1,5 @@
 """Canonical staged pipeline with stage-specific unified context assembly."""
+
 from __future__ import annotations
 
 from typing import Any
@@ -24,6 +25,7 @@ from .llm.multimodal import FrameAwareProvider
 from .periodic_summary import PeriodicSummaryRepository
 from .rag import RetrievalBackend
 from .stages.ai26_visual import observe_ai26_media
+from .stages.shared import record_plugin_failure
 from .stages.video import media_enabled
 
 
@@ -99,7 +101,9 @@ def run_contextual_canonical_pipeline(
     )
     frame_audit = frame_bundle.audit_snapshot()
     if ai26:
-        observe_ai26_media(record, provider, model, _optional_stage_context(frame_context, caller_context), entries)
+        observe_ai26_media(
+            record, provider, model, _optional_stage_context(frame_context, caller_context), entries
+        )
     else:
         frame_provider = FrameAwareProvider(
             provider,
@@ -166,14 +170,20 @@ def run_contextual_canonical_pipeline(
     )
 
     optional_context = _optional_stage_context(discourse_context, caller_context)
-    run_optional_critical_ai(
-        record,
-        provider=provider,
-        context=optional_context,
-        codebook_entries=entries,
-        model=model,
-        allow_cloud_fallback=allow_cloud_fallback,
-    )
+    # #949/#380: the extension is opt-in and its failure must not block the core. The method gates
+    # itself on configuration, but a raise inside it would still escape the run, so the call is
+    # isolated here as it is in stages/runner.py.
+    try:
+        run_optional_critical_ai(
+            record,
+            provider=provider,
+            context=optional_context,
+            codebook_entries=entries,
+            model=model,
+            allow_cloud_fallback=allow_cloud_fallback,
+        )
+    except Exception as exc:  # noqa: BLE001 - isolation is the point
+        record_plugin_failure(record, "critical_ai", exc)
 
     record = postprocess_record(record, summary, discourse)
     graph = build_discourse_graph(record)

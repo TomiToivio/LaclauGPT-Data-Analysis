@@ -17,6 +17,7 @@ Read these in order to understand what LaclauGPT does to one post:
 `runner.py` is the entry point; every other module is either a stage or the
 infrastructure a stage needs.
 """
+
 from __future__ import annotations
 
 from .graph import build_discourse_graph

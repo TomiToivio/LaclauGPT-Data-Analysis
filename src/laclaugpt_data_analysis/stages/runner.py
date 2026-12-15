@@ -16,6 +16,7 @@ so a researcher can read the science without reading the plumbing.
 
 AI26 frame and temporal video observations require separate explicit opt-ins.
 """
+
 from __future__ import annotations
 
 from datetime import UTC, datetime
@@ -34,6 +35,7 @@ from .evidence_gate import abstain_without_source_evidence
 from .frame import analyze_frames
 from .graph import build_discourse_graph
 from .laclau import discourse_analysis
+from .optional import run_optional_stages
 from .postprocess import postprocess_record
 from .preprocess import preprocess_record
 from .proposals import DiscourseProposal
@@ -87,14 +89,17 @@ def run_canonical_pipeline(
         # what the prompt actually received instead of an empty string, so a stored
         # result can say which priors produced it (issue #459, item 1).
         revision = entries_fingerprint(entries)
-        ctx = ctx.model_copy(update={
-            "codebook_revision": revision,
-            "codebook_provenance": ctx.codebook_provenance or {
-                "effective": {"sha256": revision, "entry_count": len(entries)},
-                "selection": "whole_codebook_as_context_no_per_item_selection",
-                "source": "entries_supplied_to_prompt",
-            },
-        })
+        ctx = ctx.model_copy(
+            update={
+                "codebook_revision": revision,
+                "codebook_provenance": ctx.codebook_provenance
+                or {
+                    "effective": {"sha256": revision, "entry_count": len(entries)},
+                    "selection": "whole_codebook_as_context_no_per_item_selection",
+                    "source": "entries_supplied_to_prompt",
+                },
+            }
+        )
         revision_source = "entries_content_fingerprint"
     # Recorded unconditionally, even with no entries: "the codebook stage ran and
     # supplied nothing" is a different fact from "the stage never ran" (#459, item 2).
@@ -210,28 +215,17 @@ def run_canonical_pipeline(
 
     # Optional methods run only after the canonical analysis. Preserve the
     # existing precedence: critical AI takes priority over DNA statement coding.
-    if enabled(ctx, "critical_ai", default=False):
-        from ..critical_ai import run_optional_critical_ai
-
-        run_optional_critical_ai(
-            record,
-            provider=provider,
-            context=ctx,
-            codebook_entries=entries,
-            model=model,
-            allow_cloud_fallback=allow_cloud_fallback,
-        )
-    elif enabled(ctx, "dna_statement_coding", default=False):
-        from ..dna_statement_coding import run_optional_dna_statement_coding
-
-        run_optional_dna_statement_coding(
-            record,
-            provider=provider,
-            context=ctx,
-            codebook_entries=entries,
-            model=model_for("dna", model),
-            allow_cloud_fallback=allow_cloud_fallback,
-        )
+    # Optional methods run only after the canonical analysis, isolated so that an extension's
+    # failure cannot block the core (#949/#380). See stages/optional.py.
+    run_optional_stages(
+        record,
+        provider=provider,
+        ctx=ctx,
+        entries=entries,
+        model=model,
+        model_for=model_for,
+        allow_cloud_fallback=allow_cloud_fallback,
+    )
 
     # 6. Project and persist.
     #    The evidence gate runs before projection so that the graph, the sinks and the stored
