@@ -16,6 +16,7 @@ so a researcher can read the science without reading the plumbing.
 
 AI26 frame and temporal video observations require separate explicit opt-ins.
 """
+
 from __future__ import annotations
 
 from datetime import UTC, datetime
@@ -47,6 +48,7 @@ from .shared import (
     codebook_revision_source,
     enabled,
     now_iso,
+    record_plugin_failure,
     validate_project_analysis_config,
 )
 from .summary import summarize_record
@@ -87,14 +89,17 @@ def run_canonical_pipeline(
         # what the prompt actually received instead of an empty string, so a stored
         # result can say which priors produced it (issue #459, item 1).
         revision = entries_fingerprint(entries)
-        ctx = ctx.model_copy(update={
-            "codebook_revision": revision,
-            "codebook_provenance": ctx.codebook_provenance or {
-                "effective": {"sha256": revision, "entry_count": len(entries)},
-                "selection": "whole_codebook_as_context_no_per_item_selection",
-                "source": "entries_supplied_to_prompt",
-            },
-        })
+        ctx = ctx.model_copy(
+            update={
+                "codebook_revision": revision,
+                "codebook_provenance": ctx.codebook_provenance
+                or {
+                    "effective": {"sha256": revision, "entry_count": len(entries)},
+                    "selection": "whole_codebook_as_context_no_per_item_selection",
+                    "source": "entries_supplied_to_prompt",
+                },
+            }
+        )
         revision_source = "entries_content_fingerprint"
     # Recorded unconditionally, even with no entries: "the codebook stage ran and
     # supplied nothing" is a different fact from "the stage never ran" (#459, item 2).
@@ -210,28 +215,38 @@ def run_canonical_pipeline(
 
     # Optional methods run only after the canonical analysis. Preserve the
     # existing precedence: critical AI takes priority over DNA statement coding.
+    # #949/#380: an extension is opt-in, and neither its absence nor its failure may block the
+    # canonical core. The calls are therefore isolated: a raising plugin is recorded in
+    # `analysis.plugin_failures` and the run continues with its Phase 0-2 result intact. Without
+    # this guard the whole document failed because an optional method did.
     if enabled(ctx, "critical_ai", default=False):
         from ..critical_ai import run_optional_critical_ai
 
-        run_optional_critical_ai(
-            record,
-            provider=provider,
-            context=ctx,
-            codebook_entries=entries,
-            model=model,
-            allow_cloud_fallback=allow_cloud_fallback,
-        )
+        try:
+            run_optional_critical_ai(
+                record,
+                provider=provider,
+                context=ctx,
+                codebook_entries=entries,
+                model=model,
+                allow_cloud_fallback=allow_cloud_fallback,
+            )
+        except Exception as exc:  # noqa: BLE001 - isolation is the point
+            record_plugin_failure(record, "critical_ai", exc)
     elif enabled(ctx, "dna_statement_coding", default=False):
         from ..dna_statement_coding import run_optional_dna_statement_coding
 
-        run_optional_dna_statement_coding(
-            record,
-            provider=provider,
-            context=ctx,
-            codebook_entries=entries,
-            model=model_for("dna", model),
-            allow_cloud_fallback=allow_cloud_fallback,
-        )
+        try:
+            run_optional_dna_statement_coding(
+                record,
+                provider=provider,
+                context=ctx,
+                codebook_entries=entries,
+                model=model_for("dna", model),
+                allow_cloud_fallback=allow_cloud_fallback,
+            )
+        except Exception as exc:  # noqa: BLE001 - isolation is the point
+            record_plugin_failure(record, "dna_statement_coding", exc)
 
     # 6. Project and persist.
     #    The evidence gate runs before projection so that the graph, the sinks and the stored
