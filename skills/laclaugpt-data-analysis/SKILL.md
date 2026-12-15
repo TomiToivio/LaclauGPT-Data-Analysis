@@ -2,6 +2,14 @@
 name: laclaugpt-data-analysis
 description: Unified scientific analysis, multimodal semiotics, discourse cartography, quality auditing and distributed Analysis operations.
 ---
+## Legacy repository lifecycle — 15 December 2026
+
+Under [umbrella #382](https://github.com/TomiToivio/LaclauGPT/issues/382), [Multimodal-Analysis](https://github.com/TomiToivio/LaclauGPT-Multimodal-Analysis) and [TikTok-Scraper](https://github.com/TomiToivio/LaclauGPT-TikTok-Scraper) are read-only historical research archives, not active development targets. Route all analysis changes to [Data Analysis](https://github.com/TomiToivio/LaclauGPT-Data-Analysis) and collection changes to [Data Collection](https://github.com/TomiToivio/LaclauGPT-Data-Collection). Harvest only missing useful behavior from pinned historical revisions with attribution, license and tests; never write code or schedule maintenance in the archives. Preserve citations and history. EP24 compatibility remains optional; generic core and privacy gates unchanged. Formal archive settings are tracked separately in #382.
+
+Collaboratively maintained by Tomi Toivio + LaclauGPT + Language + Internet.
+
+AI (愛) - Don't Collapse The Wave Function!
+
 
 **Publication policy (2026-12-08): The former phases 1–4 are retired and irrelevant to current planning.** Tomi owns four separate manuscripts, listed in [MANUSCRIPTS.md](https://github.com/TomiToivio/LaclauGPT/blob/main/MANUSCRIPTS.md): the AI26 project plan (the only dated deadline), the AC/DT discourse engine, the AC/DT assemblages-and-graphs extension, and the AI26 preliminary results. They are separate publications, not sequential phases. Do not plan, prioritize or organize current research by phase. Existing phase-labelled documents and identifiers are historical or compatibility material only. Collection, Analysis and Visualization evolve continuously on `main`; preserve scientific, privacy, provenance and module-boundary constraints.
 
