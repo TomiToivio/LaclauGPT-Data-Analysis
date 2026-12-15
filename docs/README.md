@@ -118,6 +118,7 @@ title, so it cannot drift from what the file says about itself. Start with
 - [Hungary26 reprocessing on CSC Roihu](HUNGARY26_ROIHU.md)
 - [Issue #19 source audit](ISSUE_19_SOURCE_AUDIT.md)
 - [Legacy discourse-analysis parity](LEGACY_DISCOURSE_PARITY.md)
+- [Legacy harvest audit (#382)](LEGACY_HARVEST_382.md)
 - [Phase 1 legacy-code audit and quarantine](LEGACY_PHASE1_AUDIT.md)
 - [EP2024 multimodal migration map](MULTIMODAL_MIGRATION.md)
 - [Phase 1 codebooks and settings](PHASE1_CODEBOOKS_SETTINGS.md)
