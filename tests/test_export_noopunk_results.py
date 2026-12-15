@@ -139,10 +139,51 @@ def test_fingerprint_ignores_nothing_and_is_stable():
     assert fingerprint({"output": a}) != fingerprint({"output": {**a, "y": "other"}})
 
 
+class _Transaction:
+    def __init__(self, collection):
+        self.collection = collection
+
+    def __enter__(self):
+        import copy
+
+        self.snapshot = copy.deepcopy(self.collection.docs)
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        if exc_type is not None:
+            self.collection.docs = self.snapshot
+        return False
+
+
+class _Session:
+    def __init__(self, collection):
+        self.collection = collection
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def start_transaction(self):
+        return _Transaction(self.collection)
+
+
+class _Client:
+    """Models a replica-set client: supersedes are transactional (module #359)."""
+
+    def __init__(self, collection):
+        self.collection = collection
+
+    def start_session(self):
+        return _Session(self.collection)
+
+
 class _FakeResults:
     def __init__(self):
         self.docs = []
         self.next_id = 1
+        self.database = type("Database", (), {"client": _Client(self)})()
 
     def find_one(self, query, projection=None):
         for d in self.docs:
@@ -156,16 +197,18 @@ class _FakeResults:
                     "_id": d["_id"],
                     "idempotency_key": d.get("idempotency_key"),
                     "generation_fingerprint": d.get("generation_fingerprint"),
+                    "generation_id": d.get("generation_id"),
                 }
         return None
 
-    def update_one(self, filt, upd):
+    def update_one(self, filt, upd, **kwargs):
         for d in self.docs:
             if d.get("_id") == filt["_id"]:
                 d["superseded_by"] = upd["$set"]["superseded_by"]
                 return
 
-    def insert_one(self, doc):
+    def insert_one(self, doc, **kwargs):
+        doc = dict(doc)
         doc["_id"] = self.next_id
         self.next_id += 1
         self.docs.append(doc)
