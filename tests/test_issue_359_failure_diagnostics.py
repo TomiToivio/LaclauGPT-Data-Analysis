@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 
 import pytest
+from pydantic import BaseModel, ValidationError
 
 from laclaugpt_data_analysis.failure_diagnostics import (
     describe_failure,
@@ -68,8 +69,7 @@ def test_finish_reason_and_response_length_are_counts_not_content() -> None:
     line = format_failure(record)
     assert "response_chars=900" in line
     assert "aaaaaaaa" not in line
-    # Our own exception class is quotable, in bounded form: it describes a condition
-    # ("output stopped at the ceiling"), not a payload.
+    assert "message" not in record
     assert "truncated_output" in line
 
 
@@ -130,3 +130,24 @@ def test_empty_diagnostics_do_not_grow_a_spurious_shape(value) -> None:
     kept = bounded_failure_diagnostics(value)
     assert "reason_code" not in kept
     assert kept.get("infrastructure") is True if value and value.get("infrastructure") else True
+
+
+def test_validation_error_input_never_leaks() -> None:
+    class Payload(BaseModel):
+        number: int
+
+    with pytest.raises(ValidationError) as caught:
+        Payload.model_validate({"number": "PRIVATE SOURCE TEXT"})
+    record = describe_failure(caught.value)
+    assert record["reason_code"] == "schema_validation"
+    assert "message" not in record
+    assert "PRIVATE SOURCE TEXT" not in format_failure(record)
+
+
+def test_value_error_message_is_not_trusted() -> None:
+    for exc in (
+        ValueError("PRIVATE SOURCE TEXT"),
+        ValueError("task/run manifest mismatch: PRIVATE SOURCE TEXT"),
+        LLMTruncationError("PRIVATE SOURCE TEXT"),
+    ):
+        assert "PRIVATE SOURCE TEXT" not in format_failure(describe_failure(exc))
