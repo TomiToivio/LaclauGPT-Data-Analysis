@@ -1,17 +1,32 @@
-# Adapted from Tomi Toivio / LaclauGPT-Multimodal-Analysis at 5978efc74cf30cd985b4670f133170d2d581c426 (CC0 1.0 Universal).
-"""Non-blocking stage eligibility and selective reprocessing (#342).
+"""Harvested EP24 stage eligibility and scope, held to the contract the legacy tests state (#342, #380).
+
+Ported from TomiToivio/LaclauGPT-Multimodal-Analysis (`tests/test_ep24_eligibility_342.py`,
+`tests/test_ep24_issue95_scope_metadata.py`, `tests/test_issue346_step_scope.py`) at
+7655b88db000a43a4a18e72494dc0ee9c55c454a, CC0 1.0 Universal.
 
 The contract these tests pin:
 
 * usable output is **never** reselected, whatever a stale flag says;
 * usable input with no output **is** selected, even when the predecessor is called partial;
 * a stage that legitimately produced nothing is not rerun unless asked;
-* the manifest is deterministic and contains no research content.
+* the manifest is deterministic and carries no research content;
+* both harvested modules stay pure — no storage driver, no dataframe library, no environment write.
+
+They import the packaged modules, never the legacy scripts: the scripts read the private environment at
+import time, which would set process-wide variables and break unrelated tests.
 """
 
 from __future__ import annotations
 
+import ast
+from pathlib import Path
+
+import pytest
+
 from laclaugpt_data_analysis.ep24_compat import eligibility as el
+from laclaugpt_data_analysis.ep24_compat import scope
+
+PACKAGE = Path(el.__file__).parent
 
 
 def row(**fields) -> dict:
@@ -60,6 +75,43 @@ def test_usable_input_and_no_record_means_never_run() -> None:
     verdict = el.assess(row(asr_transcript="text"), 6)
     assert verdict.execution_status == el.NOT_RUN
     assert verdict.retry_eligible is True
+
+
+def test_failed_output_keeps_status_and_diagnostic_but_can_feed_downstream() -> None:
+    verdict = el.assess(row(laclau_status="error", laclau_summary_md="usable"), 6)
+    assert verdict.execution_status == el.FAILED
+    assert "status=error" in verdict.diagnostic
+    assert verdict.usable_by_downstream
+    assert not verdict.retry_eligible
+    manifest = el.select_reprocess([row(laclau_status="error", laclau_summary_md="usable")], [6])
+    entry = manifest["skipped"][0]
+    assert entry["execution_status"] == el.FAILED
+    assert entry["output_available"] is True
+    assert entry["retry_eligible"] is False
+
+
+def test_success_without_artifact_is_not_usable_by_downstream() -> None:
+    assert not el.assess(row(summary_quality_status="ok"), 4).usable_by_downstream
+
+
+def test_canonical_video_json_is_preserved_with_original_failure_status() -> None:
+    verdict = el.assess(row(vllm_video_status="error", vllm_video_structured_json='{"x": 1}'), 3)
+    assert verdict.output_available
+    assert verdict.execution_status == el.FAILED
+    assert not verdict.retry_eligible
+
+
+@pytest.mark.parametrize("status", ["error", "ok", ""])
+def test_relocated_output_is_not_scheduled_even_with_failure_or_include_empty(status: str) -> None:
+    verdict = el.assess(
+        row(vllm_video_status=status),
+        3,
+        include_empty=True,
+        elided_fields={"vllm_video_structured_json"},
+    )
+    assert verdict.reason_code == "unverifiable_output"
+    assert not verdict.retry_eligible
+    assert not verdict.output_available
 
 
 # --- non-blocking inputs -----------------------------------------------------------------
@@ -127,6 +179,7 @@ def test_manifest_is_deterministic() -> None:
     first = el.select_reprocess(rows, [6, 7])
     second = el.select_reprocess(list(reversed(rows)), [6, 7])
     assert first["selected"] == second["selected"]
+    assert first["counts"] == second["counts"]
 
 
 def test_summary_line_is_one_line() -> None:
@@ -139,6 +192,39 @@ def test_summary_line_is_one_line() -> None:
 def test_records_without_identity_are_ignored() -> None:
     manifest = el.select_reprocess([{"asr_transcript": "x"}], [6])
     assert manifest["selected"] == [] and manifest["skipped"] == []
+
+
+def test_manifest_carries_no_research_content() -> None:
+    """Ids, countries, stage numbers and reason codes only: a dry-run manifest is not a dataset."""
+    manifest = el.select_reprocess(
+        [row(record_id="r1", asr_transcript="a long verbatim transcript of the source")], [6]
+    )
+    allowed = {
+        "record_id",
+        "country",
+        "stage",
+        "reason_code",
+        "execution_status",
+        "output_available",
+        "retry_eligible",
+    }
+    for entry in [*manifest["selected"], *manifest["skipped"]]:
+        assert set(entry) == allowed
+        assert "verbatim transcript" not in str(entry)
+
+
+# --- prefilter ---------------------------------------------------------------------------
+
+
+def test_nonblocking_query_does_not_require_a_complete_predecessor() -> None:
+    query = el.nonblocking_query(6)
+    assert "step5_status.status" not in str(query)
+    assert "DELETE" in str(query)
+
+
+def test_video_prefilter_requires_frames() -> None:
+    query = el.nonblocking_query(3)
+    assert "frame_file" in query and "frame_timestamp_seconds" in query
 
 
 def test_dry_run_schedules_zero_already_successful_pairs() -> None:
@@ -166,7 +252,7 @@ def test_dry_run_schedules_zero_already_successful_pairs() -> None:
             "frame_timestamp_seconds": "1",
         },
     ]
-    by_id = {row["record_id"]: row for row in rows}
+    by_id = {entry["record_id"]: entry for entry in rows}
     manifest = el.select_reprocess(rows, list(range(1, 8)))
     for entry in manifest["selected"]:
         assert not el.output_present(by_id[entry["record_id"]], entry["stage"]), entry
@@ -177,44 +263,57 @@ def test_repeating_a_dry_run_produces_the_same_selection() -> None:
     assert el.select_reprocess(rows, [6, 7]) == el.select_reprocess(rows, [6, 7])
 
 
-def test_failed_output_keeps_status_and_diagnostic_but_can_feed_downstream():
-    verdict = el.assess(row(laclau_status="error", laclau_summary_md="usable"), 6)
-    assert verdict.execution_status == el.FAILED
-    assert "status=error" in verdict.diagnostic
-    assert verdict.usable_by_downstream
-    assert not verdict.retry_eligible
-    manifest = el.select_reprocess([row(laclau_status="error", laclau_summary_md="usable")], [6])
-    entry = manifest["skipped"][0]
-    assert entry["execution_status"] == el.FAILED
-    assert entry["output_available"] is True
-    assert entry["retry_eligible"] is False
+# --- scope (#380) -------------------------------------------------------------------------
 
 
-def test_success_without_artifact_is_not_usable_by_downstream():
-    assert not el.assess(row(summary_quality_status="ok"), 4).usable_by_downstream
+def test_the_numbered_pipeline_is_zero_to_nine_and_nothing_is_paused() -> None:
+    assert scope.ACTIVE_STEPS == tuple(range(10))
+    assert scope.PAUSED_STEPS == ()
+    assert scope.default_last_step() == 9
+    assert scope.paused_included() is True
 
 
-def test_canonical_video_json_is_preserved_with_original_failure_status():
-    verdict = el.assess(row(vllm_video_status="error", vllm_video_structured_json='{"x": 1}'), 3)
-    assert verdict.output_available
-    assert verdict.execution_status == el.FAILED
-    assert not verdict.retry_eligible
+def test_an_unknown_step_is_refused_by_name() -> None:
+    assert scope.allows(9) is True
+    assert scope.allows(10) is False
+    assert scope.scope_label(10) == "unknown"
+    with pytest.raises(ValueError, match=r"expected 0\.\.9"):
+        scope.guard(10)
+    assert scope.guard(0) is None
 
 
-def test_relocated_output_is_not_scheduled_even_with_failure_or_include_empty():
-    for status in ("error", "ok", ""):
-        verdict = el.assess(
-            row(vllm_video_status=status),
-            3,
-            include_empty=True,
-            elided_fields={"vllm_video_structured_json"},
-        )
-        assert verdict.reason_code == "unverifiable_output"
-        assert not verdict.retry_eligible
-        assert not verdict.output_available
+def test_the_paused_switch_name_is_documented_not_used() -> None:
+    """The variable is accepted as a compatibility input; the module never reads the environment."""
+    assert scope.INCLUDE_PAUSED_ENV == "EP24_INCLUDE_PAUSED_STEPS"
+    source = (PACKAGE / "scope.py").read_text(encoding="utf-8")
+    assert "os.environ" not in source and "getenv" not in source
 
 
-def test_exclusions_and_unknown_steps():
+# --- the harvest stays pure ---------------------------------------------------------------
+
+
+@pytest.mark.parametrize("module", ["eligibility.py", "scope.py"])
+def test_no_storage_or_dataframe_driver_is_imported(module: str) -> None:
+    """A compatibility module that pulls a driver in cannot be imported by a test or a CLI cheaply."""
+    tree = ast.parse((PACKAGE / module).read_text(encoding="utf-8"))
+    imported: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            imported.update(alias.name.split(".")[0] for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            imported.add(node.module.split(".")[0])
+    assert imported & {"pymongo", "redis", "pandas", "requests"} == set()
+
+
+def test_the_harvest_is_not_wired_into_the_live_orchestrator() -> None:
+    """Documented gap: the orchestrator still gates on predecessor status, and changing it needs review."""
+    orchestrator = (
+        PACKAGE.parent / "pipelines" / "ep24" / "src" / "ep24_stage_orchestrator.py"
+    ).read_text(encoding="utf-8")
+    assert "ep24_compat" not in orchestrator
+
+
+def test_exclusions_and_unknown_steps() -> None:
     for field, value in [
         ("processing_status", "DELETE"),
         ("laclau_status", "running"),
@@ -222,13 +321,11 @@ def test_exclusions_and_unknown_steps():
         ("laclau_status", "skipped"),
     ]:
         assert not el.assess(row(asr_transcript="x", **{field: value}), 6).retry_eligible
-    import pytest
-
     with pytest.raises(ValueError):
         el.assess(row(), 10)
 
 
-def test_filter_and_elisions_are_consistent_across_rows():
+def test_filter_and_elisions_are_consistent_across_rows() -> None:
     rows = [row(record_id=i, laclau_status="sensitive detail") for i in ("a", "b")]
     rows.append(row(country="", asr_transcript="text"))
     plan = el.select_reprocess(
@@ -241,3 +338,17 @@ def test_filter_and_elisions_are_consistent_across_rows():
     assert plan["counts"]["skipped"] == 2
     assert "sensitive detail" not in str(plan)
     assert not el.select_reprocess(rows, [6], countries=[])["selected"]
+
+
+
+def test_frame_quality_flag_is_not_an_artifact() -> None:
+    verdict = el.assess(row(frame_analysis_status="error", frame_quality_status="REPROCESS"), 2)
+    assert not verdict.output_available
+    assert verdict.retry_eligible
+
+
+@pytest.mark.parametrize("step, status_field", [(7, "dna_status"), (8, "sna_status")])
+def test_recorded_errors_respect_retry_policy(step: int, status_field: str) -> None:
+    verdict = el.assess(row(**{status_field: "error"}), step, retry_errors=False)
+    assert verdict.execution_status == el.FAILED
+    assert not verdict.retry_eligible

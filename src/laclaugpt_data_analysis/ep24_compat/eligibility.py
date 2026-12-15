@@ -1,10 +1,34 @@
-# Adapted from Tomi Toivio / LaclauGPT-Multimodal-Analysis at 5978efc74cf30cd985b4670f133170d2d581c426 (CC0 1.0 Universal).
-"""Offline EP24 retry review for historical export rows. Never starts jobs."""
+"""Non-blocking EP24 stage eligibility: what may run, what must not be re-run, and why (#342).
+
+The pipeline used to gate a stage on its predecessor's ``status == "complete"``. That is stricter than the
+rules require, and it is why a partial upstream stage stopped everything behind it: a record with a usable
+transcript but no video never reached discourse, DNA, SNA or RDF.
+
+Four things are kept separate here, because collapsing them is what produced the confusion in #333:
+
+* **execution status** — what the stage did: not_run / running / succeeded / partial / failed / skipped
+* **usable output** — whether the artifact a consumer needs is actually present
+* **diagnostic** — why, in one line, without rewriting history
+* **retry eligibility** — whether this record/stage should be picked up again
+
+The rule that matters most: **a record with usable output is never retried**, even if an old failure flag or
+an empty index cell says otherwise. Conversely an old failure flag does not make a stage retryable when a
+valid result exists.
+
+This module is storage-agnostic and pure: it reads row mappings, returns decisions, and never touches Mongo,
+files or the network. It is **not wired into the live EP24 orchestrator** — ``ep24_stage_orchestrator.py``
+still gates on predecessor status, and changing it is a behavioural change of the compatibility path that
+needs its own review. Harvesting the decision logic first makes that review a small one.
+
+Source: TomiToivio/LaclauGPT-Multimodal-Analysis at 7655b88db000a43a4a18e72494dc0ee9c55c454a (CC0 1.0
+Universal); see docs/LEGACY_HARVEST_382.md.
+"""
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, Iterable, Mapping, Sequence
+from typing import Any
 
 #: Execution status. Deliberately finer than the two-state success/failure the orchestrator had.
 NOT_RUN = "not_run"
@@ -19,8 +43,9 @@ USABLE_STATUSES = frozenset({SUCCEEDED, PARTIAL})
 
 #: Fields that, when non-empty, prove a stage produced something a downstream consumer can read.
 OUTPUT_FIELDS: dict[int, tuple[str, ...]] = {
+    0: ("processing_status",),
     1: ("asr_transcript", "ocr_1", "frame_file"),
-    2: ("frame_analysis_1", "frame_quality_status"),
+    2: ("frame_analysis_1",),
     3: (
         "vllm_video_analysis",
         "vllm_structured_output",
@@ -37,14 +62,15 @@ OUTPUT_FIELDS: dict[int, tuple[str, ...]] = {
 
 #: Status field per stage, where the pipeline records one.
 STATUS_FIELDS: dict[int, str] = {
+    0: "processing_status",
     1: "preprocess_status",
     2: "frame_analysis_status",
     3: "vllm_structured_status",
     4: "summary_quality_status",
     5: "",
     6: "laclau_status",
-    7: "",
-    8: "",
+    7: "dna_status",
+    8: "sna_status",
     9: "",
 }
 
@@ -53,8 +79,8 @@ SUCCESS_WORDS = frozenset(
 )
 
 #: The minimum a stage needs from its predecessor, expressed as *data*, not as a predecessor status.
-#: Absence of one route is not absence of all routes: text-only records can reach discourse without
-#: video, and DNA can be extracted from partial discourse.
+#: Absence of one route is not absence of all routes: text-only records can reach discourse without video,
+#: and DNA can be extracted from partial discourse.
 INPUT_ROUTES: dict[int, tuple[tuple[str, ...], ...]] = {
     1: (("processing_status",),),
     2: (("frame_file", "frame_timestamp_seconds"), ("asr_transcript",)),
@@ -143,13 +169,13 @@ def assess(
 
     * usable output -> recorded status retained, never retryable
     * output relocated outside the index -> unverifiable, never retryable from this snapshot
-    * status says success but no output -> partial, retry only on request
+    * status says success but no output -> partial, retryable only when asked (``include_empty``)
     * status says failure with no output -> failed, retryable
     * no output, no status, no usable input -> skipped (recorded, not retried)
     * no output, no status, usable input -> not_run, retryable
     """
     if step not in OUTPUT_FIELDS:
-        raise ValueError("Expected historical EP24 step 1–9")
+        raise ValueError("Expected historical EP24 step 0–9")
     if _text(row.get("processing_status")).lower() == "delete":
         return Assessment(step, SKIPPED, False, "excluded", False, "deleted")
     has_output = output_present(row, step)
@@ -193,9 +219,9 @@ def assess(
         )
 
     if status and status in SUCCESS_WORDS:
-        # The stage claims success but the consumer-facing artifact is missing. Retrying is opt-in:
-        # this is also the signature of a genuinely empty result, and rerunning those by default would
-        # spend compute to rediscover that nothing was there.
+        # The stage claims success but the consumer-facing artifact is missing. Retrying is opt-in: this is
+        # also the signature of a genuinely empty result, and rerunning those by default would spend compute
+        # to rediscover that nothing was there.
         return Assessment(
             step,
             PARTIAL,
@@ -225,8 +251,9 @@ def select_reprocess(
 ) -> dict[str, Any]:
     """Build the manifest a selective rerun needs: what to run, what to skip, and why.
 
-    Deterministic: sorted by country, record id and stage, so two runs produce the same manifest and a diff is
-    meaningful.
+    Deterministic: sorted by country then record id then stage, so two runs produce the same manifest and a
+    diff is meaningful. The manifest carries ids, stage numbers, reason codes and normalised execution status — no source
+    text, no titles, no research content.
     """
     steps = tuple(dict.fromkeys(steps))
     elisions = {c.strip().lower(): set(fields) for c, fields in (elided_by_country or {}).items()}
@@ -282,6 +309,42 @@ def _count_reasons(entries: list[dict[str, Any]]) -> dict[str, int]:
     for entry in entries:
         counts[entry["reason_code"]] = counts.get(entry["reason_code"], 0) + 1
     return dict(sorted(counts.items()))
+
+
+def nonblocking_query(step: int, *, retry_errors: bool = True) -> dict[str, Any]:
+    """A Mongo prefilter for a non-blocking stage run.
+
+    Deliberately *wider* than the old ``predecessor.status == complete`` gate: it requires the data the
+    stage actually consumes and leaves the precise decision to :func:`assess` on the fetched rows, where
+    partial upstream evidence is visible. A prefilter cannot express "any of three input routes" cleanly
+    without risking a false negative, so it only excludes rows that obviously cannot run.
+    """
+    query: dict[str, Any] = {}
+    if step == 1:
+        query["processing_status"] = {"$nin": ["DELETE", "delete"]}
+    elif step == 2:
+        query["$or"] = [
+            {"frame_file": {"$exists": True, "$nin": ["", None]}},
+            {"asr_transcript": {"$exists": True, "$nin": ["", None]}},
+        ]
+    elif step == 3:
+        query["frame_file"] = {"$exists": True, "$nin": ["", None]}
+        query["frame_timestamp_seconds"] = {"$exists": True, "$nin": ["", None]}
+    elif step >= 6:
+        # The old gate demanded processing_status OK for everything downstream. Keep that only where the
+        # research design requires it (records marked DELETE are excluded), and let the row-level
+        # assessment decide the rest.
+        query["processing_status"] = {"$nin": ["DELETE", "delete"]}
+    if not retry_errors:
+        query["$and"] = [
+            {
+                "$or": [
+                    {f"step{step}_status.status": {"$exists": False}},
+                    {f"step{step}_status.status": {"$in": ["pending", "retry"]}},
+                ]
+            }
+        ]
+    return query
 
 
 def summary_line(manifest: Mapping[str, Any]) -> str:
