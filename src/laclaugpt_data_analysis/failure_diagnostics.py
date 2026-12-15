@@ -12,9 +12,8 @@ it is convenient turns the failure collection into a copy of the corpus. A *coun
 response and a *named* reason answer the operational question — did the model stop early, did
 the provider return nothing, was the schema wrong — without that copy.
 
-Exception classes we own are safe to quote: their messages are written here, describe a
-condition rather than a payload, and are still truncated and whitespace-collapsed so a long
-one cannot smuggle content.
+Exception messages are never trusted by class alone. Preserve only a fixed diagnosis
+for the known manifest mismatch contract; never copy its dynamic suffix.
 """
 
 from __future__ import annotations
@@ -38,24 +37,6 @@ REASON_BY_CLASS: dict[str, str] = {
     "QuotaExceeded": "object_store_quota",
 }
 
-#: Classes whose message is ours, not a provider's: safe in bounded form.
-#: Only the three classes whose text this module's own callers write. ``ProviderError`` and
-#: ``TransientProviderError`` are excluded on purpose: adapters raise them with whatever the
-#: upstream said, so their message can carry the request or the response body.
-QUOTABLE_CLASSES = frozenset(
-    {
-        "LLMTruncationError",
-        "LLMEmptyResponseError",
-        "LLMNotScheduledError",
-        # Raised by this pipeline's own contract validators ("task/run manifest mismatch:
-        # codebook_revision"), where the message *is* the diagnosis. Still bounded to 160 chars.
-        "ValueError",
-    }
-)
-
-_MAX_QUOTED_CHARS = 160
-
-
 def _class_names(exc: BaseException) -> list[str]:
     return [cls.__name__ for cls in type(exc).__mro__]
 
@@ -69,11 +50,10 @@ def reason_code(exc: BaseException) -> str:
 
 
 def _quoted_message(exc: BaseException) -> str:
-    """A short message only for the exception classes this project writes itself."""
-    if not any(name in QUOTABLE_CLASSES for name in _class_names(exc)):
-        return ""
-    text = " ".join(str(exc).split())
-    return text[:_MAX_QUOTED_CHARS]
+    """Preserve a fixed contract diagnosis, never arbitrary exception text."""
+    if type(exc) is ValueError and str(exc).startswith("task/run manifest mismatch: "):
+        return "task/run manifest mismatch"
+    return ""
 
 
 def _response_chars(exc: BaseException) -> int | None:
