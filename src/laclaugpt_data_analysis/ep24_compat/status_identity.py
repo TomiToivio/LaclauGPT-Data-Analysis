@@ -7,6 +7,7 @@ breaks unrelated tests. The arithmetic lives here instead, over the two reads a 
 This is *reporting*, not the gate: the resume hard stop is ``scripts/ep24/preflight_pilot.py``, which also
 checks dataset isolation and stale claims. One gate, one home.
 """
+
 # Ported from Tomi Toivio / LaclauGPT-Multimodal-Analysis at 7655b88db000a43a4a18e72494dc0ee9c55c454a.
 # CC0 1.0 Universal. Optional EP24 reporting only; no database connection here.
 from __future__ import annotations

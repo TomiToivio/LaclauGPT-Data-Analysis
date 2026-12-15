@@ -7,6 +7,7 @@ reporting arithmetic to that.
 They import the pure module, never the CLI: `ep24_status.py` loads the private environment at import time,
 which would set `LACLAUGPT_MONGO_*` for the whole pytest process and break unrelated tests.
 """
+
 from __future__ import annotations
 
 from laclaugpt_data_analysis.ep24_compat.status_identity import identity_summary
@@ -57,5 +58,8 @@ def test_rows_without_a_stable_id_are_not_counted_as_duplicates():
 
 def test_an_empty_collection_reports_zeros_rather_than_failing():
     assert identity_summary(FakeCollection([])) == {
-        "total": 0, "unique": 0, "duplicates": 0, "missing_id": 0,
+        "total": 0,
+        "unique": 0,
+        "duplicates": 0,
+        "missing_id": 0,
     }
