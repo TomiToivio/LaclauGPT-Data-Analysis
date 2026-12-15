@@ -1,4 +1,9 @@
-"""EP24 compatibility-profile round trip through the canonical pipeline (#359).
+"""EP24 compatibility profile: the *pipeline-level* round trip (#359).
+
+Companion to PR #966, which guarantees the *envelope* module
+(`ep24_compat/roundtrip.py`) returns a legacy payload exactly as it left. This
+test covers the other surface: what happens to a legacy EP24 record when it is
+actually run through the canonical pipeline core.
 
 Owner acceptance item: "explicit EP24 compatibility profile round trip … no loss
 of existing fields". The `ep24_compat` contract module is review-only and inert;
