@@ -207,6 +207,4 @@ def test_ep24_round_trip_is_idempotent():
     # Rendered prompts are identical apart from the embedded run timestamps.
     for r1, r2 in zip(p1.requests, p2.requests, strict=True):
         assert _substantive(r1.user) == _substantive(r2.user)
-    assert list(first.intermediate.stage_outputs) == list(
-        second.intermediate.stage_outputs
-    )
+    assert list(first.intermediate.stage_outputs) == list(second.intermediate.stage_outputs)
