@@ -218,3 +218,118 @@ def demand_assertion_canonical_metadata(assertion: DemandAssertion) -> dict[str,
     if assertion.addressee is not None:
         metadata["addressee"] = assertion.addressee
     return metadata
+
+
+# --- Membership consistency (#925/#935 checklist: disagreement is insufficient evidence) ----------
+# A popular scope is a claim about *membership*: "this demand is linked to those demands". Two records can
+# disagree about that. The checklist is explicit that such a disagreement is reported as insufficient
+# evidence and is never silently repaired — picking a winner would erase exactly the case a reviewer needs
+# to see. These models are read-only: no assertion is mutated, no scope is rewritten, no chain is edited.
+
+
+class MembershipConflictKind(StrEnum):
+    """The three ways two otherwise valid demand records can disagree about membership."""
+
+    SCOPE_CONTRADICTION = "scope_contradiction"  # A says popular-with-B; B says it is isolated
+    ASYMMETRIC_LINK = "asymmetric_link"  # A links B, but B does not link A back
+    DANGLING_REFERENCE = "dangling_reference"  # a chain names a demand id that is not in the set
+
+
+class MembershipConflict(BaseModel):
+    """One disagreement, with the evidence a reviewer needs and an explicit abstention verdict."""
+
+    kind: MembershipConflictKind
+    demand_ids: list[str] = Field(min_length=1)
+    reason: str = Field(min_length=1)
+    verdict: str = Field(
+        default="insufficient_evidence",
+        description="always insufficient_evidence — the check never chooses between the records",
+    )
+
+
+class MembershipReport(BaseModel):
+    """The whole consistency picture for one set of demand assertions."""
+
+    checked: int = Field(ge=0)
+    consistent: bool
+    conflicts: list[MembershipConflict] = Field(default_factory=list)
+
+    @property
+    def verdict(self) -> str:
+        """Consistent, or insufficient evidence — never a repaired scope."""
+        return "consistent" if self.consistent else "insufficient_evidence"
+
+
+def check_membership_consistency(assertions: list[DemandAssertion]) -> MembershipReport:
+    """Report disagreements about demand membership; never repair them.
+
+    Three rules, each a failure mode the issue names:
+
+    - **A scope contradiction.** One record claims a popular chain that includes another demand, while that
+      other demand asserts it is democratic (isolated). Both cannot be true. Reported, not resolved.
+    - **An asymmetric link.** A's chain lists B, but B's chain does not list A. A one-sided link is weaker
+      than a stated equivalence, so it is flagged rather than read as a chain.
+    - **A dangling reference.** A chain names a demand id that is absent from the set; membership cannot be
+      checked against a record that is not there.
+
+    Consistent chains produce no conflicts. Duplicate ids are the caller's error and raise ``ValueError``:
+    membership is meaningless when two records share an identity.
+    """
+    by_id: dict[str, DemandAssertion] = {}
+    for assertion in assertions:
+        if assertion.demand_id in by_id:
+            raise ValueError(f"duplicate demand id in membership check: {assertion.demand_id}")
+        by_id[assertion.demand_id] = assertion
+
+    conflicts: list[MembershipConflict] = []
+
+    for assertion in assertions:
+        chain = assertion.chain
+        if chain is None:
+            continue
+        for linked_id in chain.linked_demand_ids:
+            if linked_id == assertion.demand_id:
+                continue  # a self-reference is a malformed chain, handled by ChainEvidence validation
+            linked = by_id.get(linked_id)
+            if linked is None:
+                conflicts.append(
+                    MembershipConflict(
+                        kind=MembershipConflictKind.DANGLING_REFERENCE,
+                        demand_ids=[assertion.demand_id, linked_id],
+                        reason=(
+                            f"'{assertion.demand_id}' links '{linked_id}', which is not among the checked "
+                            "demands; membership cannot be verified against a missing record"
+                        ),
+                    )
+                )
+                continue
+            if assertion.scope is DemandScope.POPULAR and linked.scope is DemandScope.DEMOCRATIC:
+                conflicts.append(
+                    MembershipConflict(
+                        kind=MembershipConflictKind.SCOPE_CONTRADICTION,
+                        demand_ids=[assertion.demand_id, linked_id],
+                        reason=(
+                            f"'{assertion.demand_id}' claims a popular chain that includes '{linked_id}', "
+                            f"but '{linked_id}' asserts it is an isolated democratic demand"
+                        ),
+                    )
+                )
+            if assertion.scope is DemandScope.POPULAR:
+                linked_chain = linked.chain.linked_demand_ids if linked.chain else []
+                if assertion.demand_id not in linked_chain:
+                    conflicts.append(
+                        MembershipConflict(
+                            kind=MembershipConflictKind.ASYMMETRIC_LINK,
+                            demand_ids=[assertion.demand_id, linked_id],
+                            reason=(
+                                f"'{assertion.demand_id}' links '{linked_id}', but '{linked_id}' does not "
+                                "link back; a one-sided link is not a stated equivalence"
+                            ),
+                        )
+                    )
+
+    return MembershipReport(
+        checked=len(assertions),
+        consistent=not conflicts,
+        conflicts=conflicts,
+    )

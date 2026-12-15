@@ -46,6 +46,28 @@ two-demand chain supports popular; a single demand cannot be popular; co-occurre
 reason; a verdict needs a span and a source; claimed ≠ observed; partial is its own verdict; the abstention
 survives into the record.
 
+## Membership consistency: disagreement is insufficient evidence
+
+A popular scope is a claim about **membership** — "this demand is linked to those demands". Two otherwise
+valid records can disagree about that, and the checklist is explicit that such disagreement is *insufficient
+evidence* and must never be silently repaired: choosing a winner would erase exactly the case a reviewer needs
+to see. `check_membership_consistency(assertions)` reports it and changes nothing.
+
+| Conflict kind | What it means |
+|---|---|
+| `scope_contradiction` | A claims a POPULAR chain that includes B, while B asserts it is an isolated DEMOCRATIC demand. Both cannot be true. |
+| `asymmetric_link` | A's chain lists B, but B's chain does not list A. A one-sided link is not a stated equivalence. |
+| `dangling_reference` | A chain names a demand id that is absent from the checked set; membership cannot be verified against a missing record. |
+
+Every `MembershipConflict` carries `verdict="insufficient_evidence"`; the `MembershipReport` verdict is
+`consistent` or `insufficient_evidence`. No assertion is mutated and no scope is rewritten. Duplicate ids raise
+`ValueError` — membership is meaningless when two records share an identity. This check does not decide a
+scope; it tells a reviewer which pairs to look at.
+
+`tests/test_issue935_membership_consistency.py` — 7 tests: consistent reciprocal chain, contradiction,
+asymmetric link, dangling reference, undetermined/unlinked demands never conflict, duplicate ids are a caller
+error, and the check never mutates its inputs.
+
 ## Reconciliation with the locked `demand_claim` (#929)
 
 The additive locked `Candidate.demand_claim` (PR #939) and this standalone contract describe the same two
