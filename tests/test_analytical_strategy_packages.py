@@ -22,11 +22,14 @@ STRATEGIES = (
     "analytical_strategy_example",
     "assemblage_theory",
     "controversy_mapping",
-    "cyborg_anthropology",
     "critical_ai_studies",
+    "cyborg_anthropology",
     "discourse_network_analysis",
+    "formula_of_populism",
     "graph_theory",
+    "manifestoberta",
     "political_science",
+    "sociotechnical_imaginaries",
 )
 
 

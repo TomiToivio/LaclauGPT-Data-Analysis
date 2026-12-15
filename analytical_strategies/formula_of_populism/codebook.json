@@ -1,0 +1,34 @@
+{
+  "codebook": "formula_of_populism",
+  "status": "provisional",
+  "entries": [
+    {
+      "id": "people_construction",
+      "label": "People construction",
+      "definition": "How the record constructs 'the people' as a subject: the people, the elite, the other, or the nation. Formal reading after Palonen (2018, 2019): the construction is evidence only when the record itself stages the pole and counterpart.",
+      "positive_examples": [
+        "the people of this country have had enough",
+        "they in Brussels decide, we in Helsinki suffer"
+      ],
+      "negative_examples": [
+        "the government said", "the party leader spoke"
+      ],
+      "evidence": "verbatim quote required",
+      "uncertainty": "label applies to the form, not the speaker identity"
+    },
+    {
+      "id": "frontier",
+      "label": "People/elite frontier",
+      "definition": "Whether the record draws a political frontier between a popular subject and an establishment. The frontier is present only when both sides are staged with some content in the record.",
+      "positive_examples": [
+        "the elites have failed ordinary workers",
+        "the media, the politicians and the bankers are all the same"
+      ],
+      "negative_examples": [
+        "ministers debated the budget"
+      ],
+      "evidence": "verbatim quote required",
+      "uncertainty": "absence of an explicit counterpart means frontier_present = false"
+    }
+  ]
+}
