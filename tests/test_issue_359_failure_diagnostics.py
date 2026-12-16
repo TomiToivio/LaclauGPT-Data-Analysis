@@ -151,3 +151,19 @@ def test_value_error_message_is_not_trusted() -> None:
         LLMTruncationError("PRIVATE SOURCE TEXT"),
     ):
         assert "PRIVATE SOURCE TEXT" not in format_failure(describe_failure(exc))
+
+
+def test_manifest_mismatch_keeps_only_known_field_names() -> None:
+    record = describe_failure(
+        ValueError("task/run manifest mismatch: config_revision, codebook_revision")
+    )
+    assert record["message"] == "task/run manifest mismatch: config_revision, codebook_revision"
+    mixed = describe_failure(
+        ValueError("task/run manifest mismatch: codebook_revision, PRIVATE SOURCE TEXT")
+    )
+    assert mixed["message"] == "task/run manifest mismatch"
+    assert "PRIVATE SOURCE TEXT" not in format_failure(mixed)
+
+
+def test_no_response_count_is_not_rendered_as_none() -> None:
+    assert "response_chars" not in format_failure(describe_failure(ValueError("example")))
