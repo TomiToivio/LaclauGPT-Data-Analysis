@@ -13,7 +13,7 @@ response and a *named* reason answer the operational question — did the model 
 the provider return nothing, was the schema wrong — without that copy.
 
 Exception messages are never trusted by class alone. Preserve only a fixed diagnosis
-for the known manifest mismatch contract; never copy its dynamic suffix.
+for the known manifest mismatch contract; only allowlisted field names are retained.
 """
 
 from __future__ import annotations
@@ -37,6 +37,7 @@ REASON_BY_CLASS: dict[str, str] = {
     "QuotaExceeded": "object_store_quota",
 }
 
+
 def _class_names(exc: BaseException) -> list[str]:
     return [cls.__name__ for cls in type(exc).__mro__]
 
@@ -51,7 +52,13 @@ def reason_code(exc: BaseException) -> str:
 
 def _quoted_message(exc: BaseException) -> str:
     """Preserve a fixed contract diagnosis, never arbitrary exception text."""
-    if type(exc) is ValueError and str(exc).startswith("task/run manifest mismatch: "):
+    prefix = "task/run manifest mismatch: "
+    if type(exc) is ValueError and str(exc).startswith(prefix):
+        # These labels are the static keys in validate_task, never manifest values.
+        fields = ("project_id", "run_id", "schema_version", "config_revision", "codebook_revision")
+        reported = str(exc).removeprefix(prefix).split(", ")
+        if reported and all(name in fields for name in reported):
+            return prefix + ", ".join(name for name in fields if name in reported)
         return "task/run manifest mismatch"
     return ""
 
@@ -125,7 +132,7 @@ def format_failure(record: dict[str, object]) -> str:
         "message",
     ):
         value = record.get(key)
-        if value in (None, "", 0) and key != "response_chars":
+        if value is None or value == "" or (value == 0 and key != "response_chars"):
             continue
         if isinstance(value, str):
             parts.append(f"{key}={json.dumps(value)}")
