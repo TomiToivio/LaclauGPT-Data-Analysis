@@ -15,6 +15,7 @@ from typing import Any, TypeVar
 
 from pydantic import BaseModel
 
+from laclaugpt_data_analysis.failure_diagnostics import safe_finish_reason
 from laclaugpt_data_analysis.llm.base import (
     ChatRequest,
     LLMEmptyResponseError,
@@ -258,10 +259,11 @@ def classify_json_decode_failure(content: str, exc: json.JSONDecodeError) -> dic
     }
 
 
-def _attach_failure_diagnostics(exc: Exception, response: LLMResponse) -> None:
+def _attach_failure_diagnostics(exc: Exception, response: LLMResponse, budget: int) -> None:
     """Attach provider evidence without changing the public exception type."""
     exc.response_raw = response.content
-    exc.finish_reason = response.finish_reason
+    exc.finish_reason = safe_finish_reason(response.finish_reason)
+    exc.max_tokens = budget
     if isinstance(exc, json.JSONDecodeError):
         exc.decode_diagnostics = classify_json_decode_failure(response.content, exc)
 
@@ -369,23 +371,27 @@ def chat_structured(
             schema=schema,
             allow_cloud_fallback=allow_cloud_fallback,
         )
-        response = provider.chat(request)
+        try:
+            response = provider.chat(request)
+        except Exception as exc:
+            exc.max_tokens = int(run_options["num_predict"])
+            raise
 
         if response.truncated:
             logger.warning(
                 "structured generation truncated (call %d, finish_reason=%s, num_predict=%s)",
                 call_attempt,
-                response.finish_reason or "unknown",
+                safe_finish_reason(response.finish_reason) or "unknown",
                 run_options.get("num_predict"),
             )
             current_budget = int(run_options.get("num_predict", default_budget))
             if current_budget >= ceiling:
                 exc = LLMTruncationError(
                     "structured generation exhausted the output budget "
-                    f"(finish_reason={response.finish_reason or 'unknown'}, "
+                    f"(finish_reason={safe_finish_reason(response.finish_reason) or 'unknown'}, "
                     f"num_predict={current_budget}, ceiling={ceiling})"
                 )
-                _attach_failure_diagnostics(exc, response)
+                _attach_failure_diagnostics(exc, response, int(run_options["num_predict"]))
                 # A length stop proves only a lower bound, not the exact number
                 # of tokens needed to finish the schema. Do not invent a count.
                 exc.output_budget_tokens = current_budget
@@ -416,15 +422,15 @@ def chat_structured(
                 call_attempt,
                 empty_failures,
                 empty_retries + 1,
-                response.finish_reason or "unknown",
+                safe_finish_reason(response.finish_reason) or "unknown",
             )
             if empty_failures > empty_retries:
                 exc = LLMEmptyResponseError(
                     "structured generation returned an empty response after "
                     f"{empty_failures} attempt(s) (model={model}, "
-                    f"finish_reason={response.finish_reason or 'unknown'})"
+                    f"finish_reason={safe_finish_reason(response.finish_reason) or 'unknown'})"
                 )
-                _attach_failure_diagnostics(exc, response)
+                _attach_failure_diagnostics(exc, response, int(run_options["num_predict"]))
                 raise exc from None
             continue
 
@@ -436,7 +442,7 @@ def chat_structured(
             logger.warning(
                 "structured parse failed (validation attempt %d): %s",
                 validation_failures,
-                exc,
+                type(exc).__name__,
             )
             if isinstance(exc, json.JSONDecodeError):
                 # A decode failure is not a validation failure: naming the shape is the only
@@ -455,7 +461,7 @@ def chat_structured(
                     diagnosis["decode_response_chars"],
                 )
             if validation_failures >= 2:
-                _attach_failure_diagnostics(exc, response)
+                _attach_failure_diagnostics(exc, response, int(run_options["num_predict"]))
                 raise
             shape_prompt += (
                 "\n\n### Validation failure from your previous answer\n"

@@ -167,3 +167,22 @@ def test_manifest_mismatch_keeps_only_known_field_names() -> None:
 
 def test_no_response_count_is_not_rendered_as_none() -> None:
     assert "response_chars" not in format_failure(describe_failure(ValueError("example")))
+
+
+def test_unknown_finish_reason_is_not_persisted() -> None:
+    exc = ProviderError("PRIVATE SOURCE TEXT")
+    exc.finish_reason = "PRIVATE SOURCE TEXT"  # type: ignore[attr-defined]
+    exc.max_tokens = 2048  # type: ignore[attr-defined]
+    record = describe_failure(exc)
+    assert record["finish_reason"] == "unknown"
+    assert record["max_tokens"] == 2048
+    assert "PRIVATE SOURCE TEXT" not in format_failure(record)
+    kept = bounded_failure_diagnostics({"finish_reason": exc.finish_reason})
+    assert kept["finish_reason"] == "unknown"
+
+
+def test_terminal_output_budget_is_retained_when_available() -> None:
+    exc = LLMTruncationError("example")
+    exc.output_budget_tokens = 8192  # type: ignore[attr-defined]
+    assert describe_failure(exc)["max_tokens"] == 8192
+    assert "max_tokens" not in describe_failure(ValueError("example"))

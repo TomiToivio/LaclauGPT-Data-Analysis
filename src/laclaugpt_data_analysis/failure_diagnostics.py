@@ -63,6 +63,28 @@ def _quoted_message(exc: BaseException) -> str:
     return ""
 
 
+def safe_finish_reason(value: object) -> str:
+    """Return a known protocol label, never provider-supplied free text."""
+    if value is None or value == "":
+        return ""
+    if isinstance(value, str):
+        label = value.casefold()
+        if label in {
+            "stop",
+            "length",
+            "max_tokens",
+            "max_token",
+            "token_limit",
+            "tool_calls",
+            "function_call",
+            "content_filter",
+            "end_turn",
+            "eos",
+        }:
+            return label
+    return "unknown"
+
+
 def _response_chars(exc: BaseException) -> int | None:
     """Length of the model output attached to the failure, never the output itself."""
     raw = getattr(exc, "response_raw", None)
@@ -89,14 +111,18 @@ def describe_failure(
         "error_class": type(exc).__name__,
         "reason_code": reason_code(exc),
         "stage": stage,
-        "finish_reason": str(getattr(exc, "finish_reason", "") or "")[:40],
+        "finish_reason": safe_finish_reason(getattr(exc, "finish_reason", None)),
         "timed_out": isinstance(exc, TimeoutError),
     }
     chars = _response_chars(exc)
     if chars is not None:
         record["response_chars"] = chars
-    if max_tokens is not None:
-        record["max_tokens"] = int(max_tokens)
+    if max_tokens is None:
+        max_tokens = getattr(exc, "max_tokens", None)
+    if max_tokens is None:
+        max_tokens = getattr(exc, "output_budget_tokens", None)
+    if isinstance(max_tokens, int) and not isinstance(max_tokens, bool) and max_tokens > 0:
+        record["max_tokens"] = max_tokens
     decode = getattr(exc, "decode_diagnostics", None)
     if isinstance(decode, dict):
         # Shape labels and counts only: the classifier already guarantees no fragments.

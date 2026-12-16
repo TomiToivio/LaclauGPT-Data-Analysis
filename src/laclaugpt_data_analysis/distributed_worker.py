@@ -31,7 +31,7 @@ from .checksums import sha256_file
 from .codebooks import load_codebook
 from .config import Settings, load_settings
 from .debug_mode import configure_logging
-from .failure_diagnostics import describe_failure, format_failure
+from .failure_diagnostics import describe_failure, format_failure, safe_finish_reason
 from .live_scheduling import NEWEST_SORT, ModalityQueue, recent_query
 from .llm.base import (
     LLMEmptyResponseError,
@@ -1011,7 +1011,7 @@ def _failure_diagnostics(exc: Exception) -> dict[str, Any]:
         return {}
     diagnostics = {
         "response_raw": "" if response_raw is None else str(response_raw),
-        "finish_reason": "" if finish_reason is None else str(finish_reason),
+        "finish_reason": safe_finish_reason(finish_reason),
     }
     decode_details = getattr(exc, "decode_diagnostics", None)
     if isinstance(decode_details, dict):

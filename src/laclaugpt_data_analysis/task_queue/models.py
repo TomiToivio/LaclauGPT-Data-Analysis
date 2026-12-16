@@ -9,6 +9,8 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 from typing import Any, Mapping, Protocol
 
+from laclaugpt_data_analysis.failure_diagnostics import safe_finish_reason
+
 FAILURE_RESPONSE_RAW_MAX_CHARS = 16_384
 
 
@@ -19,7 +21,7 @@ def bounded_failure_diagnostics(
     if not diagnostics:
         return {}
     raw = str(diagnostics.get("response_raw") or "")
-    finish_reason = str(diagnostics.get("finish_reason") or "")
+    finish_reason = safe_finish_reason(diagnostics.get("finish_reason"))
     outcome = str(diagnostics.get("terminal_reason") or "")
     # An infrastructure failure is a fact about the provider, not about the model's output, and it is a
     # single boolean: it survives bounding so an operator can tell "the endpoint was down" from "the
