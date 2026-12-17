@@ -88,3 +88,21 @@ def test_named_authorities_exist():
     assert not missing, "the inventory names authorities that do not exist: " + ", ".join(
         sorted(set(missing))
     )
+
+
+ENV_VAR = re.compile(r"`(LACLAUGPT_[A-Z0-9_]+)`")
+
+
+def test_every_documented_configuration_variable_still_exists_in_src():
+    """A renamed or removed switch must not linger in the document as a working option."""
+    documented = set(ENV_VAR.findall(_document()))
+    assert documented, (
+        "the configuration section documents no variables; the guard would be vacuous"
+    )
+    source = " ".join(
+        path.read_text(encoding="utf-8", errors="ignore") for path in (ROOT / "src").rglob("*.py")
+    )
+    missing = sorted(name for name in documented if name not in source)
+    assert not missing, (
+        "documented configuration variables no longer referenced in src: " + ", ".join(missing)
+    )
