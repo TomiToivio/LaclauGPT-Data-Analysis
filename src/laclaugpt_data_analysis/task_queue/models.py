@@ -9,6 +9,8 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 from typing import Any, Mapping, Protocol
 
+from laclaugpt_data_analysis.failure_diagnostics import safe_finish_reason
+
 FAILURE_RESPONSE_RAW_MAX_CHARS = 16_384
 
 
@@ -19,21 +21,40 @@ def bounded_failure_diagnostics(
     if not diagnostics:
         return {}
     raw = str(diagnostics.get("response_raw") or "")
-    finish_reason = str(diagnostics.get("finish_reason") or "")
+    finish_reason = safe_finish_reason(diagnostics.get("finish_reason"))
     outcome = str(diagnostics.get("terminal_reason") or "")
     # An infrastructure failure is a fact about the provider, not about the model's output, and it is a
     # single boolean: it survives bounding so an operator can tell "the endpoint was down" from "the
     # document was unanalysable" without reading the error string (#414).
     infrastructure = diagnostics.get("infrastructure") is True
     capacity = diagnostics.get("capacity_unavailable") is True
+    # The failure's *shape* is kept even when the provider returned no body: without a reason
+    # code, a 502 and a schema rejection are indistinguishable in the durable record (#359).
+    # These are names and counts, never text from the request or the model.
+    shape: dict[str, Any] = {}
+    for key, limit in (("error_class", 64), ("reason_code", 40), ("stage", 64)):
+        value = str(diagnostics.get(key) or "").strip()
+        if value:
+            shape[key] = value[:limit]
+    for key in (
+        "max_tokens",
+        "response_chars",
+        "output_budget_tokens",
+        "required_output_tokens_lower_bound",
+        "generated_output_chars",
+    ):
+        value = diagnostics.get(key)
+        if isinstance(value, int) and not isinstance(value, bool):
+            shape[key] = value
     if not raw and not finish_reason and not outcome:
-        kept: dict[str, Any] = {}
+        kept = dict(shape)
         if infrastructure:
             kept["infrastructure"] = True
         if capacity:
             kept["capacity_unavailable"] = True
         return kept
     result = {
+        **shape,
         "response_raw": raw[:FAILURE_RESPONSE_RAW_MAX_CHARS],
         "response_raw_chars": len(raw),
         "response_raw_truncated": len(raw) > FAILURE_RESPONSE_RAW_MAX_CHARS,

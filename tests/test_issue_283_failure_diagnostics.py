@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import pytest
 from pydantic import BaseModel
 
 from laclaugpt_data_analysis.distributed_worker import AI26TaskWorker
@@ -31,7 +32,12 @@ def _provenance() -> LLMCallProvenance:
     )
 
 
-def test_failed_structured_response_is_bounded_and_persisted_for_diagnosis() -> None:
+@pytest.mark.parametrize(
+    "provider_reason, expected_reason", [("stop", "stop"), ("PRIVATE SOURCE TEXT", "unknown")]
+)
+def test_failed_structured_response_is_bounded_and_persisted_for_diagnosis(
+    provider_reason, expected_reason, caplog
+) -> None:
     raw = '{"value":"' + ("x" * 20_000)
 
     class MalformedProvider:
@@ -40,7 +46,7 @@ def test_failed_structured_response_is_bounded_and_persisted_for_diagnosis() -> 
             return LLMResponse(
                 content=raw,
                 provenance=_provenance(),
-                finish_reason="stop",
+                finish_reason=provider_reason,
                 truncated=False,
             )
 
@@ -67,6 +73,7 @@ def test_failed_structured_response_is_bounded_and_persisted_for_diagnosis() -> 
             model="test-model",
             system_prompt="system",
             user_prompt="user",
+            options={"num_predict": 2048},
         )
         return parsed.model_dump()
 
@@ -85,7 +92,9 @@ def test_failed_structured_response_is_bounded_and_persisted_for_diagnosis() -> 
 
     failure = store.failures[0]
     assert failure["task"]["task_id"] == "task-283"
-    assert failure["finish_reason"] == "stop"
+    assert failure["finish_reason"] == expected_reason
+    assert failure["max_tokens"] == 2048
+    assert "PRIVATE SOURCE TEXT" not in caplog.text
     assert failure["response_raw"] == raw[:FAILURE_RESPONSE_RAW_MAX_CHARS]
     assert failure["response_raw_chars"] == len(raw)
     assert failure["response_raw_truncated"] is True
