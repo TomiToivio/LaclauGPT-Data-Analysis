@@ -109,7 +109,39 @@ stated once, in the hub: `TomiToivio/LaclauGPT/docs/ontology/UNIFIED_LAYERS.md`.
 from real corpus material, and this repository is public (owner rule 2026-12-15). This file names them; it
 does not copy them.
 
-## 6. What the guard checks, and what it cannot
+## 6. Version hashes are recorded per run, not frozen here
+
+Every processed record carries `analysis.model_runs[]`, and each run carries `prompt_resources[]` with
+`prompt_id`, `prompt_version`, `prompt_sha256` and `prompt_path`, plus `rendered_prompt_sha256` for the
+assembled prompt. Verified on a synthetic run 2026-12-15.
+
+A hash written into this document would be a claim that rots the first time a prompt is edited; the run's own
+provenance is the authority, and it travels with the result instead of with the documentation.
+
+## 7. Examples and counterexamples: where they live
+
+- **Positive examples** are inside the prompt files named in section 1 — the prompt is the authority for how a
+  stage asks its question.
+- **Negative cases** are in tests, because that is where they can fail:
+  `tests/test_issue935_demand_roles.py` (a demand that left its chain; silence is not refusal),
+  `tests/test_issue359_registry_unknown_ids.py` (an unknown id, a contradiction, a scope mismatch),
+  `tests/test_issue359_invalid_json_resilience.py` (what the repair pass fixes and what it does not).
+- **The EP24 crosswalk's worked examples are private** (section 5). They are derived from corpus material.
+
+## 8. Configuration that changes core behaviour
+
+Named so a reader knows the surface; the semantics belong to the file beside each name, and the guard checks
+that every name below still exists in `src/`.
+
+| variable | read by |
+|---|---|
+| `LACLAUGPT_MERGE_REGISTRY`, `LACLAUGPT_MERGE_REGISTRY_SHA256` | `merge_registry.py` (fail-closed canonicalisation) |
+| `LACLAUGPT_AI26_REQUIRE_EVIDENCE` | `evidence_gate.py`, `stages/runner.py` |
+| `LACLAUGPT_JSON_REPAIR` | `llm/structured_output.py`, `llm/json_repair.py` |
+| `LACLAUGPT_STRUCTURED_NUM_PREDICT`, `LACLAUGPT_STRUCTURED_NUM_CTX`, `LACLAUGPT_MAX_STRUCTURED_NUM_PREDICT` | `llm/structured_output.py` (the output-budget ladder) |
+| `LACLAUGPT_AI26_FRAME_MODEL`, `LACLAUGPT_AI26_VIDEO_MODEL` | `stages/ai26_visual.py` (per-stage model override) |
+
+## 9. What the guard checks, and what it cannot
 
 `tests/test_issue359_prompt_inventory_doc.py` asserts that
 
