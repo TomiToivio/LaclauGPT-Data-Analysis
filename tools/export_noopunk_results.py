@@ -212,10 +212,34 @@ def generation_id(document: Mapping[str, Any]) -> str:
 
 
 def _supports_transactions(collection: Any) -> bool:
-    """True when the client exposes sessions (MongoDB replica set / mongos)."""
+    """True when the deployment can actually run a multi-document transaction.
+
+    Capability-by-hasattr is not enough: every pymongo client exposes ``start_session`` even when it is
+    connected to a standalone mongod, so the check used to answer True and the real refusal only arrived
+    from the server ("Transaction numbers are only allowed on a replica set member or mongos") *after* the
+    replacement had been entered. Measured against mongod 8.0.4 on 2026-12-17 (#394). Ask the topology, and
+    keep the attribute check only for clients that expose no topology at all.
+    """
     database = getattr(collection, "database", None)
     client = getattr(database, "client", None)
-    return client is not None and hasattr(client, "start_session")
+    if client is None:
+        return False
+    # Ask the server, not the client's opinion about it: a `directConnection=true` URI reports the
+    # topology as "Single" even when the deployment is a replica set (measured 2026-12-17), and refusing
+    # there would block a legitimate transactional deployment.
+    hello: Mapping[str, Any] = {}
+    try:
+        hello = dict(database.command("hello"))
+    except Exception:  # noqa: BLE001 - an old server, a fake, or a closed socket
+        hello = {}
+    if hello.get("setName") or hello.get("msg") == "isdbgrid":
+        return True
+    topology = getattr(client, "topology_description", None)
+    topology_type = getattr(topology, "topology_type", None)
+    if topology_type is not None:
+        name = getattr(topology_type, "name", str(topology_type))
+        return "ReplicaSet" in name or "Sharded" in name
+    return hasattr(client, "start_session")
 
 
 def _logical_key(document: Mapping[str, Any]) -> str:
@@ -239,9 +263,9 @@ def _successor(document: Mapping[str, Any], predecessor: Mapping[str, Any]) -> d
     )
     successor = dict(document)
     successor["logical_idempotency_key"] = logical
-    successor["idempotency_key"] = "noopunk-generation:" + hashlib.sha256(
-        identity.encode("utf-8")
-    ).hexdigest()
+    successor["idempotency_key"] = (
+        "noopunk-generation:" + hashlib.sha256(identity.encode("utf-8")).hexdigest()
+    )
     successor["generation_id"] = generation_id(successor)
     return successor
 
