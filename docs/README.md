@@ -172,3 +172,4 @@ LaclauGPT
 - [Ontology mapping: legacy EP24, imported social semiotics and our Stage 1 terminology (#228)](ONTOLOGY_MAPPING.md)
 - [Private source view for the two phases (#866)](ONTOLOGY_VIEW.md) — the opt-in pandas adapter that converts EP24 frames and incoming posts to the shared two-phase view, with the field and evidence rules it must not lose
 - [Core scientific stages: review specification (#293)](CORE_STAGES_ONTOLOGY_REVIEW.md) — draft, not locked: the narrative-first Stage 2 and core ontology proposal awaiting Tomi's approval
+- [Core prompts and ontology: the index, and what it cannot promise (#359)](CORE_PROMPTS_AND_ONTOLOGY.md) — every versioned prompt the canonical stages load, the ontology authorities per layer, and the guard that keeps this list true
