@@ -142,13 +142,15 @@ class _Results:
     ):
         self.docs = []
         self.next_id = 1
+        self.fail_update = False
+        self.fail_insert = False
         self.unique_key = unique_key
         self.database = _Database(self, transactions=transactions)
 
     def _index(self, doc):
         return tuple(doc.get(k) for k in self.unique_key)
 
-    def find_one(self, query, projection=None):
+    def find_one(self, query, projection=None, **kwargs):
         for d in self.docs:
             if (
                 d.get("project_id") == query.get("project_id")
@@ -159,18 +161,24 @@ class _Results:
                 return {
                     "_id": d["_id"],
                     "idempotency_key": d.get("idempotency_key"),
+                    "logical_idempotency_key": d.get("logical_idempotency_key"),
                     "generation_fingerprint": d.get("generation_fingerprint"),
                     "generation_id": d.get("generation_id"),
                 }
         return None
 
     def update_one(self, filt, upd, **kwargs):
+        if self.fail_update:
+            return type("Result", (), {"matched_count": 0})()
         for d in self.docs:
-            if d.get("_id") == filt["_id"]:
+            if d.get("_id") == filt["_id"] and "superseded_by" not in d:
                 d.update(upd["$set"])
-                return type("Result", (), {"modified_count": 1})()
+                return type("Result", (), {"matched_count": 1})()
+        return type("Result", (), {"matched_count": 0})()
 
     def insert_one(self, doc, **kwargs):
+        if self.fail_insert:
+            raise RuntimeError("injected insert failure")
         key = self._index(doc)
         if any(self._index(d) == key for d in self.docs):
             raise _DuplicateKey(f"unique index {self.unique_key} rejects {key}")
@@ -230,7 +238,7 @@ def test_a_supersede_without_transaction_support_fails_closed_before_writing(tmp
 
 def test_with_transactions_the_supersede_is_atomic(tmp_path):
     db = tmp_path / "phase_2.sqlite3"
-    fake = _Results(unique_key=("project_id", "run_id", "generation_id"), transactions=True)
+    fake = _Results(transactions=True)
 
     _narrative(db, "narrative A")
     assert write_documents(fake, _docs(db)) == {"current": 1, "superseded": 0, "skipped": 0}
@@ -285,3 +293,43 @@ def test_generation_id_is_deterministic_and_distinct(tmp_path):
             ).encode("utf-8")
         ).hexdigest()
     )
+
+
+def test_repeat_generation_uses_existing_unique_index(tmp_path):
+    db = tmp_path / "phase_2.sqlite3"
+    fake = _Results(transactions=True)
+    _narrative(db, "narrative A")
+    original = _docs(db)
+    write_documents(fake, original)
+    _narrative(db, "narrative B")
+    changed = _docs(db)
+    write_documents(fake, changed)
+    assert write_documents(fake, changed)["skipped"] == 1
+    write_documents(fake, original)
+    assert write_documents(fake, original)["skipped"] == 1
+    assert len(fake.docs) == 3
+    assert len({d["idempotency_key"] for d in fake.docs}) == 3
+    assert len({d["generation_id"] for d in fake.docs}) == 3
+    assert fake.docs[0]["idempotency_key"] == original[0]["idempotency_key"]
+    for row in fake.docs[1:]:
+        assert row["logical_idempotency_key"] == original[0]["idempotency_key"]
+    assert fake.current()[0]["result"]["human_readable"]["markdown"] == "narrative A"
+    assert fake.docs[0]["superseded_by"] == fake.docs[1]["generation_id"]
+    assert fake.docs[1]["superseded_by"] == fake.docs[2]["generation_id"]
+
+
+@pytest.mark.parametrize("failure", ["fail_insert", "fail_update"])
+def test_failed_replacement_preserves_prior_current(tmp_path, failure):
+    db = tmp_path / "phase_2.sqlite3"
+    fake = _Results(transactions=True)
+    _narrative(db, "narrative A")
+    write_documents(fake, _docs(db))
+    before = copy.deepcopy(fake.docs)
+    _narrative(db, "narrative B")
+    setattr(fake, failure, True)
+    with pytest.raises(RuntimeError):
+        write_documents(fake, _docs(db))
+    assert fake.docs == before
+    setattr(fake, failure, False)
+    assert write_documents(fake, _docs(db))["superseded"] == 1
+    assert len(fake.current()) == 1

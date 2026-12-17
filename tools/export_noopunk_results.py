@@ -218,71 +218,90 @@ def _supports_transactions(collection: Any) -> bool:
     return client is not None and hasattr(client, "start_session")
 
 
+def _logical_key(document: Mapping[str, Any]) -> str:
+    """Legacy rows have only their original idempotency key."""
+    return str(document.get("logical_idempotency_key") or document["idempotency_key"])
+
+
+def _successor(document: Mapping[str, Any], predecessor: Mapping[str, Any]) -> dict[str, Any]:
+    """Keep the original logical key while assigning a unique physical successor key."""
+    logical = _logical_key(document)
+    identity = json.dumps(
+        [
+            document["project_id"],
+            document["run_id"],
+            logical,
+            predecessor["idempotency_key"],
+            document["generation_fingerprint"],
+        ],
+        ensure_ascii=False,
+        separators=(",", ":"),
+    )
+    successor = dict(document)
+    successor["logical_idempotency_key"] = logical
+    successor["idempotency_key"] = "noopunk-generation:" + hashlib.sha256(
+        identity.encode("utf-8")
+    ).hexdigest()
+    successor["generation_id"] = generation_id(successor)
+    return successor
+
+
 def write_documents(collection: Any, documents: Iterable[dict[str, Any]]) -> dict[str, int]:
-    """Insert with the distributed writer's one-current-row semantics.
+    """Append generations under the existing unique physical idempotency index.
 
-    ``collection`` is any pymongo-style collection (find_one / insert_one /
-    update_one) whose client may or may not support transactions.
-
-    Ordering is the point. The supersede of the previous current row and the
-    insert of its replacement happen in **one transaction**, so a failed insert
-    can no longer leave a source with no current row. When the deployment
-    cannot run transactions and a supersede is required, the writer refuses
-    before writing anything (fail closed) instead of gambling with the current
-    row. A first write for a source needs no supersede and is always safe.
-
-    Note for operators: the append-only history assumes the unique index keys
-    on ``(project_id, run_id, generation_id)`` (or includes ``generation_id``).
-    An index that still keys only on the idempotency key will reject the
-    replacement insert; the transaction then rolls the supersede back, which is
-    the safe failure this module tests for.
+    The caller must hold the existing single-writer lease. First inserts retain
+    their original key; replacements have a predecessor-bound successor key so
+    even A→B→A creates distinct rows. No index change or historical rewrite is
+    needed. Replacement requires a transaction and a still-current predecessor.
     """
     counts = {"current": 0, "superseded": 0, "skipped": 0}
     batch = list(documents)
     if any(doc.get("project_id") != PROJECT_ID for doc in batch):
         raise ValueError("Refusing batch outside ai26")
     transactional = _supports_transactions(collection)
+    projection = {
+        "_id": 1,
+        "idempotency_key": 1,
+        "logical_idempotency_key": 1,
+        "generation_fingerprint": 1,
+    }
     for document in batch:
         doc = dict(document)
         doc["generation_id"] = generation_id(doc)
-        current = collection.find_one(
-            {
-                "project_id": doc["project_id"],
-                "run_id": doc["run_id"],
-                "source_url": doc["source_url"],
-                "superseded_by": {"$exists": False},
-            },
-            {"_id": 1, "idempotency_key": 1, "generation_fingerprint": 1},
-        )
-        if current is not None:
-            if (
-                current.get("idempotency_key") == doc["idempotency_key"]
-                and current.get("generation_fingerprint") == doc["generation_fingerprint"]
-            ):
-                counts["skipped"] += 1
-                continue
-            if not transactional:
-                raise RuntimeError(
-                    "Refusing a non-atomic supersede: this MongoDB client supports no "
-                    "transactions, and marking the previous row superseded before an "
-                    "insert can strand the source with no current row. Use a replica-set "
-                    "deployment (or a client with sessions) for re-exports with changed "
-                    "content; the first write of a source is unaffected."
-                )
-            # Different content: keep history and add a current row (#862 semantics),
-            # with the supersede and the insert committed together.
-            with collection.database.client.start_session() as session:
-                with session.start_transaction():
-                    collection.insert_one(doc, session=session)
-                    collection.update_one(
-                        {"_id": current["_id"]},
-                        {"$set": {"superseded_by": doc["generation_id"]}},
-                        session=session,
-                    )
-            counts["superseded"] += 1
+        query = {
+            "project_id": doc["project_id"],
+            "run_id": doc["run_id"],
+            "source_url": doc["source_url"],
+            "superseded_by": {"$exists": False},
+        }
+        current = collection.find_one(query, projection)
+        if current is None:
+            collection.insert_one(doc)
             counts["current"] += 1
             continue
-        collection.insert_one(doc)
+        if _logical_key(current) != _logical_key(doc):
+            raise RuntimeError("Current result belongs to another logical identity")
+        if current.get("generation_fingerprint") == doc["generation_fingerprint"]:
+            counts["skipped"] += 1
+            continue
+        if not transactional:
+            raise RuntimeError("Refusing a non-atomic supersede: transactions are required")
+        with collection.database.client.start_session() as session:
+            with session.start_transaction():
+                # Do not silently supersede a generation that changed since the outer read.
+                predecessor = collection.find_one(query, projection, session=session)
+                if predecessor != current:
+                    raise RuntimeError("Current generation changed before replacement")
+                successor = _successor(doc, predecessor)
+                collection.insert_one(successor, session=session)
+                changed = collection.update_one(
+                    {"_id": predecessor["_id"], "superseded_by": {"$exists": False}},
+                    {"$set": {"superseded_by": successor["generation_id"]}},
+                    session=session,
+                )
+                if changed.matched_count != 1:
+                    raise RuntimeError("Current generation changed during replacement")
+        counts["superseded"] += 1
         counts["current"] += 1
     return counts
 

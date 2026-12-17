@@ -185,7 +185,7 @@ class _FakeResults:
         self.next_id = 1
         self.database = type("Database", (), {"client": _Client(self)})()
 
-    def find_one(self, query, projection=None):
+    def find_one(self, query, projection=None, **kwargs):
         for d in self.docs:
             if (
                 d.get("project_id") == query.get("project_id")
@@ -196,6 +196,7 @@ class _FakeResults:
                 return {
                     "_id": d["_id"],
                     "idempotency_key": d.get("idempotency_key"),
+                    "logical_idempotency_key": d.get("logical_idempotency_key"),
                     "generation_fingerprint": d.get("generation_fingerprint"),
                     "generation_id": d.get("generation_id"),
                 }
@@ -203,9 +204,10 @@ class _FakeResults:
 
     def update_one(self, filt, upd, **kwargs):
         for d in self.docs:
-            if d.get("_id") == filt["_id"]:
+            if d.get("_id") == filt["_id"] and "superseded_by" not in d:
                 d["superseded_by"] = upd["$set"]["superseded_by"]
-                return
+                return type("Result", (), {"matched_count": 1})()
+        return type("Result", (), {"matched_count": 0})()
 
     def insert_one(self, doc, **kwargs):
         doc = dict(doc)
