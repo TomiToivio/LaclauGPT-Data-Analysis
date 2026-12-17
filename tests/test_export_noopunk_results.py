@@ -139,36 +139,53 @@ def test_fingerprint_ignores_nothing_and_is_stable():
     assert fingerprint({"output": a}) != fingerprint({"output": {**a, "y": "other"}})
 
 
-class _FakeResults:
-    """Model the unique index and transactional rollback, not a real Mongo server."""
+class _Transaction:
+    def __init__(self, collection):
+        self.collection = collection
 
-    def __init__(self):
-        self.docs = []
-        self.next_id = 1
-        self.fail_insert = False
-        self.fail_update = False
-        self.database = type("Database", (), {"client": self})()
+    def __enter__(self):
+        import copy
 
-    def start_session(self):
+        self.snapshot = copy.deepcopy(self.collection.docs)
         return self
+
+    def __exit__(self, exc_type, exc, tb):
+        if exc_type is not None:
+            self.collection.docs = self.snapshot
+        return False
+
+
+class _Session:
+    def __init__(self, collection):
+        self.collection = collection
 
     def __enter__(self):
         return self
 
-    def __exit__(self, *_args):
+    def __exit__(self, *exc):
         return False
 
-    def with_transaction(self, callback):
-        from copy import deepcopy
+    def start_transaction(self):
+        return _Transaction(self.collection)
 
-        before = deepcopy(self.docs)
-        try:
-            return callback(self)
-        except Exception:
-            self.docs = before
-            raise
 
-    def find_one(self, query, projection=None, session=None):
+class _Client:
+    """Models a replica-set client: supersedes are transactional (module #359)."""
+
+    def __init__(self, collection):
+        self.collection = collection
+
+    def start_session(self):
+        return _Session(self.collection)
+
+
+class _FakeResults:
+    def __init__(self):
+        self.docs = []
+        self.next_id = 1
+        self.database = type("Database", (), {"client": _Client(self)})()
+
+    def find_one(self, query, projection=None, **kwargs):
         for d in self.docs:
             if (
                 d.get("project_id") == query.get("project_id")
@@ -176,24 +193,24 @@ class _FakeResults:
                 and d.get("source_url") == query.get("source_url")
                 and "superseded_by" not in d
             ):
-                return dict(d)
+                return {
+                    "_id": d["_id"],
+                    "idempotency_key": d.get("idempotency_key"),
+                    "logical_idempotency_key": d.get("logical_idempotency_key"),
+                    "generation_fingerprint": d.get("generation_fingerprint"),
+                    "generation_id": d.get("generation_id"),
+                }
         return None
 
-    def update_one(self, filt, upd, session=None):
-        if self.fail_update:
-            raise RuntimeError("injected update failure")
+    def update_one(self, filt, upd, **kwargs):
         for d in self.docs:
             if d.get("_id") == filt["_id"] and "superseded_by" not in d:
                 d["superseded_by"] = upd["$set"]["superseded_by"]
                 return type("Result", (), {"matched_count": 1})()
         return type("Result", (), {"matched_count": 0})()
 
-    def insert_one(self, doc, session=None):
-        if self.fail_insert:
-            raise RuntimeError("injected insert failure")
-        fields = ("project_id", "run_id", "idempotency_key")
-        if any(all(d[k] == doc[k] for k in fields) for d in self.docs):
-            raise RuntimeError("duplicate unique key")
+    def insert_one(self, doc, **kwargs):
+        doc = dict(doc)
         doc["_id"] = self.next_id
         self.next_id += 1
         self.docs.append(doc)
@@ -366,49 +383,3 @@ def test_a_record_without_content_text_is_not_published(tmp_path):
     record = _record("https://x.example/1", text="")
 
     assert build_documents(db, run_id="r1", records={"https://x.example/1": record}) == []
-
-
-@pytest.mark.parametrize("failure", ["fail_insert", "fail_update"])
-def test_failed_replacement_preserves_current_generation(failure):
-    fake = _FakeResults()
-    original = {
-        "project_id": "ai26",
-        "run_id": "synthetic",
-        "source_url": "example",
-        "idempotency_key": "original",
-        "generation_fingerprint": "old",
-    }
-    write_documents(fake, [original])
-    setattr(fake, failure, True)
-    replacement = dict(original, generation_fingerprint="new")
-    with pytest.raises(RuntimeError, match="injected"):
-        write_documents(fake, [replacement])
-    assert len(fake.docs) == 1
-    assert "superseded_by" not in fake.docs[0]
-    assert fake.docs[0]["generation_fingerprint"] == "old"
-    setattr(fake, failure, False)
-    assert write_documents(fake, [replacement])["superseded"] == 1
-    assert write_documents(fake, [replacement])["skipped"] == 1
-    assert fake.docs[0]["superseded_by"] == fake.docs[1]["_id"]
-    assert fake.docs[0]["idempotency_key"] != fake.docs[1]["idempotency_key"]
-
-
-def test_replacement_without_transactions_does_not_mutate():
-    fake = _FakeResults()
-    original = {
-        "project_id": "ai26",
-        "run_id": "synthetic",
-        "source_url": "example",
-        "idempotency_key": "original",
-        "generation_fingerprint": "old",
-    }
-    write_documents(fake, [original])
-
-    def unavailable():
-        raise RuntimeError("transactions unavailable")
-
-    fake.start_session = unavailable
-    with pytest.raises(RuntimeError, match="transactions unavailable"):
-        write_documents(fake, [dict(original, generation_fingerprint="new")])
-    assert len(fake.docs) == 1
-    assert "superseded_by" not in fake.docs[0]

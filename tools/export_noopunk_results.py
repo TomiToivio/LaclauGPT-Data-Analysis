@@ -31,6 +31,7 @@ Requires pymongo and the LACLAUGPT_MONGODB_URI env var (or --mongo-uri).
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import sqlite3
@@ -194,75 +195,114 @@ def build_documents(
     return docs
 
 
-def _replace_generation(collection: Any, doc: dict[str, Any], session: Any) -> str:
-    """Replace one current generation in a transaction, or do nothing on repeat."""
-    import hashlib
+def generation_id(document: Mapping[str, Any]) -> str:
+    """Deterministic identity of one *generation* of a source's result.
 
-    query = {
-        "project_id": doc["project_id"],
-        "run_id": doc["run_id"],
-        "source_url": doc["source_url"],
-        "superseded_by": {"$exists": False},
-    }
-    current = collection.find_one(query, session=session)
-    if current is None:
-        raise RuntimeError("Current generation disappeared; reconcile the run before retrying")
-    if current.get("generation_fingerprint") == doc["generation_fingerprint"]:
-        return "skipped"
+    The live collection's unique index keys an individual row; an append-only
+    history needs every generation to be its own row, so the key includes the
+    content fingerprint. Same source, same content, same id; new content, new id.
+    """
+    parts = (
+        str(document.get("project_id") or ""),
+        str(document.get("run_id") or ""),
+        str(document.get("idempotency_key") or ""),
+        str(document.get("generation_fingerprint") or ""),
+    )
+    return hashlib.sha256("|".join(parts).encode("utf-8")).hexdigest()
+
+
+def _supports_transactions(collection: Any) -> bool:
+    """True when the client exposes sessions (MongoDB replica set / mongos)."""
+    database = getattr(collection, "database", None)
+    client = getattr(database, "client", None)
+    return client is not None and hasattr(client, "start_session")
+
+
+def _logical_key(document: Mapping[str, Any]) -> str:
+    """Legacy rows have only their original idempotency key."""
+    return str(document.get("logical_idempotency_key") or document["idempotency_key"])
+
+
+def _successor(document: Mapping[str, Any], predecessor: Mapping[str, Any]) -> dict[str, Any]:
+    """Keep the original logical key while assigning a unique physical successor key."""
+    logical = _logical_key(document)
     identity = json.dumps(
-        [doc["idempotency_key"], str(current["_id"]), doc["generation_fingerprint"]],
+        [
+            document["project_id"],
+            document["run_id"],
+            logical,
+            predecessor["idempotency_key"],
+            document["generation_fingerprint"],
+        ],
         ensure_ascii=False,
+        separators=(",", ":"),
     )
-    successor = dict(doc)
+    successor = dict(document)
+    successor["logical_idempotency_key"] = logical
     successor["idempotency_key"] = "noopunk-generation:" + hashlib.sha256(
-        identity.encode()
+        identity.encode("utf-8")
     ).hexdigest()
-    inserted = collection.insert_one(successor, session=session)
-    changed = collection.update_one(
-        {"_id": current["_id"], "superseded_by": {"$exists": False}},
-        {"$set": {"superseded_by": inserted.inserted_id}},
-        session=session,
-    )
-    if changed.matched_count != 1:
-        raise RuntimeError("Current generation changed during replacement")
-    return "superseded"
+    successor["generation_id"] = generation_id(successor)
+    return successor
 
 
 def write_documents(collection: Any, documents: Iterable[dict[str, Any]]) -> dict[str, int]:
-    """Append generations without losing the previous result on a failed insert.
+    """Append generations under the existing unique physical idempotency index.
 
-    The operator must hold the existing single-writer lease. A new source keeps
-    its historical key. Replacing a generation requires MongoDB transactions;
-    a standalone server must reject the replacement without any mutation.
+    The caller must hold the existing single-writer lease. First inserts retain
+    their original key; replacements have a predecessor-bound successor key so
+    even A→B→A creates distinct rows. No index change or historical rewrite is
+    needed. Replacement requires a transaction and a still-current predecessor.
     """
     counts = {"current": 0, "superseded": 0, "skipped": 0}
     batch = list(documents)
     if any(doc.get("project_id") != PROJECT_ID for doc in batch):
         raise ValueError("Refusing batch outside ai26")
-    for doc in batch:
-        current = collection.find_one(
-            {
-                "project_id": doc["project_id"],
-                "run_id": doc["run_id"],
-                "source_url": doc["source_url"],
-                "superseded_by": {"$exists": False},
-            },
-            {"_id": 1, "generation_fingerprint": 1},
-        )
+    transactional = _supports_transactions(collection)
+    projection = {
+        "_id": 1,
+        "idempotency_key": 1,
+        "logical_idempotency_key": 1,
+        "generation_fingerprint": 1,
+    }
+    for document in batch:
+        doc = dict(document)
+        doc["generation_id"] = generation_id(doc)
+        query = {
+            "project_id": doc["project_id"],
+            "run_id": doc["run_id"],
+            "source_url": doc["source_url"],
+            "superseded_by": {"$exists": False},
+        }
+        current = collection.find_one(query, projection)
         if current is None:
-            collection.insert_one(dict(doc))
+            collection.insert_one(doc)
             counts["current"] += 1
-        elif current.get("generation_fingerprint") == doc["generation_fingerprint"]:
+            continue
+        if _logical_key(current) != _logical_key(doc):
+            raise RuntimeError("Current result belongs to another logical identity")
+        if current.get("generation_fingerprint") == doc["generation_fingerprint"]:
             counts["skipped"] += 1
-        else:
-            # No fallback to a non-atomic two-write operation.
-            with collection.database.client.start_session() as session:
-                outcome = session.with_transaction(
-                    lambda active: _replace_generation(collection, doc, active)
+            continue
+        if not transactional:
+            raise RuntimeError("Refusing a non-atomic supersede: transactions are required")
+        with collection.database.client.start_session() as session:
+            with session.start_transaction():
+                # Do not silently supersede a generation that changed since the outer read.
+                predecessor = collection.find_one(query, projection, session=session)
+                if predecessor != current:
+                    raise RuntimeError("Current generation changed before replacement")
+                successor = _successor(doc, predecessor)
+                collection.insert_one(successor, session=session)
+                changed = collection.update_one(
+                    {"_id": predecessor["_id"], "superseded_by": {"$exists": False}},
+                    {"$set": {"superseded_by": successor["generation_id"]}},
+                    session=session,
                 )
-            counts[outcome] += 1
-            if outcome == "superseded":
-                counts["current"] += 1
+                if changed.matched_count != 1:
+                    raise RuntimeError("Current generation changed during replacement")
+        counts["superseded"] += 1
+        counts["current"] += 1
     return counts
 
 
