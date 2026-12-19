@@ -211,12 +211,10 @@ def run_canonical_pipeline(
 
     # 5. Write the canonical analysis record.
     postprocess_record(record, summary, discourse, ctx)
-    record.legacy["multimodal_compatibility"] = legacy_multimodal_projection(record)
+    if "multimodal_compatibility" not in record.legacy:
+        record.legacy["multimodal_compatibility"] = legacy_multimodal_projection(record)
 
-    # Optional methods run only after the canonical analysis. Preserve the
-    # existing precedence: critical AI takes priority over DNA statement coding.
-    # Optional methods run only after the canonical analysis, isolated so that an extension's
-    # failure cannot block the core (#949/#380). See stages/optional.py.
+    # Explicit optional methods share one isolated dispatcher with the contextual runner.
     run_optional_stages(
         record,
         provider=provider,
