@@ -121,7 +121,12 @@ STAGE_CAPABILITIES: dict[str, StageCapability] = {
 }
 
 
-def _enabled(value: Any) -> bool:
+OPTIONAL_METHODS = frozenset({"dna_statement_coding", "critical_ai"})
+
+
+def _enabled(flag: str, value: Any) -> bool:
+    if flag in OPTIONAL_METHODS:
+        return isinstance(value, dict) and value.get("enabled") is True
     if isinstance(value, bool):
         return value
     if isinstance(value, dict):
@@ -148,7 +153,7 @@ def resolve_stage_contract(project_config: dict[str, Any]) -> dict[str, Any]:
     for flag, capability in STAGE_CAPABILITIES.items():
         if flag not in analysis:
             continue
-        is_enabled = _enabled(analysis[flag])
+        is_enabled = _enabled(flag, analysis[flag])
         statuses[flag] = capability.status
         output_fields[flag] = list(capability.output_fields)
         if is_enabled:
@@ -174,5 +179,5 @@ def resolve_stage_contract(project_config: dict[str, Any]) -> dict[str, Any]:
 def stage_enabled(project_config: dict[str, Any], flag: str, *, default: bool = True) -> bool:
     analysis = project_config.get("analysis") or {}
     if not isinstance(analysis, dict) or flag not in analysis:
-        return default
-    return _enabled(analysis[flag])
+        return False if flag in OPTIONAL_METHODS else default
+    return _enabled(flag, analysis[flag])

@@ -208,3 +208,12 @@ def test_ep24_round_trip_is_idempotent():
     for r1, r2 in zip(p1.requests, p2.requests, strict=True):
         assert _substantive(r1.user) == _substantive(r2.user)
     assert list(first.intermediate.stage_outputs) == list(second.intermediate.stage_outputs)
+
+
+def test_historical_multimodal_projection_is_not_replaced():
+    item = legacy_ep24_record()
+    original = {"nested": [None, False, "preserved"]}
+    item.legacy["multimodal_compatibility"] = copy.deepcopy(original)
+    result, provider = _run(item)
+    assert result.legacy["multimodal_compatibility"] == original
+    assert len(provider.requests) == 2

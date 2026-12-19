@@ -37,6 +37,7 @@ from ..codebooks import CodebookEntry, entries_fingerprint
 from ..context_envelope import PromptEnvelope, build_prompt_envelope
 from ..llm.base import effective_generation_settings, generation_fingerprint
 from ..llm.structured_output import effective_structured_options
+from ..stage_contract import OPTIONAL_METHODS, stage_enabled
 
 logger = logging.getLogger(__name__)
 
@@ -169,6 +170,8 @@ def enabled(context: PipelineContext, key: str, *, default: bool = True) -> bool
     caller's default. The historical configuration gate still applies. Callers
     pass `default=False` for capabilities that require explicit opt-in.
     """
+    if key in OPTIONAL_METHODS:
+        return stage_enabled(context.project_config, key) and phase_allows(context, key)
     flags = analysis_flags(context)
     if key in flags:
         value = flags[key]

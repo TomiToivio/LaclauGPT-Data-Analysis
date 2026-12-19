@@ -154,3 +154,13 @@ def test_manifestoberta_dominant_domain_is_deterministic() -> None:
     )
     finalised = module.finalise(output)
     assert finalised.dominant_domain == "economy"
+
+
+@pytest.mark.parametrize("flag", ["false", "true", 1, None])
+def test_strategy_settings_reject_non_boolean_activation(tmp_path, flag):
+    from laclaugpt_data_analysis.strategies.settings import StrategySettingsError
+
+    path = tmp_path / "settings.json"
+    path.write_text(json.dumps({"strategy": "synthetic", "enabled": flag}))
+    with pytest.raises(StrategySettingsError, match="enabled must be a boolean"):
+        StrategySettings.load(path)

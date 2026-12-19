@@ -216,3 +216,46 @@ def test_the_failure_record_is_serialisable():
 
     dumped = result.model_dump(mode="json")
     assert dumped["analysis"]["plugin_failures"]["critical_ai"]["error"] == "RuntimeError"
+
+
+def test_unavailable_dna_cannot_block_a_selected_sibling(monkeypatch):
+    import sys
+
+    monkeypatch.setitem(sys.modules, "laclaugpt_data_analysis.dna_statement_coding", None)
+    provider = StrictProvider([*core_payloads(), CriticalAIAnalysis(overall_summary="Synthetic.")])
+    result = run(
+        record(),
+        provider,
+        context({"dna_statement_coding": {"enabled": True}, "critical_ai": {"enabled": True}}),
+    )
+    assert result.analysis.status == "analyzed"
+    assert len(provider.requests) == 3
+    assert result.analysis.plugin_failures == {
+        "dna_statement_coding": {"error": "ModuleNotFoundError", "required": False}
+    }
+    assert result.intermediate.stage_outputs["critical_ai_analysis"][-1]["schema_version"]
+
+
+def test_tags_and_truthy_text_do_not_select_plugins(monkeypatch):
+    import sys
+
+    for module in ("dna_statement_coding", "critical_ai"):
+        monkeypatch.setitem(sys.modules, f"laclaugpt_data_analysis.{module}", None)
+    provider = StrictProvider(core_payloads())
+    ctx = context({"dna_statement_coding": {"enabled": "false"}, "critical_ai": {"enabled": "true"}})
+    ctx.project_config["tags"] = ["critical_ai", "dna_statement_coding"]
+    result = run(record(), provider, ctx)
+    assert len(provider.requests) == 2
+    assert result.analysis.plugin_failures == {}
+    assert result.analysis.plugin_results == {}
+
+
+def test_dna_failure_retains_the_original_failure_receipt():
+    provider = FailingProvider(core_payloads(), marker="Discourse Network Analysis")
+    result = run(record(), provider, context({"dna_statement_coding": {"enabled": True}}))
+    failure = result.analysis.plugin_failures["dna_statement_coding"]
+    assert failure["required"] is False
+    assert failure["result_preserved"] is False
+    assert failure["prompt_version"] == "v1"
+    assert "critical_ai" not in result.analysis.plugin_failures
+    assert result.analysis.status == "analyzed"
