@@ -88,6 +88,7 @@ title, so it cannot drift from what the file says about itself. Start with
 - [Pipeline context audit](PIPELINE_CONTEXT_AUDIT.md)
 - [Plugin pipeline architecture](PLUGIN_PIPELINE.md)
 - [Prompt library](PROMPT_LIBRARY.md)
+- [Core-only boundary audit: code, ontology, codebooks, prompts and dependencies (#963)](CORE_ONLY_BOUNDARY_AUDIT.md) — what the default Laclau/Mouffe core contains, where each optional Phase 3 extension lives, and the evidence that none of them can block a core run
 - [Optional AI26 Hermes agent contract (v1)](AI26_HERMES_AGENT_CONTRACT.md)
 - [MongoDB-first graph / vector RAG](RAG.md)
 - [FI election context: sources, seeding and the opt-in Step 4 adapter](FI_ELECTION_CONTEXT_RAG.md)
