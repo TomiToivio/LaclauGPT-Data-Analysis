@@ -10,6 +10,7 @@ import hashlib
 import json
 import logging
 import re
+from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -39,6 +40,33 @@ class DNAEntityCandidate(BaseModel):
     """An actor as the coder proposes it: a canonical id when one matched, otherwise only the surface label."""
     id: str | None = None
     label: str | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _normalise_label_alias(cls, value: Any) -> Any:
+        """Map the unambiguous ``name`` alias onto the canonical ``label`` (#986).
+
+        The schema says ``label``; models occasionally emit a speaker object with
+        ``name`` instead. Accept the alias only where the mapping is deterministic:
+        fill a missing/blank label from ``name``, collapse a matching pair, and reject
+        a disagreeing pair rather than guessing. A missing or blank speaker is never
+        fabricated - the statement-level speaker check still applies.
+        """
+        if not isinstance(value, Mapping) or "name" not in value:
+            return value
+        normalised = dict(value)
+        name = normalised.pop("name")
+        if not isinstance(name, str) or not name.strip():
+            return normalised
+        label = normalised.get("label")
+        if isinstance(label, str) and label.strip():
+            if label.strip() != name.strip():
+                raise ValueError(
+                    "DNA speaker label and name alias disagree; refusing to guess a speaker"
+                )
+            return normalised
+        normalised["label"] = name
+        return normalised
 
 
 class DNAConceptCandidate(BaseModel):
