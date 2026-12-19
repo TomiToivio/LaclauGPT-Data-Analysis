@@ -29,9 +29,15 @@
   },
   "imported_at": "2026-10-28T17:31:45+00:00",
   "imported_by": "tools/vendor_pipeline.py",
-  "license": "See upstream repository",
+  "license": "CC0-1.0 (verified through the GitHub API on 2026-12-19)",
   "pipeline_id": "ep24-legacy",
   "source_ref": "e011c34274c41923e801c32c824c5afa7468e1a1",
   "source_repository": "TomiToivio/LaclauGPT-Multimodal-Analysis",
-  "sync_policy": "Frozen snapshot. Upstream is not a runtime dependency. Re-import only by pinning a new SHA and recording the diff; never by pulling a branch."
+  "sync_policy": "Frozen snapshot. Upstream is archived and is not a runtime dependency. Re-import only by pinning a new SHA and recording the diff; never by pulling a branch.",
+  "verified": {
+    "at": "2026-12-19",
+    "by": "Ai (愛) / LaclauGPT",
+    "method": "sha256 over the GitHub contents API at the pinned commit; 5 of 5 files byte-identical (size and digest)",
+    "result": "identical"
+  }
 }
