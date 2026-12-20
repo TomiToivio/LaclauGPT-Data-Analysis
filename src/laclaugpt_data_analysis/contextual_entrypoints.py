@@ -7,12 +7,12 @@ from .canonical import CanonicalRecord
 from .canonical_pipeline import PipelineContext
 from .config import load_settings
 from .contextual_pipeline import run_contextual_canonical_pipeline
-from .critical_ai import run_optional_critical_ai
 from .production_context import (
     production_context_policy,
     production_retrieval_backend,
     production_summary_repository,
 )
+from .stages.optional import run_optional_stages
 
 
 def _contextual_run(
@@ -59,11 +59,12 @@ def _contextual_run(
             )
         # The unified-context path must preserve the same optional-stage semantics
         # as the canonical runner. The frozen worker config lives on caller context.
-        run_optional_critical_ai(
+        run_optional_stages(
             result,
             provider=provider,
-            context=context,
-            codebook_entries=entries,
+            ctx=context,
+            entries=entries,
+            contextual=True,
             model=model,
             allow_cloud_fallback=allow_cloud_fallback,
         )

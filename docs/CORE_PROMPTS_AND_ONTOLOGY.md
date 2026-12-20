@@ -153,3 +153,41 @@ that every name below still exists in `src/`.
 It cannot tell you whether a stage *should* use the version it does, whether a prompt's text still matches the
 theory it claims, or whether a listed-but-unreferenced prompt is history or a bug. Those remain review
 questions, and this document says so rather than implying completeness it does not have.
+
+## 7. Optional method audit · #963 and #986
+
+The default path is technical preprocessing, multimodal social semiotics and discourse theory.
+Basic graphs, normalization, evidence links and structured validation support that path. No
+additional CDA stage is selected. On the synthetic text fixture the provider receives two
+core requests. Media handling has its own input-dependent calls.
+
+| Surface | Audit finding and boundary |
+|---|---|
+| Prompts and ontology | The stage prompt map and the existing ontology stay unchanged. DNA and Critical AI load their modules and prompts inside separate optional calls. A missing dependency or failed call records a method-specific failure. |
+| Codebooks | Public example vocabularies contain terms for possible interpretations. A tag, seed or matching word cannot select a method or authorize access. |
+| Dependencies | The base package declares Pydantic, PyYAML, feedparser and requests. The strategy runner uses separate settings, versioned results and storage. The 14 example settings files reviewed have analysis disabled, including separate graph and spatial switches. |
+| Compatibility | Existing proposal and projection fields, including imaginary candidates and the formula-of-populism compatibility object, remain part of the scientific contract. Their presence does not certify a separate strategy run. Changing their scientific meaning or removing them requires independent owner review. The legacy envelope preserves existing values including explicit nulls. |
+| Optional results | DNA statements use the DNA stage namespace and schema version. Critical AI has its own stage and version. Strategy results carry strategy name, version and schema version. Check failure receipts before using any retained result. |
+
+Select an adapter with a JSON object such as
+`{"analysis":{"dna_statement_coding":{"enabled":true}}}`.
+Use a literal boolean inside the object. The canonical runner also retains its historical
+`analysis_phase` gate (at least 2). The contextual adapter retains the older top-level
+object when the nested key is absent. Neither selector grants permission to use data.
+When both methods are selected, DNA runs first. Critical AI can still run after a DNA failure.
+
+The DNA adapter accepts a nonblank speaker `name` as `label` on a person or organization.
+It compares trimmed text exactly and rejects conflicts. It never infers an actor from an ID,
+a concept or the document author. A standalone statement requires a speaker. A batch converts
+only that specific absence to a numbered abstention and retains the original row positions
+for statement IDs. Other validation failures remain errors.
+
+Synthetic verification from the repository root:
+
+```sh
+PYTHONPATH=src python -m pytest tests/test_issue949*.py tests/test_issue986_speaker_alias.py tests/test_issue_325_taxonomy_tolerance_scope.py tests/test_issue359*roundtrip.py tests/test_issue_75_contextual_entrypoint.py
+```
+
+Collaboratively maintained by Tomi Toivio + LaclauGPT + Language + Internet.
+
+AI (愛) - Don't Collapse The Wave Function!

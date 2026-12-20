@@ -14,7 +14,8 @@ from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, PrivateAttr, ValidationError, model_validator
+from pydantic_core import PydanticCustomError
 
 from .canonical import CanonicalRecord
 from .codebooks import CodebookEntry
@@ -56,16 +57,21 @@ class DNAEntityCandidate(BaseModel):
             return value
         normalised = dict(value)
         name = normalised.pop("name")
-        if not isinstance(name, str) or not name.strip():
+        if name is None or (isinstance(name, str) and not name.strip()):
             return normalised
+        if not isinstance(name, str):
+            raise ValueError("speaker name must be text")
         label = normalised.get("label")
-        if isinstance(label, str) and label.strip():
-            if label.strip() != name.strip():
-                raise ValueError(
-                    "DNA speaker label and name alias disagree; refusing to guess a speaker"
-                )
-            return normalised
-        normalised["label"] = name
+        if label is not None:
+            if not isinstance(label, str):
+                raise ValueError("speaker label must be text")
+            if label.strip():
+                if label.strip() != name.strip():
+                    raise ValueError(
+                        "DNA speaker label and name alias disagree; refusing to guess a speaker"
+                    )
+                return normalised
+        normalised["label"] = name.strip()
         return normalised
 
 
@@ -99,12 +105,14 @@ class DNAStatementCandidate(TaxonomyToleranceMixin):
         organisation = (
             self.organization.label.strip() if self.organization and self.organization.label else ""
         )
-        if not person and not organisation:
-            raise ValueError("DNA statement requires a person or organization speaker")
         if self.agreement_status == "coded" and self.agreement is None:
             raise ValueError("coded agreement requires true or false")
         if self.agreement_status != "coded" and self.agreement is not None:
             raise ValueError("non-coded agreement must be null")
+        if not person and not organisation:
+            raise PydanticCustomError(
+                "dna_missing_speaker", "DNA statement requires a person or organization speaker"
+            )
         return self
 
 
@@ -113,6 +121,40 @@ class DNAStatementBatch(BaseModel):
     schema_version: str = "dna-statement-coding-v1"
     statements: list[DNAStatementCandidate] = Field(default_factory=list)
     abstentions: list[str] = Field(default_factory=list)
+    _original_indices: list[int] = PrivateAttr(default_factory=list)
+
+    @model_validator(mode="wrap")
+    @classmethod
+    def separate_missing_speakers(cls, value: Any, handler: Any) -> "DNAStatementBatch":
+        """Only speaker absence can become an abstention. Preserve all other errors."""
+        try:
+            return handler(value)
+        except ValidationError as exc:
+            if not isinstance(value, dict) or not isinstance(value.get("statements"), list):
+                raise
+            missing = set()
+            for error in exc.errors(include_input=False):
+                loc = error["loc"]
+                if error["type"] != "dna_missing_speaker" or len(loc) != 2 or loc[0] != "statements":
+                    raise
+                missing.add(loc[1])
+            kept = [i for i in range(len(value["statements"])) if i not in missing]
+            reasons = [f"statement {i + 1}: missing speaker" for i in sorted(missing)]
+            batch = handler(
+                {
+                    **value,
+                    "statements": [value["statements"][i] for i in kept],
+                    "abstentions": [*value.get("abstentions", []), *reasons],
+                }
+            )
+            # Statement IDs depend on the original one-based row position.
+            batch._original_indices = [i + 1 for i in kept]
+            return batch
+
+    def indexed_statements(self):
+        if self._original_indices:
+            return zip(self._original_indices, self.statements, strict=True)
+        return enumerate(self.statements, start=1)
 
 
 class DNAStatementCodingConfig(BaseModel):
@@ -396,12 +438,12 @@ def run_optional_dna_statement_coding(
     allow_cloud_fallback: bool | None = None,
 ) -> list[DiscourseStatement] | None:
     """Run DNA coding only when enabled and persist provisional canonical statements."""
-    from .tiktok_pilot import check_record
-
-    check_record(record)
     config = dna_statement_coding_config(context.project_config)
     if not config.enabled:
         return None
+    from .tiktok_pilot import check_record
+
+    check_record(record)
 
     system_resource = load_prompt("dna.statement_coding_system", version=config.prompt_version)
     task_resource = load_prompt("dna.statement_coding", version=config.prompt_version)
@@ -460,7 +502,7 @@ def run_optional_dna_statement_coding(
             codebook_version=context.codebook_revision or None,
             prompt_meta=prompt_meta,
         )
-        for index, candidate in enumerate(batch.statements, start=1)
+        for index, candidate in batch.indexed_statements()
     ]
 
     if is_parliamentary_speech(record.source.model_dump()):

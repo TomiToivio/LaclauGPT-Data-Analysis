@@ -46,3 +46,12 @@ def test_negative_ai26_flags_are_explicit_exclusions() -> None:
 def test_nested_optional_stage_enablement() -> None:
     config = {"analysis": {"critical_ai": {"enabled": True}}}
     assert stage_enabled(config, "critical_ai") is True
+
+
+@pytest.mark.parametrize("flag", ["critical_ai", "dna_statement_coding"])
+def test_optional_flags_require_explicit_boolean_in_config(flag):
+    assert not stage_enabled({}, flag)
+    for value in (True, {"enabled": "false"}, {"enabled": 1}, {"enabled": "true"}, {}):
+        config = {"analysis": {flag: value}}
+        assert not stage_enabled(config, flag)
+        assert flag in resolve_stage_contract(config)["disabled_flags"]

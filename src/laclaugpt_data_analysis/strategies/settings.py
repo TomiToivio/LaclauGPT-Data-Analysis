@@ -136,6 +136,8 @@ class StrategySettings:
     base_dir: Path | None = None
 
     def validate(self) -> None:
+        if not isinstance(self.enabled, bool):
+            raise StrategySettingsError("enabled must be a boolean")
         if not self.strategy.strip():
             raise StrategySettingsError("strategy is required")
         if self.batch_size < 1:
@@ -184,7 +186,7 @@ class StrategySettings:
         settings = cls(
             strategy=declared or (strategy or ""),
             version=str(payload.get("version") or "0.1.0"),
-            enabled=bool(payload.get("enabled", False)),
+            enabled=payload.get("enabled", False),
             project_id=str(payload.get("project_id") or ""),
             prompt_id=str(payload.get("prompt_id") or ""),
             codebook_path=str(payload.get("codebook_path") or "codebook.json"),

@@ -20,12 +20,11 @@ from .canonical_pipeline import (
 from .codebooks import CodebookEntry
 from .context_orchestration import AnalysisContextPolicy, assemble_analysis_context
 from .context_runtime import ContextItem
-from .critical_ai import run_optional_critical_ai
 from .llm.multimodal import FrameAwareProvider
 from .periodic_summary import PeriodicSummaryRepository
 from .rag import RetrievalBackend
 from .stages.ai26_visual import observe_ai26_media
-from .stages.shared import record_plugin_failure
+from .stages.optional import run_optional_stages
 from .stages.video import media_enabled
 
 
@@ -169,21 +168,17 @@ def run_contextual_canonical_pipeline(
         allow_cloud_fallback=allow_cloud_fallback,
     )
 
-    optional_context = _optional_stage_context(discourse_context, caller_context)
-    # #949/#380: the extension is opt-in and its failure must not block the core. The method gates
-    # itself on configuration, but a raise inside it would still escape the run, so the call is
-    # isolated here as it is in stages/runner.py.
-    try:
-        run_optional_critical_ai(
+    if caller_context is not None:
+        optional_context = _optional_stage_context(discourse_context, caller_context)
+        run_optional_stages(
             record,
             provider=provider,
-            context=optional_context,
-            codebook_entries=entries,
+            ctx=optional_context,
+            entries=entries,
             model=model,
             allow_cloud_fallback=allow_cloud_fallback,
+            contextual=True,
         )
-    except Exception as exc:  # noqa: BLE001 - isolation is the point
-        record_plugin_failure(record, "critical_ai", exc)
 
     record = postprocess_record(record, summary, discourse)
     graph = build_discourse_graph(record)
