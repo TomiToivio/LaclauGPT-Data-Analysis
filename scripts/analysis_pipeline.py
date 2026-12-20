@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Version-aware entrypoint for independently pinned scientific pipelines (#399)."""
 from __future__ import annotations
+
 import argparse
 import json
 import os
@@ -16,13 +17,35 @@ PIPELINES = {
 }
 LEGACY_STEPS = {"preprocess", "frame", "summary", "postprocess", "populism"}
 
+def pinned_checkout(root: Path) -> bool:
+    """Compare the historical checkout with the committed gitlink, never a branch."""
+    def git(directory, *args):
+        return subprocess.run(
+            ["git", "-C", str(directory), *args], check=True, text=True, capture_output=True
+        ).stdout.strip()
+
+    try:
+        entry = git(ROOT, "ls-tree", "HEAD", "--", str(root.relative_to(ROOT)))
+        fields = entry.split()
+        return (
+            fields[:2] == ["160000", "commit"]
+            and Path(git(root, "rev-parse", "--show-toplevel")).resolve() == root
+            and git(root, "rev-parse", "HEAD") == fields[2]
+            and not git(root, "status", "--porcelain")
+        )
+    except (OSError, subprocess.CalledProcessError):
+        return False
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("list", "verify", "run"))
     parser.add_argument("--pipeline", choices=PIPELINES)
     parser.add_argument("--step", choices=sorted(LEGACY_STEPS))
-    parser.add_argument("args", nargs=argparse.REMAINDER)
-    ns = parser.parse_args(argv)
+    argv = list(sys.argv[1:] if argv is None else argv)
+    split = argv.index("--") if "--" in argv else len(argv)
+    ns = parser.parse_args(argv[:split])
+    args = argv[split + 1:]
     if ns.action == "list":
         print(json.dumps(PIPELINES, indent=2, sort_keys=True))
         return 0
@@ -39,11 +62,13 @@ def main(argv=None):
     if not expected.is_file():
         print(f"Missing {expected}; git submodule update --init --recursive", file=sys.stderr)
         return 2
+    if ns.pipeline != "ai26" and not pinned_checkout(root):
+        print("Historical checkout missing, modified or off its pinned commit", file=sys.stderr)
+        return 2
     if ns.action == "verify":
         print(f"{ns.pipeline}: checkout present at {root}")
         subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], check=True)
         return 0
-    args = ns.args[1:] if ns.args and ns.args[0] == "--" else ns.args
     if ns.pipeline == "ai26":
         print("AI26 continues through its existing Laskin/worker launchers; no implicit new scheduler.", file=sys.stderr)
         return 2

@@ -2,13 +2,21 @@
 
 Start with [LaclauGPT](https://github.com/TomiToivio/LaclauGPT) for project guidance and issue routing. Port useful Multimodal-Analysis code here in Data Analysis. See the [port inventory and offline EP24 retry example](docs/LEGACY_HARVEST_382.md).
 
-Under [umbrella #382](https://github.com/TomiToivio/LaclauGPT/issues/382), [Multimodal-Analysis](https://github.com/TomiToivio/LaclauGPT-Multimodal-Analysis) and [TikTok-Scraper](https://github.com/TomiToivio/LaclauGPT-TikTok-Scraper) are read-only historical research archives, not active development targets. Route all analysis changes to [Data Analysis](https://github.com/TomiToivio/LaclauGPT-Data-Analysis) and collection changes to [Data Collection](https://github.com/TomiToivio/LaclauGPT-Data-Collection). Harvest only missing useful behavior from pinned historical revisions with attribution, license and tests; never write code or schedule maintenance in the archives. Preserve citations and history. EP24 compatibility remains optional; generic core and privacy gates unchanged. Formal archive settings are tracked separately in #382.
+Under [umbrella #391](https://github.com/TomiToivio/LaclauGPT/issues/391), [Multimodal-Analysis](https://github.com/TomiToivio/LaclauGPT-Multimodal-Analysis) and [TikTok-Scraper](https://github.com/TomiToivio/LaclauGPT-TikTok-Scraper) are read-only historical research archives, not active development targets. Route all analysis changes to [Data Analysis](https://github.com/TomiToivio/LaclauGPT-Data-Analysis) and collection changes to [Data Collection](https://github.com/TomiToivio/LaclauGPT-Data-Collection). Harvest only missing useful behavior from pinned historical revisions with attribution, license and tests; never write code or schedule maintenance in the archives. Preserve citations and history. EP24 compatibility remains optional; generic core and privacy gates unchanged. GitHub marks both repositories archived. Keep them out of active task queues, periodic jobs and branch-based dependencies.
 
 Collaboratively maintained by Tomi Toivio + LaclauGPT + Language + Internet.
 
 AI (愛) - Don't Collapse The Wave Function!
 
 # LaclauGPT Data Analysis
+
+[Project website](https://tomitoivio.github.io/LaclauGPT/) · [Research and citation](https://tomitoivio.github.io/LaclauGPT/research/) · [Read-only demo](https://laclaugpt.site/)
+
+**Other repositories** · [LaclauGPT](https://github.com/TomiToivio/LaclauGPT#readme) · [Data Collection](https://github.com/TomiToivio/LaclauGPT-Data-Collection#readme) · [Data Visualization](https://github.com/TomiToivio/LaclauGPT-Data-Visualization#readme)
+
+After technical preprocessing, multimodal social semiotics examines how speech, sound and images work together. Laclau and Mouffe’s discourse theory then guides interpretation of the demands and identities they connect. Researchers check each proposed reading against the evidence. Further strategies are optional experiments.
+
+[Published short-video study](https://hrcak.srce.hr/352155) · [AI contestation draft](https://github.com/TomiToivio/LaclauGPT/blob/main/LaclauGPT_Ideological_Contestation_Over_AI.md) · [HEPP slides, 21 December 2026 (PPTX)](https://github.com/TomiToivio/LaclauGPT/raw/refs/heads/main/docs/assets/HEPP-2026-12-21-LaclauGPT.pptx)
 
 ## Analysis stages
 
@@ -93,7 +101,7 @@ New to the code? Start with the **[architecture map](docs/ARCHITECTURE.md)** —
 - [Architecture map](docs/ARCHITECTURE.md) — where the package, stages, tests, prompts and runtime data live.
 - [Four manuscripts](https://github.com/TomiToivio/LaclauGPT/blob/main/MANUSCRIPTS.md) — separate unpublished publications, written and edited only by Tomi Toivio; only the AI26 project plan has a dated deadline.
 - [Theory and methodology](https://github.com/TomiToivio/LaclauGPT/blob/main/THEORY.md) — Ernesto Laclau and Chantal Mouffe, supported by computational social science.
-- [Research website](https://tomitoivio.github.io/LaclauGPT/) · [Roadmap](https://github.com/TomiToivio/LaclauGPT/blob/main/docs/ROADMAP.md).
+- [Roadmap](https://github.com/TomiToivio/LaclauGPT/blob/main/docs/ROADMAP.md).
 
 Software evolves continuously on `main`; historical phase labels are archival, not milestones. Model outputs are provisional evidence-linked interpretations for human review, not autonomous scientific conclusions. Keep research data, credentials and private operational configuration outside public Git.
 

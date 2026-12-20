@@ -22,6 +22,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -68,9 +69,16 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     # A branch name would make the import irreproducible the moment upstream moves.
-    resolved = git(source, "rev-parse", args.ref).strip()
-    if len(resolved) != 40:
-        print(f"ref did not resolve to a commit: {args.ref}", file=sys.stderr)
+    if not re.fullmatch(r"[a-fA-F0-9]{40}", args.ref):
+        print("expected a full commit SHA", file=sys.stderr)
+        return 2
+    resolved = args.ref.lower()
+    try:
+        if git(source, "cat-file", "-t", resolved).strip() != "commit":
+            print("expected a commit object", file=sys.stderr)
+            return 2
+    except subprocess.CalledProcessError:
+        print("commit unavailable in source checkout", file=sys.stderr)
         return 2
 
     files = [

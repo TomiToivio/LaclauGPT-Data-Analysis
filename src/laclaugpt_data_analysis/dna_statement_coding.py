@@ -10,6 +10,7 @@ import hashlib
 import json
 import logging
 import re
+from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -43,22 +44,35 @@ class DNAEntityCandidate(BaseModel):
 
     @model_validator(mode="before")
     @classmethod
-    def accept_speaker_name(cls, value: Any) -> Any:
-        """Accept exactly one known spelling variant without changing the emitted schema."""
-        if not isinstance(value, dict) or "name" not in value:
+    def _normalise_label_alias(cls, value: Any) -> Any:
+        """Map the unambiguous ``name`` alias onto the canonical ``label`` (#986).
+
+        The schema says ``label``; models occasionally emit a speaker object with
+        ``name`` instead. Accept the alias only where the mapping is deterministic:
+        fill a missing/blank label from ``name``, collapse a matching pair, and reject
+        a disagreeing pair rather than guessing. A missing or blank speaker is never
+        fabricated - the statement-level speaker check still applies.
+        """
+        if not isinstance(value, Mapping) or "name" not in value:
             return value
-        name = value["name"]
-        label = value.get("label")
+        normalised = dict(value)
+        name = normalised.pop("name")
         if name is None or (isinstance(name, str) and not name.strip()):
-            return value
+            return normalised
         if not isinstance(name, str):
             raise ValueError("speaker name must be text")
+        label = normalised.get("label")
         if label is not None:
-            if not isinstance(label, str) or (label.strip() and label.strip() != name.strip()):
-                raise ValueError("conflicting speaker label and name")
+            if not isinstance(label, str):
+                raise ValueError("speaker label must be text")
             if label.strip():
-                return value
-        return {**value, "label": name.strip()}
+                if label.strip() != name.strip():
+                    raise ValueError(
+                        "DNA speaker label and name alias disagree; refusing to guess a speaker"
+                    )
+                return normalised
+        normalised["label"] = name.strip()
+        return normalised
 
 
 class DNAConceptCandidate(BaseModel):

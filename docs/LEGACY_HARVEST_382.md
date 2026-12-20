@@ -54,3 +54,17 @@ Keep manifests private because they contain record IDs.
 The pure Mongo prefilter is retained from the parallel harvest; live query execution and job submission remain outside this offline port.
 No production wiring or data access. Run the synthetic checks with
 `PYTHONPATH=src python -m pytest tests/test_ep24_eligibility_legacy.py tests/test_ep24_status_identity_legacy.py`.
+
+## Archive verification · [#391](https://github.com/TomiToivio/LaclauGPT/issues/391)
+
+Compared the [archived source](https://github.com/TomiToivio/LaclauGPT-Multimodal-Analysis/tree/5978efc74cf30cd985b4670f133170d2d581c426) against Data Analysis at `0f7b90fb7153958f726eaa7fdd676aa4642cabd4`. Attribution remains Tomi Toivio / LaclauGPT, CC0 1.0.
+
+- **Adapt** `roihu_postprocess.py::_prompt_context` and `tests/test_step5_evidence_packet.py` in `ep24_compat/evidence.py` and `tests/test_archive_evidence.py`. Use the existing `modality_windows.bounded_text` for current-record speech, visible text and prior summary, in that order. The cap estimates text tokens across fields. It excludes prompt formatting. The summary remains a separate interpretation. Preserve the full original through the compatibility round trip.
+- **Already present** in the frozen snapshot are the historical character-budget prompt and frame helpers. Keep those bytes unchanged. The review adapter has no storage, model or scheduler dependency and is opt-in. It changes no default phase.
+- **Pin** new imports to full commit objects. For historical reproduction the launcher checks the committed gitlink, checkout root, revision and clean working tree before verification or execution. Branch names in submodule metadata label historical origins. Never use a remote branch update to refresh these checkouts. Preserve any local work separately before restoring an exact snapshot.
+
+Offline checks: `PYTHONPATH=src python -m pytest tests/test_archive_pins.py tests/test_archive_evidence.py tests/test_versioned_pipeline_registry.py`.
+
+Collaboratively maintained by Tomi Toivio + LaclauGPT + Language + Internet.
+
+AI (愛) - Don't Collapse The Wave Function!
