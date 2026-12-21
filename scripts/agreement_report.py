@@ -44,7 +44,11 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT / "src") not in sys.path:
     sys.path.insert(0, str(ROOT / "src"))
 
-from laclaugpt_data_analysis.agreement import agreement_report, load_codes_csv, partition_coders
+from laclaugpt_data_analysis.agreement import (  # noqa: E402
+    agreement_report,
+    load_codes_csv,
+    partition_coders,
+)
 
 
 def read_kinds(path: str | Path) -> dict[str, str]:
