@@ -1,0 +1,13 @@
+{
+  "id": "dats-ann-0001",
+  "document_id": "doc-synthetic-1",
+  "source_url": "https://example.org/synthetic/record/1",
+  "code_name": "tekoaly",
+  "code_description": "Synthetic DATS-style annotation for the public contract validator",
+  "text": "Tekoäly muuttaa yhteiskuntaa.",
+  "text_begin_char": 0,
+  "text_end_char": 7,
+  "user_email": "coder-one@example.org",
+  "applied_at": "2026-09-17T09:00:00+00:00",
+  "review_status": "PROVISIONAL"
+}
