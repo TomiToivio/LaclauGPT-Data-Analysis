@@ -44,6 +44,10 @@ PROJECT_ID = "ai26"
 #: skipping on an unchanged analysis.
 ENVELOPE_VERSION = "canonical-record/1"
 MODEL = "qwen3.8-flash"
+#: Provenance defaults preserved so the exporter stays honest for the Qwen path and the
+#: 2026-12-14 rows keep their shape; the NooPunk publisher overrides both from the batch sidecar.
+EXECUTION = "qwen-cloud"
+PROVIDER = "dashscope"
 STEP = "discourse_analysis"
 
 
@@ -102,6 +106,8 @@ def build_documents(
     records: Mapping[str, Mapping[str, Any]],
     project_id: str = PROJECT_ID,
     model: str = MODEL,
+    execution: str = EXECUTION,
+    provider: str = PROVIDER,
     exported_at: datetime | None = None,
 ) -> list[dict[str, Any]]:
     """Map finished phase-2 rows onto the canonical result envelope (pure mapping).
@@ -181,8 +187,8 @@ def build_documents(
                 "result": result,
                 "provenance": {
                     "machine": "noopunk",
-                    "execution": "qwen-cloud",
-                    "provider": "dashscope",
+                    "execution": execution,
+                    "provider": provider,
                     "model": model,
                     "producer": "analysis/run.py",
                     "exporter": "tools/export_noopunk_results.py",
@@ -377,6 +383,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--project-id", choices=[PROJECT_ID], default=PROJECT_ID)
     parser.add_argument("--model", default=MODEL)
+    parser.add_argument("--execution", default=EXECUTION)
+    parser.add_argument("--provider", default=PROVIDER)
     parser.add_argument("--mongo-uri", default="")
     parser.add_argument("--mongo-database", default="")
     parser.add_argument(
@@ -392,6 +400,8 @@ def main(argv: list[str] | None = None) -> int:
         records=records,
         project_id=args.project_id,
         model=args.model,
+        execution=args.execution,
+        provider=args.provider,
     )
     print(
         f"phase2={phase2} run_id={args.run_id} documents={len(docs)} "
