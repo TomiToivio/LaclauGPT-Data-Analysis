@@ -913,7 +913,7 @@ class AI26Handler:
         # takes the host only. Passing `model=` here is a TypeError.
         if os.environ.get("LACLAUGPT_LLM_MODE", "").strip() == "qwen-cloud":
             from .strategies.providers import build_provider as _build_qwen_provider
-            from ..strategies.settings import ProviderSettings
+            from .strategies.settings import ProviderSettings
             _settings = ProviderSettings(
                 kind="qwen_cloud",
                 model=os.environ.get("LACLAUGPT_QWENCLOUD_MODEL", "qwen3.8-flash"),

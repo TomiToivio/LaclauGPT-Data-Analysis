@@ -425,7 +425,12 @@ if [[ "${LACLAUGPT_AI26_AUTO_UPDATE:-1}" != "0" ]]; then
 fi
 
 # Verify the deployed code before check-only success or task claims.
-"$PY" -m laclaugpt_data_analysis.deploy_drift --strict --path "$ROOT_DIR" --quiet || fail "Analysis checkout failed deployment verification at $ROOT_DIR; inspect git status and fast-forward main safely outside cron"
+# LACLAUGPT_DEPLOYMENT_STRICT=0 bypasses strict drift gate (e.g. during dev pushes)
+if [[ "${LACLAUGPT_DEPLOYMENT_STRICT:-1}" == "1" ]]; then
+  "$PY" -m laclaugpt_data_analysis.deploy_drift --strict --path "$ROOT_DIR" --quiet || fail "Analysis checkout failed deployment verification at $ROOT_DIR; inspect git status and fast-forward main safely outside cron"
+else
+  log "INFO: skipping strict deployment verification (LACLAUGPT_DEPLOYMENT_STRICT=0)"
+fi
 # Collection and Visualization are independent services; drift there is warning-only.
 "$PY" -m laclaugpt_data_analysis.deploy_drift --quiet || log "WARNING: sibling drift reporting failed"
 
