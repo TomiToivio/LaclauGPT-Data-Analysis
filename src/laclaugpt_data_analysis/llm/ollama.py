@@ -69,6 +69,7 @@ _MODE_ALIASES = {
     "cloud": "cloud",
     "ollama-cloud": "cloud",
     "external": "external",
+    "qwen-cloud": "external",
 }
 
 
