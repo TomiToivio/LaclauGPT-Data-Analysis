@@ -273,9 +273,13 @@ class WorkerBinding:
                 f"schema mismatch: manifest={manifest.schema_version} runtime={SCHEMA_VERSION}"
             )
         roihu_profile.validate_run(manifest.run_id)
-        expected_model = roihu_profile.model_for("discourse", AI26_MODEL)
-        if manifest.model != expected_model:
-            raise ValueError(f"AI26 distributed test requires model {expected_model}")
+        # In QWENCLOUD/external-LLM mode the manifest model differs from the local pin.
+        _qwen_cloud = os.environ.get("LACLAUGPT_LLM_ALLOW_QWENCLOUD", "0") == "1" or \
+                      os.environ.get("LACLAUGPT_LLM_MODE", "") == "qwen-cloud"
+        if not _qwen_cloud:
+            expected_model = roihu_profile.model_for("discourse", AI26_MODEL)
+            if manifest.model != expected_model:
+                raise ValueError(f"AI26 distributed test requires model {expected_model}")
         if _sha256(self.private_config) != manifest.config_sha256:
             raise ValueError("private config hash does not match frozen run manifest")
         if _sha256(self.codebook) != manifest.codebook_sha256:
