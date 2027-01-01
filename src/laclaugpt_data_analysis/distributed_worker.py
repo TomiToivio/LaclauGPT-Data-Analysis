@@ -992,12 +992,18 @@ class AI26Handler:
             ("media_analysis_enabled", "frame_analysis_enabled", "video_analysis_enabled")
         ):
             raise ValueError("Pilot requires explicit media, frame and video opt-ins")
+        # In Qwen Cloud mode the request must name the Qwen model, not the local
+        # Ollama pin: QwenCloudProvider forwards request.model verbatim.
+        if os.environ.get("LACLAUGPT_LLM_MODE", "").strip() == "qwen-cloud":
+            analysis_model = os.environ.get("LACLAUGPT_QWENCLOUD_MODEL", "qwen3.8-flash")
+        else:
+            analysis_model = roihu_profile.model_for("discourse", AI26_MODEL)
         analyzed = run_canonical_pipeline(
             record,
             provider=self.provider,
             context=context,
             codebook_entries=self.codebook.entries,
-            model=roihu_profile.model_for("discourse", AI26_MODEL),
+            model=analysis_model,
             project_profile="ai26",
             allow_cloud_fallback=False,
         )

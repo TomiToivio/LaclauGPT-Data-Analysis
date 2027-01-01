@@ -343,7 +343,6 @@ log "collection scope: ${LACLAUGPT_COLLECTION_ID}"
 # Qwen Cloud override — load credentials from qwencloud.env if present.
 if [[ "${LACLAUGPT_LLM_ALLOW_QWENCLOUD:-0}" == "1" ]]; then
   export LACLAUGPT_LLM_MODE="qwen-cloud"
-  export LACLAUGPT_LLM_MODEL="${LACLAUGPT_LLM_MODEL:-qwen3.8-flash}"
   export LACLAUGPT_QWENCLOUD_MODEL="${LACLAUGPT_QWENCLOUD_MODEL:-qwen3.8-flash}"
   QWC_ENV="/home/tomi/.config/laclaugpt/ai26/qwencloud.env"
   if [[ -r "$QWC_ENV" ]]; then
@@ -352,6 +351,8 @@ if [[ "${LACLAUGPT_LLM_ALLOW_QWENCLOUD:-0}" == "1" ]]; then
   else
     log "WARNING: qwencloud.env not found at $QWC_ENV — ensure LACLAUGPT_QWENCLOUD_API_KEY is set"
   fi
+  # The Qwen label must name the Qwen model, never the local Ollama pin.
+  export LACLAUGPT_LLM_MODEL="${LACLAUGPT_QWENCLOUD_MODEL:-qwen3.8-flash}"
 fi
 # Cloud inference is never silently enabled for a research run (unless Qwen Cloud override).
 if [[ "${LACLAUGPT_LLM_ALLOW_QWENCLOUD:-0}" == "1" ]]; then
