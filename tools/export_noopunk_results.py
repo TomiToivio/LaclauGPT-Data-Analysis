@@ -49,6 +49,9 @@ MODEL = "qwen3.8-flash"
 EXECUTION = "qwen-cloud"
 PROVIDER = "dashscope"
 STEP = "discourse_analysis"
+#: The host whose batch is exported. NooPunk is the default and keeps the historical key shape
+#: (``noopunk-qwen:``); another exporting host passes ``--machine`` so its rows say where they came from.
+MACHINE = "noopunk"
 
 
 def iter_done_phase2(phase2: Path) -> Iterable[dict[str, Any]]:
@@ -95,8 +98,8 @@ def fingerprint(doc: Mapping[str, Any], *, envelope: str = ENVELOPE_VERSION) -> 
     return hashlib.sha256(payload).hexdigest()[:16]
 
 
-def idempotency_key(source_id: str) -> str:
-    return f"noopunk-qwen:{source_id}"
+def idempotency_key(source_id: str, machine: str = MACHINE) -> str:
+    return f"{machine}-qwen:{source_id}"
 
 
 def build_documents(
@@ -108,6 +111,7 @@ def build_documents(
     model: str = MODEL,
     execution: str = EXECUTION,
     provider: str = PROVIDER,
+    machine: str = MACHINE,
     exported_at: datetime | None = None,
 ) -> list[dict[str, Any]]:
     """Map finished phase-2 rows onto the canonical result envelope (pure mapping).
@@ -182,11 +186,11 @@ def build_documents(
             {
                 "project_id": project_id,
                 "run_id": run_id,
-                "idempotency_key": idempotency_key(source_url),
+                "idempotency_key": idempotency_key(source_url, machine),
                 "source_url": source_url,
                 "result": result,
                 "provenance": {
-                    "machine": "noopunk",
+                    "machine": machine,
                     "execution": execution,
                     "provider": provider,
                     "model": model,
@@ -269,8 +273,9 @@ def _successor(document: Mapping[str, Any], predecessor: Mapping[str, Any]) -> d
     )
     successor = dict(document)
     successor["logical_idempotency_key"] = logical
+    machine = str((document.get("provenance") or {}).get("machine") or MACHINE)
     successor["idempotency_key"] = (
-        "noopunk-generation:" + hashlib.sha256(identity.encode("utf-8")).hexdigest()
+        f"{machine}-generation:" + hashlib.sha256(identity.encode("utf-8")).hexdigest()
     )
     successor["generation_id"] = generation_id(successor)
     return successor
@@ -385,6 +390,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--model", default=MODEL)
     parser.add_argument("--execution", default=EXECUTION)
     parser.add_argument("--provider", default=PROVIDER)
+    parser.add_argument("--machine", default=MACHINE, help="host whose batch is exported (default noopunk)")
     parser.add_argument("--mongo-uri", default="")
     parser.add_argument("--mongo-database", default="")
     parser.add_argument(
@@ -402,6 +408,7 @@ def main(argv: list[str] | None = None) -> int:
         model=args.model,
         execution=args.execution,
         provider=args.provider,
+        machine=args.machine,
     )
     print(
         f"phase2={phase2} run_id={args.run_id} documents={len(docs)} "
