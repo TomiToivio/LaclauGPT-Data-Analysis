@@ -383,3 +383,32 @@ def test_a_record_without_content_text_is_not_published(tmp_path):
     record = _record("https://x.example/1", text="")
 
     assert build_documents(db, run_id="r1", records={"https://x.example/1": record}) == []
+
+
+def test_machine_override_labels_provenance_and_idempotency(tmp_path):
+    """A non-NooPunk host (e.g. the Laskin Qwen run) must not be filed as noopunk."""
+    db = tmp_path / "phase_2.sqlite3"
+    _phase2(
+        db,
+        [
+            (
+                "ai26",
+                "https://x.example/1",
+                "discourse_analysis",
+                "done",
+                json.dumps(_sample_analysis()),
+                "",
+                "",
+                "2026-12-12T10:00:00Z",
+            )
+        ],
+    )
+    docs = build_documents(
+        db,
+        run_id="ai26-laskin-qwen-1",
+        records=_records("https://x.example/1"),
+        machine="laskin",
+    )
+    doc = docs[0]
+    assert doc["provenance"]["machine"] == "laskin"
+    assert doc["idempotency_key"] == "laskin-qwen:https://x.example/1"
