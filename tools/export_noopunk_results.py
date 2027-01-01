@@ -162,11 +162,11 @@ def build_documents(
         analysis["model_runs"] = [
             *(analysis.get("model_runs") or []),
             {
-                "requested_mode": "qwen-cloud",
+                "requested_mode": execution,
                 "requested_model": model,
                 "resolved_model": model,
-                "actual_mode": "qwen-cloud",
-                "provider": "dashscope",
+                "actual_mode": execution,
+                "provider": provider,
                 "completed_at": completed,
                 "prompt_id": output.get("prompt_id"),
                 "prompt_version": output.get("prompt_version"),
@@ -179,7 +179,7 @@ def build_documents(
         human = dict(result.get("human_readable") or {})
         human["markdown"] = narrative
         human["generated_at"] = completed
-        human["generator"] = f"qwen-cloud:{model}"
+        human["generator"] = f"{execution}:{model}"
         result["human_readable"] = human
 
         docs.append(

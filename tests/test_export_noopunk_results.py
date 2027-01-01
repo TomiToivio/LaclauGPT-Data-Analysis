@@ -412,3 +412,48 @@ def test_machine_override_labels_provenance_and_idempotency(tmp_path):
     doc = docs[0]
     assert doc["provenance"]["machine"] == "laskin"
     assert doc["idempotency_key"] == "laskin-qwen:https://x.example/1"
+
+
+def test_embedded_provenance_follows_execution_and_provider(tmp_path):
+    """#610: the envelope must not hard-code qwen-cloud/dashscope for another batch's rows."""
+    db = tmp_path / "phase_2.sqlite3"
+    _phase2(
+        db,
+        [
+            (
+                "ai26",
+                "https://x.example/1",
+                "discourse_analysis",
+                "done",
+                json.dumps(_sample_analysis()),
+                "",
+                "",
+                "2026-12-12T10:00:00Z",
+            )
+        ],
+    )
+    docs = build_documents(
+        db,
+        run_id="ai26-qwen-1",
+        records=_records("https://x.example/1"),
+        model="qwen3.8-flash",
+        execution="qwen-cloud",
+        provider="dashscope",
+    )
+    run = docs[0]["result"]["analysis"]["model_runs"][-1]
+    assert run["requested_mode"] == "qwen-cloud" and run["actual_mode"] == "qwen-cloud"
+    assert run["provider"] == "dashscope"
+    assert docs[0]["result"]["human_readable"]["generator"] == "qwen-cloud:qwen3.8-flash"
+
+    docs = build_documents(
+        db,
+        run_id="ai26-local-1",
+        records=_records("https://x.example/1"),
+        model="gemma4:12b",
+        execution="local-ollama",
+        provider="ollama",
+    )
+    run = docs[0]["result"]["analysis"]["model_runs"][-1]
+    assert run["requested_mode"] == "local-ollama" and run["actual_mode"] == "local-ollama"
+    assert run["provider"] == "ollama"
+    assert docs[0]["result"]["human_readable"]["generator"] == "local-ollama:gemma4:12b"
