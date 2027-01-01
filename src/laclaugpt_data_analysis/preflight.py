@@ -261,9 +261,13 @@ def preflight_report() -> dict[str, Any]:
             problems.append(f"object store is not writeable: {provider_code}")
         else:
             problems.append("object store is not writeable")
-    if checks["ollama"].get("reachable") is False:
+    # In Qwen Cloud mode (or any external LLM), Ollama reachability/model presence
+    # is irrelevant — the provider bypasses Ollama entirely (#899).
+    _qwen_cloud = os.environ.get("LACLAUGPT_LLM_ALLOW_QWENCLOUD", "0") == "1" or \
+                  os.environ.get("LACLAUGPT_LLM_MODE", "") == "qwen-cloud"
+    if checks["ollama"].get("reachable") is False and not _qwen_cloud:
         problems.append("ollama endpoint unreachable")
-    if checks["ollama"].get("model_present") is False:
+    if checks["ollama"].get("model_present") is False and not _qwen_cloud:
         problems.append(f"model not present on endpoint: {settings.llm_model}")
     problems.extend(_dependency_problems())
     if problems:
