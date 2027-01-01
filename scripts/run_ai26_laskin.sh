@@ -340,9 +340,27 @@ export LACLAUGPT_CALLER=${LACLAUGPT_CALLER:-laskin-cron}
 # claimed by the production worker. Defaults to the ai26 collection for this host.
 export LACLAUGPT_COLLECTION_ID=${LACLAUGPT_COLLECTION_ID:-ai26}
 log "collection scope: ${LACLAUGPT_COLLECTION_ID}"
-# Cloud inference is never silently enabled for a research run.
-export LACLAUGPT_CLOUD_ALLOWED=false
-export LLM_ALLOW_CLOUD_FALLBACK=0
+# Qwen Cloud override — load credentials from qwencloud.env if present.
+if [[ "${LACLAUGPT_LLM_ALLOW_QWENCLOUD:-0}" == "1" ]]; then
+  export LACLAUGPT_LLM_MODE="qwen-cloud"
+  export LACLAUGPT_LLM_MODEL="${LACLAUGPT_LLM_MODEL:-qwen3.8-flash}"
+  export LACLAUGPT_QWENCLOUD_MODEL="${LACLAUGPT_QWENCLOUD_MODEL:-qwen3.8-flash}"
+  QWC_ENV="/home/tomi/.config/laclaugpt/ai26/qwencloud.env"
+  if [[ -r "$QWC_ENV" ]]; then
+    set -a; . "$QWC_ENV"; set +a
+    log "Qwen Cloud: loaded $QWC_ENV"
+  else
+    log "WARNING: qwencloud.env not found at $QWC_ENV — ensure LACLAUGPT_QWENCLOUD_API_KEY is set"
+  fi
+fi
+# Cloud inference is never silently enabled for a research run (unless Qwen Cloud override).
+if [[ "${LACLAUGPT_LLM_ALLOW_QWENCLOUD:-0}" == "1" ]]; then
+  export LACLAUGPT_CLOUD_ALLOWED=true
+  export LLM_ALLOW_CLOUD_FALLBACK=0
+else
+  export LACLAUGPT_CLOUD_ALLOWED=false
+  export LLM_ALLOW_CLOUD_FALLBACK=0
+fi
 
 # Debug/trace are opt-in. Trace additionally allows full prompt/evidence
 # bodies into the log, so it must be requested explicitly.
@@ -355,19 +373,22 @@ PY="$ROOT_DIR/.venv/bin/python"
 [[ -x "$PY" ]] || fail "virtualenv interpreter not found: $PY (create it and pip install -e '.[remote,ollama]')"
 
 # Ollama preflight: the endpoint must answer and the model must be present.
-OLLAMA_BASE="${LACLAUGPT_LLM_ENDPOINT%/}"
-if command -v curl >/dev/null 2>&1; then
-  if ! curl -fsS --max-time 10 "$OLLAMA_BASE/api/tags" -o /tmp/ai26-ollama-tags.$$ 2>/dev/null; then
-    fail "Ollama endpoint unreachable: $OLLAMA_BASE (start Ollama or fix LACLAUGPT_LLM_ENDPOINT)"
-  fi
-  if ! grep -q "\"${LACLAUGPT_LLM_MODEL}\"" /tmp/ai26-ollama-tags.$$; then
+# Skipped for Qwen Cloud mode (line 350 override).
+if [[ "${LACLAUGPT_LLM_ALLOW_QWENCLOUD:-0}" != "1" ]]; then
+  OLLAMA_BASE="${LACLAUGPT_LLM_ENDPOINT%/}"
+  if command -v curl >/dev/null 2>&1; then
+    if ! curl -fsS --max-time 10 "$OLLAMA_BASE/api/tags" -o /tmp/ai26-ollama-tags.$$ 2>/dev/null; then
+      fail "Ollama endpoint unreachable: $OLLAMA_BASE (start Ollama or fix LACLAUGPT_LLM_ENDPOINT)"
+    fi
+    if ! grep -q "\"${LACLAUGPT_LLM_MODEL}\"" /tmp/ai26-ollama-tags.$$; then
+      rm -f /tmp/ai26-ollama-tags.$$
+      fail "model '${LACLAUGPT_LLM_MODEL}' not present on $OLLAMA_BASE (ollama pull ${LACLAUGPT_LLM_MODEL})"
+    fi
     rm -f /tmp/ai26-ollama-tags.$$
-    fail "model '${LACLAUGPT_LLM_MODEL}' not present on $OLLAMA_BASE (ollama pull ${LACLAUGPT_LLM_MODEL})"
+    log "ollama ok: $OLLAMA_BASE serves ${LACLAUGPT_LLM_MODEL}"
+  else
+    log "curl not available; skipping Ollama preflight"
   fi
-  rm -f /tmp/ai26-ollama-tags.$$
-  log "ollama ok: $OLLAMA_BASE serves ${LACLAUGPT_LLM_MODEL}"
-else
-  log "curl not available; skipping Ollama preflight"
 fi
 
 # Configuration validation (offline, redacted).

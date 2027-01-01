@@ -362,6 +362,21 @@ def enforce_local_model(manifest: FrozenRunManifest) -> None:
     #292/#293: the preflight must name the missing dependency, not discover it mid-run).
     """
     roihu_profile.validate_run(manifest.run_id)
+    # Explicit Qwen Cloud override — bypasses all local-mode checks
+    qwencloud_flag = os.environ.get("LACLAUGPT_LLM_ALLOW_QWENCLOUD", "").strip().casefold()
+    if qwencloud_flag in {"1", "true", "yes", "on"}:
+        api_key = os.environ.get("LACLAUGPT_QWENCLOUD_API_KEY") or os.environ.get("DASHSCOPE_API_KEY", "")
+        if not api_key:
+            raise ValueError("Qwen Cloud mode requires LACLAUGPT_QWENCLOUD_API_KEY or DASHSCOPE_API_KEY")
+        base_url = os.environ.get("LACLAUGPT_QWENCLOUD_BASE_URL") or os.environ.get("DASHSCOPE_BASE_URL", "")
+        if not base_url:
+            raise ValueError("Qwen Cloud mode requires LACLAUGPT_QWENCLOUD_BASE_URL or DASHSCOPE_BASE_URL")
+        model = os.environ.get("LACLAUGPT_QWENCLOUD_MODEL", "qwen3.8-flash")
+        os.environ["LLM_MODE"] = "external"
+        os.environ["LACLAUGPT_LLM_MODE"] = "qwen-cloud"
+        os.environ["LACLAUGPT_LLM_MODEL"] = model
+        os.environ["LLM_ALLOW_CLOUD_FALLBACK"] = "0"
+        return  # Skip remaining local-mode enforcement
     expected_model = roihu_profile.model_for("discourse", AI26_MODEL)
     if manifest.model != expected_model:
         raise ValueError(f"AI26 distributed test requires model {expected_model}")
@@ -896,7 +911,17 @@ class AI26Handler:
         self.codebook = load_codebook(binding.codebook)
         # The model is chosen per request by run_canonical_pipeline, so the provider
         # takes the host only. Passing `model=` here is a TypeError.
-        self.provider = OllamaProvider(host=resolve_llm_host() or None)
+        if os.environ.get("LACLAUGPT_LLM_MODE", "").strip() == "qwen-cloud":
+            from .strategies.providers import build_provider as _build_qwen_provider
+            from ..strategies.settings import ProviderSettings
+            _settings = ProviderSettings(
+                kind="qwen_cloud",
+                model=os.environ.get("LACLAUGPT_QWENCLOUD_MODEL", "qwen3.8-flash"),
+                endpoint=os.environ.get("LACLAUGPT_QWENCLOUD_BASE_URL") or "",
+            )
+            self.provider = _build_qwen_provider(_settings)
+        else:
+            self.provider = OllamaProvider(host=resolve_llm_host() or None)
         # Staging is performed explicitly in __call__: the report feeds both provenance
         # and the local media references, and a retriable failure must abort the task.
         # It cannot be handed to PipelineContext — that model declares no stager field
