@@ -544,6 +544,7 @@ def process_record(
         )
         return
 
+    # ── Stage 1: Download media from Allas/S3 ────────────────────────
     download = state.cached(record.document_id, "download", fp)
     if not download:
         try:
@@ -572,6 +573,7 @@ def process_record(
             )
             return
 
+    # ── Stage 2: Extract video frames ────────────────────────────────
     frames_payload = state.cached(record.document_id, "frames", fp)
     if not frames_payload:
         try:
@@ -588,6 +590,7 @@ def process_record(
             state.write_stage(StageResult(record.document_id, "frames", fp, "error", {}, str(exc)))
             return
 
+    # ── Stage 3: Audio speech recognition (ASR) ──────────────────────
     asr = state.cached(record.document_id, "asr", fp)
     if not asr:
         asr = maybe_transcribe_audio(Path(download["local_path"]), config)
@@ -612,6 +615,7 @@ def process_record(
             kind="asr",
         )
 
+    # ── Stage 4: Textual analysis (OCR frames & captions) ───────────
     ocr = state.cached(record.document_id, "ocr", fp)
     if not ocr:
         try:
@@ -654,6 +658,7 @@ def process_record(
             state.write_stage(StageResult(record.document_id, "ocr", fp, "error", {}, str(exc)))
             return
 
+    # ── Stage 5: Vision (multimodal frame descriptions) ──────────────
     vision = state.cached(record.document_id, "vision", fp)
     if not vision:
         try:
@@ -710,6 +715,7 @@ def process_record(
             state.write_stage(StageResult(record.document_id, "summary", fp, "error", {}, str(exc)))
             return
 
+    # ── Stage 6: Discourse / Laclau-Mouffe analysis ──────────────────
     if not state.cached(record.document_id, "discourse", fp):
         try:
             prompt = stable_json(
@@ -919,6 +925,7 @@ def main(argv: list[str] | None = None) -> int:
             config_hash=config_hash,
         )
 
+    # ── Export CSVs & Phase 2 SNA/RDF ────────────────────────────────
     csvs = export_csvs(state, paths)
     phase2 = run_phase2(
         rows=state.rows(),
