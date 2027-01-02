@@ -12,12 +12,16 @@
 execution: cron
 
 schedule:
-  # Hourly at :05, deliberately staggered from Collection (:10 collect,
-  # :30 media). The worker seeds ready handoffs, drains a bounded batch, and
-  # exits. This is the canonical unattended Laskin schedule for AI26 analysis.
-  cron: "5 * * * *"
-  interval_minutes: 60
-  minute: 5
+  # Every 10 minutes, near-real-time drain (owner direction, 2027-01-02):
+  # each bounded cycle claims up to max_tasks_per_tick ready tasks, then exits;
+  # a tick that finds the flock held exits cleanly and the next tick retries.
+  # The worker seeds ready handoffs, drains a bounded batch, and exits. This is
+  # the canonical unattended Laskin schedule for AI26 analysis.
+  cron: "*/10 * * * *"
+  interval_minutes: 10
+  minute: "*/10"
+  # Provider on this schedule (private laskin.env): LACLAUGPT_LLM_ALLOW_QWENCLOUD=1
+  # -> qwen-cloud / qwen3.8-flash, the owner-preferred provider for AI26.
   # Bounded work per tick. Increase through the private runtime environment
   # when backlog requires it; do not convert the worker into a perpetual loop.
   max_tasks_per_tick: 10
@@ -67,7 +71,7 @@ retry:
 
 periodic_reports:
   # The wrapper regenerates the latest completed canonical report window after
-  # a successful worker cycle. Upserts make hourly execution idempotent while
+  # a successful worker cycle. Upserts make repeated execution idempotent while
   # the study profile controls the actual report interval (24h for AI26).
   after_successful_worker: true
   command: laclaugpt-phase1-laskin-report

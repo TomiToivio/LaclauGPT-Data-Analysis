@@ -64,7 +64,7 @@ measured rather than restated. It does not alter the version-mismatch finding.
 
 | Point | Measured |
 | --- | --- |
-| cron | root crontab, hourly and staggered: collect `:10`, media `:30`, analysis `:05` |
+| cron | root crontab: collect `*/15`, stage watchdog `*/15`, analysis `*/10`, pipeline check `:40`; media tick commented out |
 | analysis entry | `scripts/run_ai26_laskin.sh`, bounded in *claims* with a wall-clock ceiling |
 | preflight | `--check` returns `status: ok`; Ollama `:11500` serves `gemma4:12b`; MongoDB, Redis and the S3 object store reachable |
 | worker health | recent cycles end `worker_status=0 report_status=0 status=0` |
