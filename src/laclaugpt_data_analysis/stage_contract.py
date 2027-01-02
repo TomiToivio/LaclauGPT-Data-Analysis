@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict
 
 
 class StageCapability(BaseModel):
+    """One declared analysis-stage capability: flag, status and runtime mapping."""
     model_config = ConfigDict(frozen=True)
 
     flag: str
@@ -178,6 +179,7 @@ def resolve_stage_contract(project_config: dict[str, Any]) -> dict[str, Any]:
 
 
 def stage_enabled(project_config: dict[str, Any], flag: str, *, default: bool = True) -> bool:
+    """Check whether a declared analysis-stage flag is enabled in the project config."""
     analysis = project_config.get("analysis") or {}
     if not isinstance(analysis, dict) or flag not in analysis:
         return False if flag in OPTIONAL_METHODS else default
