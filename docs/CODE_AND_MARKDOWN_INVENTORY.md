@@ -96,7 +96,6 @@ revising. All candidate decisions remain with Tomi.
 | `docs/AI26_ROIHU_SHARED_RUN.md` | AI26 shared Laskin + Roihu worker (issue #591) | 95 | Keep |
 | `docs/AI26_RUNTIME_512_516.md` | AI26 runtime follow-ups (#512–#516) | 29 | Retain (dated/issue record) |
 | `docs/AI26_SEEDING_429.md` | #429 — the ready frame is not the analysed frame | 94 | Retain (dated/issue record) |
-| `docs/AI26_STEP0_RELEVANCE.md` | AI26 Step 0 relevance gate (#597) | 40 | Candidate: review as Step 0 group |
 | `docs/AI26_STEP0_RELEVANCE_GATE.md` | AI26 Step 0: historical batch pilot (#597) | 118 | Candidate: review as Step 0 group |
 | `docs/AI26_STEP_BY_STEP.md` | AI26 Step 0–9 mapping and Laskin integration gate | 173 | Keep |
 | `docs/AI26_TIKTOK_GWEN_SMOKE_TEST.md` | AI26 TikTok + Gwen Cloud Stage 1 smoke test (#178) | 392 | Retain (dated/issue record) |
@@ -111,6 +110,7 @@ revising. All candidate decisions remain with Tomi.
 | `docs/BOURDIEU_MCA_GDA.md` | Bourdieu field / social-space layer | 172 | Keep |
 | `docs/CANONICAL_RECORD.md` | Canonical analysis record | 122 | Keep |
 | `docs/CASTELLS_NETWORK_SOCIETY.md` | Experimental Castells / Network Society analysis | 84 | Keep |
+| `docs/CODE_AND_MARKDOWN_INVENTORY.md` | Code and Markdown inventory — Data-Analysis (issue #1064) | 210 | Keep (this inventory) |
 | `docs/CODEBOOK_GOVERNANCE.md` | Codebook governance: a country-researcher-owned workflow | 99 | Keep |
 | `docs/CODING_STYLE.md` | LaclauGPT Coding Style | 218 | Keep |
 | `docs/CORE_ONLY_BOUNDARY_AUDIT.md` | Core-only boundary audit: code, ontology, codebooks, prompts and dependencies (#963) | 229 | Retain (dated/issue record) |
