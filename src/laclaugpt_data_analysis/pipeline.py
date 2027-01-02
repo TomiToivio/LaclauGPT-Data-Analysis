@@ -173,32 +173,27 @@ def _chains(
     ]
 
 
-def analyze_record(
+def _prepare_analysis_request(
     record: CanonicalRecord,
     *,
-    provider,
-    codebook_entries: list[CodebookEntry] | None = None,
-    codebook_context_enabled: bool = True,
-    codebook_context_limit: int = 8,
-    codebook_context_threshold: float = 0.15,
-    context_bundle: AnalysisContextBundle | None = None,
-    project_context: str = "",
-    theory_context: str = "",
-    source_context: str = "",
-    situational_context: str = "",
-    memory_context: str = "",
-    memory_store=None,
-    rag_context: str = "",
-    context_profile: str = "balanced",
-    model: str = "auto",
-    prompt_version: str = "analysis-v2-parity",
-    allow_cloud_fallback: bool | None = None,
-) -> CanonicalRecord:
-    """Enrich one canonical record using the same canonical context semantics as staged runs.
+    codebook_entries: list[CodebookEntry] | None,
+    codebook_context_enabled: bool,
+    codebook_context_limit: int,
+    codebook_context_threshold: float,
+    context_bundle: AnalysisContextBundle | None,
+    project_context: str,
+    theory_context: str,
+    source_context: str,
+    situational_context: str,
+    memory_context: str,
+    rag_context: str,
+    context_profile: str,
+    prompt_version: str,
+):
+    """Select codebook entries, render the task prompt and build the context bundle.
 
-    The compatibility entrypoint no longer sends only source text plus a codebook block.
-    It renders the canonical PromptEnvelope through AnalysisContextBundle so callers may
-    provide project/theory/source/situational/memory/RAG context with explicit trust roles.
+    Returns the bundle, its rendered prompt envelope, the audit snapshot, the selected codebook
+    entries, the prompt resources and the rendered task (kept for prompt provenance).
     """
     entries = codebook_entries or []
     selected_entries, codebook_selection = select_relevant_entries(
@@ -240,15 +235,26 @@ def analyze_record(
     envelope = bundle.prompt_envelope(record, prompt_version=prompt_version)
     context_audit = bundle.audit_snapshot()
     context_audit["codebook_selection"] = codebook_selection
-    proposal, response = chat_structured(
-        provider,
-        AnalysisProposal,
-        model=model,
-        system_prompt=system_resource.text,
-        user_prompt=envelope.render(),
-        allow_cloud_fallback=allow_cloud_fallback,
+    return (
+        bundle,
+        envelope,
+        context_audit,
+        selected_entries,
+        system_resource,
+        task_resource,
+        rendered_task,
     )
 
+
+def _apply_proposal(
+    record: CanonicalRecord,
+    proposal: AnalysisProposal,
+    response: Any,
+    *,
+    selected_entries: list[CodebookEntry],
+    now: datetime,
+) -> None:
+    """Write one model proposal into the record as PROVISIONAL, evidence-linked objects."""
     now = datetime.now(UTC)
     record.analysis.status = "analyzed"
     record.analysis.started_at = record.analysis.started_at or now
@@ -334,6 +340,70 @@ def analyze_record(
     record.analysis.uncertainty = proposal.uncertainty
     record.analysis.abstentions = proposal.abstentions
     record.analysis.codebook_refs = sorted({entry.label for entry in selected_entries})
+
+
+def analyze_record(
+    record: CanonicalRecord,
+    *,
+    provider,
+    codebook_entries: list[CodebookEntry] | None = None,
+    codebook_context_enabled: bool = True,
+    codebook_context_limit: int = 8,
+    codebook_context_threshold: float = 0.15,
+    context_bundle: AnalysisContextBundle | None = None,
+    project_context: str = "",
+    theory_context: str = "",
+    source_context: str = "",
+    situational_context: str = "",
+    memory_context: str = "",
+    memory_store=None,
+    rag_context: str = "",
+    context_profile: str = "balanced",
+    model: str = "auto",
+    prompt_version: str = "analysis-v2-parity",
+    allow_cloud_fallback: bool | None = None,
+) -> CanonicalRecord:
+    """Enrich one canonical record using the same canonical context semantics as staged runs.
+
+    The compatibility entrypoint no longer sends only source text plus a codebook block.
+    It renders the canonical PromptEnvelope through AnalysisContextBundle so callers may
+    provide project/theory/source/situational/memory/RAG context with explicit trust roles.
+    """
+    (
+        bundle,
+        envelope,
+        context_audit,
+        selected_entries,
+        system_resource,
+        task_resource,
+        rendered_task,
+    ) = _prepare_analysis_request(
+        record,
+        codebook_entries=codebook_entries,
+        codebook_context_enabled=codebook_context_enabled,
+        codebook_context_limit=codebook_context_limit,
+        codebook_context_threshold=codebook_context_threshold,
+        context_bundle=context_bundle,
+        project_context=project_context,
+        theory_context=theory_context,
+        source_context=source_context,
+        situational_context=situational_context,
+        memory_context=memory_context,
+        rag_context=rag_context,
+        context_profile=context_profile,
+        prompt_version=prompt_version,
+    )
+    proposal, response = chat_structured(
+        provider,
+        AnalysisProposal,
+        model=model,
+        system_prompt=system_resource.text,
+        user_prompt=envelope.render(),
+        allow_cloud_fallback=allow_cloud_fallback,
+    )
+
+    now = datetime.now(UTC)
+    _apply_proposal(record, proposal, response, selected_entries=selected_entries, now=now)
     prompt_meta = prompt_provenance(system_resource, task_resource, rendered=rendered_task)
     model_run = {
         **response.provenance.to_dict(),
