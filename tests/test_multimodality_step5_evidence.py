@@ -53,7 +53,10 @@ class Step5Tests(unittest.TestCase):
             "limitations": [],
             "unmapped": [],
         }
-        fake = lambda *a, **k: json.dumps(payload)
+
+        def fake(*a, **k):
+            return json.dumps(payload)
+
         result = postprocess(analysis, analyser=fake, manifest=manifest)
         self.assertEqual(result["analysis"], analysis)
         self.assertEqual(result["schema_version"], "stage1.multimodal/1")

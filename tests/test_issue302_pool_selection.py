@@ -10,6 +10,7 @@ published coverage described a different document set than the worker's effort (
 from __future__ import annotations
 
 import pytest
+
 from laclaugpt_data_analysis.config import Settings
 from laclaugpt_data_analysis.distributed_worker import ready_handoff_query
 
