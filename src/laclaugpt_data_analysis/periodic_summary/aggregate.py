@@ -6,6 +6,7 @@ import hashlib
 import json
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -169,11 +170,35 @@ def _bounded_append(
             seen.add(value)
 
 
-def _aggregate_records(
+@dataclass
+class _AggregateCounts:
+    """Counters accumulated from one window's records before the summary metrics are built."""
+
+    family_fields: dict[str, str]
+    counts: Any
+    dfs: Any
+    authors: Any
+    sources: Any
+    formation_dist: Any
+    evidence: Any
+    role_meta: Any
+    topic_counts: Any
+    topic_df: Any
+    topic_evidence: Any
+    relation_counts: Any
+    relation_evidence: Any
+    degree: Any
+    source_distribution: Any
+    language_distribution: Any
+    all_authors: Any
+    failed: Any
+
+
+def _count_records(
     records: Sequence[CanonicalRecord],
-    previous: PeriodicDiscourseSummary | None,
     limits: PeriodicSummaryLimits,
-) -> PeriodicSummaryStatistics:
+) -> _AggregateCounts:
+    """Count labels, evidence, topics and relations across the window's records."""
     family_fields = {
         "signifiers": "signifiers",
         "formations": "formations",
@@ -270,37 +295,65 @@ def _aggregate_records(
             degree[relation.source_ref] += 1
             degree[relation.target_ref] += 1
 
+    return _AggregateCounts(
+        family_fields=family_fields,
+        counts=counts,
+        dfs=dfs,
+        authors=authors,
+        sources=sources,
+        formation_dist=formation_dist,
+        evidence=evidence,
+        role_meta=role_meta,
+        topic_counts=topic_counts,
+        topic_df=topic_df,
+        topic_evidence=topic_evidence,
+        relation_counts=relation_counts,
+        relation_evidence=relation_evidence,
+        degree=degree,
+        source_distribution=source_distribution,
+        language_distribution=language_distribution,
+        all_authors=all_authors,
+        failed=failed,
+    )
+
+
+def _aggregate_records(
+    records: Sequence[CanonicalRecord],
+    previous: PeriodicDiscourseSummary | None,
+    limits: PeriodicSummaryLimits,
+) -> PeriodicSummaryStatistics:
+    agg = _count_records(records, limits)
     total = max(1, len(records))
     stats = PeriodicSummaryStatistics(
         coverage=CoverageStatistics(
             record_count=len(records),
-            distinct_authors=len(all_authors),
-            source_distribution=dict(source_distribution),
-            language_distribution=dict(language_distribution),
-            failed_or_incomplete=failed,
+            distinct_authors=len(agg.all_authors),
+            source_distribution=dict(agg.source_distribution),
+            language_distribution=dict(agg.language_distribution),
+            failed_or_incomplete=agg.failed,
         )
     )
 
-    for family, field in family_fields.items():
+    for family, field in agg.family_fields.items():
         old = _previous_counts(previous, field)
         metrics: list[TrendMetric] = []
-        for label, count in counts[family].most_common(limits.max_labels_per_family):
+        for label, count in agg.counts[family].most_common(limits.max_labels_per_family):
             metrics.append(
                 TrendMetric(
                     label=label,
                     count=count,
-                    document_frequency=dfs[family][label],
-                    normalized_frequency=dfs[family][label] / total,
+                    document_frequency=agg.dfs[family][label],
+                    normalized_frequency=agg.dfs[family][label] / total,
                     delta=count - old.get(label, 0) if previous is not None else None,
-                    distinct_authors=len(authors[family][label]),
-                    source_distribution=dict(sources[family][label]),
-                    formation_distribution=dict(formation_dist[family][label]),
-                    evidence_refs=evidence[family][label],
-                    metadata={"candidate_roles": sorted(role_meta[family][label])},
+                    distinct_authors=len(agg.authors[family][label]),
+                    source_distribution=dict(agg.sources[family][label]),
+                    formation_distribution=dict(agg.formation_dist[family][label]),
+                    evidence_refs=agg.evidence[family][label],
+                    metadata={"candidate_roles": sorted(agg.role_meta[family][label])},
                 )
             )
         if previous is not None:
-            present = counts[family]
+            present = agg.counts[family]
             for label, old_count in old.items():
                 if label not in present and len(metrics) < limits.max_labels_per_family:
                     metrics.append(TrendMetric(label=label, delta=-old_count))
@@ -313,16 +366,16 @@ def _aggregate_records(
         TrendMetric(
             label=label,
             count=count,
-            document_frequency=topic_df[label],
-            normalized_frequency=topic_df[label] / total,
+            document_frequency=agg.topic_df[label],
+            normalized_frequency=agg.topic_df[label] / total,
             delta=count - old_topics.get(label, 0) if previous else None,
-            evidence_refs=topic_evidence[label],
+            evidence_refs=agg.topic_evidence[label],
         )
-        for label, count in topic_counts.most_common(limits.max_labels_per_family)
+        for label, count in agg.topic_counts.most_common(limits.max_labels_per_family)
     ]
     if previous:
         for label, old_count in old_topics.items():
-            if label not in topic_counts and len(stats.topics) < limits.max_labels_per_family:
+            if label not in agg.topic_counts and len(stats.topics) < limits.max_labels_per_family:
                 stats.topics.append(TrendMetric(label=label, delta=-old_count))
 
     old_rel = _previous_relation_counts(previous)
@@ -333,12 +386,12 @@ def _aggregate_records(
             target=key[2],
             count=count,
             delta=count - old_rel.get(key, 0) if previous else None,
-            evidence_refs=relation_evidence[key],
+            evidence_refs=agg.relation_evidence[key],
         )
-        for key, count in relation_counts.most_common(limits.max_relations)
+        for key, count in agg.relation_counts.most_common(limits.max_relations)
     ]
     if previous:
-        present = relation_counts
+        present = agg.relation_counts
         for key, old_count in old_rel.items():
             if key not in present and len(stats.relations) < limits.max_relations:
                 stats.relations.append(
@@ -351,15 +404,15 @@ def _aggregate_records(
                 )
 
     old_degree = previous.statistics.graph_degree if previous else {}
-    stats.graph_degree = dict(degree)
+    stats.graph_degree = dict(agg.degree)
     stats.graph_degree_delta = {
         node: value - old_degree.get(node, 0)
-        for node, value in degree.items()
+        for node, value in agg.degree.items()
         if value - old_degree.get(node, 0)
     }
     if previous:
         for node, value in old_degree.items():
-            if node not in degree and value:
+            if node not in agg.degree and value:
                 stats.graph_degree_delta[node] = -value
     stats.change_categories = _changes(stats)
     return stats

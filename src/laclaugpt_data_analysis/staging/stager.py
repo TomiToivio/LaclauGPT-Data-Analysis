@@ -45,15 +45,13 @@ class MediaStager:
             name = f"{name}{suffix}"
         return self.cache_root / key[:2] / key / name
 
-    def stage(self, ref: str, *, checksum: str | None = None) -> StagedObject:
-        """Stage one object reference, reusing a verified cache hit when possible.
+    def _cached_stage(self, ref: str, checksum: str | None) -> StagedObject | None:
+        """Return the cached StagedObject when the local copy can still be believed.
 
         A cache entry is reused only when it can still be believed: a checksum that matches, or
         (when the record carries none) a size that agrees with what the store reports. An empty
-        file is never a valid object — an interrupted write, a cleanup or a restore can leave one,
-        and reusing it pushes the failure onto whichever reader opens it next (upstream #297's
-        class). The remote object is never touched; an entry that fails verification is deleted
-        locally and fetched again.
+        file is never a valid object. An entry that fails verification is deleted locally, the
+        invalidated counter is raised, and None tells the caller to fetch it again.
         """
         key = self.cache_key(ref)
         target = self._target(ref)
@@ -90,6 +88,23 @@ class MediaStager:
                 target.unlink(missing_ok=True)
                 self.invalidated_cache_hits += 1
 
+        return None
+
+    def stage(self, ref: str, *, checksum: str | None = None) -> StagedObject:
+        """Stage one object reference, reusing a verified cache hit when possible.
+
+        A cache entry is reused only when it can still be believed: a checksum that matches, or
+        (when the record carries none) a size that agrees with what the store reports. An empty
+        file is never a valid object — an interrupted write, a cleanup or a restore can leave one,
+        and reusing it pushes the failure onto whichever reader opens it next (upstream #297's
+        class). The remote object is never touched; an entry that fails verification is deleted
+        locally and fetched again.
+        """
+        key = self.cache_key(ref)
+        cached = self._cached_stage(ref, checksum)
+        if cached is not None:
+            return cached
+        target = self._target(ref)
         # Confirm the remote object exists before spending bandwidth, and use the
         # reported size to enforce the per-object bound. Stores that do not expose
         # ``stat_ref`` simply skip this pre-flight check.

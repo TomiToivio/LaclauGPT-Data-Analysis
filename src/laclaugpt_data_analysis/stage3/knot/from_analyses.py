@@ -130,6 +130,215 @@ def _add_component(
     return component_id
 
 
+def _add_object_components(
+    record: Mapping[str, Any],
+    analysis: Mapping[str, Any],
+    components: list[KnotComponent],
+    by_ref: dict[str, str],
+    limitations: list[str],
+) -> None:
+    """Add entity and object components that carry an id, a label and evidence."""
+    for entity in analysis.get("entities") or []:
+        if not isinstance(entity, Mapping):
+            continue
+        raw_id = str(entity.get("entity_id") or entity.get("id") or "").strip()
+        label = str(entity.get("label") or "").strip()
+        evidence = _evidence(entity)
+        if not raw_id or not label or not evidence:
+            limitations.append(
+                f"{_source_url(record)}: entity without id, label or evidence skipped."
+            )
+            continue
+        _add_component(
+            components=components,
+            by_ref=by_ref,
+            record=record,
+            raw_id=raw_id,
+            label=label,
+            kind=_entity_kind(entity),
+            roles=["discursive"],
+            evidence=evidence,
+            provenance={"entity_type": entity.get("entity_type")},
+        )
+
+    for field, kind, role in _OBJECT_FIELDS:
+        for item in analysis.get(field) or []:
+            if not isinstance(item, Mapping):
+                continue
+            raw_id = str(item.get("object_id") or item.get("id") or "").strip()
+            label = _object_label(item)
+            evidence = _evidence(item)
+            if not raw_id or not label or not evidence:
+                limitations.append(
+                    f"{_source_url(record)}: {field} item without id, label or evidence skipped."
+                )
+                continue
+            _add_component(
+                components=components,
+                by_ref=by_ref,
+                record=record,
+                raw_id=raw_id,
+                label=label,
+                kind=kind,
+                roles=[role],
+                evidence=evidence,
+                provenance={"analysis_field": field},
+            )
+
+
+def _add_media_components(
+    record: Mapping[str, Any],
+    analysis: Mapping[str, Any],
+    components: list[KnotComponent],
+    by_ref: dict[str, str],
+    limitations: list[str],
+) -> None:
+    """Add media-reference components that carry an id and evidence."""
+    content = record.get("content")
+    if isinstance(content, Mapping):
+        for media in content.get("media_references") or []:
+            if not isinstance(media, Mapping):
+                continue
+            metadata = media.get("metadata") or {}
+            evidence = _evidence(metadata if isinstance(metadata, Mapping) else {})
+            raw_id = str(media.get("ref") or media.get("local_ref") or "").strip()
+            if not raw_id or not evidence:
+                continue
+            kind = (
+                "device"
+                if str(media.get("kind") or "").casefold() in {"audio", "video"}
+                else "document"
+            )
+            _add_component(
+                components=components,
+                by_ref=by_ref,
+                record=record,
+                raw_id=raw_id,
+                label=str(media.get("kind") or "media") + ":" + raw_id,
+                kind=kind,
+                roles=["material"],
+                evidence=evidence,
+                provenance={"media_kind": media.get("kind")},
+            )
+
+
+def _add_knot_relations(
+    record: Mapping[str, Any],
+    analysis: Mapping[str, Any],
+    relations: list[KnotRelation],
+    by_ref: dict[str, str],
+    limitations: list[str],
+) -> None:
+    """Add evidence-backed relations whose endpoints are evidenced components."""
+    for relation in (
+        list(analysis.get("relations") or [])
+        + list(analysis.get("antagonisms") or [])
+        + list(analysis.get("actor_entity_relations") or [])
+    ):
+        if not isinstance(relation, Mapping):
+            continue
+        source_ref = str(relation.get("source_ref") or "").strip()
+        target_ref = str(relation.get("target_ref") or "").strip()
+        evidence = _evidence(relation)
+        relation_type = str(relation.get("relation_type") or "").casefold()
+        kind = _RELATION_KINDS.get(relation_type)
+        if not source_ref or not target_ref or not evidence or not kind:
+            limitations.append(
+                f"{_source_url(record)}: relation {relation_type or '<missing>'} skipped "
+                "(unknown type, missing endpoint or missing evidence)."
+            )
+            continue
+        if source_ref not in by_ref or target_ref not in by_ref:
+            limitations.append(
+                f"{_source_url(record)}: relation {relation.get('relation_id')} skipped "
+                "because an endpoint is not an evidenced component."
+            )
+            continue
+        relation_id = f"relation:{hashlib.sha256((_source_url(record) + str(relation.get('relation_id'))).encode()).hexdigest()[:16]}"
+        relations.append(
+            KnotRelation(
+                relation_id=relation_id,
+                source=by_ref[source_ref],
+                target=by_ref[target_ref],
+                kind=kind,  # type: ignore[arg-type]
+                interpretation=str(
+                    relation.get("interpretation") or f"Observed Stage 2 relation: {relation_type}."
+                ),
+                evidence_ids=evidence,
+                source_ids=[_source_url(record)],
+                provenance={
+                    "raw_relation_id": relation.get("relation_id"),
+                    "raw_type": relation_type,
+                },
+                assertion_kind="coded",
+            )
+        )
+
+
+def _add_knot_assemblages(
+    record: Mapping[str, Any],
+    analysis: Mapping[str, Any],
+    assemblages: list[Assemblage],
+    by_ref: dict[str, str],
+    limitations: list[str],
+) -> None:
+    """Add explicit analysis.assemblages whose members resolve to components."""
+    for raw in _explicit_assemblages(analysis):
+        if not isinstance(raw, Mapping):
+            continue
+        assemblage_id = str(raw.get("assemblage_id") or raw.get("id") or "").strip()
+        label = str(raw.get("label") or "").strip()
+        refs = [str(item) for item in raw.get("component_ids") or raw.get("component_refs") or []]
+        evidence = _evidence(raw)
+        if not assemblage_id or not label or not refs or not evidence:
+            limitations.append(
+                f"{_source_url(record)}: assemblage without id, label, members or evidence skipped."
+            )
+            continue
+        mapped = [by_ref[ref] for ref in refs if ref in by_ref]
+        if len(mapped) != len(refs):
+            limitations.append(
+                f"{_source_url(record)}: assemblage {assemblage_id} skipped unresolved members."
+            )
+            continue
+        assemblages.append(
+            Assemblage(
+                assemblage_id=assemblage_id,
+                label=label,
+                description=str(raw.get("description") or ""),
+                component_ids=mapped,
+                parent_ids=[str(item) for item in raw.get("parent_ids") or []],
+                overlaps_with=[str(item) for item in raw.get("overlaps_with") or []],
+                evidence_ids=evidence,
+                source_ids=[_source_url(record)],
+                provenance={"raw_assemblage_id": assemblage_id},
+                assertion_kind=str(raw.get("assertion_kind") or "model-derived"),  # type: ignore[arg-type]
+                valid_from=raw.get("valid_from"),
+                valid_to=raw.get("valid_to"),
+            )
+        )
+
+
+def _add_record(
+    record: Mapping[str, Any],
+    *,
+    components: list[KnotComponent],
+    relations: list[KnotRelation],
+    assemblages: list[Assemblage],
+    limitations: list[str],
+) -> None:
+    """Add one analysed record's evidenced components, relations and explicit assemblages."""
+    analysis = record.get("analysis")
+    if not isinstance(analysis, Mapping):
+        limitations.append(f"{_source_url(record)}: no analysis section; no components derived.")
+        return
+    by_ref: dict[str, str] = {}
+    _add_object_components(record, analysis, components, by_ref, limitations)
+    _add_media_components(record, analysis, components, by_ref, limitations)
+    _add_knot_relations(record, analysis, relations, by_ref, limitations)
+    _add_knot_assemblages(record, analysis, assemblages, by_ref, limitations)
+
+
 def build_knot(records: Any, *, project_id: str) -> KnotAnalysis:
     """Build a thin, evidence-only knot.
 
@@ -145,170 +354,13 @@ def build_knot(records: Any, *, project_id: str) -> KnotAnalysis:
     limitations: list[str] = ["Stage 3 deterministic mapping; no LLM interpretation was applied."]
 
     for record in _records(records):
-        analysis = record.get("analysis")
-        if not isinstance(analysis, Mapping):
-            limitations.append(
-                f"{_source_url(record)}: no analysis section; no components derived."
-            )
-            continue
-        by_ref: dict[str, str] = {}
-
-        for entity in analysis.get("entities") or []:
-            if not isinstance(entity, Mapping):
-                continue
-            raw_id = str(entity.get("entity_id") or entity.get("id") or "").strip()
-            label = str(entity.get("label") or "").strip()
-            evidence = _evidence(entity)
-            if not raw_id or not label or not evidence:
-                limitations.append(
-                    f"{_source_url(record)}: entity without id, label or evidence skipped."
-                )
-                continue
-            _add_component(
-                components=components,
-                by_ref=by_ref,
-                record=record,
-                raw_id=raw_id,
-                label=label,
-                kind=_entity_kind(entity),
-                roles=["discursive"],
-                evidence=evidence,
-                provenance={"entity_type": entity.get("entity_type")},
-            )
-
-        for field, kind, role in _OBJECT_FIELDS:
-            for item in analysis.get(field) or []:
-                if not isinstance(item, Mapping):
-                    continue
-                raw_id = str(item.get("object_id") or item.get("id") or "").strip()
-                label = _object_label(item)
-                evidence = _evidence(item)
-                if not raw_id or not label or not evidence:
-                    limitations.append(
-                        f"{_source_url(record)}: {field} item without id, label or evidence skipped."
-                    )
-                    continue
-                _add_component(
-                    components=components,
-                    by_ref=by_ref,
-                    record=record,
-                    raw_id=raw_id,
-                    label=label,
-                    kind=kind,
-                    roles=[role],
-                    evidence=evidence,
-                    provenance={"analysis_field": field},
-                )
-
-        content = record.get("content")
-        if isinstance(content, Mapping):
-            for media in content.get("media_references") or []:
-                if not isinstance(media, Mapping):
-                    continue
-                metadata = media.get("metadata") or {}
-                evidence = _evidence(metadata if isinstance(metadata, Mapping) else {})
-                raw_id = str(media.get("ref") or media.get("local_ref") or "").strip()
-                if not raw_id or not evidence:
-                    continue
-                kind = (
-                    "device"
-                    if str(media.get("kind") or "").casefold() in {"audio", "video"}
-                    else "document"
-                )
-                _add_component(
-                    components=components,
-                    by_ref=by_ref,
-                    record=record,
-                    raw_id=raw_id,
-                    label=str(media.get("kind") or "media") + ":" + raw_id,
-                    kind=kind,
-                    roles=["material"],
-                    evidence=evidence,
-                    provenance={"media_kind": media.get("kind")},
-                )
-
-        for relation in (
-            list(analysis.get("relations") or [])
-            + list(analysis.get("antagonisms") or [])
-            + list(analysis.get("actor_entity_relations") or [])
-        ):
-            if not isinstance(relation, Mapping):
-                continue
-            source_ref = str(relation.get("source_ref") or "").strip()
-            target_ref = str(relation.get("target_ref") or "").strip()
-            evidence = _evidence(relation)
-            relation_type = str(relation.get("relation_type") or "").casefold()
-            kind = _RELATION_KINDS.get(relation_type)
-            if not source_ref or not target_ref or not evidence or not kind:
-                limitations.append(
-                    f"{_source_url(record)}: relation {relation_type or '<missing>'} skipped "
-                    "(unknown type, missing endpoint or missing evidence)."
-                )
-                continue
-            if source_ref not in by_ref or target_ref not in by_ref:
-                limitations.append(
-                    f"{_source_url(record)}: relation {relation.get('relation_id')} skipped "
-                    "because an endpoint is not an evidenced component."
-                )
-                continue
-            relation_id = f"relation:{hashlib.sha256((_source_url(record) + str(relation.get('relation_id'))).encode()).hexdigest()[:16]}"
-            relations.append(
-                KnotRelation(
-                    relation_id=relation_id,
-                    source=by_ref[source_ref],
-                    target=by_ref[target_ref],
-                    kind=kind,  # type: ignore[arg-type]
-                    interpretation=str(
-                        relation.get("interpretation")
-                        or f"Observed Stage 2 relation: {relation_type}."
-                    ),
-                    evidence_ids=evidence,
-                    source_ids=[_source_url(record)],
-                    provenance={
-                        "raw_relation_id": relation.get("relation_id"),
-                        "raw_type": relation_type,
-                    },
-                    assertion_kind="coded",
-                )
-            )
-
-        for raw in _explicit_assemblages(analysis):
-            if not isinstance(raw, Mapping):
-                continue
-            assemblage_id = str(raw.get("assemblage_id") or raw.get("id") or "").strip()
-            label = str(raw.get("label") or "").strip()
-            refs = [
-                str(item) for item in raw.get("component_ids") or raw.get("component_refs") or []
-            ]
-            evidence = _evidence(raw)
-            if not assemblage_id or not label or not refs or not evidence:
-                limitations.append(
-                    f"{_source_url(record)}: assemblage without id, label, members or evidence skipped."
-                )
-                continue
-            mapped = [by_ref[ref] for ref in refs if ref in by_ref]
-            if len(mapped) != len(refs):
-                limitations.append(
-                    f"{_source_url(record)}: assemblage {assemblage_id} skipped unresolved members."
-                )
-                continue
-            assemblages.append(
-                Assemblage(
-                    assemblage_id=assemblage_id,
-                    label=label,
-                    description=str(raw.get("description") or ""),
-                    component_ids=mapped,
-                    parent_ids=[str(item) for item in raw.get("parent_ids") or []],
-                    overlaps_with=[str(item) for item in raw.get("overlaps_with") or []],
-                    evidence_ids=evidence,
-                    source_ids=[_source_url(record)],
-                    provenance={"raw_assemblage_id": assemblage_id},
-                    assertion_kind=str(raw.get("assertion_kind") or "model-derived"),  # type: ignore[arg-type]
-                    valid_from=raw.get("valid_from"),
-                    valid_to=raw.get("valid_to"),
-                )
-            )
-
+        _add_record(
+            record,
+            components=components,
+            relations=relations,
+            assemblages=assemblages,
+            limitations=limitations,
+        )
     if not components:
         limitations.append("No evidenced components were available in the selected records.")
     return KnotAnalysis(

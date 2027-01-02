@@ -53,6 +53,7 @@ def runtime_fingerprint(
 @dataclass(frozen=True)
 class StageResult:
     """Immutable result of one pipeline stage with success status, fingerprint and optional error."""
+
     document_id: str
     stage: str
     fingerprint: str
@@ -526,33 +527,15 @@ def _parse_object(raw: str) -> dict[str, Any]:
     return parsed
 
 
-def process_record(
+def _stage_download(
     record: WorkbookRecord,
-    *,
     state: Hungary26State,
     paths: dict[str, Path],
+    fp: str,
     config: dict[str, Any],
-    model: str,
-    codebook_hash: str,
-    config_hash: str,
-) -> None:
-    """Run the full Stage 0→1→2 pipeline on one workbook record, skipping stages already completed."""
-    state.upsert_record(record)
-    fp = runtime_fingerprint(
-        record=record,
-        model=model,
-        prompt_version="hungary26-roihu-v1",
-        codebook_hash=codebook_hash,
-        config_hash=config_hash,
-    )
-    bucket = str(config.get("allas_bucket") or os.getenv("LACLAUGPT_S3_BUCKET") or "")
-    object_ref = normalize_object_ref(record.media_ref, bucket)
-    if not object_ref:
-        state.write_stage(
-            StageResult(record.document_id, "download", fp, "error", {}, "missing media_ref")
-        )
-        return
-
+    object_ref: str,
+) -> dict[str, Any] | None:
+    """Stage 'download': stage the media object locally, or record the error and give up."""
     download = state.cached(record.document_id, "download", fp)
     if not download:
         try:
@@ -579,8 +562,20 @@ def process_record(
             state.write_stage(
                 StageResult(record.document_id, "download", fp, "error", {}, str(exc))
             )
-            return
+            return None
 
+    return download
+
+
+def _stage_frames(
+    record: WorkbookRecord,
+    state: Hungary26State,
+    paths: dict[str, Path],
+    fp: str,
+    download: dict[str, Any],
+    config: dict[str, Any],
+) -> dict[str, Any] | None:
+    """Stage 'frames': extract up to `max_keyframes` keyframes from the staged video."""
     frames_payload = state.cached(record.document_id, "frames", fp)
     if not frames_payload:
         try:
@@ -595,8 +590,19 @@ def process_record(
                 state.write_evidence("frames", record.document_id, frame["frame_id"], frame)
         except Exception as exc:
             state.write_stage(StageResult(record.document_id, "frames", fp, "error", {}, str(exc)))
-            return
+            return None
 
+    return frames_payload
+
+
+def _stage_asr(
+    record: WorkbookRecord,
+    state: Hungary26State,
+    fp: str,
+    download: dict[str, Any],
+    config: dict[str, Any],
+) -> dict[str, Any]:
+    """Stage 'asr': transcribe the audio track; every coverage outcome is written as a stage record."""
     asr = state.cached(record.document_id, "asr", fp)
     if not asr:
         asr = maybe_transcribe_audio(Path(download["local_path"]), config)
@@ -621,6 +627,18 @@ def process_record(
             kind="asr",
         )
 
+    return asr
+
+
+def _stage_ocr(
+    record: WorkbookRecord,
+    state: Hungary26State,
+    fp: str,
+    frames_payload: dict[str, Any],
+    config: dict[str, Any],
+    model: str,
+) -> dict[str, Any] | None:
+    """Stage 'ocr': read on-screen text from each keyframe with the vision model."""
     ocr = state.cached(record.document_id, "ocr", fp)
     if not ocr:
         try:
@@ -661,8 +679,20 @@ def process_record(
             )
         except Exception as exc:
             state.write_stage(StageResult(record.document_id, "ocr", fp, "error", {}, str(exc)))
-            return
+            return None
 
+    return ocr
+
+
+def _stage_vision(
+    record: WorkbookRecord,
+    state: Hungary26State,
+    fp: str,
+    frames_payload: dict[str, Any],
+    config: dict[str, Any],
+    model: str,
+) -> dict[str, Any] | None:
+    """Stage 'vision': describe each keyframe directly from its pixels."""
     vision = state.cached(record.document_id, "vision", fp)
     if not vision:
         try:
@@ -682,8 +712,21 @@ def process_record(
             state.write_stage(StageResult(record.document_id, "vision", fp, "ok", vision))
         except Exception as exc:
             state.write_stage(StageResult(record.document_id, "vision", fp, "error", {}, str(exc)))
-            return
+            return None
 
+    return vision
+
+
+def _stage_summary(
+    record: WorkbookRecord,
+    state: Hungary26State,
+    fp: str,
+    asr: dict[str, Any],
+    ocr: dict[str, Any],
+    vision: dict[str, Any],
+    model: str,
+) -> dict[str, Any] | None:
+    """Stage 'summary': the social-semiotic pre-analysis over caption, ASR, OCR and vision evidence."""
     summary = state.cached(record.document_id, "summary", fp)
     if not summary:
         try:
@@ -717,8 +760,22 @@ def process_record(
             )
         except Exception as exc:
             state.write_stage(StageResult(record.document_id, "summary", fp, "error", {}, str(exc)))
-            return
+            return None
 
+    return summary
+
+
+def _stage_discourse(
+    record: WorkbookRecord,
+    state: Hungary26State,
+    fp: str,
+    asr: dict[str, Any],
+    ocr: dict[str, Any],
+    vision: dict[str, Any],
+    summary: dict[str, Any],
+    model: str,
+) -> None:
+    """Stage 'discourse': the Laclau analysis over the multimodal evidence bundle."""
     if not state.cached(record.document_id, "discourse", fp):
         try:
             prompt = stable_json(
@@ -738,6 +795,52 @@ def process_record(
             state.write_stage(
                 StageResult(record.document_id, "discourse", fp, "error", {}, str(exc))
             )
+
+
+def process_record(
+    record: WorkbookRecord,
+    *,
+    state: Hungary26State,
+    paths: dict[str, Path],
+    config: dict[str, Any],
+    model: str,
+    codebook_hash: str,
+    config_hash: str,
+) -> None:
+    """Run the full Stage 0→1→2 pipeline on one workbook record, skipping stages already completed."""
+    state.upsert_record(record)
+    fp = runtime_fingerprint(
+        record=record,
+        model=model,
+        prompt_version="hungary26-roihu-v1",
+        codebook_hash=codebook_hash,
+        config_hash=config_hash,
+    )
+    bucket = str(config.get("allas_bucket") or os.getenv("LACLAUGPT_S3_BUCKET") or "")
+    object_ref = normalize_object_ref(record.media_ref, bucket)
+    if not object_ref:
+        state.write_stage(
+            StageResult(record.document_id, "download", fp, "error", {}, "missing media_ref")
+        )
+        return
+
+    download = _stage_download(record, state, paths, fp, config, object_ref)
+    if download is None:
+        return
+    frames_payload = _stage_frames(record, state, paths, fp, download, config)
+    if frames_payload is None:
+        return
+    asr = _stage_asr(record, state, fp, download, config)
+    ocr = _stage_ocr(record, state, fp, frames_payload, config, model)
+    if ocr is None:
+        return
+    vision = _stage_vision(record, state, fp, frames_payload, config, model)
+    if vision is None:
+        return
+    summary = _stage_summary(record, state, fp, asr, ocr, vision, model)
+    if summary is None:
+        return
+    _stage_discourse(record, state, fp, asr, ocr, vision, summary, model)
 
 
 def export_csvs(state: Hungary26State, paths: dict[str, Path]) -> dict[str, str]:
