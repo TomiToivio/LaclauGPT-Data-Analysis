@@ -21,7 +21,7 @@ the reason this strategy exists separately from the prose-producing ones.
 
 ## References
 
-- The repository graph contract: `laclaugpt_data_analysis/knowledge_graph.py` (`AnalyticalGraph`,
+- The repository graph contract: `laclaugpt_data_analysis/knowledge_graph/` (`AnalyticalGraph`,
   `Layer`, `KG_SCHEMA_VERSION`) — the schema this projection must not fork.
 - The Stage 3 graph notes in [assemblage_graph](../assemblage_theory/assemblage_graph.md) for what a
   graph does and does not claim about a case.
