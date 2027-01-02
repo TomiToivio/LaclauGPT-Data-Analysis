@@ -26,6 +26,7 @@ from .study_extensions import (
 
 
 class Candidate(BaseModel):
+    """Shadow-run candidate for a project question: raw response plus metadata."""
     model_config = ConfigDict(extra="forbid")
     answer: str | bool | None
     evidence_ids: tuple[str, ...] = ()
@@ -43,6 +44,7 @@ def run_question(
     completed_stages: set[str],
     shadow: bool = False,
 ) -> tuple[QuestionAnswer, dict[str, float | int]]:
+    """Run a single project question through the LLM in shadow mode, returning candidates."""
     if not shadow:
         raise ValueError("study extensions require explicit shadow opt-in")
     load_project(question.study_id)
@@ -104,6 +106,7 @@ def run_question(
 
 
 class RelevanceCandidate(BaseModel):
+    """Relevance verdict from shadow-run: a binary decision with evidence and rationale."""
     model_config = ConfigDict(extra="forbid")
     verdict: Verdict
     evidence_ids: tuple[str, ...] = ()
@@ -125,6 +128,7 @@ def run_relevance(
     final: bool = False,
     shadow: bool = False,
 ) -> RelevanceProposal:
+    """Run relevance classification for a source URL in shadow mode with no side-effects."""
     if not shadow:
         raise ValueError("study extensions require explicit shadow opt-in")
     load_project(study_id)

@@ -15,15 +15,18 @@ SNA = "qwen3:8b"
 
 
 def enabled() -> bool:
+    """Return True when LACLAUGPT_PROFILE is set to the Roihu-EP24 profile name."""
     return os.environ.get("LACLAUGPT_PROFILE") == PROFILE
 
 
 def validate_run(run_id: str) -> None:
+    """Raise ValueError if running the Roihu profile without a roihu-test-* run ID."""
     if enabled() and not run_id.startswith("roihu-test-"):
         raise ValueError("Roihu model profile requires an isolated roihu-test-* run")
 
 
 def model_for(stage: str, default: str) -> str:
+    """Return the Roihu-specific model for a stage, or the non-Roihu default."""
     if not enabled():
         return default
     return {

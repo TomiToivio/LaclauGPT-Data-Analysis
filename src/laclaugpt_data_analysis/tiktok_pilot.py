@@ -53,6 +53,7 @@ def require_roihu() -> None:
 
 
 def scoped_query(query: dict, run_id: str) -> dict:
+    """Inject TikTok pilot collection constraint into MongoDB queries when running as a pilot."""
     if query.get("project_id") != "ai26":
         return query
     if pilot_run(run_id):
@@ -75,6 +76,7 @@ def scoped_query(query: dict, run_id: str) -> dict:
 
 
 def is_pilot(record: CanonicalRecord) -> bool:
+    """Return True when this record belongs to the TikTok pilot collection."""
     return any(
         metadata.get("collection_id") == SAMPLE
         for metadata in (record.source.raw_metadata, record.source.extensions, record.legacy)
@@ -82,6 +84,7 @@ def is_pilot(record: CanonicalRecord) -> bool:
 
 
 def check_record(record: CanonicalRecord, *, materialized: bool = True) -> None:
+    """Validate a TikTok pilot record for platform correctness and materialization."""
     if not is_pilot(record):
         return
     require_roihu()
