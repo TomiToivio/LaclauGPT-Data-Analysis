@@ -30,6 +30,7 @@ def normalize_location_name(value: str) -> str:
 
 
 class LocationEntity(Model):
+    """A geospatial entity derived from source or inference, ready for map visualisation."""
     location_id: str
     name: str
     normalized_name: str
@@ -48,6 +49,7 @@ class LocationEntity(Model):
 
 
 class TimelineEvent(Model):
+    """A time-indexed event entity extracted from canonical records for timeline visualisation."""
     event_id: str
     label: str
     description: str = ""
@@ -65,6 +67,7 @@ class TimelineEvent(Model):
 
 
 class NetworkRelation(Model):
+    """A discourse-network edge between two entities, ready for network visualisation."""
     relation_id: str
     source_ref: str
     target_ref: str
@@ -78,6 +81,7 @@ class NetworkRelation(Model):
 
 
 class GeocodeResult(Model):
+    """Result of a reverse geocode lookup for display location text."""
     latitude: float = Field(ge=-90, le=90)
     longitude: float = Field(ge=-180, le=180)
     normalized_name: str = ""
@@ -88,6 +92,8 @@ class GeocodeResult(Model):
 
 
 class Geocoder(Protocol):
+    """Protocol for location-name-to-geo-coordinate resolution services."""
+
     def geocode(self, name: str) -> GeocodeResult | None: ...
 
 

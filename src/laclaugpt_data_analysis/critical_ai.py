@@ -45,6 +45,7 @@ ReviewStatus = Literal["provisional", "reviewed", "validated", "rejected"]
 
 
 class CriticalAIObject(TaxonomyToleranceMixin):
+    """A critical-AI-studies object (model, platform, dataset, etc.) with evidence references."""
     types: list[
         Literal[
             "model",
@@ -65,12 +66,14 @@ class CriticalAIObject(TaxonomyToleranceMixin):
 
 
 class CriticalAISourceEvidence(BaseModel):
+    """A quoted text span from source material supporting a critical-AI finding."""
     quote_or_span: str
     start: int | None = Field(default=None, ge=0)
     stop: int | None = Field(default=None, ge=0)
 
 
 class CriticalAIContextSupport(BaseModel):
+    """Cross-references to prior analysis, project context, and RAG documents."""
     prior_analysis_refs: list[str] = Field(default_factory=list)
     project_context_refs: list[str] = Field(default_factory=list)
     rag_refs: list[str] = Field(default_factory=list)
@@ -78,6 +81,7 @@ class CriticalAIContextSupport(BaseModel):
 
 
 class CriticalAIInterpretation(BaseModel):
+    """A single analytical lens interpretation with reasoning, alternatives, and confidence."""
     lens: str = ""
     reasoning_summary: str = ""
     alternative_reading: str | None = None
@@ -86,11 +90,13 @@ class CriticalAIInterpretation(BaseModel):
 
 
 class CriticalAIReview(TaxonomyToleranceMixin):
+    """Provisional or validated review of a critical-AI finding with status and notes."""
     status: ReviewStatus = "provisional"
     notes: str | None = None
 
 
 class CriticalAIFinding(TaxonomyToleranceMixin):
+    """A single critical-AI finding with dimension, claim, evidence, and review status."""
     finding_id: str = ""
     dimension: CriticalAIDimension
     claim: str
@@ -115,6 +121,7 @@ class CriticalAIFinding(TaxonomyToleranceMixin):
 
 
 class CriticalAICrossMethod(BaseModel):
+    """Cross-method alignment with Laclau discourse analysis and DNA study statements."""
     agrees_with_laclau: list[str] = Field(default_factory=list)
     challenges_laclau: list[str] = Field(default_factory=list)
     relevant_dna_statements: list[str] = Field(default_factory=list)
@@ -122,6 +129,7 @@ class CriticalAICrossMethod(BaseModel):
 
 
 class CriticalAIAnalysis(BaseModel):
+    """Top-level container for a critical-AI analysis with findings and cross-method notes."""
     schema_version: str = "critical-ai-v1"
     prompt_version: str = "v1"
     model: str = ""
@@ -157,6 +165,7 @@ def critical_ai_config(project_config: dict[str, Any] | None) -> CriticalAIConfi
 
 
 def critical_ai_enabled(project_config: dict[str, Any] | None) -> bool:
+    """Return True when the project config enables critical-AI analysis."""
     return critical_ai_config(project_config).enabled
 
 

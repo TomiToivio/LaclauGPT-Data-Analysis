@@ -29,7 +29,7 @@ def recent_query(query: dict[str, Any], *, now: datetime, route: str) -> dict[st
 
 
 class ModalityQueue:
-    """Two existing Redis transports, ordered video then text when supported.
+    """Two Redis task queues (video + text) for publication-time live scheduling.
 
     One queue per modality is shared by eligible hosts. No task schema or
     canonical result identity changes. Retry publication uses the same route.
@@ -44,15 +44,18 @@ class ModalityQueue:
         self.route = route
 
     def publish(self, task: TaskEnvelope) -> str:
+        """Publish a task envelope to its resolved modality queue."""
         return self.publish_routed(task, self.resolve_route(task))
 
     def resolve_route(self, task: TaskEnvelope) -> str:
+        """Return the modality key ('video' or 'text') for this task envelope."""
         route = self.route(task)
         if route not in self.queues:
             raise ValueError("unsupported live task modality")
         return route
 
     def publish_routed(self, task: TaskEnvelope, route: str) -> str:
+        """Publish a task envelope to the explicitly-specified modality queue."""
         return self.queues[route].publish(task)
 
     def _claim(self, *, idle: int | None = None) -> ClaimedTask | None:
@@ -65,22 +68,28 @@ class ModalityQueue:
         return None
 
     def claim(self) -> ClaimedTask | None:
+        """Claim the next available task from any modality queue."""
         return self._claim()
 
     def reclaim(self, *, min_idle_ms: int) -> ClaimedTask | None:
+        """Reclaim an idle task (older than min_idle_ms) from any queue."""
         return self._claim(idle=min_idle_ms)
 
     def ack(self, message_id: str) -> None:
+        """Acknowledge a claimed task by splitting its route:key message_id."""
         route, entry = message_id.split(":", 1)
         self.queues[route].ack(entry)
 
     def dead_letter(self, task: TaskEnvelope, error: str) -> None:
+        """Quarantine a failed task to the modality queue's dead-letter store."""
         self.queues[self.route(task)].dead_letter(task, error)
 
     def heartbeat(self, **fields: str) -> None:
+        """Emit a heartbeat event to all modality queues."""
         for queue in self.queues.values():
             queue.heartbeat(**fields)
 
     @property
     def quarantined_count(self) -> int:
+        """Return the total number of quarantined tasks across all modality queues."""
         return sum(int(getattr(queue, "quarantined_count", 0)) for queue in self.queues.values())
