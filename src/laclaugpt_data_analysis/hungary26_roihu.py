@@ -35,6 +35,7 @@ STAGES = ("download", "frames", "asr", "ocr", "vision", "summary", "discourse")
 def runtime_fingerprint(
     *, record: WorkbookRecord, model: str, prompt_version: str, codebook_hash: str, config_hash: str
 ) -> str:
+    """Compute a unique hash over source + media ref + model + prompts + codebook for deduplication."""
     return sha256_text(
         stable_json(
             {
@@ -51,6 +52,7 @@ def runtime_fingerprint(
 
 @dataclass(frozen=True)
 class StageResult:
+    """Immutable result of one pipeline stage with success status, fingerprint and optional error."""
     document_id: str
     stage: str
     fingerprint: str
@@ -68,6 +70,7 @@ class Hungary26State:
         self._init()
 
     def connect(self) -> sqlite3.Connection:
+        """Open a connection to the state SQLite database with Row factory for dict-like access."""
         connection = sqlite3.connect(self.path)
         connection.row_factory = sqlite3.Row
         return connection
@@ -164,6 +167,7 @@ class Hungary26State:
             )
 
     def cached(self, document_id: str, stage: str, fingerprint: str) -> dict[str, Any] | None:
+        """Return a previously computed payload if the stage exists with matching fingerprint."""
         with self.connect() as db:
             row = db.execute(
                 "SELECT * FROM stages WHERE document_id=? AND stage=?",
@@ -174,6 +178,7 @@ class Hungary26State:
         return json.loads(row["payload_json"])
 
     def write_stage(self, result: StageResult) -> None:
+        """Upsert a stage result, incrementing attempt count on each insertion."""
         with self.connect() as db:
             previous = db.execute(
                 "SELECT attempt_count FROM stages WHERE document_id=? AND stage=?",
@@ -214,6 +219,7 @@ class Hungary26State:
                     )
 
     def write_metadata(self, key: str, value: Any) -> None:
+        """Store or overwrite a run metadata key with stable JSON encoding."""
         with self.connect() as db:
             db.execute(
                 "INSERT INTO run_metadata(key,value) VALUES(?,?) "
@@ -230,6 +236,7 @@ class Hungary26State:
         *,
         kind: str = "",
     ) -> None:
+        """Insert evidence (representations/ASR/OCR/frames/social_semiotic/laclau) into the correct SQLite table."""
         allowed = {
             "representations",
             "asr",
@@ -258,6 +265,7 @@ class Hungary26State:
                 )
 
     def rows(self) -> list[dict[str, Any]]:
+        """Join records with stages into flat dashboard rows including per-stage status/errors/output."""
         with self.connect() as db:
             records = db.execute("SELECT * FROM records ORDER BY platform, document_id").fetchall()
             stages = db.execute("SELECT * FROM stages").fetchall()
@@ -281,6 +289,7 @@ class Hungary26State:
 
 
 def private_paths(root: str | Path) -> dict[str, Path]:
+    """Build path dictionaries for the hungary26 private workspace (root + Instagram/TikTok sources)."""
     base = Path(root)
     return {
         "root": base,
@@ -301,6 +310,7 @@ def private_paths(root: str | Path) -> dict[str, Path]:
 
 
 def ensure_private_layout(root: str | Path) -> dict[str, Path]:
+    """Validate required source files exist (Instagram/TikTok/codebook/config) and create working directories."""
     paths = private_paths(root)
     required = ("instagram", "tiktok", "codebook", "config")
     missing = [str(paths[name]) for name in required if not paths[name].exists()]
@@ -312,6 +322,7 @@ def ensure_private_layout(root: str | Path) -> dict[str, Path]:
 
 
 def load_records(paths: dict[str, Path]) -> list[WorkbookRecord]:
+    """Load workbook records from both Instagram and TikTok Excel sources."""
     return [
         *load_hungary26_workbook(paths["instagram"], platform="instagram"),
         *load_hungary26_workbook(paths["tiktok"], platform="tiktok"),
@@ -325,6 +336,7 @@ def _config(path: Path) -> dict[str, Any]:
 
 
 def build_store(config: dict[str, Any]) -> S3ArtifactStore:
+    """Create an S3 artifact store from config or environment variables (Allas bucket)."""
     bucket = str(config.get("allas_bucket") or os.getenv("LACLAUGPT_S3_BUCKET") or "")
     if not bucket:
         raise ValueError(
@@ -344,6 +356,7 @@ def build_store(config: dict[str, Any]) -> S3ArtifactStore:
 
 
 def normalize_object_ref(media_ref: str, bucket: str) -> str:
+    """Ensure a media reference starts with ``s3://bucket/`` for the configured bucket."""
     ref = str(media_ref or "").strip()
     if not ref:
         return ""
@@ -464,6 +477,7 @@ def ollama_chat(
     num_ctx: int = 32768,
     num_predict: int = 2048,
 ) -> str:
+    """Send a single chat request to Ollama (multimodal when ``images`` are provided)."""
     if model != DEFAULT_MODEL and not os.getenv("LACLAUGPT_HUNGARY26_ALLOW_MODEL_OVERRIDE"):
         raise ValueError(f"Hungary26 Roihu test requires {DEFAULT_MODEL}; got {model}")
     import ollama
@@ -522,6 +536,7 @@ def process_record(
     codebook_hash: str,
     config_hash: str,
 ) -> None:
+    """Run the full Stage 0→1→2 pipeline on one workbook record, skipping stages already completed."""
     state.upsert_record(record)
     fp = runtime_fingerprint(
         record=record,
@@ -726,6 +741,7 @@ def process_record(
 
 
 def export_csvs(state: Hungary26State, paths: dict[str, Path]) -> dict[str, str]:
+    """Export per-platform and combined CSVs for dashboard inspection, plus a failures file."""
     import pandas as pd
 
     rows = state.rows()
@@ -751,6 +767,7 @@ def export_csvs(state: Hungary26State, paths: dict[str, Path]) -> dict[str, str]
 
 
 def select_records(records: list[WorkbookRecord], mode: str) -> list[WorkbookRecord]:
+    """Filter records for smoke (one per platform), pilot (6 per platform), or all."""
     if mode == "smoke":
         selected = []
         for platform in ("instagram", "tiktok"):
@@ -770,6 +787,7 @@ def select_records(records: list[WorkbookRecord], mode: str) -> list[WorkbookRec
 
 
 def preflight(root: Path, model: str) -> dict[str, Any]:
+    """Validate runtime prerequisites: binary tools (ffmpeg), Python deps (networkx/rdflib), hashes."""
     paths = ensure_private_layout(root)
     if model != DEFAULT_MODEL:
         raise ValueError(f"model must be {DEFAULT_MODEL}")
@@ -806,6 +824,7 @@ def write_validation_report(
     model: str,
     phase2: dict[str, Any] | None = None,
 ) -> Path:
+    """Write a Markdown validation report with stage counts, CSV paths, Phase 2 metrics and record listing."""
     rows = state.rows()
     counts: dict[str, dict[str, int]] = {}
     for stage in STAGES:
@@ -864,6 +883,7 @@ def write_validation_report(
 
 
 def main(argv: list[str] | None = None) -> int:
+    """CLI entry point for the Hungary26 Roihu pipeline (preflight, smoke, pilot, full, resume modes)."""
     parser = argparse.ArgumentParser(prog="laclaugpt-hungary26-roihu")
     parser.add_argument(
         "mode",
