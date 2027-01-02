@@ -94,6 +94,7 @@ class GateAvailability:
     detail: str = ""
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialise gate availability into a JSON-safe dictionary for auditing."""
         return {
             "available": self.available,
             "reason": self.reason,
@@ -142,6 +143,7 @@ class RelevanceDecision:
 
     @property
     def is_decided(self) -> bool:
+        """Whether this decision block has a valid outcome (not failed or pending)."""
         return self.status == "decided" and self.label in {"relevant", "non_relevant"}
 
     def to_document(self) -> dict[str, Any]:
@@ -474,6 +476,11 @@ def needs_decision(record: Mapping[str, Any], *, rubric_version: str = RUBRIC_VE
 
 
 def summarise(decisions: Iterable[RelevanceDecision]) -> dict[str, Any]:
+    """One-line summary of relevance-gate results across a batch of decisions.
+
+    Returns counts for each outcome category plus mean confidence and total
+    token usage — the exact shape expected by stage-coverage dashboards.
+    """
     decisions = list(decisions)
     return {
         "decided": sum(1 for d in decisions if d.status == "decided"),

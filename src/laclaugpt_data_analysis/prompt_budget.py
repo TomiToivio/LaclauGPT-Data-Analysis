@@ -126,6 +126,7 @@ class Section:
     cap: int | None = None
 
     def cap_for(self, default: int | None) -> int | None:
+        """Return this field's character cap from its own ``cap``, then env var, then caller default."""
         if self.cap is not None:
             return int(self.cap)
         env = os.getenv(f"{CAP_ENV_PREFIX}{self.name.upper()}")
@@ -158,10 +159,12 @@ class Packet:
 
     @property
     def used(self) -> int:
+        """Total character count of the assembled prompt text."""
         return len(self.text)
 
     @property
     def truncated_fields(self) -> tuple[str, ...]:
+        """Names of fields that were clipped because they exceeded their cap."""
         return tuple(item.name for item in self.report if item.truncated)
 
     @property

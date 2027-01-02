@@ -77,9 +77,11 @@ class EffectiveRunConfig:
     source_fingerprints: Mapping[str, str]
 
     def as_dict(self) -> dict[str, Any]:
+        """Return a JSON-serialisable snapshot of the effective configuration values."""
         return _jsonable(self.values)
 
     def provenance(self) -> dict[str, Any]:
+        """One-level summary for inclusion in stage records or run reports."""
         values = self.as_dict()
         return {
             "project_id": self.project,
