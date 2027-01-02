@@ -184,6 +184,7 @@ def analyze_record(
     It renders the canonical PromptEnvelope through AnalysisContextBundle so callers may
     provide project/theory/source/situational/memory/RAG context with explicit trust roles.
     """
+    # ── Codebook selection ───────────────────────────────────
     entries = codebook_entries or []
     selected_entries, codebook_selection = select_relevant_entries(
         record.content.text,
@@ -233,7 +234,8 @@ def analyze_record(
         allow_cloud_fallback=allow_cloud_fallback,
     )
 
-    now = datetime.now(UTC)
+    # ── LLM call & response extraction ────────────────────────
+    # ── Status update and result extraction ───────────────────────
     record.analysis.status = "analyzed"
     record.analysis.started_at = record.analysis.started_at or now
     record.analysis.completed_at = now
@@ -256,6 +258,7 @@ def analyze_record(
         )
         for task, label in sorted(proposal.classifications.items())
     ]
+    # ── Topics, themes & discourse objects ───────────────────────
     record.analysis.topics = [
         Topic(
             topic_id=f"topic:{index}",
@@ -328,6 +331,7 @@ def analyze_record(
         **prompt_meta,
     }
     record.analysis.model_runs.append(model_run)
+    # ── Provenance tagging ──────────────────────────────────────
     provenance = record.append_analysis_provenance(
         method="llm-assisted-analysis",
         model=response.provenance.actual_model,
