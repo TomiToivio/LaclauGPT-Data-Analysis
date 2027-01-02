@@ -1,5 +1,8 @@
 # Stage 0: lightweight preprocessing and the relevance gate (issue #273)
 
+**Related Step 0 documents:** [`AI26_STEP0_RELEVANCE_GATE.md`](AI26_STEP0_RELEVANCE_GATE.md) · [`STAGE0_AI26_LOCAL.md`](STAGE0_AI26_LOCAL.md) · [`STAGE0_CLI_AND_DISPATCH.md`](STAGE0_CLI_AND_DISPATCH.md) · [`STAGE0_SWITCHES_AND_REVIEW.md`](STAGE0_SWITCHES_AND_REVIEW.md) · [`STAGE_0_PREPROCESSING.md`](STAGE_0_PREPROCESSING.md) · [`EP24_COMPATIBLE_STAGE0_1.md`](stage0/EP24_COMPATIBLE_STAGE0_1.md) · [`EU_PARLIAMENTARY_ARENA.md`](stage0/EU_PARLIAMENTARY_ARENA.md).
+
+
 Stage 0 runs after collection and before Stage 1 (multimodality). It does two things: it **enriches**
 text with cheap, local, auditable signals, and it applies a **project-scoped relevance policy** that
 can hold a record for review before an expensive stage touches it. It is not discourse analysis, and
