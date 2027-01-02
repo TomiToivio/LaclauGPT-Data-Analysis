@@ -106,6 +106,59 @@ def _validate(records: Sequence[Mapping[str, Any]], config: SocialSpaceConfig) -
         raise ValueError(f"Identifier field {config.id_field!r} must be unique")
 
 
+def _row_tables(
+    records: Sequence[Mapping[str, Any]],
+    config: SocialSpaceConfig,
+    row_coordinates: Any,
+    row_distance2: Any,
+    dimensions: list[str],
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Per-record coordinates and their cos² quality for every dimension."""
+    row_rows: list[dict[str, Any]] = []
+    row_cos2_rows: list[dict[str, Any]] = []
+    for idx, record in enumerate(records):
+        point = {"id": str(record[config.id_field])}
+        quality = {"id": str(record[config.id_field])}
+        for dim_idx, dim in enumerate(dimensions):
+            point[dim] = float(row_coordinates[idx, dim_idx])
+            denom = float(row_distance2[idx])
+            quality[dim] = float(row_coordinates[idx, dim_idx] ** 2 / denom) if denom else 0.0
+        row_rows.append(point)
+        row_cos2_rows.append(quality)
+
+    return row_rows, row_cos2_rows
+
+
+def _supplementary_rows(
+    records: Sequence[Mapping[str, Any]],
+    config: SocialSpaceConfig,
+    row_coordinates: Any,
+    dimensions: list[str],
+) -> list[dict[str, Any]]:
+    """Barycentres of supplementary categories on the active dimensions."""
+    supplementary_rows: list[dict[str, Any]] = []
+    for variable in config.supplementary_variables:
+        values = sorted({_value(row, variable, config.missing_label) for row in records})
+        for category in values:
+            member_indices = [
+                idx
+                for idx, row in enumerate(records)
+                if _value(row, variable, config.missing_label) == category
+            ]
+            point: dict[str, Any] = {
+                "variable": variable,
+                "category": category,
+                "n": len(member_indices),
+            }
+            if member_indices:
+                barycenter = row_coordinates[member_indices].mean(axis=0)
+                for dim_idx, dim in enumerate(dimensions):
+                    point[dim] = float(barycenter[dim_idx])
+            supplementary_rows.append(point)
+
+    return supplementary_rows
+
+
 def fit_mca(
     records: Sequence[Mapping[str, Any]],
     config: SocialSpaceConfig,
@@ -168,18 +221,9 @@ def fit_mca(
     row_distance2 = np.sum(row_coordinates**2, axis=1)
     category_distance2 = np.sum(category_coordinates**2, axis=1)
 
-    row_rows: list[dict[str, Any]] = []
-    row_cos2_rows: list[dict[str, Any]] = []
-    for idx, record in enumerate(records):
-        point = {"id": str(record[config.id_field])}
-        quality = {"id": str(record[config.id_field])}
-        for dim_idx, dim in enumerate(dimensions):
-            point[dim] = float(row_coordinates[idx, dim_idx])
-            denom = float(row_distance2[idx])
-            quality[dim] = float(row_coordinates[idx, dim_idx] ** 2 / denom) if denom else 0.0
-        row_rows.append(point)
-        row_cos2_rows.append(quality)
-
+    row_rows, row_cos2_rows = _row_tables(
+        records, config, row_coordinates, row_distance2, dimensions
+    )
     category_rows: list[dict[str, Any]] = []
     contribution_rows: list[dict[str, Any]] = []
     category_cos2_rows: list[dict[str, Any]] = []
@@ -211,26 +255,7 @@ def fit_mca(
             }
         )
 
-    supplementary_rows: list[dict[str, Any]] = []
-    for variable in config.supplementary_variables:
-        values = sorted({_value(row, variable, config.missing_label) for row in records})
-        for category in values:
-            member_indices = [
-                idx
-                for idx, row in enumerate(records)
-                if _value(row, variable, config.missing_label) == category
-            ]
-            point: dict[str, Any] = {
-                "variable": variable,
-                "category": category,
-                "n": len(member_indices),
-            }
-            if member_indices:
-                barycenter = row_coordinates[member_indices].mean(axis=0)
-                for dim_idx, dim in enumerate(dimensions):
-                    point[dim] = float(barycenter[dim_idx])
-            supplementary_rows.append(point)
-
+    supplementary_rows = _supplementary_rows(records, config, row_coordinates, dimensions)
     provenance = {
         "schema": "laclaugpt.social-space.v1",
         "unit": config.unit,
