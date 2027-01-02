@@ -4,6 +4,7 @@ The adapter provides a stable method identity for manual, rule-based or LLM-assi
 thematic analysis while keeping interpretation and evidence explicit. It does not infer
 Laclaudian articulation, ideology or hegemony from a theme assignment.
 """
+
 from __future__ import annotations
 
 from typing import Any, Callable, Mapping, Sequence

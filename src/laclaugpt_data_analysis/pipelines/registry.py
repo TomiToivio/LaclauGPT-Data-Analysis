@@ -14,6 +14,7 @@ Rules encoded here:
   leases, artifact prefixes or result collections — otherwise the faster one silently completes the
   other's work.
 """
+
 from __future__ import annotations
 
 import re

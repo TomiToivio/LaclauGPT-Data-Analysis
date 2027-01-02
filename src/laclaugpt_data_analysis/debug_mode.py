@@ -17,6 +17,7 @@ must never weaken the privacy boundary:
 The redaction helpers are deliberately conservative: an unknown string that
 looks like a credential is redacted rather than logged.
 """
+
 from __future__ import annotations
 
 import logging
@@ -36,8 +37,10 @@ _TRUTHY = {"1", "true", "yes", "on"}
 # Patterns that must never appear in a log record. Ordered most-specific first.
 _REDACTION_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     # scheme://user:password@host  -> keep scheme+host, drop credentials
-    (re.compile(r"(?P<scheme>[a-z][a-z0-9+.\-]*://)[^/\s:@]+:[^/\s@]+@", re.I),
-     r"\g<scheme><redacted>@"),
+    (
+        re.compile(r"(?P<scheme>[a-z][a-z0-9+.\-]*://)[^/\s:@]+:[^/\s@]+@", re.I),
+        r"\g<scheme><redacted>@",
+    ),
     # s3/bucket access keys and common token shapes
     (re.compile(r"\bAKIA[0-9A-Z]{16}\b"), "<redacted-aws-key>"),
     (re.compile(r"\bsk-[A-Za-z0-9_\-]{16,}\b"), "<redacted-api-key>"),
@@ -45,18 +48,20 @@ _REDACTION_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     # bearer headers must be matched BEFORE the generic key=value rule, which
     # would otherwise consume only the "Authorization:" label and leave the
     # token itself in the record.
-    (re.compile(r"(?i)\b(Authorization\s*[:=]\s*bearer\s+)[A-Za-z0-9._\-]{8,}"),
-     r"\1<redacted>"),
+    (re.compile(r"(?i)\b(Authorization\s*[:=]\s*bearer\s+)[A-Za-z0-9._\-]{8,}"), r"\1<redacted>"),
     (re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._\-]{8,}"), "Bearer <redacted>"),
     # key=value / key: value for credential-ish keys. The optional namespace
     # prefix (LACLAUGPT_S3_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, ...) is matched
     # so an environment dump cannot smuggle a secret through unredacted.
-    (re.compile(
-        r"(?i)\b([A-Za-z0-9_]*"
-        r"(?:password|passwd|secret|token|api[_-]?key|access[_-]?key"
-        r"|secret[_-]?access[_-]?key|authorization|auth[_-]?token|private[_-]?key))"
-        r"(\s*[:=]\s*)(\"[^\"]*\"|'[^']*'|[^\s,;]+)"
-    ), r"\1\2<redacted>"),
+    (
+        re.compile(
+            r"(?i)\b([A-Za-z0-9_]*"
+            r"(?:password|passwd|secret|token|api[_-]?key|access[_-]?key"
+            r"|secret[_-]?access[_-]?key|authorization|auth[_-]?token|private[_-]?key))"
+            r"(\s*[:=]\s*)(\"[^\"]*\"|'[^']*'|[^\s,;]+)"
+        ),
+        r"\1\2<redacted>",
+    ),
     # long opaque hex/base64 blobs that are very likely secrets
     (re.compile(r"\b[A-Fa-f0-9]{40,}\b"), "<redacted-hex>"),
 )
@@ -82,8 +87,12 @@ def sanitize_url(url: str) -> str:
     without_userinfo = re.sub(
         r"^([a-z][a-z0-9+.\-]*://)[^/\s:@]+:[^/\s@]+@", r"\g<1>", url, flags=re.I
     )
-    return re.sub(r"[?&]([^=&\s]*(key|token|secret|password|sig)[^=&\s]*)=[^&\s]*",
-                  r"\1=<redacted>", without_userinfo, flags=re.I)
+    return re.sub(
+        r"[?&]([^=&\s]*(key|token|secret|password|sig)[^=&\s]*)=[^&\s]*",
+        r"\1=<redacted>",
+        without_userinfo,
+        flags=re.I,
+    )
 
 
 def debug_enabled() -> bool:
@@ -106,9 +115,7 @@ def configure_logging(*, force: bool = False) -> int:
     root = logging.getLogger("laclaugpt_data_analysis")
     if force or not root.handlers:
         handler = logging.StreamHandler()
-        handler.setFormatter(
-            logging.Formatter("%(asctime)s %(levelname)-7s %(name)s: %(message)s")
-        )
+        handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)-7s %(name)s: %(message)s"))
         root.addHandler(handler)
     root.setLevel(level)
     return level

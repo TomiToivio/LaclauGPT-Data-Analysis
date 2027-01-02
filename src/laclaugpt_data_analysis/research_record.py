@@ -5,6 +5,7 @@ intermediate stage outputs, generate the EP24-era wide dataframe aliases researc
 expect, and create a deterministic human-readable report that includes the complete
 structured analysis.
 """
+
 from __future__ import annotations
 
 import json
@@ -13,24 +14,81 @@ from typing import Any
 from .canonical import CanonicalRecord, HumanReadableSection
 
 LEGACY_RESEARCH_COLUMNS = (
-    "country", "author_username", "account_type", "source_type", "source_recording",
-    "video_filename", "video_file", "frames", "whisper_transcript", "whisper_language",
-    "whisper_translated", "ocr_1", "ocr_2", "ocr_3", "ocr_4", "ocr_5", "ocr_6",
-    "frame_1", "frame_2", "frame_3", "frame_4", "frame_5", "frame_6",
-    "summary_analysis", "entities", "topics", "spacy_entities", "positive", "neutral",
-    "negative", "us_and_them", "us", "them", "social_contract", "social_contract_topics",
-    "NER_entities", "NER_politicians", "NER_political_parties", "political_themes",
-    "formula_of_populism_analysis", "formula_of_populism_us", "formula_of_populism_frontier",
-    "recording_date", "day_number", "video_id", "sequence_number", "recording_datetime",
-    "profile_name", "allas_filename", "lda_topic", "lda_minor_topics", "lda_topic_words",
-    "political_preference", "manifestoberta_predicted_class", "manifestoberta_probabilities",
-    "corrected_date", "original_date", "corresponding_date", "split_number", "new_entity",
-    "new_theme", "video_duration", "new_id", "old_id", "puhti_filename",
-    "raw_ref", "raw_payload_json", "human_readable_summary", "human_readable_markdown",
+    "country",
+    "author_username",
+    "account_type",
+    "source_type",
+    "source_recording",
+    "video_filename",
+    "video_file",
+    "frames",
+    "whisper_transcript",
+    "whisper_language",
+    "whisper_translated",
+    "ocr_1",
+    "ocr_2",
+    "ocr_3",
+    "ocr_4",
+    "ocr_5",
+    "ocr_6",
+    "frame_1",
+    "frame_2",
+    "frame_3",
+    "frame_4",
+    "frame_5",
+    "frame_6",
+    "summary_analysis",
+    "entities",
+    "topics",
+    "spacy_entities",
+    "positive",
+    "neutral",
+    "negative",
+    "us_and_them",
+    "us",
+    "them",
+    "social_contract",
+    "social_contract_topics",
+    "NER_entities",
+    "NER_politicians",
+    "NER_political_parties",
+    "political_themes",
+    "formula_of_populism_analysis",
+    "formula_of_populism_us",
+    "formula_of_populism_frontier",
+    "recording_date",
+    "day_number",
+    "video_id",
+    "sequence_number",
+    "recording_datetime",
+    "profile_name",
+    "allas_filename",
+    "lda_topic",
+    "lda_minor_topics",
+    "lda_topic_words",
+    "political_preference",
+    "manifestoberta_predicted_class",
+    "manifestoberta_probabilities",
+    "corrected_date",
+    "original_date",
+    "corresponding_date",
+    "split_number",
+    "new_entity",
+    "new_theme",
+    "video_duration",
+    "new_id",
+    "old_id",
+    "puhti_filename",
+    "raw_ref",
+    "raw_payload_json",
+    "human_readable_summary",
+    "human_readable_markdown",
 )
 
 
-def _merge_dict_rows(existing: list[dict[str, Any]], rows: list[dict[str, Any]], key: str) -> list[dict[str, Any]]:
+def _merge_dict_rows(
+    existing: list[dict[str, Any]], rows: list[dict[str, Any]], key: str
+) -> list[dict[str, Any]]:
     result = [dict(item) for item in existing]
     seen = {str(item.get(key) or "") for item in result}
     for row in rows:
@@ -96,7 +154,9 @@ def _labels(values: list[Any]) -> list[str]:
         elif hasattr(value, "canonical_label"):
             text = str(value.canonical_label)
         elif isinstance(value, dict):
-            text = str(value.get("label") or value.get("canonical_label") or value.get("name") or "")
+            text = str(
+                value.get("label") or value.get("canonical_label") or value.get("name") or ""
+            )
         else:
             text = str(value)
         if text.strip():
@@ -201,7 +261,9 @@ def legacy_projection(record: CanonicalRecord) -> dict[str, Any]:
         "old_id": _first_native(record, "old_id"),
         "raw_ref": record.raw_capture.ref or record.source.raw_ref or "",
         "raw_payload_json": (
-            "" if raw_payload is None else json.dumps(raw_payload, ensure_ascii=False, sort_keys=True)
+            ""
+            if raw_payload is None
+            else json.dumps(raw_payload, ensure_ascii=False, sort_keys=True)
         ),
         "human_readable_summary": record.human_readable.summary,
         "human_readable_markdown": record.human_readable.markdown,
@@ -249,9 +311,7 @@ def _multimodal_research_sections(record: CanonicalRecord) -> tuple[str, str, st
     if not synthesis and not castells:
         return "", "", ""
 
-    synthesis_parts = [
-        str(synthesis.get("narrative") or synthesis.get("summary") or "").strip()
-    ]
+    synthesis_parts = [str(synthesis.get("narrative") or synthesis.get("summary") or "").strip()]
     relations = [str(item) for item in synthesis.get("cross_modal_relations", []) if str(item)]
     if relations:
         synthesis_parts.append("Cross-modal relations: " + "; ".join(relations))
@@ -291,7 +351,9 @@ def render_human_readable(record: CanonicalRecord) -> HumanReadableSection:
         f"- {item.get('id', 'frame')}: {item.get('description') or item.get('text') or ''}"
         for item in record.intermediate.frame_analysis
     )
-    multimodal_synthesis, castells_context, later_analysis_cues = _multimodal_research_sections(record)
+    multimodal_synthesis, castells_context, later_analysis_cues = _multimodal_research_sections(
+        record
+    )
     analysis_json = json.dumps(
         record.analysis.model_dump(mode="json", exclude_none=False),
         ensure_ascii=False,
@@ -299,7 +361,9 @@ def render_human_readable(record: CanonicalRecord) -> HumanReadableSection:
         sort_keys=True,
     )
     raw_status = record.raw_capture.ref or (
-        "inline raw payload" if record.raw_capture.payload is not None else "raw capture unavailable"
+        "inline raw payload"
+        if record.raw_capture.payload is not None
+        else "raw capture unavailable"
     )
     sections = {
         "source": f"{record.source.platform or record.source.source_type or 'source'} | {record.source.author} | {record.source_url}",
@@ -319,7 +383,9 @@ def render_human_readable(record: CanonicalRecord) -> HumanReadableSection:
         "signifiers": _semicolon(_labels(record.analysis.signifiers)),
         "nodal_points": _semicolon(_labels(record.analysis.nodal_points)),
         "floating_signifiers": _semicolon(_labels(record.analysis.floating_signifiers)),
-        "empty_signifier_candidates": _semicolon(_labels(record.analysis.empty_signifier_candidates)),
+        "empty_signifier_candidates": _semicolon(
+            _labels(record.analysis.empty_signifier_candidates)
+        ),
         "imaginaries": _semicolon(_labels(record.analysis.imaginaries)),
         "equivalence_chains": _chains(record.analysis.equivalence_chains),
         "difference_chains": _chains(record.analysis.difference_chains),

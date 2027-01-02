@@ -18,6 +18,7 @@ Off by default. Turning it on changes what the instrument emits, which is a deci
 exactly what the gate would drop without touching the record — that is how the decision can be
 made against the live corpus instead of against an argument.
 """
+
 from __future__ import annotations
 
 import os
@@ -70,9 +71,7 @@ def _label_of(item: Any) -> str:
     return getattr(item, "object_id", "") or getattr(item, "relation_id", "") or "?"
 
 
-def apply_evidence_gate(
-    record: CanonicalRecord, *, dry_run: bool = False
-) -> dict[str, Any]:
+def apply_evidence_gate(record: CanonicalRecord, *, dry_run: bool = False) -> dict[str, Any]:
     """Drop coded items with no resolving evidence span; report what happened.
 
     `dry_run=True` returns the same report and mutates nothing.
@@ -110,7 +109,9 @@ def apply_evidence_gate(
         report["kept_total"] += len(kept)
         report["dropped_total"] += len(dropped)
         if dropped:
-            dropped_labels.extend(f"{field_name}:{_label_of(item)}" for item in dropped[:MAX_NAMED_DROPS])
+            dropped_labels.extend(
+                f"{field_name}:{_label_of(item)}" for item in dropped[:MAX_NAMED_DROPS]
+            )
         if dropped and not dry_run:
             setattr(record.analysis, field_name, kept)
 

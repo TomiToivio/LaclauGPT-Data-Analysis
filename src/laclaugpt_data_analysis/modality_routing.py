@@ -5,6 +5,7 @@ preprocessing has had a chance to materialize media and records what can actuall
 be processed.  References and historical derivatives do not become direct media
 evidence merely because they exist in the record.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -189,7 +190,9 @@ def legacy_multimodal_projection(record: CanonicalRecord) -> dict[str, object]:
 
     ocr_values = [item.text for item in record.content.ocr]
     if not ocr_values:
-        ocr_values = [str(item.get("text", "")) for item in record.intermediate.ocr if item.get("text")]
+        ocr_values = [
+            str(item.get("text", "")) for item in record.intermediate.ocr if item.get("text")
+        ]
 
     return {
         "frame_files": frame_files,

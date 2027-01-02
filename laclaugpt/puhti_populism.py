@@ -8,29 +8,32 @@ This legacy implementation is retained only as archaeology/reference and is
 not part of the Phase 0 runtime.
 """
 
-from os import name, system
-import pandas as pd
-import ollama
-import json
 import logging
 import sqlite3
-from datetime import datetime
-from pydantic import BaseModel
 from logging.handlers import RotatingFileHandler
 
+import ollama
+import pandas as pd
+from pydantic import BaseModel
+
 logger = logging.getLogger(__name__)
-logging.basicConfig(handlers=[RotatingFileHandler('formula.log', encoding='utf-8', maxBytes=1000000, backupCount=5)], level=logging.DEBUG)
-formatter = logging.Formatter('%(asctime)s - %(name)s - %(levelname)s - %(message)s')
+logging.basicConfig(
+    handlers=[
+        RotatingFileHandler("formula.log", encoding="utf-8", maxBytes=1000000, backupCount=5)
+    ],
+    level=logging.DEBUG,
+)
+formatter = logging.Formatter("%(asctime)s - %(name)s - %(levelname)s - %(message)s")
 
 # Sqlite3 database connection
-conn = sqlite3.connect('formula_of_populism.db')
+conn = sqlite3.connect("formula_of_populism.db")
 c = conn.cursor()
 # Create table if not exists
-c.execute('''CREATE TABLE IF NOT EXISTS populism 
+c.execute("""CREATE TABLE IF NOT EXISTS populism 
                 (video_file text UNIQUE,
                 formula_of_populism text,
                 formula_of_populism_us text,
-                formula_of_populism_frontier text)''')
+                formula_of_populism_frontier text)""")
 conn.commit()
 
 
@@ -289,113 +292,139 @@ logger.info(system_prompt)
 
 print(system_prompt)
 
+
 class PopulismElement(BaseModel):
     populism_element: str
     populism_affect: str
+
 
 class FormulaOfPopulism(BaseModel):
     populism_analysis: str
     populism_us: list[PopulismElement]
     populism_frontier: list[PopulismElement]
 
+
 def get_response(user_prompt, system_prompt):
     llama_response = {}
-    options = {"repeat_last_n": 64,
-               "repeat_penalty": 1.1,
-               "num_ctx": 8192,
-               "top_p": 0.9,
-               "top_k": 40,
-               "min_p": 0.0,
-               "temperature": 0.0,
-               "num_predict": 2048}
+    options = {
+        "repeat_last_n": 64,
+        "repeat_penalty": 1.1,
+        "num_ctx": 8192,
+        "top_p": 0.9,
+        "top_k": 40,
+        "min_p": 0.0,
+        "temperature": 0.0,
+        "num_predict": 2048,
+    }
     try:
-        response = ollama.chat(model="gemma4:11b", messages=[
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": user_prompt},
-        ], options=options, format=FormulaOfPopulism.model_json_schema())
-        llama_response = response['message']['content']
+        response = ollama.chat(
+            model="gemma4:11b",
+            messages=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ],
+            options=options,
+            format=FormulaOfPopulism.model_json_schema(),
+        )
+        llama_response = response["message"]["content"]
         print(llama_response)
         logger.debug(llama_response)
         llama_response = FormulaOfPopulism.model_validate_json(llama_response)
         print(llama_response)
-        #llama_response = json.loads(llama_response)
+        # llama_response = json.loads(llama_response)
         print(llama_response)
     except Exception as e:
         print(f"Error: {e}")
         logger.error(f"Error: {e}")
     return llama_response
 
+
 def get_formula_of_populism(country):
     global system_prompt
-    filenames = [f'ep24_{country}.csv']
+    filenames = [f"ep24_{country}.csv"]
     for filename in filenames:
         df = pd.read_csv(filename)
         df["formula_of_populism_analysis"] = ""
         df["formula_of_populism_us"] = ""
         df["formula_of_populism_frontier"] = ""
         for index, row in df.iterrows():
-          logger.info(f"Processing row {index} of {filename}")
-          video_file = row['video_filename']
-          try:
-            c.execute("SELECT * FROM populism WHERE video_file=?", (video_file,))
-            if c.fetchone() is None:
-              formula_of_populism = ""
-              formula_of_populism_us_text = ""
-              formula_of_populism_frontier_text = ""
-              user_prompt = row['summary_analysis']
-              logger.debug(user_prompt) 
-              response = get_response(user_prompt, system_prompt)
-              # Print response
-              print(response)
-              # Get the entities, topics, us, them, positive, neutral, negative from Sentiment object
-              formula_of_populism_analysis = response.populism_analysis
-              formula_of_populism_us_elements = response.populism_us
-              formula_of_populism_frontier_elements = response.populism_frontier
-              # Convert the us and frontier elements to a string
-              for element in formula_of_populism_us_elements:
-                formula_of_populism_us_text += f"{element.populism_element}^{element.populism_affect}\n"
-              print(formula_of_populism_us_text)
-              logger.debug(formula_of_populism_us_text)
-              # Add the us elements to the dataframe
-              df.at[index, 'formula_of_populism_us'] = str(formula_of_populism_us_text)
-              # Convert the frontier elements to a string
-              for element in formula_of_populism_frontier_elements:
-                formula_of_populism_frontier_text += f"{element.populism_element}^{element.populism_affect}\n"
-              print(formula_of_populism_frontier_text)
-              logger.debug(formula_of_populism_frontier_text)
-              df.at[index, 'formula_of_populism_frontier'] = str(formula_of_populism_frontier_text)
-              # Print the analysis
-              print(formula_of_populism_analysis)
-              logger.debug(formula_of_populism_analysis)
-              # Add the analysis to the dataframe
-              df.at[index, 'formula_of_populism_analysis'] = str(formula_of_populism_analysis)
-              # Save the dataframe to csv
-              df.to_csv(filename, index=False)
-              # Save to the database
-              c.execute("INSERT INTO populism (video_file, formula_of_populism, formula_of_populism_us, formula_of_populism_frontier) VALUES (?, ?, ?, ?)",(video_file, formula_of_populism_analysis, formula_of_populism_us_text, formula_of_populism_frontier_text))
-              conn.commit()
-            else:
-              print(f"Row {index} already exists in the database")
-              logger.info(f"Row {index} already exists in the database")
-              # Get the data from the database
-              c.execute("SELECT * FROM populism WHERE video_file=?", (video_file,))
-              database_row = c.fetchone()
-              # Get the data from the database
-              formula_of_populism_analysis = database_row[1]
-              formula_of_populism_us_text = database_row[2]
-              formula_of_populism_frontier_text = database_row[3]
-              # Add the data to the dataframe
-              df.at[index, 'formula_of_populism_analysis'] = str(formula_of_populism_analysis)
-              df.at[index, 'formula_of_populism_us'] = str(formula_of_populism_us_text)
-              df.at[index, 'formula_of_populism_frontier'] = str(formula_of_populism_frontier_text)
-              new_filename = f'ep24_{country}.csv'
-              # Save the dataframe to csv
-              df.to_csv(new_filename, index=False)
-          except Exception as e:
-            print(f'Error processing row {index}: {e}')
-            logger.error(f'Error processing row {index}: {e}')
+            logger.info(f"Processing row {index} of {filename}")
+            video_file = row["video_filename"]
+            try:
+                c.execute("SELECT * FROM populism WHERE video_file=?", (video_file,))
+                if c.fetchone() is None:
+                    formula_of_populism_us_text = ""
+                    formula_of_populism_frontier_text = ""
+                    user_prompt = row["summary_analysis"]
+                    logger.debug(user_prompt)
+                    response = get_response(user_prompt, system_prompt)
+                    # Print response
+                    print(response)
+                    # Get the entities, topics, us, them, positive, neutral, negative from Sentiment object
+                    formula_of_populism_analysis = response.populism_analysis
+                    formula_of_populism_us_elements = response.populism_us
+                    formula_of_populism_frontier_elements = response.populism_frontier
+                    # Convert the us and frontier elements to a string
+                    for element in formula_of_populism_us_elements:
+                        formula_of_populism_us_text += (
+                            f"{element.populism_element}^{element.populism_affect}\n"
+                        )
+                    print(formula_of_populism_us_text)
+                    logger.debug(formula_of_populism_us_text)
+                    # Add the us elements to the dataframe
+                    df.at[index, "formula_of_populism_us"] = str(formula_of_populism_us_text)
+                    # Convert the frontier elements to a string
+                    for element in formula_of_populism_frontier_elements:
+                        formula_of_populism_frontier_text += (
+                            f"{element.populism_element}^{element.populism_affect}\n"
+                        )
+                    print(formula_of_populism_frontier_text)
+                    logger.debug(formula_of_populism_frontier_text)
+                    df.at[index, "formula_of_populism_frontier"] = str(
+                        formula_of_populism_frontier_text
+                    )
+                    # Print the analysis
+                    print(formula_of_populism_analysis)
+                    logger.debug(formula_of_populism_analysis)
+                    # Add the analysis to the dataframe
+                    df.at[index, "formula_of_populism_analysis"] = str(formula_of_populism_analysis)
+                    # Save the dataframe to csv
+                    df.to_csv(filename, index=False)
+                    # Save to the database
+                    c.execute(
+                        "INSERT INTO populism (video_file, formula_of_populism, formula_of_populism_us, formula_of_populism_frontier) VALUES (?, ?, ?, ?)",
+                        (
+                            video_file,
+                            formula_of_populism_analysis,
+                            formula_of_populism_us_text,
+                            formula_of_populism_frontier_text,
+                        ),
+                    )
+                    conn.commit()
+                else:
+                    print(f"Row {index} already exists in the database")
+                    logger.info(f"Row {index} already exists in the database")
+                    # Get the data from the database
+                    c.execute("SELECT * FROM populism WHERE video_file=?", (video_file,))
+                    database_row = c.fetchone()
+                    # Get the data from the database
+                    formula_of_populism_analysis = database_row[1]
+                    formula_of_populism_us_text = database_row[2]
+                    formula_of_populism_frontier_text = database_row[3]
+                    # Add the data to the dataframe
+                    df.at[index, "formula_of_populism_analysis"] = str(formula_of_populism_analysis)
+                    df.at[index, "formula_of_populism_us"] = str(formula_of_populism_us_text)
+                    df.at[index, "formula_of_populism_frontier"] = str(
+                        formula_of_populism_frontier_text
+                    )
+                    new_filename = f"ep24_{country}.csv"
+                    # Save the dataframe to csv
+                    df.to_csv(new_filename, index=False)
+            except Exception as e:
+                print(f"Error processing row {index}: {e}")
+                logger.error(f"Error processing row {index}: {e}")
 
-countries = ['fi', 'sv', 'pl', 'pt', 'de', 'es', 'hu', 'hr', 'fr', 'bg']
+
+countries = ["fi", "sv", "pl", "pt", "de", "es", "hu", "hr", "fr", "bg"]
 for country in countries:
     get_formula_of_populism(country)
-

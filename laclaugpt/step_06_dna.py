@@ -27,8 +27,11 @@ def analyze_dna(record: HumanPipelineRecord, laclau: LaclauResult) -> DNAResult:
         if not all(
             value and value.strip()
             for value in (
-                statement.actor_id, statement.concept_id, statement.statement_id,
-                statement.evidence_id, statement.provenance_id,
+                statement.actor_id,
+                statement.concept_id,
+                statement.statement_id,
+                statement.evidence_id,
+                statement.provenance_id,
             )
         ):
             raise ValueError("DNA requires stable identities and evidence provenance")

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Version-aware entrypoint for independently pinned scientific pipelines (#399)."""
+
 from __future__ import annotations
 
 import argparse
@@ -11,14 +12,31 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PIPELINES = {
-    "ai26": {"path": ".", "source": "LaclauGPT-Data-Analysis", "steps": "canonical AI26", "mode": "native"},
-    "ep24": {"path": "external/ep24-current", "source": "Multimodal-Analysis/main", "steps": "0-9", "mode": "roihu"},
-    "ep24-legacy": {"path": "external/ep24-legacy", "source": "Multimodal-Analysis/legacy", "steps": "preprocess,frame,summary,postprocess,populism", "mode": "historical"},
+    "ai26": {
+        "path": ".",
+        "source": "LaclauGPT-Data-Analysis",
+        "steps": "canonical AI26",
+        "mode": "native",
+    },
+    "ep24": {
+        "path": "external/ep24-current",
+        "source": "Multimodal-Analysis/main",
+        "steps": "0-9",
+        "mode": "roihu",
+    },
+    "ep24-legacy": {
+        "path": "external/ep24-legacy",
+        "source": "Multimodal-Analysis/legacy",
+        "steps": "preprocess,frame,summary,postprocess,populism",
+        "mode": "historical",
+    },
 }
 LEGACY_STEPS = {"preprocess", "frame", "summary", "postprocess", "populism"}
 
+
 def pinned_checkout(root: Path) -> bool:
     """Compare the historical checkout with the committed gitlink, never a branch."""
+
     def git(directory, *args):
         return subprocess.run(
             ["git", "-C", str(directory), *args], check=True, text=True, capture_output=True
@@ -45,7 +63,7 @@ def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     split = argv.index("--") if "--" in argv else len(argv)
     ns = parser.parse_args(argv[:split])
-    args = argv[split + 1:]
+    args = argv[split + 1 :]
     if ns.action == "list":
         print(json.dumps(PIPELINES, indent=2, sort_keys=True))
         return 0
@@ -70,7 +88,10 @@ def main(argv=None):
         subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], check=True)
         return 0
     if ns.pipeline == "ai26":
-        print("AI26 continues through its existing Laskin/worker launchers; no implicit new scheduler.", file=sys.stderr)
+        print(
+            "AI26 continues through its existing Laskin/worker launchers; no implicit new scheduler.",
+            file=sys.stderr,
+        )
         return 2
     if ns.pipeline == "ep24":
         cmd = ["bash", str(expected), *args]
@@ -81,6 +102,7 @@ def main(argv=None):
         cmd = [sys.executable, str(root / f"puhti_{ns.step}.py"), *args]
         env = dict(os.environ)
     return subprocess.call(cmd, cwd=root, env=env)
+
 
 if __name__ == "__main__":
     raise SystemExit(main())

@@ -1,4 +1,5 @@
 """Versioned, public-safe Analysis to Visualization handoff for Phase 1."""
+
 from __future__ import annotations
 
 import json

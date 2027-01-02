@@ -3,6 +3,7 @@
 Use an explicit receipt to prevent blind resubmission after an ambiguous error.
 No research records, tokens or database connection strings enter job arguments.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -75,11 +76,17 @@ def main(argv: list[str] | None = None) -> int:
             path = Path(directory) / "connectivity.slurm"
             path.write_text(script, encoding="utf-8")
             client = Firecrest(firecrest_url=API, authorization=TokenAuth())
-            job = client.submit(system_name=args.system, working_dir=args.work_dir,
-                                script_local_path=str(path), env_vars=env)
+            job = client.submit(
+                system_name=args.system,
+                working_dir=args.work_dir,
+                script_local_path=str(path),
+                env_vars=env,
+            )
         job_id = str(job["jobId"])
-        args.receipt.write_text(json.dumps({"state": "submitted", "system": args.system,
-                                            "job_id": job_id}), encoding="utf-8")
+        args.receipt.write_text(
+            json.dumps({"state": "submitted", "system": args.system, "job_id": job_id}),
+            encoding="utf-8",
+        )
     except Exception as exc:
         print(f"submission outcome uncertain: {type(exc).__name__}; reconcile receipt")
         return 1

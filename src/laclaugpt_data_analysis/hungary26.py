@@ -4,6 +4,7 @@ This module contains only generic logic. Real workbooks, private codebooks, rese
 notes, runtime paths and row-level audit examples must be supplied from
 ``LaclauGPT-Private/analysis/hungary26`` at runtime.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -73,7 +74,9 @@ def _pick(row: dict[str, Any], aliases: Iterable[str]) -> Any:
     return None
 
 
-def _stable_id(platform: str, workbook: str, sheet: str, row_number: int, row: dict[str, Any]) -> str:
+def _stable_id(
+    platform: str, workbook: str, sheet: str, row_number: int, row: dict[str, Any]
+) -> str:
     source_url = str(_pick(row, PLATFORM_FIELD_ALIASES["source_url"]) or "").strip()
     post_id = str(_pick(row, PLATFORM_FIELD_ALIASES["post_id"]) or "").strip()
     primary = source_url or post_id or f"{workbook}:{sheet}:{row_number}"
@@ -193,7 +196,9 @@ def load_hungary26_workbook(path: str | Path, *, platform: str) -> list[Workbook
                     source_url=str(_pick(row, PLATFORM_FIELD_ALIASES["source_url"]) or ""),
                     post_id=str(_pick(row, PLATFORM_FIELD_ALIASES["post_id"]) or ""),
                     author=str(_pick(row, PLATFORM_FIELD_ALIASES["author"]) or ""),
-                    author_fullname=str(_pick(row, PLATFORM_FIELD_ALIASES["author_fullname"]) or ""),
+                    author_fullname=str(
+                        _pick(row, PLATFORM_FIELD_ALIASES["author_fullname"]) or ""
+                    ),
                     caption=str(_pick(row, PLATFORM_FIELD_ALIASES["caption"]) or ""),
                     created_at=str(_pick(row, PLATFORM_FIELD_ALIASES["created_at"]) or ""),
                     collected_at=str(_pick(row, PLATFORM_FIELD_ALIASES["collected_at"]) or ""),
@@ -212,7 +217,8 @@ def private_runtime_preflight(root: str | Path) -> dict[str, Any]:
     if missing:
         formatted = "\n  - ".join(missing)
         raise FileNotFoundError(
-            "Hungary26 private runtime is incomplete. Missing:\n  - " + formatted
+            "Hungary26 private runtime is incomplete. Missing:\n  - "
+            + formatted
             + "\nRun the migration/rebuild workflow in LaclauGPT-Private first."
         )
     return {"private_root": str(base), "required_files": list(REQUIRED_PRIVATE_FILES), "ok": True}
@@ -249,7 +255,9 @@ def audit_records(records: Iterable[WorkbookRecord]) -> dict[str, Any]:
     }
 
 
-def deterministic_pilot(records: Iterable[WorkbookRecord], *, per_platform: int = 12) -> list[WorkbookRecord]:
+def deterministic_pilot(
+    records: Iterable[WorkbookRecord], *, per_platform: int = 12
+) -> list[WorkbookRecord]:
     """Choose a stable pilot with media/text/missing-field diversity."""
     groups: dict[str, list[WorkbookRecord]] = defaultdict(list)
     for record in records:
@@ -318,24 +326,27 @@ def write_manifest(records: Iterable[WorkbookRecord], output: str | Path) -> Pat
 
 
 def _markdown_audit(report: dict[str, Any]) -> str:
-    return "\n".join(
-        [
-            "# Hungary26 legacy/source quality audit",
-            "",
-            f"Records: {report['records']}",
-            f"Platforms: {json.dumps(report['platform_counts'], ensure_ascii=False)}",
-            f"Duplicate document IDs: {len(report['duplicate_document_ids'])}",
-            f"Exact duplicate groups: {len(report['exact_duplicate_groups'])}",
-            f"Near-duplicate groups: {len(report['near_duplicate_groups'])}",
-            "",
-            "## Missingness",
-            "",
-            *[f"- {key}: {value}" for key, value in sorted(report['missingness'].items())],
-            "",
-            "Row-level examples are intentionally omitted from this public-safe renderer. "
-            "Private runtime tooling may append restricted examples under the private output tree.",
-        ]
-    ) + "\n"
+    return (
+        "\n".join(
+            [
+                "# Hungary26 legacy/source quality audit",
+                "",
+                f"Records: {report['records']}",
+                f"Platforms: {json.dumps(report['platform_counts'], ensure_ascii=False)}",
+                f"Duplicate document IDs: {len(report['duplicate_document_ids'])}",
+                f"Exact duplicate groups: {len(report['exact_duplicate_groups'])}",
+                f"Near-duplicate groups: {len(report['near_duplicate_groups'])}",
+                "",
+                "## Missingness",
+                "",
+                *[f"- {key}: {value}" for key, value in sorted(report["missingness"].items())],
+                "",
+                "Row-level examples are intentionally omitted from this public-safe renderer. "
+                "Private runtime tooling may append restricted examples under the private output tree.",
+            ]
+        )
+        + "\n"
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -388,7 +399,9 @@ def main(argv: list[str] | None = None) -> int:
         markdown_target = Path(args.markdown)
         json_target.parent.mkdir(parents=True, exist_ok=True)
         markdown_target.parent.mkdir(parents=True, exist_ok=True)
-        json_target.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        json_target.write_text(
+            json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+        )
         markdown_target.write_text(_markdown_audit(report), encoding="utf-8")
     elif args.command == "pilot":
         write_manifest(deterministic_pilot(records, per_platform=args.per_platform), args.output)

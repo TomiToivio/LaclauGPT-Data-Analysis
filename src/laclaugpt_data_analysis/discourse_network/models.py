@@ -4,6 +4,7 @@ These structures are derived analysis objects, not replacements for CanonicalRec
 They preserve source identity, evidence, coding provenance, uncertainty and human
 validation so network projections remain auditable.
 """
+
 from __future__ import annotations
 
 from datetime import datetime

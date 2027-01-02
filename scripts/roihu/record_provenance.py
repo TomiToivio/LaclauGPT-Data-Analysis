@@ -41,11 +41,17 @@ def git_sha(root: Path) -> str | None:
     try:
         sha = subprocess.run(
             ["git", "-C", str(root), "rev-parse", "HEAD"],
-            capture_output=True, text=True, timeout=10, check=True,
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=True,
         ).stdout.strip()
         dirty = subprocess.run(
             ["git", "-C", str(root), "status", "--porcelain"],
-            capture_output=True, text=True, timeout=10, check=True,
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=True,
         ).stdout.strip()
         return f"{sha}-dirty" if dirty else sha
     except (OSError, subprocess.SubprocessError):
@@ -64,9 +70,15 @@ def sha256_file(path: Path) -> str | None:
 
 def slurm_facts() -> dict[str, str]:
     keys = (
-        "SLURM_JOB_ID", "SLURM_JOB_NAME", "SLURM_PARTITION", "SLURM_ACCOUNT",
-        "SLURM_CPUS_PER_TASK", "SLURM_MEM_PER_NODE", "SLURM_JOB_GPUS",
-        "SLURM_ARRAY_TASK_ID", "SLURM_SUBMIT_DIR",
+        "SLURM_JOB_ID",
+        "SLURM_JOB_NAME",
+        "SLURM_PARTITION",
+        "SLURM_ACCOUNT",
+        "SLURM_CPUS_PER_TASK",
+        "SLURM_MEM_PER_NODE",
+        "SLURM_JOB_GPUS",
+        "SLURM_ARRAY_TASK_ID",
+        "SLURM_SUBMIT_DIR",
     )
     return {k.lower(): os.environ[k] for k in keys if os.environ.get(k)}
 

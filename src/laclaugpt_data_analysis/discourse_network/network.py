@@ -4,6 +4,7 @@ Network structure is descriptive evidence, not a shortcut to Laclaudian theoreti
 claims. Empty signifiers, nodal points, equivalence and antagonism require separate
 interpretation and validation.
 """
+
 from __future__ import annotations
 
 from collections import defaultdict
@@ -77,15 +78,9 @@ def dna_actor_projection(
                 lvalues = matrix[left][concept]
                 rvalues = matrix[right][concept]
                 if conflict:
-                    contribution = (
-                        lvalues[True] * rvalues[False]
-                        + lvalues[False] * rvalues[True]
-                    )
+                    contribution = lvalues[True] * rvalues[False] + lvalues[False] * rvalues[True]
                 else:
-                    contribution = (
-                        lvalues[True] * rvalues[True]
-                        + lvalues[False] * rvalues[False]
-                    )
+                    contribution = lvalues[True] * rvalues[True] + lvalues[False] * rvalues[False]
                 if contribution:
                     weight += float(contribution)
                     matches.append(concept)
@@ -122,15 +117,9 @@ def dna_concept_projection(
                 lvalues = by_concept[left][actor]
                 rvalues = by_concept[right][actor]
                 if conflict:
-                    contribution = (
-                        lvalues[True] * rvalues[False]
-                        + lvalues[False] * rvalues[True]
-                    )
+                    contribution = lvalues[True] * rvalues[False] + lvalues[False] * rvalues[True]
                 else:
-                    contribution = (
-                        lvalues[True] * rvalues[True]
-                        + lvalues[False] * rvalues[False]
-                    )
+                    contribution = lvalues[True] * rvalues[True] + lvalues[False] * rvalues[False]
                 if contribution:
                     weight += float(contribution)
                     matches.append(actor)
@@ -250,14 +239,20 @@ def community_assignments(
     try:
         import networkx as nx
     except ImportError:
-        return [{"actor_id": actor, "community": index + 1, "method": "singleton-no-networkx"} for index, actor in enumerate(actors)]
+        return [
+            {"actor_id": actor, "community": index + 1, "method": "singleton-no-networkx"}
+            for index, actor in enumerate(actors)
+        ]
 
     graph = nx.Graph()
     graph.add_nodes_from(actors)
     for (left, right), data in actor_projection(rows, min_shared=min_shared).items():
         graph.add_edge(left, right, weight=float(data["weight"]))
     if graph.number_of_edges() == 0:
-        return [{"actor_id": actor, "community": index + 1, "method": "singleton"} for index, actor in enumerate(actors)]
+        return [
+            {"actor_id": actor, "community": index + 1, "method": "singleton"}
+            for index, actor in enumerate(actors)
+        ]
     communities = nx.algorithms.community.greedy_modularity_communities(graph, weight="weight")
     output: list[dict[str, Any]] = []
     for community_id, members in enumerate(communities, start=1):

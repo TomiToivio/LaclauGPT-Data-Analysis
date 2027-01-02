@@ -184,11 +184,15 @@ def score_spans(
     else:
         matched_gold: set[int] = set()
         true_positives = 0
-        for candidate in sorted(predicted, key=lambda m: (*_span_key(m, with_offsets=True), m.mention_id)):
+        for candidate in sorted(
+            predicted, key=lambda m: (*_span_key(m, with_offsets=True), m.mention_id)
+        ):
             for index, reference in enumerate(gold):
                 if index in matched_gold:
                     continue
-                if _span_key(candidate, with_offsets=False) != _span_key(reference, with_offsets=False):
+                if _span_key(candidate, with_offsets=False) != _span_key(
+                    reference, with_offsets=False
+                ):
                     continue
                 if not _overlaps(candidate, reference):
                     continue
@@ -225,7 +229,9 @@ def score_links(
     if unknown:
         raise ValueError(f"results for mentions absent from the gold set: {sorted(unknown)}")
     duplicates = sorted(
-        mention_id for mention_id, count in Counter(r.mention_id for r in results).items() if count > 1
+        mention_id
+        for mention_id, count in Counter(r.mention_id for r in results).items()
+        if count > 1
     )
     if duplicates:
         raise ValueError(f"duplicate result rows for mentions: {duplicates}")

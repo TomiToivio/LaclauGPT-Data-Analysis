@@ -1,4 +1,5 @@
 """Simple CLI orchestrator for the Phase 0 MongoDB RSS/text pipeline."""
+
 from __future__ import annotations
 
 import argparse
@@ -22,7 +23,9 @@ def _status(status: str, error: str | None = None) -> dict[str, Any]:
     return value
 
 
-def run_document(source: dict[str, Any], stage: str = "all", dry_run: bool = False, project_id: str | None = None) -> None:
+def run_document(
+    source: dict[str, Any], stage: str = "all", dry_run: bool = False, project_id: str | None = None
+) -> None:
     working = dict(source)
 
     if stage in ("all", "preprocess"):
@@ -30,13 +33,17 @@ def run_document(source: dict[str, Any], stage: str = "all", dry_run: bool = Fal
             processed = preprocess_record(working)
             working.update(processed)
             if not dry_run:
-                update_document(source, {
-                    "document_id": processed["document_id"],
-                    "normalized_text": processed["normalized_text"],
-                    "content_hash": processed["content_hash"],
-                    "metadata": processed["metadata"],
-                    "phase0.preprocess": processed["phase0"]["preprocess"],
-                }, project_id=project_id)
+                update_document(
+                    source,
+                    {
+                        "document_id": processed["document_id"],
+                        "normalized_text": processed["normalized_text"],
+                        "content_hash": processed["content_hash"],
+                        "metadata": processed["metadata"],
+                        "phase0.preprocess": processed["phase0"]["preprocess"],
+                    },
+                    project_id=project_id,
+                )
         except Exception as exc:
             if not dry_run:
                 record_stage_failure(source, "preprocess", str(exc), project_id=project_id)
@@ -57,11 +64,15 @@ def run_document(source: dict[str, Any], stage: str = "all", dry_run: bool = Fal
         try:
             raw, summary_data = summarize_record(working, working["normalized_text"])
             if not dry_run:
-                update_document(source, {
-                    "phase0_summary_raw": raw,
-                    "phase0_summary": summary_data,
-                    "phase0.summary": _status("ok"),
-                }, project_id=project_id)
+                update_document(
+                    source,
+                    {
+                        "phase0_summary_raw": raw,
+                        "phase0_summary": summary_data,
+                        "phase0.summary": _status("ok"),
+                    },
+                    project_id=project_id,
+                )
         except SummaryParseError as exc:
             if not dry_run:
                 record_stage_failure(
@@ -97,10 +108,14 @@ def run_document(source: dict[str, Any], stage: str = "all", dry_run: bool = Fal
                 summary_data = source.get("phase0_summary") or {}
             validated = validate_summary(working, summary_data).model_dump()
             if not dry_run:
-                update_document(source, {
-                    "phase0_summary_validated": validated,
-                    "phase0.postprocess": _status("ok"),
-                }, project_id=project_id)
+                update_document(
+                    source,
+                    {
+                        "phase0_summary_validated": validated,
+                        "phase0.postprocess": _status("ok"),
+                    },
+                    project_id=project_id,
+                )
         except Exception as exc:
             if not dry_run:
                 record_stage_failure(
@@ -119,12 +134,16 @@ def run_document(source: dict[str, Any], stage: str = "all", dry_run: bool = Fal
             raw, discourse = analyze_discourse(working, working["normalized_text"], summary_data)
             if not dry_run:
                 ontology = export_discourse(working, discourse)
-                update_document(source, {
-                    "phase0_discourse_raw": raw,
-                    "phase0_discourse": discourse,
-                    "phase0_ontology": ontology,
-                    "phase0.discourse": _status("ok"),
-                }, project_id=project_id)
+                update_document(
+                    source,
+                    {
+                        "phase0_discourse_raw": raw,
+                        "phase0_discourse": discourse,
+                        "phase0_ontology": ontology,
+                        "phase0.discourse": _status("ok"),
+                    },
+                    project_id=project_id,
+                )
         except DiscourseParseError as exc:
             if not dry_run:
                 record_stage_failure(
@@ -152,7 +171,12 @@ def main() -> None:
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
 
-    for source in find_documents(limit=args.limit, document_id=args.document_id, retry_errors=args.retry_errors, project_id=args.project):
+    for source in find_documents(
+        limit=args.limit,
+        document_id=args.document_id,
+        retry_errors=args.retry_errors,
+        project_id=args.project,
+    ):
         run_document(source, stage=args.stage, dry_run=args.dry_run, project_id=args.project)
 
 

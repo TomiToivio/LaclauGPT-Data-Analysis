@@ -1,4 +1,5 @@
 """Small boundary helpers for Finnish Parliament speech records (#635)."""
+
 from __future__ import annotations
 
 from typing import Any, Mapping
@@ -35,7 +36,8 @@ def parliamentary_context(record: CanonicalRecord) -> dict[str, Any]:
     raw = record.source.raw_metadata
     return {
         "speech_id": record.source_native_ids.get("speech_id")
-        or record.source_native_ids.get("document_id") or raw.get("speech_id"),
+        or record.source_native_ids.get("document_id")
+        or raw.get("speech_id"),
         "speaker_id": speaker_id(record),
         "speaker_name": record.source.author or record.source.author_fullname,
         "speaker_role": raw.get("speaker_role"),
@@ -46,7 +48,8 @@ def parliamentary_context(record: CanonicalRecord) -> dict[str, Any]:
         "matter": raw.get("matter"),
         "agenda": raw.get("agenda"),
         "chair_utterance": raw.get("chair_utterance") or raw.get("chair_procedural_turn"),
-        "keyword_matched_context": raw.get("keyword_matched_context") or raw.get("keyword_matched_neighbours"),
+        "keyword_matched_context": raw.get("keyword_matched_context")
+        or raw.get("keyword_matched_neighbours"),
     }
 
 
@@ -63,11 +66,14 @@ def eligible_statement(record: Mapping[str, Any], statement: Mapping[str, Any]) 
     raw = source.get("raw_metadata") or {}
     actual = _person_id(record.get("source_native_ids") or {}, raw)
     return bool(
-        actual and person == actual == statement.get("actor_id")
+        actual
+        and person == actual == statement.get("actor_id")
         and metadata.get("attribution") == "own"
         and not statement.get("abstained")
         and statement.get("agreement") is not None
         and evidence.get("exact") is True
-        and isinstance(start, int) and isinstance(end, int)
-        and 0 <= start < end <= len(text) and text[start:end] == evidence.get("quote")
+        and isinstance(start, int)
+        and isinstance(end, int)
+        and 0 <= start < end <= len(text)
+        and text[start:end] == evidence.get("quote")
     )

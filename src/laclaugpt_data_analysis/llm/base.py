@@ -10,6 +10,7 @@ which endpoint, and whether an authorised fallback was used. Model-reported
 confidence is an uncalibrated self-report and stays separate from evidence
 verification and human review (THEORY.md invariants INV_HUMAN_REVIEW).
 """
+
 from __future__ import annotations
 
 import hashlib

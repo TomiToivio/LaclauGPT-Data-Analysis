@@ -96,7 +96,9 @@ class EvidenceMismatch(ScreeningError):
 
 _RETRYABLE = (TransportFailure, ModelResponseError, ModelSchemaError, EvidenceMismatch)
 
-_SCRIPT_BLOCK = re.compile(r"<(script|style|noscript)\b[^>]*>.*?</\1\s*>", re.IGNORECASE | re.DOTALL)
+_SCRIPT_BLOCK = re.compile(
+    r"<(script|style|noscript)\b[^>]*>.*?</\1\s*>", re.IGNORECASE | re.DOTALL
+)
 _TAG = re.compile(r"<[^>]+>")
 _SPACE_RUN = re.compile(r"\s+")
 
@@ -184,7 +186,9 @@ def load_signifiers(path: str) -> tuple[list[dict], str]:
     book = yaml.safe_load(data)
     if not isinstance(book, dict) or not isinstance(book.get("entries"), list):
         raise Stage0ConfigError("signifier codebook has no 'entries' list")
-    entries = [row for row in book["entries"] if isinstance(row, dict) and row.get("kind") == "signifier"]
+    entries = [
+        row for row in book["entries"] if isinstance(row, dict) and row.get("kind") == "signifier"
+    ]
     if not entries:
         raise Stage0ConfigError("empty signifier list")
     return entries, hashlib.sha256(data).hexdigest()
@@ -246,7 +250,9 @@ def strip_boilerplate(text: str) -> tuple[str, list[int]]:
     return "".join(screened), mapping
 
 
-def evidence_offsets(evidence: str, screened: str, mapping: list[int], original: str) -> tuple[int, int]:
+def evidence_offsets(
+    evidence: str, screened: str, mapping: list[int], original: str
+) -> tuple[int, int]:
     """Map a model-quoted span to original offsets, or raise if that cannot be done honestly."""
     start = screened.find(evidence)
     if start < 0:

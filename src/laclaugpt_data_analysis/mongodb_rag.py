@@ -5,6 +5,7 @@ The adapter keeps the public ``RetrievalBackend`` contract independent of Mongo 
 syntax, supports native ``$vectorSearch`` when available, and degrades to bounded
 client-side cosine search when the connected deployment has no vector index.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -84,9 +85,7 @@ class MongoRetrievalBackend:
     @staticmethod
     def _text(record: CanonicalRecord) -> str:
         return (
-            record.human_readable.markdown
-            or record.human_readable.summary
-            or record.content.text
+            record.human_readable.markdown or record.human_readable.summary or record.content.text
         ).strip()
 
     @staticmethod
@@ -198,7 +197,15 @@ class MongoRetrievalBackend:
     def _item(row: Mapping[str, Any], *, score: float | None = None, path=None) -> RetrievalItem:
         metadata = {
             key: row.get(key)
-            for key in ("dataset", "country", "arena", "platform", "language", "actor", "created_at")
+            for key in (
+                "dataset",
+                "country",
+                "arena",
+                "platform",
+                "language",
+                "actor",
+                "created_at",
+            )
             if row.get(key) not in (None, "")
         }
         metadata["embedding_metadata"] = dict(row.get("embedding_metadata") or {})
@@ -269,7 +276,9 @@ class MongoRetrievalBackend:
                     found[str(other)] = new_path
         return found
 
-    def graph_search(self, query: str, filters=None, *, top_k: int = 20, depth: int = 2) -> list[RetrievalItem]:
+    def graph_search(
+        self, query: str, filters=None, *, top_k: int = 20, depth: int = 2
+    ) -> list[RetrievalItem]:
         match = self._filter(filters)
         terms = [term.casefold() for term in query.split() if len(term) >= 3][:12]
         candidates = list(self.records.find(match).limit(max(100, top_k * 10)))
@@ -291,7 +300,9 @@ class MongoRetrievalBackend:
                     break
         return list(items.values())[: max(1, top_k)]
 
-    def hybrid_search(self, query: str, filters=None, *, top_k: int = 20, depth: int = 2) -> list[RetrievalItem]:
+    def hybrid_search(
+        self, query: str, filters=None, *, top_k: int = 20, depth: int = 2
+    ) -> list[RetrievalItem]:
         vector = self.vector_search(query, filters, top_k=top_k)
         graph = self.graph_search(query, filters, top_k=top_k, depth=depth)
         merged: dict[str, RetrievalItem] = {item.canonical_id: item for item in vector}
@@ -309,19 +320,42 @@ class MongoRetrievalBackend:
                 )
         return list(merged.values())[: max(1, top_k)]
 
-    def retrieve_context(self, query: str, filters=None, *, top_k: int = 20, depth: int = 2, mode: str = "hybrid") -> RetrievalContext:
+    def retrieve_context(
+        self, query: str, filters=None, *, top_k: int = 20, depth: int = 2, mode: str = "hybrid"
+    ) -> RetrievalContext:
         normalized = mode.casefold()
         if normalized not in RAG_MODES:
             raise ValueError(f"unsupported RAG mode: {mode}")
         filters = dict(filters or {})
         if normalized == "none":
-            context = _context([], method="none", filters=filters, embedding_model=self.embedding_model, status="disabled")
+            context = _context(
+                [],
+                method="none",
+                filters=filters,
+                embedding_model=self.embedding_model,
+                status="disabled",
+            )
         elif normalized == "vector":
-            context = _context(self.vector_search(query, filters, top_k=top_k), method="vector", filters=filters, embedding_model=self.embedding_model)
+            context = _context(
+                self.vector_search(query, filters, top_k=top_k),
+                method="vector",
+                filters=filters,
+                embedding_model=self.embedding_model,
+            )
         elif normalized == "graph":
-            context = _context(self.graph_search(query, filters, top_k=top_k, depth=depth), method="graph", filters=filters, embedding_model=self.embedding_model)
+            context = _context(
+                self.graph_search(query, filters, top_k=top_k, depth=depth),
+                method="graph",
+                filters=filters,
+                embedding_model=self.embedding_model,
+            )
         else:
-            context = _context(self.hybrid_search(query, filters, top_k=top_k, depth=depth), method="hybrid", filters=filters, embedding_model=self.embedding_model)
+            context = _context(
+                self.hybrid_search(query, filters, top_k=top_k, depth=depth),
+                method="hybrid",
+                filters=filters,
+                embedding_model=self.embedding_model,
+            )
         audit = context.audit.to_dict()
         if hasattr(self.audits, "insert_one"):
             self.audits.insert_one(audit)
@@ -347,7 +381,9 @@ class MongoRetrievalBackend:
         allowed = set(seeds)
         for seed in seeds:
             allowed.update(self._neighbor_records(seed, depth=depth))
-        for edge in self.edges.find({"$or": [{"source": {"$in": list(allowed)}}, {"target": {"$in": list(allowed)}}]}):
+        for edge in self.edges.find(
+            {"$or": [{"source": {"$in": list(allowed)}}, {"target": {"$in": list(allowed)}}]}
+        ):
             source = str(edge.get("source") or "")
             target = str(edge.get("target") or "")
             if source and target:

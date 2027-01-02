@@ -1,4 +1,5 @@
 """Production CLI adapters that preserve existing orchestration but unify scientific context."""
+
 from __future__ import annotations
 
 from typing import Any

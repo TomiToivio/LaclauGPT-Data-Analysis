@@ -1,4 +1,5 @@
 """Optional Discourse Network Analysis helpers."""
+
 from .models import ConceptType, DiscourseStatement, EvidenceSpan, Stance, ValidationStatus
 from .network import (
     actor_concept_matrix,

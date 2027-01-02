@@ -5,6 +5,7 @@ project/study -> arena -> machine -> execution -> explicit overrides.
 The resulting snapshot is immutable from the caller's point of view, hashable,
 and safe to store in provenance without exposing private source files.
 """
+
 from __future__ import annotations
 
 import copy
@@ -138,7 +139,9 @@ def compose_run_config(
     merged["execution"] = execution
     merged.setdefault("context_profile", "balanced")
 
-    canonical = json.dumps(_jsonable(merged), sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    canonical = json.dumps(
+        _jsonable(merged), sort_keys=True, ensure_ascii=False, separators=(",", ":")
+    )
     digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
     return EffectiveRunConfig(
         project=project,

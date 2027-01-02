@@ -4,6 +4,7 @@ Redis coordinates configuration, requests/events and worker state. It is never t
 canonical research datastore: configuration snapshots are also written durably to local
 files and analysis results remain in the configured durable store.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -235,7 +236,9 @@ class MessageEnvelope:
         if any(not str(value).strip() for value in required):
             raise ValueError("message envelope is missing required routing/provenance fields")
         if self.body is not None and len(_canonical_json(self.body).encode("utf-8")) > 64 * 1024:
-            raise ValueError("message body is too large; store research payloads durably and send a reference")
+            raise ValueError(
+                "message body is too large; store research payloads durably and send a reference"
+            )
 
     def to_fields(self) -> dict[str, str]:
         self.validate()
@@ -365,7 +368,9 @@ class WorkerCapability:
 
 def config_store_from_settings(settings: Any) -> ConfigStore:
     """Use Redis when configured; otherwise retain durable local-only semantics."""
-    snapshots = FileConfigStore(settings.data_path("config", "snapshots"), project_id=settings.project_id)
+    snapshots = FileConfigStore(
+        settings.data_path("config", "snapshots"), project_id=settings.project_id
+    )
     if not settings.redis_url:
         return snapshots
     return RedisConfigStore(

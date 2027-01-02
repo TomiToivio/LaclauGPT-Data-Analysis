@@ -46,9 +46,7 @@ def match_entity(name, entities, kind=None):
         )
     return {
         "status": status,
-        "candidates": [
-            {"id": eid, "score": round(score, 4)} for score, eid in scores[:5]
-        ],
+        "candidates": [{"id": eid, "score": round(score, 4)} for score, eid in scores[:5]],
     }
 
 
@@ -197,9 +195,7 @@ def project_analysis(graph, record):
     for field in ("prompt_sha256", "output_sha256"):
         if not re.fullmatch(r"[a-f0-9]{64}", params[field]):
             raise ValueError("Expected SHA-256 digest")
-    params["id"] = hashlib.sha256(
-        json.dumps(params, sort_keys=True).encode()
-    ).hexdigest()
+    params["id"] = hashlib.sha256(json.dumps(params, sort_keys=True).encode()).hexdigest()
     graph.query(
         "MERGE (s:ContextAnalysisRecord {id:$source_id}) "
         "MERGE (a:ContextAnalysisRun {id:$id}) "
@@ -227,19 +223,11 @@ def main():
     elif args.action == "project":
         if not args.manifest:
             parser.error("--manifest required")
-        print(
-            project_analysis(
-                connect(), json.loads(args.manifest.read_text(encoding="utf-8"))
-            )
-        )
+        print(project_analysis(connect(), json.loads(args.manifest.read_text(encoding="utf-8"))))
     elif not args.term:
         parser.error("--term required")
     elif args.action == "match":
-        print(
-            json.dumps(
-                match_entity(args.term, data["entities"], args.kind), ensure_ascii=False
-            )
-        )
+        print(json.dumps(match_entity(args.term, data["entities"], args.kind), ensure_ascii=False))
     else:
         print(
             json.dumps(

@@ -4,6 +4,7 @@ Adapted from the failure classes in upstream EP24 export-bundle QA (#407),
 not from EP24's scientific pipeline or data schema. No source text or IDs
 are included in the returned diagnostics.
 """
+
 from __future__ import annotations
 
 import argparse

@@ -1,4 +1,5 @@
 """Hugging Face Transformers inference backend."""
+
 from __future__ import annotations
 
 from typing import Any
@@ -13,6 +14,7 @@ _ENGINES: dict[str, Any] = {}
 def is_available() -> bool:
     try:
         import transformers  # noqa: F401
+
         return True
     except ImportError:
         return False
@@ -21,6 +23,7 @@ def is_available() -> bool:
 def _version() -> str:
     try:
         import importlib.metadata
+
         return importlib.metadata.version("transformers")
     except Exception:
         return ""
@@ -32,13 +35,18 @@ def _pipeline(task: str, model: str):
     key = f"{task}:{model}"
     if key not in _ENGINES:
         from transformers import pipeline as hf_pipeline
+
         _ENGINES[key] = hf_pipeline(task=task, model=model)
     return _ENGINES[key]
 
 
 def classify(
-    text: str, *, task: str, model: str | None = None,
-    provenance: Provenance | None = None, candidate_labels: list[str] | None = None,
+    text: str,
+    *,
+    task: str,
+    model: str | None = None,
+    provenance: Provenance | None = None,
+    candidate_labels: list[str] | None = None,
 ) -> ClassificationResult:
     task_map = {
         "sentiment": "sentiment-analysis",
@@ -65,7 +73,9 @@ def classify(
         output = engine(text)
         top = output[0] if isinstance(output, list) and output else output
         label = str(top.get("label", "")) if isinstance(top, dict) else ""
-        confidence = float(top["score"]) if isinstance(top, dict) and top.get("score") is not None else None
+        confidence = (
+            float(top["score"]) if isinstance(top, dict) and top.get("score") is not None else None
+        )
     return ClassificationResult(
         label=label,
         confidence=confidence,
@@ -77,7 +87,9 @@ def classify(
     )
 
 
-def extract_mentions(text: str, *, model: str, provenance: Provenance | None = None) -> list[dict[str, Any]]:
+def extract_mentions(
+    text: str, *, model: str, provenance: Provenance | None = None
+) -> list[dict[str, Any]]:
     engine = _pipeline("token-classification", model)
     return [
         {

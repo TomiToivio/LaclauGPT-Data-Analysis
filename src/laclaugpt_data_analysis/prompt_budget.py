@@ -31,6 +31,7 @@ This module is infrastructure, not research method. It does not decide what the
 analysis says, which sources are evidence, or what any stage asks the model. Changing
 a budget changes how much of the *same* instrument fits, never what the instrument is.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -177,7 +178,9 @@ class Packet:
         for item in self.report:
             state = "omitted" if item.omitted else ("truncated" if item.truncated else "full")
             detail = f" ({item.reason})" if item.reason else ""
-            lines.append(f"  {item.name}: {item.chars} chars, ~{item.est_tokens} tokens, {state}{detail}")
+            lines.append(
+                f"  {item.name}: {item.chars} chars, ~{item.est_tokens} tokens, {state}{detail}"
+            )
         return "\n".join(lines)
 
 
@@ -293,7 +296,11 @@ def allocate(
             bodies[item.name] = OMITTED_MARKER
             report.append(
                 FieldReport(
-                    item.name, 0, 0, False, True,
+                    item.name,
+                    0,
+                    0,
+                    False,
+                    True,
                     "no budget left after higher-priority sections",
                 )
             )
@@ -307,7 +314,11 @@ def allocate(
         bodies[item.name] = body
         report.append(
             FieldReport(
-                item.name, len(body), estimate_tokens(body), truncated, False,
+                item.name,
+                len(body),
+                estimate_tokens(body),
+                truncated,
+                False,
                 "exceeds its section cap" if truncated else "",
             )
         )

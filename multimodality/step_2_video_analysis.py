@@ -238,7 +238,11 @@ def build_user_prompt(
     if metadata not in (None, {}):
         parts.append(f"Metadata:\n{render_metadata(metadata)}")
     if transcript:
-        parts.append(transcript if minimal.profile() else f"Timestamped transcript of the spoken content:\n{transcript}")
+        parts.append(
+            transcript
+            if minimal.profile()
+            else f"Timestamped transcript of the spoken content:\n{transcript}"
+        )
     if stage0_entities:
         parts.append(stage0_entities)
     if not parts:
@@ -308,7 +312,7 @@ def _run_dataset_mode(args: Any) -> int:
         document = row.get("document")
         post_dir = posts_dir / source_id.replace("/", "_")
         if minimal.profile() and minimal.blocked(post_dir):
-            return source_id, {"skipped":"policy"}, None, {"status":"skipped:policy"}
+            return source_id, {"skipped": "policy"}, None, {"status": "skipped:policy"}
         video = (
             next(
                 (
@@ -340,7 +344,14 @@ def _run_dataset_mode(args: Any) -> int:
             {"status": "ok", "video": str(video), "output": str(out_doc)},
         )
 
-    summary = run_step("2", rows, process, save=not args.no_save, allow_cloud=args.allow_cloud, gate_cloud=not minimal.profile() or minimal.cloud())
+    summary = run_step(
+        "2",
+        rows,
+        process,
+        save=not args.no_save,
+        allow_cloud=args.allow_cloud,
+        gate_cloud=not minimal.profile() or minimal.cloud(),
+    )
     return 0 if summary["failed"] == 0 else 1
 
 

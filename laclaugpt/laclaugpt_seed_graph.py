@@ -3,6 +3,7 @@
 The seeder creates background-knowledge and researcher-seed records only.
 It never promotes a Wikipedia/Wikidata fact or a codebook seed into corpus evidence.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -117,7 +118,9 @@ def _entity_seeds(codebook: dict[str, Any]) -> list[dict[str, Any]]:
     return list((codebook.get("sections") or {}).get("entity_seeds") or [])
 
 
-def _rag_chunks(codebook: dict[str, Any], entity_docs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def _rag_chunks(
+    codebook: dict[str, Any], entity_docs: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
     chunks: list[dict[str, Any]] = []
     now = datetime.now(UTC).isoformat()
 
@@ -181,7 +184,9 @@ def _rag_chunks(codebook: dict[str, Any], entity_docs: list[dict[str, Any]]) -> 
     return chunks
 
 
-def seed(*, codebook_path: str, project_id: str = "ai26", no_network: bool = False) -> dict[str, int]:
+def seed(
+    *, codebook_path: str, project_id: str = "ai26", no_network: bool = False
+) -> dict[str, int]:
     codebook = load_codebook(codebook_path)
     db = _db()
     nodes = db[f"{project_id}__graph_nodes"]
@@ -189,7 +194,9 @@ def seed(*, codebook_path: str, project_id: str = "ai26", no_network: bool = Fal
     rag = db[f"{project_id}__rag_codebook"]
 
     nodes.create_index("canonical_id", unique=True)
-    edges.create_index([("source", 1), ("target", 1), ("relation_type", 1), ("provenance_class", 1)])
+    edges.create_index(
+        [("source", 1), ("target", 1), ("relation_type", 1), ("provenance_class", 1)]
+    )
     rag.create_index("canonical_id", unique=True)
     rag.create_index([("kind", 1), ("provenance_class", 1)])
 
@@ -210,7 +217,9 @@ def seed(*, codebook_path: str, project_id: str = "ai26", no_network: bool = Fal
                 resolved["resolution_error"] = type(exc).__name__
 
         qid = resolved.get("wikidata_id")
-        local_id = f"actor:{qid}" if qid else f"actor:wp:{_slug(str(resolved.get('title') or title))}"
+        local_id = (
+            f"actor:{qid}" if qid else f"actor:wp:{_slug(str(resolved.get('title') or title))}"
+        )
         doc = {
             "canonical_id": local_id,
             "node_type": str(seed_entry.get("entity_type") or "person"),
@@ -233,7 +242,13 @@ def seed(*, codebook_path: str, project_id: str = "ai26", no_network: bool = Fal
         nodes.update_one({"canonical_id": local_id}, {"$set": doc}, upsert=True)
         entity_docs.append(doc)
 
-        edges.delete_many({"source": local_id, "relation_type": "seedFormation", "provenance_class": "researcher_seed"})
+        edges.delete_many(
+            {
+                "source": local_id,
+                "relation_type": "seedFormation",
+                "provenance_class": "researcher_seed",
+            }
+        )
         for formation_id in doc["formation_hints"]:
             if formation_id not in FORMATION_IDS:
                 raise ValueError(f"unknown formation hint: {formation_id}")
@@ -263,12 +278,20 @@ def seed(*, codebook_path: str, project_id: str = "ai26", no_network: bool = Fal
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Seed Phase 0 AI26 background graph from public codebook + English Wikipedia/Wikidata.")
+    parser = argparse.ArgumentParser(
+        description="Seed Phase 0 AI26 background graph from public codebook + English Wikipedia/Wikidata."
+    )
     parser.add_argument("--codebook", default="codebooks/public/ai26_v2.yaml")
     parser.add_argument("--project-id", default=os.getenv("LACLAUGPT_PROJECT_ID", "ai26"))
-    parser.add_argument("--no-network", action="store_true", help="Seed codebook structure without resolving Wikipedia/Wikidata.")
+    parser.add_argument(
+        "--no-network",
+        action="store_true",
+        help="Seed codebook structure without resolving Wikipedia/Wikidata.",
+    )
     args = parser.parse_args()
-    stats = seed(codebook_path=args.codebook, project_id=args.project_id, no_network=args.no_network)
+    stats = seed(
+        codebook_path=args.codebook, project_id=args.project_id, no_network=args.no_network
+    )
     print(" ".join(f"{key}={value}" for key, value in stats.items()))
 
 

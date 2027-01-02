@@ -4,6 +4,7 @@ Import-time contract: importing this package performs no network calls and
 does not require the ``ollama`` dependency. See ``base.LLMProvider`` for the
 provider boundary pipeline stages program against.
 """
+
 from laclaugpt_data_analysis.llm.base import (
     DEFAULT_OPTIONS,
     ChatRequest,

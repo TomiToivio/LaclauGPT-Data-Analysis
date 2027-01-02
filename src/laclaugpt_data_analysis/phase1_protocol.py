@@ -5,6 +5,7 @@ public defaults, study profiles and optional private overlays into deterministic
 validated protocol snapshots whose fingerprints can be propagated through the existing
 config_revision/codebook_revision provenance fields.
 """
+
 from __future__ import annotations
 
 import copy
@@ -24,18 +25,48 @@ SCHEMA_VERSION = "1"
 _ALLOWED_ENTRY_STATES = {"authoritative", "discovered", "derived"}
 _ALLOWED_PROVENANCE = {"theory", "researcher", "synthetic", "model", "derived"}
 _SECRET_TOKENS = (
-    "password", "secret", "token", "api_key", "access_key", "private_key",
-    "credential", "authorization",
+    "password",
+    "secret",
+    "token",
+    "api_key",
+    "access_key",
+    "private_key",
+    "credential",
+    "authorization",
 )
 _REQUIRED_CONFIG_KEYS = {
-    "schema_version", "phase", "study_id", "codebooks", "stages", "models",
-    "storage", "execution", "filters", "outputs", "sampling", "retry", "provenance",
+    "schema_version",
+    "phase",
+    "study_id",
+    "codebooks",
+    "stages",
+    "models",
+    "storage",
+    "execution",
+    "filters",
+    "outputs",
+    "sampling",
+    "retry",
+    "provenance",
 }
 _REQUIRED_CODEBOOK_SECTIONS = {
-    "evidence_modalities", "social_semiotic", "actors", "topics", "demands",
-    "signifiers", "chains", "frontiers", "collective_subjects", "affects",
-    "formations", "arenas", "languages", "regions", "platforms",
-    "uncertainty", "provenance",
+    "evidence_modalities",
+    "social_semiotic",
+    "actors",
+    "topics",
+    "demands",
+    "signifiers",
+    "chains",
+    "frontiers",
+    "collective_subjects",
+    "affects",
+    "formations",
+    "arenas",
+    "languages",
+    "regions",
+    "platforms",
+    "uncertainty",
+    "provenance",
 }
 
 
@@ -140,7 +171,9 @@ def _redact_url(value: str) -> str:
     query = []
     for key, item in parse_qsl(parts.query, keep_blank_values=True):
         lowered = key.casefold()
-        query.append((key, "<redacted>" if any(token in lowered for token in _SECRET_TOKENS) else item))
+        query.append(
+            (key, "<redacted>" if any(token in lowered for token in _SECRET_TOKENS) else item)
+        )
     return urlunsplit((parts.scheme, netloc, parts.path, urlencode(query), parts.fragment))
 
 
@@ -150,9 +183,7 @@ def redact(value: Any) -> Any:
         for key, item in value.items():
             lowered = str(key).casefold()
             out[str(key)] = (
-                "<redacted>"
-                if any(token in lowered for token in _SECRET_TOKENS)
-                else redact(item)
+                "<redacted>" if any(token in lowered for token in _SECRET_TOKENS) else redact(item)
             )
         return out
     if isinstance(value, (list, tuple)):
@@ -168,9 +199,7 @@ def _validate_id(value: Any, location: str) -> str:
     candidate = value.strip()
     allowed = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.:-")
     if any(ch not in allowed for ch in candidate):
-        raise ProtocolValidationError(
-            f"{location} contains unsupported characters: {candidate!r}"
-        )
+        raise ProtocolValidationError(f"{location} contains unsupported characters: {candidate!r}")
     return candidate
 
 
@@ -199,14 +228,19 @@ def validate_config(config: Mapping[str, Any], *, strict: bool = True) -> None:
         raise ProtocolValidationError("sampling.seed is required for reproducible sampling")
     if strict:
         allowed = _REQUIRED_CONFIG_KEYS | {
-            "profile", "prompts", "context_memory", "periodic_reports", "machine",
-            "multimodal", "metadata", "git_commit", "arena_contract",
+            "profile",
+            "prompts",
+            "context_memory",
+            "periodic_reports",
+            "machine",
+            "multimodal",
+            "metadata",
+            "git_commit",
+            "arena_contract",
         }
         unknown = sorted(set(config) - allowed)
         if unknown:
-            raise ProtocolValidationError(
-                f"unknown Phase 1 config keys: {', '.join(unknown)}"
-            )
+            raise ProtocolValidationError(f"unknown Phase 1 config keys: {', '.join(unknown)}")
 
 
 def _iter_entries(codebook: Mapping[str, Any]):
@@ -233,9 +267,7 @@ def validate_codebook(codebook: Mapping[str, Any]) -> None:
     _validate_id(codebook.get("codebook_id"), "codebook_id")
     missing = sorted(_REQUIRED_CODEBOOK_SECTIONS - set(codebook))
     if missing:
-        raise ProtocolValidationError(
-            f"Phase 1 codebook missing sections: {', '.join(missing)}"
-        )
+        raise ProtocolValidationError(f"Phase 1 codebook missing sections: {', '.join(missing)}")
 
     entries = list(_iter_entries(codebook))
     ids: set[str] = set()
@@ -268,15 +300,11 @@ def validate_codebook(codebook: Mapping[str, Any]) -> None:
             raise ProtocolValidationError(f"{entry_id}: aliases must be a list")
         for alias in aliases_value:
             if not isinstance(alias, str) or not alias.strip():
-                raise ProtocolValidationError(
-                    f"{entry_id}: aliases must be non-empty strings"
-                )
+                raise ProtocolValidationError(f"{entry_id}: aliases must be non-empty strings")
             norm = alias.casefold().strip()
             owner = aliases.get(norm)
             if owner and owner != entry_id:
-                raise ProtocolValidationError(
-                    f"alias collision {alias!r}: {owner} vs {entry_id}"
-                )
+                raise ProtocolValidationError(f"alias collision {alias!r}: {owner} vs {entry_id}")
             aliases[norm] = entry_id
         refs = entry.get("refs", []) or []
         if not isinstance(refs, (list, tuple)):
@@ -295,9 +323,7 @@ def validate_codebook(codebook: Mapping[str, Any]) -> None:
             if ref not in ids:
                 dangling.append(f"{section}[{index}] -> {ref}")
     if dangling:
-        raise ProtocolValidationError(
-            "dangling codebook refs: " + ", ".join(dangling)
-        )
+        raise ProtocolValidationError("dangling codebook refs: " + ", ".join(dangling))
 
 
 @dataclass(frozen=True)

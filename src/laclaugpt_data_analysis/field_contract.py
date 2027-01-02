@@ -17,6 +17,7 @@ This module makes that class of defect a failing test instead of a discovery:
 Registering a field is deliberately not a way to silence the check for a working field: a registered
 field that does have a producer fails the test as stale.
 """
+
 from __future__ import annotations
 
 import ast
@@ -52,27 +53,27 @@ UNPRODUCED_FIELDS: dict[str, UnproducedField] = {
         issue="#452",
         defect=NO_PRODUCER,
         reason="the pipeline wrote `us` from the same collective subjects it now stores under the "
-               "codebook's own name; nothing produces `us` after the ruling",
+        "codebook's own name; nothing produces `us` after the ruling",
         decision="RETIRED for Phase 1: kept as a read-only legacy alias (lifted into "
-                 "collective_subjects on load) so historical records still project",
+        "collective_subjects on load) so historical records still project",
     ),
     "them": UnproducedField(
         field="them",
         issue="#452",
         defect=NO_PRODUCER,
         reason="postprocess wrote us from collective_subjects and nothing wrote them; "
-               "stage_contract does not declare it either, so the us/them pair is half-populated by "
-               "construction",
+        "stage_contract does not declare it either, so the us/them pair is half-populated by "
+        "construction",
         decision="RETIRED for Phase 1: the codebook codes collective_subjects and the opposed pole is "
-                 "an antagonism target_ref. New records write collective_subjects; the legacy us/them "
-                 "fields stay declared only so historical records load and project",
+        "an antagonism target_ref. New records write collective_subjects; the legacy us/them "
+        "fields stay declared only so historical records load and project",
     ),
     "topic_assignments": UnproducedField(
         field="topic_assignments",
         issue="#444",
         defect=NO_PRODUCER,
         reason="topics are produced but per-document assignments are not, so the pair cannot support a "
-               "per-document analysis",
+        "per-document analysis",
         decision="emit assignments alongside topics, or retire the field and its exporters",
     ),
     "embeddings": UnproducedField(
@@ -80,9 +81,9 @@ UNPRODUCED_FIELDS: dict[str, UnproducedField] = {
         issue="#444",
         defect=NO_PRODUCER,
         reason="declared and exported, assigned nowhere outside the vendored EP24 pipeline, so it is "
-               "empty for every AI26 record",
+        "empty for every AI26 record",
         decision="produce embeddings in the AI26 analysis path, or retire the field from the record "
-                 "and its exporters",
+        "and its exporters",
     ),
     "representations": UnproducedField(
         field="representations",
@@ -90,17 +91,16 @@ UNPRODUCED_FIELDS: dict[str, UnproducedField] = {
         defect=NO_PRODUCER,
         reason="same shape as embeddings: declared, exported, never assigned by the AI26 path",
         decision="produce representations where the multimodal stages run, or retire the field and "
-                 "stop exporting it",
+        "stop exporting it",
     ),
     "entity_mentions": UnproducedField(
         field="entity_mentions",
         issue="#444",
         defect=NO_PRODUCER,
         reason="entities are stored with ids but no mention spans, so nothing links a label to where "
-               "it occurred in the source",
+        "it occurred in the source",
         decision="emit mention spans when entities are extracted, or retire the field",
     ),
-
 }
 
 
@@ -166,9 +166,8 @@ def _attribute_chain(node: ast.AST) -> str | None:
             inner = _attribute_chain(value)
             if inner:
                 return inner
-        is_analysis = (
-            (isinstance(value, ast.Attribute) and value.attr == "analysis")
-            or (isinstance(value, ast.Name) and value.id == "analysis")
+        is_analysis = (isinstance(value, ast.Attribute) and value.attr == "analysis") or (
+            isinstance(value, ast.Name) and value.id == "analysis"
         )
         if not is_analysis:
             return None

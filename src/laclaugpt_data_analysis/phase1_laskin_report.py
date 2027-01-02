@@ -1,4 +1,5 @@
 """Mongo-backed periodic Phase 1 reports for the AI26 Laskin node."""
+
 from __future__ import annotations
 
 import argparse
@@ -107,7 +108,9 @@ def load_analysis_records(
             record = _decode_result(document)
             if record is None:
                 if strict_identity:
-                    raise ValueError("analysis result has missing, conflicting or invalid source identity")
+                    raise ValueError(
+                        "analysis result has missing, conflicting or invalid source identity"
+                    )
                 continue
             records.append(record)
         return records
@@ -230,9 +233,7 @@ def generate_latest_reports(
 
     interval = timedelta(hours=policy.report_interval_hours)
     window_start, window_end = latest_completed_window(now=now, interval=interval)
-    records = load_analysis_records(
-        settings, run_id=run_id, window=(window_start, window_end)
-    )
+    records = load_analysis_records(settings, run_id=run_id, window=(window_start, window_end))
 
     client = _mongo_client(settings)
     collection = client[settings.mongo_database][

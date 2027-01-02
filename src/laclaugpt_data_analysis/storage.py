@@ -6,6 +6,7 @@ as the preferred shared backend. ``auto`` delegates to the compatibility
 on one effective backend. Distributed deployments fail closed rather than silently
 falling back to local persistence.
 """
+
 from __future__ import annotations
 
 import csv
@@ -73,18 +74,14 @@ class SqliteStore:
 
     def write(self, rows: Iterable[Mapping[str, Any]]) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        payloads = [
-            (json.dumps(dict(row), ensure_ascii=False, default=str),) for row in rows
-        ]
+        payloads = [(json.dumps(dict(row), ensure_ascii=False, default=str),) for row in rows]
         with sqlite3.connect(self.path) as connection:
             connection.execute(
                 f'CREATE TABLE IF NOT EXISTS "{self.table}" '
                 "(id INTEGER PRIMARY KEY AUTOINCREMENT, payload TEXT NOT NULL)"
             )
             connection.execute(f'DELETE FROM "{self.table}"')
-            connection.executemany(
-                f'INSERT INTO "{self.table}" (payload) VALUES (?)', payloads
-            )
+            connection.executemany(f'INSERT INTO "{self.table}" (payload) VALUES (?)', payloads)
             connection.commit()
 
 
@@ -102,9 +99,7 @@ class MongoStore:
             try:
                 from pymongo import MongoClient
             except ImportError as exc:
-                raise RuntimeError(
-                    "MongoDB support requires: pip install '.[remote]'"
-                ) from exc
+                raise RuntimeError("MongoDB support requires: pip install '.[remote]'") from exc
             client = MongoClient(url, serverSelectionTimeoutMS=2500)
         self.client = client
         self.project_id = project_id
@@ -152,7 +147,9 @@ class MongoStore:
             # Stage results are independently owned. Update each named stage atomically
             # so a partial write cannot erase sibling stages or intermediate evidence.
             intermediate = payload.get("intermediate")
-            if isinstance(intermediate, Mapping) and isinstance(intermediate.get("stage_outputs"), Mapping):
+            if isinstance(intermediate, Mapping) and isinstance(
+                intermediate.get("stage_outputs"), Mapping
+            ):
                 del payload["intermediate"]
                 for name, value in intermediate.items():
                     if "." in name or name.startswith("$") or not name:
@@ -376,7 +373,6 @@ class S3ArtifactStore:
         self.client.delete_object(Bucket=self.bucket, Key=self._key(key))
 
 
-
 def mongo_client(url: str, *, server_selection_timeout_ms: float | None = None):
     """Build a MongoClient with a FINITE server-selection budget.
 
@@ -503,17 +499,12 @@ def resolved_storage_backend(settings: Settings) -> str:
         if distributed:
             requested = "mongodb"
         else:
-            requested = (
-                "mongodb"
-                if settings.mongo_url and _mongodb_reachable(settings)
-                else "csv"
-            )
+            requested = "mongodb" if settings.mongo_url and _mongodb_reachable(settings) else "csv"
 
     if requested == "mongodb":
         if not settings.mongo_url:
             raise ValueError(
-                "storage backend mongodb requires LACLAUGPT_MONGODB_URI or "
-                "LACLAUGPT_MONGO_URL"
+                "storage backend mongodb requires LACLAUGPT_MONGODB_URI or LACLAUGPT_MONGO_URL"
             )
         if not _mongodb_reachable(settings):
             raise ConnectionError("MongoDB is required but unavailable")
@@ -571,9 +562,7 @@ def cache_store(settings: Settings):
     if settings.cache_backend == "redis":
         if not settings.redis_url:
             raise ValueError("LACLAUGPT_REDIS_URL is required for cache_backend=redis")
-        return RedisCache(
-            settings.redis_url, settings.distributed_namespace.redis_key("cache")
-        )
+        return RedisCache(settings.redis_url, settings.distributed_namespace.redis_key("cache"))
     raise ValueError(f"unsupported cache backend: {settings.cache_backend}")
 
 

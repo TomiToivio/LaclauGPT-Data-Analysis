@@ -8,6 +8,7 @@ Checks the feed-level acceptance criteria from issue #171:
 - no obvious duplicate feed/canonical item URLs
 - canonical article URL retained
 """
+
 from __future__ import annotations
 
 import argparse

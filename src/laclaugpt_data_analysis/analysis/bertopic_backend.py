@@ -2,6 +2,7 @@
 
 Clusters are descriptive candidates, not discourse-theoretical conclusions.
 """
+
 from __future__ import annotations
 
 from collections.abc import Iterable
@@ -16,6 +17,7 @@ _BACKEND = "bertopic"
 def is_available() -> bool:
     try:
         import bertopic  # noqa: F401
+
         return True
     except ImportError:
         return False
@@ -24,14 +26,18 @@ def is_available() -> bool:
 def _version() -> str:
     try:
         import importlib.metadata
+
         return importlib.metadata.version("bertopic")
     except Exception:
         return ""
 
 
 def discover(
-    documents: Iterable[str], *, model: str | None = None,
-    language: str | None = None, timestamps: list[str] | None = None,
+    documents: Iterable[str],
+    *,
+    model: str | None = None,
+    language: str | None = None,
+    timestamps: list[str] | None = None,
     provenance: Provenance | None = None,
 ) -> TopicModelResult:
     if not is_available():
@@ -40,6 +46,7 @@ def discover(
     if not docs:
         return TopicModelResult(method=_BACKEND, model_info={"documents": 0})
     from bertopic import BERTopic
+
     kwargs: dict[str, Any] = {"calculate_probabilities": True}
     if language:
         kwargs["language"] = language
@@ -57,13 +64,19 @@ def discover(
             continue
         keywords = [word for word, _ in topic_model.get_topic(topic_id)[:8]]
         label = str(row.get("Name") or f"topic_{topic_id}")
-        result.topics.append(Topic(
-            topic_id=f"bertopic_{topic_id}",
-            canonical_label=label.replace("_", " ").strip(),
-            aliases=keywords,
-            description=f"BERTopic cluster {topic_id}: {', '.join(keywords[:5])}",
-            metadata={"method": _BACKEND, "library_version": _version(), "provenance_id": provenance_id},
-        ))
+        result.topics.append(
+            Topic(
+                topic_id=f"bertopic_{topic_id}",
+                canonical_label=label.replace("_", " ").strip(),
+                aliases=keywords,
+                description=f"BERTopic cluster {topic_id}: {', '.join(keywords[:5])}",
+                metadata={
+                    "method": _BACKEND,
+                    "library_version": _version(),
+                    "provenance_id": provenance_id,
+                },
+            )
+        )
     for doc_index, topic_id in enumerate(topics):
         if topic_id == -1:
             continue
@@ -74,12 +87,14 @@ def discover(
                 score = float(max(row)) if hasattr(row, "__len__") else float(row)
             except (TypeError, ValueError, IndexError):
                 score = None
-        result.assignments.append(TopicAssignment(
-            target_id=f"document_{doc_index}",
-            topic_id=f"bertopic_{topic_id}",
-            score=score,
-            provenance_id=provenance_id,
-        ))
+        result.assignments.append(
+            TopicAssignment(
+                target_id=f"document_{doc_index}",
+                topic_id=f"bertopic_{topic_id}",
+                score=score,
+                provenance_id=provenance_id,
+            )
+        )
     if timestamps:
         result.model_info["topics_over_time_available"] = True
     return result

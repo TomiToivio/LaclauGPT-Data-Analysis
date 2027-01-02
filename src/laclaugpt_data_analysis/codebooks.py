@@ -5,6 +5,7 @@ The loader validates structure, supports JSON/YAML, computes a stable content
 fingerprint, and can merge layered project/arena additions without exposing the
 source path in provenance.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -89,7 +90,9 @@ def entries_fingerprint(entries: Iterable[CodebookEntry]) -> str:
 def stable_codebook_id(entry: CodebookEntry) -> str:
     if entry.kind not in KINDS:
         raise ValueError(f"unsupported memory kind: {entry.kind}")
-    digest = hashlib.sha256(f"{entry.kind}:{entry.label.casefold().strip()}".encode()).hexdigest()[:12]
+    digest = hashlib.sha256(f"{entry.kind}:{entry.label.casefold().strip()}".encode()).hexdigest()[
+        :12
+    ]
     return f"{KIND_PREFIX[entry.kind]}-{digest}"
 
 
@@ -115,7 +118,9 @@ def validate_codebook(codebook: Codebook) -> list[str]:
         if key in labels:
             warnings.append(f"duplicate entry: {entry.kind}:{entry.label}")
         labels.add(key)
-    missing_sections = [name for name in codebook.required_sections if name not in codebook.sections]
+    missing_sections = [
+        name for name in codebook.required_sections if name not in codebook.sections
+    ]
     if missing_sections:
         warnings.append("missing required sections: " + ", ".join(sorted(missing_sections)))
     return warnings

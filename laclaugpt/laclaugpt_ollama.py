@@ -1,36 +1,35 @@
 import logging
 import os
-import logging
 from logging.handlers import RotatingFileHandler
-from ollama import Client
+
 import dotenv
+from ollama import Client
+
 dotenv.load_dotenv()
 OLLAMA_HOST = dotenv.get_key(dotenv.find_dotenv(), "OLLAMA_HOST")
 # Create data/logs directory if it doesn't exist
-os.makedirs('../data/logs', exist_ok=True)
+os.makedirs("../data/logs", exist_ok=True)
 logger = logging.getLogger(__name__)
-logger.setLevel(logging.DEBUG) 
+logger.setLevel(logging.DEBUG)
 # Set up a rotating file handler
 handler = RotatingFileHandler(
-    filename='../data/logs/ollama.log', 
-    maxBytes=5 * 1024 * 1024,      
-    backupCount=3,                 
-    encoding='utf-8'
+    filename="../data/logs/ollama.log", maxBytes=5 * 1024 * 1024, backupCount=3, encoding="utf-8"
 )
 # Craft a formatter with Finnish-style datetime
 formatter = logging.Formatter(
-    fmt='%(asctime)s %(levelname)s %(name)s: %(message)s',
-    datefmt='%d.%m.%Y %H:%M:%S'   
+    fmt="%(asctime)s %(levelname)s %(name)s: %(message)s", datefmt="%d.%m.%Y %H:%M:%S"
 )
 handler.setFormatter(formatter)
 logger.addHandler(handler)
 
+
 def get_ollama_model(model_type="multimodal"):
-    client = Client(host=OLLAMA_HOST, headers={'x-some-header': 'some-value'})
     if model_type not in ["multimodal", "structured", "tools", "embedding", "cloud", "small"]:
-        logger.error(f"Invalid model type: {model_type}. Must be one of 'multimodal', 'structured', 'tools', 'embedding', 'cloud', 'small'.")
+        logger.error(
+            f"Invalid model type: {model_type}. Must be one of 'multimodal', 'structured', 'tools', 'embedding', 'cloud', 'small'."
+        )
         return False
-    processes = ollama.ps()
+    processes = Client(host=OLLAMA_HOST).ps()
     running_models = []
     number_of_models = len(processes["models"])
     if number_of_models == 4:
@@ -57,7 +56,9 @@ def get_ollama_model(model_type="multimodal"):
     elif model_type == "small":
         models = ["gemma4:e2b"]
     else:
-        logger.error(f"Invalid model type: {model_type}. Must be one of 'multimodal', 'structured', 'tools', 'embedding', 'cloud', 'small'.")
+        logger.error(
+            f"Invalid model type: {model_type}. Must be one of 'multimodal', 'structured', 'tools', 'embedding', 'cloud', 'small'."
+        )
         return False
     return_model = False
     for model in models:

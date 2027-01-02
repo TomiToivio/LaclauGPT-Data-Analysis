@@ -1,4 +1,5 @@
 """Adapters from canonical records to the shared evidence-linked claim layer."""
+
 from __future__ import annotations
 
 import hashlib
@@ -92,7 +93,9 @@ def claim_from_canonical(
     )
     source_record_id = proposal.get("source_record_id")
     if source_record_id is None:
-        source_record_id = record.source_native_ids.get("canonical") or record.source_native_ids.get("id")
+        source_record_id = record.source_native_ids.get(
+            "canonical"
+        ) or record.source_native_ids.get("id")
 
     return DiscourseStatement(
         statement_id=statement_id,

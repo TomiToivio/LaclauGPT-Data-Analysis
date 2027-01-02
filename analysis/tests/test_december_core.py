@@ -50,8 +50,11 @@ def test_two_phases_store_structured_output(tmp_path, project):
         assert set(output["structured"]) == {*FIELDS[kind], "limitations"}
         outputs[kind] = output
     from laclaugpt_data_analysis.ontology import attach_core, project
+
     view = attach_core(project({"source_id": "invented"}), **outputs)
-    assert view["discourse_theory"]["evidence_modes"] == outputs["discourse_theory"]["evidence_modes"]
+    assert (
+        view["discourse_theory"]["evidence_modes"] == outputs["discourse_theory"]["evidence_modes"]
+    )
     assert view["multimodality"]["analysis_language"] == "en"
     assert not (tmp_path / VERSION / "phase_3").exists()
 
@@ -90,8 +93,12 @@ def test_structured_phase1_reaches_phase2(tmp_path):
 
 
 def structured_run(tmp_path, item, model=fake_model):
-    return run([{"source_id": "sample", "project_id": "ai26", **item}],
-               analyze=model, workdir=tmp_path, config={"structured_core": True})
+    return run(
+        [{"source_id": "sample", "project_id": "ai26", **item}],
+        analyze=model,
+        workdir=tmp_path,
+        config={"structured_core": True},
+    )
 
 
 def test_changed_text_cannot_reuse_or_overwrite_checkpoint(tmp_path):
@@ -122,8 +129,10 @@ def test_changed_handoff_rejected(tmp_path):
     item = {"text": "original"}
     assert not structured_run(tmp_path, item)["failures"]
     with sqlite3.connect(tmp_path / VERSION / "phase_1.sqlite3") as db:
-        db.execute("UPDATE step_results SET output=json_set(output, '$.structured.language[0]', 'changed') "
-                   "WHERE step='social_semiotics'")
+        db.execute(
+            "UPDATE step_results SET output=json_set(output, '$.structured.language[0]', 'changed') "
+            "WHERE step='social_semiotics'"
+        )
     assert "discourse_theory" in structured_run(tmp_path, item)["failures"][0]
 
 

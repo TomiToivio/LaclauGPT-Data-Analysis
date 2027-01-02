@@ -1,4 +1,5 @@
 """Auditable agent-facing operations layered over canonical Analysis APIs."""
+
 from __future__ import annotations
 
 import json
@@ -123,7 +124,9 @@ def resume_run(run_id: str, runner: AnalysisRunner) -> dict[str, object]:
     return runner.resume(run_id)
 
 
-def export_results(run_id: str, destination: str | Path, runner: AnalysisRunner) -> dict[str, object]:
+def export_results(
+    run_id: str, destination: str | Path, runner: AnalysisRunner
+) -> dict[str, object]:
     path = Path(destination)
     if "data" not in path.parts:
         raise ValueError("agent exports must stay under the private data/ runtime boundary")

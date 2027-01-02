@@ -4,6 +4,7 @@ Project manifests, source identifiers, codebooks, credentials and paths stay pri
 The public engine supplies orchestration, Allas/S3 staging, checkpointing, durable state,
 Redis best-effort leases and canonical-pipeline integration.
 """
+
 from __future__ import annotations  # noqa: I001
 
 import argparse
@@ -314,9 +315,9 @@ class ReprocessingEngine:
                 )
             except Exception as exc:  # noqa: BLE001
                 record.source.raw_metadata.pop("staged_path", None)
-                record.source.raw_metadata.setdefault("reprocessing", {})[
-                    "last_error"
-                ] = f"{type(exc).__name__}: {exc}"
+                record.source.raw_metadata.setdefault("reprocessing", {})["last_error"] = (
+                    f"{type(exc).__name__}: {exc}"
+                )
                 self.records.write([record.model_dump(mode="json")])
                 summary.failed += 1
             finally:

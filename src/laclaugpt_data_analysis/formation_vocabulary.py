@@ -5,6 +5,7 @@ not inferred into an ideology. It becomes an unresolved candidate with its
 original wording preserved in the description/metadata for human review.
 These categories remain PROVISIONAL and never assert a person's ideology.
 """
+
 from __future__ import annotations
 
 import re
@@ -53,6 +54,7 @@ _ALIASES: dict[str, str] = {
 }
 # Ambiguous contextual terms (e.g. techno-optimism, pause_ai) deliberately
 # have no automatic mapping: context may distinguish different formations.
+
 
 def normalize_formation_label(label: str) -> tuple[str, bool]:
     """Return the controlled label and whether it matches a documented alias."""

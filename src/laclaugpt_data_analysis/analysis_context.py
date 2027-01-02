@@ -5,6 +5,7 @@ PipelineContext concepts without introducing a second memory or retrieval system
 Every fragment records trust, evidence role, source, size and a stable hash so a
 model call has one inspectable answer to: what did this call know?
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -147,7 +148,9 @@ def _fragment(
     )
 
 
-def codebook_context(entries: Iterable[CodebookEntry], *, limit: int = 80) -> AnalysisContextFragment:
+def codebook_context(
+    entries: Iterable[CodebookEntry], *, limit: int = 80
+) -> AnalysisContextFragment:
     """Render bounded codebook priors explicitly as context, never source evidence."""
     values = list(entries)[: max(0, limit)]
     lines = [
@@ -256,7 +259,11 @@ def build_analysis_context_bundle(
             record_ids=[record.source_url],
         ),
         task_contract=_fragment(
-            "task_contract", task, source="prompt_library", trust="instruction", evidence_role="task_contract"
+            "task_contract",
+            task,
+            source="prompt_library",
+            trust="instruction",
+            evidence_role="task_contract",
         ),
         profile=profile,
         provenance=dict(provenance or {}),

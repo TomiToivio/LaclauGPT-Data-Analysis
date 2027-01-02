@@ -1,4 +1,5 @@
 """statsmodels backend for inference on reviewed corpus-level results."""
+
 from __future__ import annotations
 
 from typing import Any
@@ -9,6 +10,7 @@ from . import BackendUnavailable
 def is_available() -> bool:
     try:
         import statsmodels  # noqa: F401
+
         return True
     except ImportError:
         return False
@@ -17,17 +19,21 @@ def is_available() -> bool:
 def _version() -> str:
     try:
         import importlib.metadata
+
         return importlib.metadata.version("statsmodels")
     except Exception:
         return ""
 
 
-def fit(dataset: Any, *, formula: str | None = None, method: str = "ols", **options: Any) -> dict[str, Any]:
+def fit(
+    dataset: Any, *, formula: str | None = None, method: str = "ols", **options: Any
+) -> dict[str, Any]:
     if not is_available():
         raise BackendUnavailable("statsmodels is not installed")
     import pandas as pd
     import statsmodels.api as sm
     import statsmodels.formula.api as smf
+
     if not isinstance(dataset, pd.DataFrame):
         raise TypeError("dataset must be a pandas.DataFrame of reviewed results")
     if method == "arima":
@@ -35,7 +41,9 @@ def fit(dataset: Any, *, formula: str | None = None, method: str = "ols", **opti
         if endog is None:
             raise ValueError("arima requires endog")
         order = tuple(options.pop("order", (1, 1, 1)))
-        trained = sm.tsa.ARIMA(dataset[endog] if isinstance(endog, str) else endog, order=order).fit()
+        trained = sm.tsa.ARIMA(
+            dataset[endog] if isinstance(endog, str) else endog, order=order
+        ).fit()
     elif not formula:
         raise ValueError(f"method {method!r} requires a patsy formula")
     elif method == "ols":
@@ -57,7 +65,9 @@ def fit(dataset: Any, *, formula: str | None = None, method: str = "ols", **opti
         "n_observations": int(getattr(trained, "nobs", len(dataset))),
         "coefficients": {name: float(params[name]) for name in params.index},
         "p_values": {name: float(pvalues[name]) for name in pvalues.index},
-        "confidence_intervals": {name: [float(conf.loc[name, 0]), float(conf.loc[name, 1])] for name in conf.index},
+        "confidence_intervals": {
+            name: [float(conf.loc[name, 0]), float(conf.loc[name, 1])] for name in conf.index
+        },
         "diagnostics": {
             "aic": float(trained.aic) if hasattr(trained, "aic") else None,
             "bic": float(trained.bic) if hasattr(trained, "bic") else None,
@@ -71,6 +81,7 @@ def ttest(group_a: list[float], group_b: list[float]) -> dict[str, Any]:
     if not is_available():
         raise BackendUnavailable("statsmodels is not installed")
     import statsmodels.stats.weightstats as smws
+
     statistic, pvalue, df = smws.ttest_ind(group_a, group_b, usevar="unequal")
     return {
         "test": "ttest_ind",

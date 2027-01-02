@@ -12,6 +12,7 @@ context across the boundary.
 
 New code should import from `laclaugpt_data_analysis.stages`.
 """
+
 # ruff: noqa: F401  -- every import here is a deliberate re-export for callers
 # that still import from this historic path. Removing one would break them.
 from __future__ import annotations

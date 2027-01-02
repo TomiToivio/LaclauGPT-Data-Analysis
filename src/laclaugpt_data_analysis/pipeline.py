@@ -1,4 +1,5 @@
 """Canonical provider-neutral LLM-assisted analysis orchestration."""
+
 from __future__ import annotations
 
 from datetime import UTC, datetime

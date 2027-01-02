@@ -5,6 +5,7 @@ without promoting any one method to theoretical ground truth.  It is storage-neu
 callers can source rows from CSV/SQLite/MongoDB and persist the returned JSON-ready
 artifact through the repository's existing storage adapters.
 """
+
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence

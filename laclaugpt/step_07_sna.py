@@ -21,14 +21,18 @@ def analyze_sna(record: HumanPipelineRecord, dna: DNAResult) -> SNAResult:
             raise ValueError("SNA source identity mismatch")
         if relation.relation_type == "co-occurrence":
             raise ValueError("Co-occurrence is not an observed communication tie")
-        if not all(
-            value and value.strip()
-            for value in (
-                relation.relation_id, relation.source_actor_id,
-                relation.target_actor_id, relation.provenance_id,
+        if (
+            not all(
+                value and value.strip()
+                for value in (
+                    relation.relation_id,
+                    relation.source_actor_id,
+                    relation.target_actor_id,
+                    relation.provenance_id,
+                )
             )
-        ) or not relation.evidence_ids or not all(
-            value.strip() for value in relation.evidence_ids
+            or not relation.evidence_ids
+            or not all(value.strip() for value in relation.evidence_ids)
         ):
             raise ValueError("SNA requires stable identities and evidence provenance")
         if relation.relation_id in seen:

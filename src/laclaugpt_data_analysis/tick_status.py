@@ -33,7 +33,9 @@ def default_path() -> Path:
     override = os.environ.get("LACLAUGPT_AI26_TICK_STATUS")
     if override:
         return Path(override)
-    private = os.environ.get("LACLAUGPT_PRIVATE_CONFIG_DIR") or os.environ.get("LACLAUGPT_PRIVATE_ROOT", "")
+    private = os.environ.get("LACLAUGPT_PRIVATE_CONFIG_DIR") or os.environ.get(
+        "LACLAUGPT_PRIVATE_ROOT", ""
+    )
     base = Path(private) / "logs" if private else Path("logs")
     return base / "ai26-analysis-ticks.jsonl"
 

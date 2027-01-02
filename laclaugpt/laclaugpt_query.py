@@ -1,17 +1,13 @@
 import chromadb
-from llama_index.core import VectorStoreIndex, SimpleDirectoryReader
-from llama_index.vector_stores.chroma import ChromaVectorStore
-from llama_index.core import StorageContext
-from llama_index.llms.ollama import Ollama
+from llama_index.core import Settings, SimpleDirectoryReader, StorageContext, VectorStoreIndex
 from llama_index.embeddings.ollama import OllamaEmbedding
-from llama_index.core import Settings
+from llama_index.llms.ollama import Ollama
 from llama_index.readers.file import PandasCSVReader
+from llama_index.vector_stores.chroma import ChromaVectorStore
 
 parser = PandasCSVReader()
 file_extractor = {".csv": parser}  # Add other CSV formats as needed
-documents = SimpleDirectoryReader(
-    "./csv", file_extractor=file_extractor
-).load_data()
+documents = SimpleDirectoryReader("./csv", file_extractor=file_extractor).load_data()
 
 Settings.llm = Ollama(
     model="gemma3:4b",

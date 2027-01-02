@@ -1,4 +1,5 @@
 """NetworkX-compatible GraphML/GEXF exchange for the SNA stage."""
+
 from __future__ import annotations
 
 from pathlib import Path

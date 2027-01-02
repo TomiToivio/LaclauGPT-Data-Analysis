@@ -5,6 +5,7 @@ The canonical output file is append-only and keyed by ``source_url``. After each
 the script deterministically refreshes a wide legacy-compatible researcher CSV and one
 Markdown report per record from that same canonical JSONL.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -79,9 +80,10 @@ def main() -> int:
     args.output.parent.mkdir(parents=True, exist_ok=True)
 
     processed = 0
-    with args.input.open("r", encoding="utf-8") as source, args.output.open(
-        "a", encoding="utf-8"
-    ) as target:
+    with (
+        args.input.open("r", encoding="utf-8") as source,
+        args.output.open("a", encoding="utf-8") as target,
+    ):
         for line in source:
             if not line.strip():
                 continue

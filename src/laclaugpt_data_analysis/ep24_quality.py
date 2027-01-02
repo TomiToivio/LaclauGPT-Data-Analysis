@@ -5,6 +5,7 @@ never contain project rows themselves and are deliberately conservative: the aud
 reports observable data-quality risks rather than pretending to decide whether a
 political interpretation is substantively correct.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -206,7 +207,14 @@ def compare_csvs(old_path: str | Path, new_path: str | Path) -> dict[str, Any]:
     }
 
 
-MATCH_FIELDS = (*EVIDENCE_FIELDS, *INTERPRETIVE_FIELDS, "phase1", "phase2", "abstentions_json", "error")
+MATCH_FIELDS = (
+    *EVIDENCE_FIELDS,
+    *INTERPRETIVE_FIELDS,
+    "phase1",
+    "phase2",
+    "abstentions_json",
+    "error",
+)
 
 
 def _match_index(path: Path, country: str, snapshot: str, id_field: str):
@@ -345,7 +353,9 @@ def main(argv: Iterable[str] | None = None) -> int:
     args = parser.parse_args(list(argv) if argv is not None else None)
     if args.command == "match":
         try:
-            receipt = matched_receipt(args.old, args.new, args.country, args.snapshot, args.id_field)
+            receipt = matched_receipt(
+                args.old, args.new, args.country, args.snapshot, args.id_field
+            )
         except (OSError, ValueError, csv.Error):
             parser.error("Check private input files, country, snapshot, ID and CSV structure")
         print(json.dumps(receipt, sort_keys=True, indent=2))
