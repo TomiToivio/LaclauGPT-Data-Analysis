@@ -133,6 +133,40 @@ main file:
 | 6. discourse graph | Project the result for export, dashboard and optional graph sinks | the canonical `analysis` record | the per-record evidence graph for export and the dashboard | [`stages/graph.py`](src/laclaugpt_data_analysis/stages/graph.py) |
 <!-- steps-map:end -->
 
+The worker can screen an item before the runner starts. Without usable source evidence,
+[the source check](src/laclaugpt_data_analysis/stages/evidence_gate.py) stops interpretation
+before step 3. Step 5 locates quotations while assembling the record. After any
+[optional methods](src/laclaugpt_data_analysis/stages/optional.py), the separate [step 5b](src/laclaugpt_data_analysis/evidence_gate.py)
+filter can exclude unsupported items before graph construction. Filtering is off by default.
+
+#### Trace one statement offline
+
+After installation, run `python tools/trace_record.py` from the repository root.
+[The example](tools/trace_record.py) uses two scripted replies and enables evidence filtering.
+The record has no images, so the runner skips frame analysis. Compare the speaker's words
+with the descriptive summary and then the proposed political demand.
+
+```text
+Source: Residents should vote on AI projects.
+Summary: Residents ask for a vote.
+Candidate demand: public vote
+Evidence: demand:1:evidence:1
+Evidence link: EVIDENCE_IN https://example.invalid/vote
+```
+
+The evidence identifier connects the demand to a quotation. The graph links that evidence
+to the source. A matching quotation still leaves the interpretation open to human review.
+
+To see which methods were requested, read [capabilities](src/laclaugpt_data_analysis/stages/capabilities.py).
+For actual attempts and model settings, follow the [audit trail](src/laclaugpt_data_analysis/stages/audit_trail.py)
+and [provenance](src/laclaugpt_data_analysis/stages/run_provenance.py).
+The [bundle writer](src/laclaugpt_data_analysis/exporters.py) combines complete JSONL,
+a [bounded spreadsheet view](src/laclaugpt_data_analysis/exports/research_csv.py) and
+[Markdown reports](src/laclaugpt_data_analysis/exports/reports.py).
+The [public projection](src/laclaugpt_data_analysis/exports/public_jsonl.py) is a separate export.
+
+AI (愛) - Don't Collapse The Wave Function!
+
 Optional DNA/SNA and other advanced methods are **not** part of the default runner. Read
 [`dna_statement_coding.py`](src/laclaugpt_data_analysis/dna_statement_coding.py) and
 [`discourse_network/network.py`](src/laclaugpt_data_analysis/discourse_network/network.py) only when
