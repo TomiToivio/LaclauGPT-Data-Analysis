@@ -419,3 +419,28 @@ PCM = HUMANS + AIS + LANGUAGES + INTERNET
 ```
 
 The Panpsychic Cyborg Multitude is our broader philosophical, social and political framing, not a claim of empirically demonstrated machine consciousness or an official scientific dependency. Maintain open source, open science and responsible open data; EP24 data must never be public. Keep this framing in agent instructions, not public README files or official project branding (#155). Respect scholarly disagreement and empirical methodological neutrality.
+
+## Analysis code conventions (issue #1001)
+
+These apply to analysis code from now on; existing directives above stay binding.
+
+- **One analysis step per Python file.** Group related steps by phase or method. Use descriptive
+  snake_case names such as `normalize_text.py` and `extract_entities.py`. Keep execution order visible
+  in a short pipeline function. Keep step-specific helpers beside their step and extract shared code
+  only when it has a clear purpose.
+- **Make the research logic easy to read.** Separate analysis from file access, configuration and CLI
+  handling. Prefer small functions, explicit inputs and return values, meaningful names and
+  straightforward control flow. Remove verified dead code, duplication and unnecessary abstractions.
+- **Follow Python best practices.** Follow PEP 8, PEP 257 and the repository's Python 3.11 and Ruff
+  settings. Type public functions, avoid import-time side effects, catch specific exceptions and provide
+  actionable errors. Never silently discard records.
+- **Write for researchers.** Start each step with a plain-language docstring explaining its research
+  purpose, inputs, outputs and assumptions. Comment why choices such as thresholds, exclusions,
+  missing-value handling or normalization matter for interpretation. Define unfamiliar abbreviations.
+  Avoid comments that merely repeat the syntax.
+- **Preserve reproducibility.** Keep public imports, CLI commands, defaults, schemas and analytical
+  results stable. Record proposed methodological changes separately. Leave vendored snapshots untouched.
+  Use only synthetic fixtures and public documentation.
+
+The runnable example under `examples/synthetic_walkthrough/` is the reference for what "a researcher can
+trace one record through the pipeline" means; keep it working when you change the control flow.

@@ -351,3 +351,12 @@ see `docs/AI26_LASKIN_ANALYSIS.md` and `docs/AI26_DISTRIBUTED_WORKER.md`.
 - `docs/AI26_MULTIMODAL_METHOD.md` — AI26 study method: social-semiotic grounding, theory safeguards, data strata.
 - `src/laclaugpt_data_analysis/prompts/README.md` — the prompt layering model.
 - `docs/MIGRATION_MAP.md` — where pre-split material moved.
+
+## Run the pipeline on invented records
+
+`examples/synthetic_walkthrough/run_walkthrough.py` executes phases 1–3 on two synthetic records with a
+stub model — no database, credential or corpus content — and asserts its own expected output. Use it to
+see the control flow before reading a stage, or when a change makes the pipeline behave differently than
+this document says:
+
+    python examples/synthetic_walkthrough/run_walkthrough.py --workdir /tmp/ai26-walkthrough
