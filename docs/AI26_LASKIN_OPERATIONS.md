@@ -2,6 +2,9 @@
 
 # AI26 Laskin operations: drift, failure classes and recovery
 
+**Related Laskin operations documents:** `AI26_LASKIN_ANALYSIS.md` (full runbook) · `AI26_LASKIN_OPERATIONS.md` (drift, failure classes, recovery) · `HERMES_AI26_LASKIN_HANDOFF.md` (agent handoff gate). Start with [`AI26_LASKIN_ANALYSIS.md`](AI26_LASKIN_ANALYSIS.md) for the operational procedure.
+
+
 **What this document is.** The runbook for the *failure modes* discovered while operating the
 AI26 pipeline on Laskin. It is the companion to [AI26_LASKIN_ANALYSIS.md](AI26_LASKIN_ANALYSIS.md),
 which is the operator guide: install, Ollama, freeze, preflight, run once, cron, staging,

@@ -2,6 +2,9 @@
 
 # Hermes handoff: AI26 Phase 1 Analysis on Laskin
 
+**Related Laskin operations documents:** `AI26_LASKIN_ANALYSIS.md` (full runbook) · `AI26_LASKIN_OPERATIONS.md` (drift, failure classes, recovery) · `HERMES_AI26_LASKIN_HANDOFF.md` (agent handoff gate). Start with [`AI26_LASKIN_ANALYSIS.md`](AI26_LASKIN_ANALYSIS.md) for the operational procedure.
+
+
 This is the host-execution handoff for issue #294. The repository-side Phase 1 AI26 Laskin runtime is already implemented. Hermes should bring up, verify and operate that runtime on Laskin rather than create a parallel engine.
 
 ## Entrance gate

@@ -1,5 +1,8 @@
 # AI26 analysis on Laskin
 
+**Related Laskin operations documents:** `AI26_LASKIN_ANALYSIS.md` (full runbook) · `AI26_LASKIN_OPERATIONS.md` (drift, failure classes, recovery) · `HERMES_AI26_LASKIN_HANDOFF.md` (agent handoff gate). Start with [`AI26_LASKIN_OPERATIONS.md`](AI26_LASKIN_OPERATIONS.md) for the operational procedure.
+
+
 Operator guide for the unattended AI26 analysis run on **Laskin**, a Linux
 server that drains the distributed analysis queue from cron every ten minutes.
 
