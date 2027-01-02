@@ -2,6 +2,7 @@
 
 No OCR, Whisper, OpenCV, Redis, Allas, spaCy, Telegram or multimodal imports.
 """
+
 from __future__ import annotations
 
 import hashlib

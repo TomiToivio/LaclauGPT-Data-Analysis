@@ -1,4 +1,5 @@
 """SQLite-backed stable-ID memory with deterministic alias resolution."""
+
 from __future__ import annotations
 
 import sqlite3
@@ -30,12 +31,9 @@ class SQLiteMemory:
                 "CREATE TABLE IF NOT EXISTS aliases ("
                 "norm TEXT NOT NULL, obj_id TEXT NOT NULL, UNIQUE(norm, obj_id))"
             )
+            connection.execute("CREATE INDEX IF NOT EXISTS idx_memory_alias_norm ON aliases(norm)")
             connection.execute(
-                "CREATE INDEX IF NOT EXISTS idx_memory_alias_norm ON aliases(norm)"
-            )
-            connection.execute(
-                "CREATE INDEX IF NOT EXISTS idx_memory_object_kind_state "
-                "ON objects(kind, state)"
+                "CREATE INDEX IF NOT EXISTS idx_memory_object_kind_state ON objects(kind, state)"
             )
 
     @staticmethod

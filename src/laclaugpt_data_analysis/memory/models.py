@@ -5,6 +5,7 @@ interchange reference. Migrated from ``laclaugpt_memory`` with identical ID
 semantics: E entities, T topics, S signifiers, C targets, A actors, F
 formations; states CANONICAL / PROVISIONAL / MERGED / DEPRECATED / REJECTED.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -62,10 +63,10 @@ NER_TYPES_DESCRIPTION = {
     "LANGUAGE": "Any named language",
     "DATE": "Absolute or relative dates or periods",
     "TIME": "Times smaller than a day",
-    "PERCENT": "Percentage, including \"%\"",
+    "PERCENT": 'Percentage, including "%"',
     "MONEY": "Monetary values, including unit",
     "QUANTITY": "Measurements, as of weight or distance",
-    "ORDINAL": "\"first\", \"second\", etc.",
+    "ORDINAL": '"first", "second", etc.',
     "CARDINAL": "Numerals that do not fall under another type",
 }
 

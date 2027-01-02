@@ -4,6 +4,7 @@ These are deliberately auxiliary measurement plugins. They never emit Laclaudian
 affective-investment, antagonism or hegemony codes. Researchers must provide explicit
 lexicon identity, language and validation metadata.
 """
+
 from __future__ import annotations
 
 import re

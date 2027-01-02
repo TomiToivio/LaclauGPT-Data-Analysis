@@ -5,6 +5,7 @@ raw/intermediate evidence. The four-layer contract preserves: exact raw capture,
 intermediate stage outputs, current structured analysis and a human-readable researcher
 summary. Legacy dataframe fields are deterministic projections of this record.
 """
+
 from __future__ import annotations
 
 import email.utils
@@ -35,9 +36,7 @@ SCHEMA_VERSION = "1.2.0"
 #: * ``SUPERSEDED`` — replaced by a later object; kept so the disagreement and its history survive rather
 #:   than being overwritten.
 #: A review status records a decision, not the researcher's reasoning or a complete audit trail.
-ReviewStatus = Literal[
-    "PROVISIONAL", "ACCEPTED", "REJECTED", "REVISED", "CANONICAL", "SUPERSEDED"
-]
+ReviewStatus = Literal["PROVISIONAL", "ACCEPTED", "REJECTED", "REVISED", "CANONICAL", "SUPERSEDED"]
 
 
 class RawCaptureSection(Model):

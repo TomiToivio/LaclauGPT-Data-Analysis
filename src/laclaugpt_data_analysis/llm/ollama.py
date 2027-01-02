@@ -15,6 +15,7 @@ Behaviour migrated from the monolith's ``llm.py``:
 The ``ollama`` package is imported lazily: importing this module never touches
 the network and works without ``ollama`` installed.
 """
+
 from __future__ import annotations
 
 import logging
@@ -56,9 +57,9 @@ LLM_ALLOW_CLOUD_FALLBACK_ENV = "LLM_ALLOW_CLOUD_FALLBACK"
 LLM_LOCAL_MIN_VRAM_GB = float(os.environ.get("LLM_LOCAL_MIN_VRAM_GB", "16"))
 LLM_DEFAULT_LOCAL = "gemma4:e4b"
 LLM_DEFAULT_CLOUD = "gemma4:31b-cloud"
-_CAPABLE_HOST_MARKERS = os.environ.get(
-    "LACLAUGPT_GPU_HOST_MARKERS", "roihu,gpu,workstation"
-).split(",")
+_CAPABLE_HOST_MARKERS = os.environ.get("LACLAUGPT_GPU_HOST_MARKERS", "roihu,gpu,workstation").split(
+    ","
+)
 _LOCAL_ENDPOINTS = {"", "127.0.0.1", "localhost", "::1"}
 _TRUE_VALUES = {"1", "true", "yes", "on"}
 _MODE_ALIASES = {
@@ -219,9 +220,7 @@ def resolve_endpoint(model_hint: str | None = None) -> tuple[str, str]:
     else:
         mode = mode_env
     if mode == "external" and not host:
-        raise ValueError(
-            "external Ollama mode requires OLLAMA_HOST or LACLAUGPT_LLM_ENDPOINT"
-        )
+        raise ValueError("external Ollama mode requires OLLAMA_HOST or LACLAUGPT_LLM_ENDPOINT")
     if model_hint and model_hint.casefold() == "auto":
         model_hint = None
     configured = (
@@ -231,7 +230,13 @@ def resolve_endpoint(model_hint: str | None = None) -> tuple[str, str]:
     )
     from ..roihu_profile import enabled as roihu_enabled
 
-    if roihu_enabled() and model_hint and model_hint != "auto" and mode == "local" and not _looks_cloud(model_hint):
+    if (
+        roihu_enabled()
+        and model_hint
+        and model_hint != "auto"
+        and mode == "local"
+        and not _looks_cloud(model_hint)
+    ):
         return mode, model_hint
     if mode == "cloud":
         model = (

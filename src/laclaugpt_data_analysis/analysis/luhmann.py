@@ -5,6 +5,7 @@ result schemas, a transparent non-LLM prototype classifier, basic information-
 theoretic measures, and cross-system graph materialization. It does not treat
 measured features as proof of autopoiesis or self-organization.
 """
+
 from __future__ import annotations
 
 import math

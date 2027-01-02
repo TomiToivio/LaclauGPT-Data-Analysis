@@ -1,4 +1,5 @@
 """Complete normalized DATS project adapter built on the core interchange models."""
+
 from __future__ import annotations
 
 from typing import Any
@@ -119,6 +120,8 @@ def export_project(project: DatsProject) -> dict[str, Any]:
         for note in project.notes
     ]
     payload["reviews"] = [review.model_dump(mode="json") for review in project.reviews]
-    payload["temporal_series"] = [series.model_dump(mode="json") for series in project.temporal_series]
+    payload["temporal_series"] = [
+        series.model_dump(mode="json") for series in project.temporal_series
+    ]
     payload["relations"] = list(project.relations)
     return payload

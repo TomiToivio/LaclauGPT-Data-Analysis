@@ -1,4 +1,5 @@
 """Researcher-facing aggregate reports for prompt context and dashboards."""
+
 from __future__ import annotations
 
 from collections import Counter
@@ -31,7 +32,9 @@ def _record_date(record: CanonicalRecord) -> date | None:
 def _matches(record: CanonicalRecord, filters: dict[str, str]) -> bool:
     author = (record.source.author or record.source.author_fullname).casefold()
     signifiers = {x.label.casefold() for x in record.analysis.signifiers}
-    formations = {x.label.casefold() for x in record.analysis.formations if is_countable_formation(x)}
+    formations = {
+        x.label.casefold() for x in record.analysis.formations if is_countable_formation(x)
+    }
     for key, value in filters.items():
         wanted = value.casefold()
         if key == "author" and wanted not in author:
@@ -63,15 +66,18 @@ def build_daily_report(
     ]
     entities = Counter(x.label for record in selected for x in record.analysis.entities)
     signifiers = Counter(x.label for record in selected for x in record.analysis.signifiers)
-    formations = Counter(x.label for record in selected for x in record.analysis.formations if is_countable_formation(x))
+    formations = Counter(
+        x.label
+        for record in selected
+        for x in record.analysis.formations
+        if is_countable_formation(x)
+    )
 
     summaries = [
         record.human_readable.summary or record.analysis.summary or "" for record in selected
     ]
     summaries = [value.strip() for value in summaries if value and value.strip()]
-    filter_text = ", ".join(
-        f"{key}={value}" for key, value in active_filters.items()
-    ) or "none"
+    filter_text = ", ".join(f"{key}={value}" for key, value in active_filters.items()) or "none"
     lines = [
         f"# LaclauGPT daily summary — {target.isoformat()}",
         "",

@@ -74,7 +74,9 @@ def load_ai26_runtime_policy() -> AI26RuntimePolicy:
         codebooks=[load_mapping(_CODEBOOK)],
     )
     if protocol.study_id != "ai26":
-        raise ValueError(f"canonical Laskin runtime requires study_id=ai26, got {protocol.study_id!r}")
+        raise ValueError(
+            f"canonical Laskin runtime requires study_id=ai26, got {protocol.study_id!r}"
+        )
     if protocol.config.get("phase") != "phase-1":
         raise ValueError("canonical Laskin runtime requires phase=phase-1")
 

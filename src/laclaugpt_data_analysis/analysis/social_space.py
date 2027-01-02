@@ -5,6 +5,7 @@ separate.  It implements a small, dependency-light MCA/GDA core suitable for
 AI26 experiments and visualization exports.  Interpretive labels remain a
 human/researcher responsibility.
 """
+
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
@@ -159,7 +160,9 @@ def fit_mca(
     category_coordinates = (v * singular_values) / np.sqrt(col_masses[:, None])
 
     total_inertia = float(eigenvalues_all.sum())
-    inertia_ratio = [float(value / total_inertia) if total_inertia else 0.0 for value in eigenvalues]
+    inertia_ratio = [
+        float(value / total_inertia) if total_inertia else 0.0 for value in eigenvalues
+    ]
     dimensions = [f"Dim{i + 1}" for i in range(n_components)]
 
     row_distance2 = np.sum(row_coordinates**2, axis=1)

@@ -157,7 +157,6 @@ SOURCES = [
         "notes": "",
         "homepage_url": "https://digital-strategy.ec.europa.eu/",
         "active": True,
-
     },
     {
         "id": "india_medianama",
@@ -215,7 +214,6 @@ SOURCES = [
         "notes": "Validated live; activated for Phase 0 African representation.",
         "homepage_url": "https://cipit.strathmore.edu/",
         "active": True,
-
     },
     {
         "id": "guardian_ai",

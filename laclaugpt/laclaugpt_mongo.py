@@ -1,4 +1,5 @@
 """MongoDB helpers for the minimal Phase 0 pipeline."""
+
 from __future__ import annotations
 
 import os
@@ -103,7 +104,9 @@ def upsert_document(
     collection.update_one({"source_url": source_url}, update, upsert=True)
 
 
-def update_document(record: dict[str, Any], fields: dict[str, Any], *, project_id: str | None = None) -> None:
+def update_document(
+    record: dict[str, Any], fields: dict[str, Any], *, project_id: str | None = None
+) -> None:
     source_url = record.get("source_url")
     if not source_url:
         raise ValueError("record has no source_url")

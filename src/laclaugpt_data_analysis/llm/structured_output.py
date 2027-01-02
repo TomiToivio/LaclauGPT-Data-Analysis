@@ -5,6 +5,7 @@ compact example rendered from the Pydantic schema, and a retry that feeds the
 actual validation error back to the model (length-capped so malformed output
 cannot inflate the next prompt without bound).
 """
+
 from __future__ import annotations
 
 import json
@@ -57,9 +58,7 @@ def _positive_int_env(name: str, default: int) -> int:
 
 def structured_output_ceiling() -> int:
     """Return the active structured-output ceiling after runtime overrides."""
-    return _positive_int_env(
-        MAX_STRUCTURED_NUM_PREDICT_ENV, MAX_STRUCTURED_NUM_PREDICT
-    )
+    return _positive_int_env(MAX_STRUCTURED_NUM_PREDICT_ENV, MAX_STRUCTURED_NUM_PREDICT)
 
 
 def effective_structured_options(options: dict[str, Any] | None = None) -> dict[str, int]:
@@ -78,6 +77,7 @@ def effective_structured_options(options: dict[str, Any] | None = None) -> dict[
         "structured_ceiling": structured_output_ceiling(),
     }
 
+
 _FENCE_RE = re.compile(r"^```[a-zA-Z0-9_-]*\n?|\n?```$")
 
 
@@ -87,7 +87,7 @@ def strip_code_fences(content: str) -> str:
     if text.startswith("```"):
         first_newline = text.find("\n")
         if first_newline != -1:
-            text = text[first_newline + 1:]
+            text = text[first_newline + 1 :]
     if text.rstrip().endswith("```"):
         text = text.rstrip()[:-3]
     return text.strip()
@@ -120,7 +120,7 @@ def _schema_example(model_cls: type[T]) -> str:
         if node_type in ("number", "integer"):
             return "0"
         if node_type == "array":
-            return f'[{render(node.get("items") or {}, depth + 1)}]'
+            return f"[{render(node.get('items') or {}, depth + 1)}]"
         if node_type == "object" or "properties" in node:
             props = node.get("properties") or {}
             if not props:
@@ -150,7 +150,11 @@ def _resolve_schema(node: dict[str, Any], defs: dict[str, Any]) -> dict[str, Any
         current = target
     branches = current.get("anyOf")
     if isinstance(branches, list):
-        non_null = [branch for branch in branches if isinstance(branch, dict) and branch.get("type") != "null"]
+        non_null = [
+            branch
+            for branch in branches
+            if isinstance(branch, dict) and branch.get("type") != "null"
+        ]
         if len(non_null) == 1:
             return _resolve_schema(non_null[0], defs)
     return current
@@ -223,9 +227,7 @@ def classify_json_decode_failure(content: str, exc: json.JSONDecodeError) -> dic
     # positive balance means more scopes were opened than closed, which invalid JSON that is
     # merely mis-punctuated does not usually do.
     truncation_signal = (
-        exc.msg.startswith("Unterminated string")
-        or brace_balance > 0
-        or bracket_balance > 0
+        exc.msg.startswith("Unterminated string") or brace_balance > 0 or bracket_balance > 0
     )
     # Output that stops without closing its scope looks truncated; output that ends in a
     # closing delimiter but still fails to parse is malformed, not cut off. Position-at-end
@@ -238,7 +240,9 @@ def classify_json_decode_failure(content: str, exc: json.JSONDecodeError) -> dic
         shape = "prose_wrapper"
     elif re.search(r",\s*[}\]]", stripped):
         shape = "trailing_comma"
-    elif stripped.startswith(("{", "[")) and ("'" in stripped[:100]) and ('"' not in stripped[:100]):
+    elif (
+        stripped.startswith(("{", "[")) and ("'" in stripped[:100]) and ('"' not in stripped[:100])
+    ):
         shape = "single_quotes_possible"
     elif stripped.startswith(("{", "[")) and (ends_open or truncation_signal):
         shape = "possibly_truncated"
@@ -276,7 +280,7 @@ def build_structured_prompt(user_prompt: str, model_cls: type[T]) -> str:
         "Return ONLY a single JSON object (no markdown fences, no commentary) "
         "with EXACTLY the following field names and nesting:\n"
         f"{shape}\n"
-        "Every listed field must be present. Use [] for empty lists and \"\" for "
+        'Every listed field must be present. Use [] for empty lists and "" for '
         "empty strings where allowed. Use JSON null for an absent value only when "
         "its schema permits null; never invent an enum value or evidence to avoid null. "
         "Do not invent extra fields or nest fields differently."
@@ -342,9 +346,7 @@ def chat_structured(
     shape_prompt = build_structured_prompt(user_prompt, model_cls)
     run_options = dict(options or {})
 
-    default_budget = _positive_int_env(
-        STRUCTURED_NUM_PREDICT_ENV, STRUCTURED_NUM_PREDICT
-    )
+    default_budget = _positive_int_env(STRUCTURED_NUM_PREDICT_ENV, STRUCTURED_NUM_PREDICT)
     minimum_ctx = _positive_int_env(STRUCTURED_NUM_CTX_ENV, STRUCTURED_NUM_CTX)
     configured_ceiling = structured_output_ceiling()
 

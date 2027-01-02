@@ -13,8 +13,6 @@ Three rules from White, all of which an automatic extractor breaks by default:
   - the rule that says what counts as a tie is part of the result (p. 45).
 """
 
-import json
-
 from . import llm
 
 PROMPT = """You are coding a social network from a document, following Harrison White's

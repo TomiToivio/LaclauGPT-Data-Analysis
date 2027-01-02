@@ -5,6 +5,7 @@ exports use Strict namespaces and otherwise look like ordinary XLSX packages. Th
 module normalizes only package XML namespaces in memory before handing the workbook
 to openpyxl; the original source file is never modified.
 """
+
 from __future__ import annotations
 
 import io
@@ -13,16 +14,11 @@ from pathlib import Path
 from typing import Any, Callable
 
 STRICT_TO_TRANSITIONAL = {
-    b"http://purl.oclc.org/ooxml/spreadsheetml/main":
-        b"http://schemas.openxmlformats.org/spreadsheetml/2006/main",
-    b"http://purl.oclc.org/ooxml/officeDocument/relationships":
-        b"http://schemas.openxmlformats.org/officeDocument/2006/relationships",
-    b"http://purl.oclc.org/ooxml/package/relationships":
-        b"http://schemas.openxmlformats.org/package/2006/relationships",
-    b"http://purl.oclc.org/ooxml/drawingml/main":
-        b"http://schemas.openxmlformats.org/drawingml/2006/main",
-    b"http://purl.oclc.org/ooxml/drawingml/spreadsheetDrawing":
-        b"http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing",
+    b"http://purl.oclc.org/ooxml/spreadsheetml/main": b"http://schemas.openxmlformats.org/spreadsheetml/2006/main",
+    b"http://purl.oclc.org/ooxml/officeDocument/relationships": b"http://schemas.openxmlformats.org/officeDocument/2006/relationships",
+    b"http://purl.oclc.org/ooxml/package/relationships": b"http://schemas.openxmlformats.org/package/2006/relationships",
+    b"http://purl.oclc.org/ooxml/drawingml/main": b"http://schemas.openxmlformats.org/drawingml/2006/main",
+    b"http://purl.oclc.org/ooxml/drawingml/spreadsheetDrawing": b"http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing",
 }
 
 
@@ -37,9 +33,10 @@ def normalized_xlsx_bytes(path: str | Path) -> bytes:
     """Return a Transitional-namespace copy of a Strict package in memory."""
     source = Path(path)
     output = io.BytesIO()
-    with zipfile.ZipFile(source, "r") as incoming, zipfile.ZipFile(
-        output, "w", compression=zipfile.ZIP_DEFLATED
-    ) as outgoing:
+    with (
+        zipfile.ZipFile(source, "r") as incoming,
+        zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED) as outgoing,
+    ):
         for info in incoming.infolist():
             data = incoming.read(info.filename)
             if info.filename.endswith((".xml", ".rels")):

@@ -4,6 +4,7 @@ These values are measurements of a graph representation. They must not be
 automatically relabelled as Castellsian programming, switching, gatekeeping,
 network power, ideology, influence, or causality.
 """
+
 from __future__ import annotations
 
 from typing import Any
@@ -46,9 +47,7 @@ def graph_metrics(graph) -> dict[str, Any]:
         ]
         result["pagerank"] = nx.pagerank(simple, weight="weight") if len(simple) else {}
     else:
-        result["components"] = [
-            sorted(component) for component in nx.connected_components(simple)
-        ]
+        result["components"] = [sorted(component) for component in nx.connected_components(simple)]
         result["pagerank"] = nx.pagerank(simple, weight="weight") if len(simple) else {}
 
     if len(simple) and simple.number_of_edges():
@@ -74,9 +73,7 @@ def community_assignments(graph) -> dict[str, int]:
     if undirected.number_of_edges() == 0:
         return {node: index for index, node in enumerate(sorted(undirected), start=1)}
 
-    communities = nx.algorithms.community.greedy_modularity_communities(
-        undirected, weight="weight"
-    )
+    communities = nx.algorithms.community.greedy_modularity_communities(undirected, weight="weight")
     result: dict[str, int] = {}
     for community_id, members in enumerate(
         sorted((sorted(group) for group in communities), key=lambda group: group[0]),

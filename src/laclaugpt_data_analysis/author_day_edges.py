@@ -77,7 +77,8 @@ def message_edges(documents: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
 
     parent_nodes = {
         str(post["source_url"]).strip(): f"post:{post['post_id']}"
-        for document in documents if document.get("account_id")
+        for document in documents
+        if document.get("account_id")
         for post in document.get("posts") or []
         if post.get("source_url") and post.get("post_id")
     }
@@ -128,7 +129,10 @@ def message_edges(documents: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
                         directed=True,
                         source_url=str(post.get("source_url") or "") or None,
                         evidence_ids=[post_id],
-                        attributes={"parent_url": parent_url, "resolved_in_corpus": parent_url in parent_nodes},
+                        attributes={
+                            "parent_url": parent_url,
+                            "resolved_in_corpus": parent_url in parent_nodes,
+                        },
                     )
                 )
                 if parent_url not in parent_nodes:

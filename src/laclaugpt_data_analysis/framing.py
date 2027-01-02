@@ -4,6 +4,7 @@ This module operationalizes a deliberately small subset of Entman-style framing 
 collective-action framing.  It does not claim to operationalize all of Goffman, and it
 keeps frame proposals separate from ideology or Laclaudian interpretation.
 """
+
 from __future__ import annotations
 
 from collections import Counter

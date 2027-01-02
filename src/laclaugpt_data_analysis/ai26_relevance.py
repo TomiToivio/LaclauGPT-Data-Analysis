@@ -77,7 +77,8 @@ def classify(record, provider):
         ),
         "needs_review": any(
             d["probabilities"].get(d["label"], 0.0) < 0.60
-            or d["probabilities"].get(d["label"], 0.0) != max(d["probabilities"].values(), default=0.0)
+            or d["probabilities"].get(d["label"], 0.0)
+            != max(d["probabilities"].values(), default=0.0)
             for d in decisions
         ),
         "chunks": decisions,

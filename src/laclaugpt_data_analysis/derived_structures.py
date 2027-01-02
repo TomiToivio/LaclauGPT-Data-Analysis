@@ -4,6 +4,7 @@ These structures are derived from the canonical record and remain rebuildable.  
 not replace source evidence and do not silently promote inferred/geocoded locations to
 source-provided facts.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -120,7 +121,9 @@ def _source_location(record: CanonicalRecord) -> LocationEntity | None:
         lat = lon = None
     name = value.strip()
     return LocationEntity(
-        location_id=_stable_id("location", record.source_url, "source", normalize_location_name(name)),
+        location_id=_stable_id(
+            "location", record.source_url, "source", normalize_location_name(name)
+        ),
         name=name,
         normalized_name=normalize_location_name(name),
         latitude=lat,
@@ -265,7 +268,9 @@ def project_network_relations(record: CanonicalRecord) -> list[NetworkRelation]:
         for entity in record.analysis.entities:
             relations.append(
                 NetworkRelation(
-                    relation_id=_stable_id("network", record.source_url, actor_ref, entity.entity_id),
+                    relation_id=_stable_id(
+                        "network", record.source_url, actor_ref, entity.entity_id
+                    ),
                     source_ref=actor_ref,
                     target_ref=entity.entity_id,
                     relation_type="MENTIONS_ENTITY",

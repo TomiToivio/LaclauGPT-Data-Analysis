@@ -41,7 +41,12 @@ from pathlib import Path
 from typing import Callable
 
 REPO = Path(__file__).resolve().parents[1]
-for _directory in (REPO, REPO / "analysis", REPO / "analysis" / "phase_1", REPO / "analysis" / "phase_2"):
+for _directory in (
+    REPO,
+    REPO / "analysis",
+    REPO / "analysis" / "phase_1",
+    REPO / "analysis" / "phase_2",
+):
     if str(_directory) not in sys.path:
         sys.path.insert(0, str(_directory))
 
@@ -79,7 +84,9 @@ def _source_item_kwargs(item: dict) -> dict:
     return kwargs
 
 
-def _phase_1(items: list[dict], analyze: Analyze, workdir: Path, structured: bool = False) -> tuple[list[dict], list[str]]:
+def _phase_1(
+    items: list[dict], analyze: Analyze, workdir: Path, structured: bool = False
+) -> tuple[list[dict], list[str]]:
     """Run phase 1 for every item; return the per-item results and the failures."""
     from social_semiotics import Phase1Store, SourceItem, run_phase_1
 
@@ -94,7 +101,9 @@ def _phase_1(items: list[dict], analyze: Analyze, workdir: Path, structured: boo
             try:
                 bind_checkpoint(store.path, "multimodality", prepared.model_dump())
             except (OSError, ValueError):
-                failures.append("multimodality: unreadable or incompatible evidence, verify inputs and use a fresh workdir")
+                failures.append(
+                    "multimodality: unreadable or incompatible evidence, verify inputs and use a fresh workdir"
+                )
                 continue
         result = run_phase_1(prepared, store, analyze=analyze, structured=structured)
         results.append(
@@ -103,8 +112,11 @@ def _phase_1(items: list[dict], analyze: Analyze, workdir: Path, structured: boo
                 "project_id": prepared.project_id,
                 "text": item.get("text", ""),
                 "phase_1": result.analysis,
-                "phase_1_structured": (result.step("social_semiotics").output.get("structured")
-                                       if structured and result.step("social_semiotics") else None),
+                "phase_1_structured": (
+                    result.step("social_semiotics").output.get("structured")
+                    if structured and result.step("social_semiotics")
+                    else None
+                ),
                 "modes": result.modes,
                 "failed": [step.step for step in result.failed],
             }
@@ -131,10 +143,13 @@ def _phase_2(
         handoff = Phase1Handoff(
             source_id=document["source_id"],
             project_id=document["project_id"],
-            social_semiotics=(document["phase_1"] + "\n\nSTRUCTURED PHASE 1:\n" +
-                              json.dumps(document["phase_1_structured"], ensure_ascii=False)
-                              if structured and document.get("phase_1_structured") is not None
-                              else document["phase_1"]),
+            social_semiotics=(
+                document["phase_1"]
+                + "\n\nSTRUCTURED PHASE 1:\n"
+                + json.dumps(document["phase_1_structured"], ensure_ascii=False)
+                if structured and document.get("phase_1_structured") is not None
+                else document["phase_1"]
+            ),
             text=document["text"],
             modes_available=[mode for mode, present in document["modes"].items() if present],
         )
@@ -144,7 +159,9 @@ def _phase_2(
             try:
                 bind_checkpoint(store.path, "discourse_theory", handoff.model_dump())
             except (OSError, ValueError):
-                failures.append("discourse_theory: unreadable or incompatible evidence, verify inputs and use a fresh workdir")
+                failures.append(
+                    "discourse_theory: unreadable or incompatible evidence, verify inputs and use a fresh workdir"
+                )
                 continue
         step = run_phase_2(handoff, store, analyze=analyze, structured=structured)
         document["phase_2"] = str(step.output.get("analysis", ""))
@@ -302,9 +319,17 @@ def main(argv: list[str] | None = None) -> int:
             "this switchboard declares for it."
         ),
     )
-    parser.add_argument("--structured-core", action="store_true", help="Use the minimal December JSON contract; phase 3 off")
-    parser.add_argument("--strategy", choices=tuple(CONFIG["phase_3"]), action="append",
-                        help="Enable an optional strategy. Repeat for multiple strategies.")
+    parser.add_argument(
+        "--structured-core",
+        action="store_true",
+        help="Use the minimal December JSON contract; phase 3 off",
+    )
+    parser.add_argument(
+        "--strategy",
+        choices=tuple(CONFIG["phase_3"]),
+        action="append",
+        help="Enable an optional strategy. Repeat for multiple strategies.",
+    )
     args = parser.parse_args(argv)
 
     if args.config:

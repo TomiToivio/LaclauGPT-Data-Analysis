@@ -266,7 +266,9 @@ def _audio_duration(seconds_source: Path) -> float:
         ) from exc
 
 
-def _extract_wav(source: Path, destination: Path, *, start: float = 0.0, duration: float | None = None) -> Path:
+def _extract_wav(
+    source: Path, destination: Path, *, start: float = 0.0, duration: float | None = None
+) -> Path:
     """Write 16 kHz mono PCM WAV (the ASR input format) from any media file."""
     command = [_ffmpeg_binary(), "-nostdin", "-v", "error"]
     if start:
@@ -281,7 +283,9 @@ def _extract_wav(source: Path, destination: Path, *, start: float = 0.0, duratio
     return destination
 
 
-def chunk_spans(duration_s: float, max_bytes: int, *, bytes_per_second: int = 32000) -> list[tuple[float, float]]:
+def chunk_spans(
+    duration_s: float, max_bytes: int, *, bytes_per_second: int = 32000
+) -> list[tuple[float, float]]:
     """Split ``duration_s`` into ``(start, length)`` spans under ``max_bytes``.
 
     ``bytes_per_second`` is 16 kHz mono PCM16 (32 000 B/s), which is what
@@ -391,8 +395,10 @@ def transcribe_audio(path: str | Path) -> Transcription:
             chunk = whole
             if len(spans) > 1:
                 chunk = _extract_wav(
-                    audio_path, Path(workdir) / f"chunk{index:03d}.wav",
-                    start=start, duration=length,
+                    audio_path,
+                    Path(workdir) / f"chunk{index:03d}.wav",
+                    start=start,
+                    duration=length,
                 )
             payload = _asr_request(_asr_body(model, _asr_payload_audio(chunk)), endpoint)
             if isinstance(payload, dict) and payload.get("code"):

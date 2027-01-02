@@ -5,6 +5,7 @@ cross-module identity anchor whenever an object is persisted independently.
 When objects are nested inside CanonicalRecord the enclosing record supplies the
 same identity path.
 """
+
 from __future__ import annotations
 
 import uuid

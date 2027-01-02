@@ -9,9 +9,24 @@ from pydantic import Field
 from .stage1_description import Located, Stage1Description, validate_description
 
 EntityLabel = Literal[
-    "PERSON", "NORP", "FAC", "ORG", "GPE", "LOC", "PRODUCT", "EVENT",
-    "WORK_OF_ART", "LAW", "LANGUAGE", "DATE", "TIME", "PERCENT", "MONEY",
-    "QUANTITY", "ORDINAL", "CARDINAL",
+    "PERSON",
+    "NORP",
+    "FAC",
+    "ORG",
+    "GPE",
+    "LOC",
+    "PRODUCT",
+    "EVENT",
+    "WORK_OF_ART",
+    "LAW",
+    "LANGUAGE",
+    "DATE",
+    "TIME",
+    "PERCENT",
+    "MONEY",
+    "QUANTITY",
+    "ORDINAL",
+    "CARDINAL",
 ]
 
 
@@ -43,23 +58,25 @@ class Stage1NLP(Stage1Description):
     targeted_sentiments: list[TargetedSentiment] = Field(default_factory=list)
 
 
-def validate_nlp(
-    payload: dict, *, approved_stage0_ids: set[str], **base_context
-) -> Stage1NLP:
+def validate_nlp(payload: dict, *, approved_stage0_ids: set[str], **base_context) -> Stage1NLP:
     result = Stage1NLP.model_validate(payload)
-    base_payload = result.model_dump(
-        exclude={"entities", "event_links", "targeted_sentiments"}
-    )
+    base_payload = result.model_dump(exclude={"entities", "event_links", "targeted_sentiments"})
     base_payload["schema_version"] = "stage1.description/1"
     validate_description(base_payload, **base_context)
     evidence = {e.id for e in result.description.evidence if e.kind != "frame_request"}
     ids = {
         x.id
         for group in (
-            result.description.assets, result.description.evidence,
-            result.description.observations, result.description.readings,
-            result.signifiers, result.actors, result.actions, result.persons,
-            result.affects, result.sentiments,
+            result.description.assets,
+            result.description.evidence,
+            result.description.observations,
+            result.description.readings,
+            result.signifiers,
+            result.actors,
+            result.actions,
+            result.persons,
+            result.affects,
+            result.sentiments,
         )
         for x in group
     }
@@ -86,11 +103,14 @@ def validate_nlp(
     for link in result.event_links:
         if link.event_id not in entities or entities[link.event_id].label != "EVENT":
             raise ValueError("unknown event")
-        if any(i not in entities or entities[i].label not in {"DATE", "TIME"}
-               for i in link.time_ids):
+        if any(
+            i not in entities or entities[i].label not in {"DATE", "TIME"} for i in link.time_ids
+        ):
             raise ValueError("invalid event time")
-        if any(i not in entities or entities[i].label not in {"FAC", "LOC", "GPE"}
-               for i in link.place_ids):
+        if any(
+            i not in entities or entities[i].label not in {"FAC", "LOC", "GPE"}
+            for i in link.place_ids
+        ):
             raise ValueError("invalid event place")
     actors = {a.id for a in result.actors}
     targets = set(entities) | actors | {s.id for s in result.signifiers}

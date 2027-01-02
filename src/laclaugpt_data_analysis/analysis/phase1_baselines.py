@@ -5,6 +5,7 @@ default analysis pipeline. They provide comparison baselines for researchers,
 not Laclaudian interpretation. Installing the base package never imports these
 dependencies, downloads models, or performs network access.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass

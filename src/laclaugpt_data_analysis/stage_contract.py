@@ -4,6 +4,7 @@ Project configuration is executable intent, not decoration. A stage declared ena
 must correspond to an implemented canonical capability; unavailable/planned stages fail
 before model work starts instead of silently producing empty analysis fields.
 """
+
 from __future__ import annotations
 
 from typing import Any

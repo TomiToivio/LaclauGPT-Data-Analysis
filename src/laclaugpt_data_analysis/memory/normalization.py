@@ -3,6 +3,7 @@
 This layer only substitutes accepted stable identifiers and records memory refs.
 It never creates/promotes memory objects and never changes evidence/provenance.
 """
+
 from __future__ import annotations
 
 from ..canonical import CanonicalRecord

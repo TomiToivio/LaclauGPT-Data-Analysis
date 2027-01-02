@@ -3,6 +3,7 @@
 Prompts are scientific-method resources: inspectable text files loaded without network
 access. The library deliberately keeps rendering small and deterministic.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -98,9 +99,7 @@ class PromptResource:
     def render(self, **values: Any) -> RenderedPrompt:
         missing = [name for name in self.required_variables if name not in values]
         if missing:
-            raise PromptRenderError(
-                f"prompt {self.ref} requires variables: {', '.join(missing)}"
-            )
+            raise PromptRenderError(f"prompt {self.ref} requires variables: {', '.join(missing)}")
         text = self.text.format(**{name: values[name] for name in self.required_variables})
         return RenderedPrompt(text=text, sha256=_sha256(text), variables=self.required_variables)
 

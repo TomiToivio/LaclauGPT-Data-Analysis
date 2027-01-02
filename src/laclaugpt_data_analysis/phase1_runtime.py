@@ -1,4 +1,5 @@
 """Opt-in text-only Phase 1 runtime layered beside the stable Phase 0 pipeline."""
+
 from __future__ import annotations
 
 import os
@@ -50,7 +51,9 @@ class Phase1TextConfig:
             return value.strip().casefold() in {"1", "true", "yes", "on"}
 
         try:
-            codebook_context_limit = max(0, int(os.getenv("LACLAUGPT_PHASE1_CODEBOOK_CONTEXT_LIMIT", "12")))
+            codebook_context_limit = max(
+                0, int(os.getenv("LACLAUGPT_PHASE1_CODEBOOK_CONTEXT_LIMIT", "12"))
+            )
         except ValueError:
             codebook_context_limit = 12
 
@@ -96,14 +99,13 @@ def select_relevant_codebook_entries(
     """
     if limit <= 0:
         return []
-    source = " ".join(
-        value for value in (record.content.title, record.content.text) if value
-    )
+    source = " ".join(value for value in (record.content.title, record.content.text) if value)
     selected: list[CodebookEntry] = []
     for entry in entries:
         terms = (entry.label, *entry.aliases)
         if any(
-            term.strip() and re.search(r"(?<!\w)" + re.escape(term.strip()) + r"(?!\w)", source, re.IGNORECASE)
+            term.strip()
+            and re.search(r"(?<!\w)" + re.escape(term.strip()) + r"(?!\w)", source, re.IGNORECASE)
             for term in terms
         ):
             selected.append(entry)
@@ -120,16 +122,16 @@ def phase1_codebook_context(
     source_context = "\n\n".join(part for part in (context.source_context, fragment.text) if part)
     provenance = {key: list(values) for key, values in context.provenance.items()}
     provenance.setdefault("source", []).append(fragment.provenance_token())
-    return context.model_copy(update={
-        "source_context": source_context,
-        "provenance": provenance,
-        "codebook_revision": context.codebook_revision or fragment.sha256,
-    })
+    return context.model_copy(
+        update={
+            "source_context": source_context,
+            "provenance": provenance,
+            "codebook_revision": context.codebook_revision or fragment.sha256,
+        }
+    )
 
 
-def resolve_analytical_memory(
-    memory: SQLiteMemory, candidates: list[tuple[str, str]]
-) -> list[str]:
+def resolve_analytical_memory(memory: SQLiteMemory, candidates: list[tuple[str, str]]) -> list[str]:
     """Return pre-accepted stable IDs without creating or promoting candidates."""
     resolved: list[str] = []
     seen: set[str] = set()
@@ -147,14 +149,16 @@ def _record_memory_resolution(
     refs = resolve_analytical_memory(memory, candidates)
     record.analysis.memory_refs = list(dict.fromkeys([*record.analysis.memory_refs, *refs]))
     apply_accepted_memory(record, memory)
-    record.intermediate.stage_outputs["phase1_analytical_memory"] = [{
-        "enabled": True,
-        "role": "continuity_normalization_not_evidence",
-        "resolution": "deterministic_accepted_alias_only",
-        "candidate_count": len(candidates),
-        "resolved_ids": refs,
-        "created_or_promoted": False,
-    }]
+    record.intermediate.stage_outputs["phase1_analytical_memory"] = [
+        {
+            "enabled": True,
+            "role": "continuity_normalization_not_evidence",
+            "resolution": "deterministic_accepted_alias_only",
+            "candidate_count": len(candidates),
+            "resolved_ids": refs,
+            "created_or_promoted": False,
+        }
+    ]
 
 
 def run_phase1_text_record(
@@ -191,9 +195,7 @@ def run_phase1_text_record(
         selected_entries = select_relevant_codebook_entries(
             record, entries, limit=cfg.codebook_context_limit
         )
-        ctx = phase1_codebook_context(
-            ctx, selected_entries, limit=cfg.codebook_context_limit
-        )
+        ctx = phase1_codebook_context(ctx, selected_entries, limit=cfg.codebook_context_limit)
         # Selection ran against this item, so the record can name the labels that were in
         # force for it. The canonical path does the same (pipeline.py); the stage path
         # leaves this empty because it supplies the whole codebook as context instead.
@@ -202,27 +204,33 @@ def run_phase1_text_record(
     # ran" and "it ran and selected nothing" are different facts, and an absent key
     # cannot be told from an empty one by a later reader — which is how the AI26 corpus
     # ended up with no record of whether a codebook was in force at all.
-    record.intermediate.stage_outputs["phase1_codebook_context"] = [{
-        "enabled": cfg.codebook_context_enabled,
-        "selection_method": (
-            "current_source_label_or_alias_match" if cfg.codebook_context_enabled else "disabled"
-        ),
-        "evidence_role": "researcher_context",
-        "selected_entries": [
-            {"kind": entry.kind, "label": entry.label} for entry in selected_entries
-        ],
-        "selection_limit": cfg.codebook_context_limit,
-        "codebook_context_sha256": ctx.codebook_revision if cfg.codebook_context_enabled else "",
-        "codebook_entries_offered": len(entries),
-        # False when the run fingerprinted a per-item selection instead of receiving a
-        # named full-codebook revision: the two identifiers are not comparable, so a reader
-        # must not read `codebook_context_sha256` as "the codebook this corpus used".
-        "full_codebook_revision_known": bool(supplied_full_codebook_revision),
-        "codebook_revision_note": (
-            "codebook_context_sha256 fingerprints the entries supplied to this prompt, "
-            "not the revision of the full codebook"
-        ),
-    }]
+    record.intermediate.stage_outputs["phase1_codebook_context"] = [
+        {
+            "enabled": cfg.codebook_context_enabled,
+            "selection_method": (
+                "current_source_label_or_alias_match"
+                if cfg.codebook_context_enabled
+                else "disabled"
+            ),
+            "evidence_role": "researcher_context",
+            "selected_entries": [
+                {"kind": entry.kind, "label": entry.label} for entry in selected_entries
+            ],
+            "selection_limit": cfg.codebook_context_limit,
+            "codebook_context_sha256": ctx.codebook_revision
+            if cfg.codebook_context_enabled
+            else "",
+            "codebook_entries_offered": len(entries),
+            # False when the run fingerprinted a per-item selection instead of receiving a
+            # named full-codebook revision: the two identifiers are not comparable, so a reader
+            # must not read `codebook_context_sha256` as "the codebook this corpus used".
+            "full_codebook_revision_known": bool(supplied_full_codebook_revision),
+            "codebook_revision_note": (
+                "codebook_context_sha256 fingerprints the entries supplied to this prompt, "
+                "not the revision of the full codebook"
+            ),
+        }
+    ]
 
     # AI26 media requires independent, default-off opt-ins.
     ai26 = cfg.project_profile.casefold() == "ai26"
@@ -243,8 +251,12 @@ def run_phase1_text_record(
             record.content.media_references,
         )
         analyze_frames(
-            record, provider=frame_provider, context=ctx, codebook_entries=[],
-            model=cfg.model, prompt_version=f"{cfg.prompt_version}:frame",
+            record,
+            provider=frame_provider,
+            context=ctx,
+            codebook_entries=[],
+            model=cfg.model,
+            prompt_version=f"{cfg.prompt_version}:frame",
             project_profile=cfg.project_profile,
             allow_cloud_fallback=cfg.allow_cloud_fallback,
         )
@@ -293,7 +305,9 @@ def run_phase1_text_record(
     if cfg.analytical_memory_enabled and analytical_memory is not None:
         signifiers = [item.label for item in result.analysis.signifiers]
         _record_memory_resolution(
-            result, analytical_memory, summary_memory_candidates + [("signifier", value) for value in signifiers]
+            result,
+            analytical_memory,
+            summary_memory_candidates + [("signifier", value) for value in signifiers],
         )
     return result
 
@@ -332,6 +346,7 @@ def persist_phase1_record(
         {"$set": {PHASE1_NAMESPACE: phase1_persistence_payload(record)}},
         upsert=False,
     )
+
 
 def load_persisted_phase1_record(source_document: Mapping[str, Any]) -> CanonicalRecord | None:
     """Reload a previously persisted canonical Phase 1 record without recomputation."""
@@ -386,4 +401,3 @@ def persist_phase1_failure(
         },
         upsert=False,
     )
-

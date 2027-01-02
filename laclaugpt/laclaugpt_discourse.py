@@ -13,6 +13,7 @@ Two complementary entry points, deliberately kept in one hand-editable module:
 Both replace the legacy binary populism classifier. Neither declares a final
 theoretical result.
 """
+
 from __future__ import annotations
 
 import json
@@ -241,6 +242,7 @@ CANDIDATE_STRUCTURES_PROMPT = SYSTEM_PROMPT
 
 def _ollama():
     import ollama
+
     return ollama
 
 
@@ -324,8 +326,7 @@ def analyze_discourse(
     if not isinstance(parsed, dict):
         label = request_metadata["document_id"]
         raise DiscourseParseError(
-            "Discourse JSON must be an object for "
-            f"{label}; got {type(parsed).__name__}",
+            f"Discourse JSON must be an object for {label}; got {type(parsed).__name__}",
             raw_response=raw,
             metadata=request_metadata,
         )

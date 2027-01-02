@@ -2,6 +2,7 @@
 
 Measured graph properties stay separate from theoretical interpretation.
 """
+
 from __future__ import annotations
 
 from collections import Counter, defaultdict
@@ -150,7 +151,9 @@ def graph_measures(graph) -> dict[str, Any]:
     betweenness = nx.betweenness_centrality(simple, weight=None, normalized=True)
     pagerank = nx.pagerank(simple, weight="weight") if simple.number_of_nodes() else {}
     clustering = nx.clustering(undirected, weight="weight") if undirected.number_of_nodes() else {}
-    core = nx.core_number(undirected) if undirected.number_of_edges() else {n: 0 for n in undirected}
+    core = (
+        nx.core_number(undirected) if undirected.number_of_edges() else {n: 0 for n in undirected}
+    )
     return {
         "degree": dict(simple.degree()),
         "in_degree": dict(simple.in_degree()),
@@ -183,12 +186,16 @@ def broker_scores(graph, communities: dict[str, str]) -> list[BrokerScore]:
             results.append(BrokerScore(node, betweenness.get(node, 0.0), 0.0, 0.0))
             continue
         own = communities.get(node)
-        spanning = sum(1 for neighbor in neighbors if communities.get(neighbor) != own) / len(neighbors)
+        spanning = sum(1 for neighbor in neighbors if communities.get(neighbor) != own) / len(
+            neighbors
+        )
         by_community = Counter(communities.get(neighbor, "unknown") for neighbor in neighbors)
         total = len(neighbors)
         participation = 1.0 - sum((count / total) ** 2 for count in by_community.values())
         results.append(BrokerScore(node, betweenness.get(node, 0.0), spanning, participation))
-    return sorted(results, key=lambda item: (item.betweenness, item.participation_coefficient), reverse=True)
+    return sorted(
+        results, key=lambda item: (item.betweenness, item.participation_coefficient), reverse=True
+    )
 
 
 def edge_definition_sensitivity(edge_sets: dict[str, Iterable[NetworkEdge]]) -> dict[str, Any]:

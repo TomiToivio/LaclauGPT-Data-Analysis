@@ -3,6 +3,7 @@
 A stored record may be older than the model this package runs: this module reads the declared
 version and adapts the record to the current shape without discarding values it does not know.
 """
+
 from __future__ import annotations
 
 import json
@@ -74,9 +75,7 @@ def _adapt_shared_parity_fixture(data: dict[str, Any]) -> dict[str, Any]:
         media.append(value)
     content["media_references"] = media
 
-    shared_plugin = dict(
-        (analysis.get("plugin_results") or {}).get("cross_module_fixture") or {}
-    )
+    shared_plugin = dict((analysis.get("plugin_results") or {}).get("cross_module_fixture") or {})
     for key in ("analysis_objects", "events", "actors", "narrative_episodes"):
         if key in analysis:
             shared_plugin[key] = analysis.pop(key)
@@ -135,9 +134,7 @@ def _adapt_shared_parity_fixture(data: dict[str, Any]) -> dict[str, Any]:
         item
         if isinstance(item, str)
         else "@".join(
-            part
-            for part in (str(item.get("id", "")), str(item.get("version", "")))
-            if part
+            part for part in (str(item.get("id", "")), str(item.get("version", ""))) if part
         )
         for item in original_codebook_refs
     ]

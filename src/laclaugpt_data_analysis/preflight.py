@@ -6,6 +6,7 @@ and a log can keep it without leaking secrets.
 
 Used by ``scripts/run_ai26_laskin.sh --check`` and by debug mode.
 """
+
 from __future__ import annotations
 
 import importlib.util
@@ -141,7 +142,9 @@ def _check_ollama(settings: Any) -> dict[str, Any]:
         report["error"] = "ollama_not_installed"
         return report
     try:
-        client = ollama.Client(host=settings.llm_endpoint) if settings.llm_endpoint else ollama.Client()
+        client = (
+            ollama.Client(host=settings.llm_endpoint) if settings.llm_endpoint else ollama.Client()
+        )
         listed = client.list()
         names = {
             str(item.get("model") or item.get("name") or "")
@@ -263,8 +266,10 @@ def preflight_report() -> dict[str, Any]:
             problems.append("object store is not writeable")
     # In Qwen Cloud mode (or any external LLM), Ollama reachability/model presence
     # is irrelevant — the provider bypasses Ollama entirely (#899).
-    _qwen_cloud = os.environ.get("LACLAUGPT_LLM_ALLOW_QWENCLOUD", "0") == "1" or \
-                  os.environ.get("LACLAUGPT_LLM_MODE", "") == "qwen-cloud"
+    _qwen_cloud = (
+        os.environ.get("LACLAUGPT_LLM_ALLOW_QWENCLOUD", "0") == "1"
+        or os.environ.get("LACLAUGPT_LLM_MODE", "") == "qwen-cloud"
+    )
     if checks["ollama"].get("reachable") is False and not _qwen_cloud:
         problems.append("ollama endpoint unreachable")
     if checks["ollama"].get("model_present") is False and not _qwen_cloud:

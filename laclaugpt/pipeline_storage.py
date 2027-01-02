@@ -18,6 +18,7 @@ Two design notes that matter later:
 The database is runtime data and belongs under ``data/`` (AGENTS.md), which is
 git-ignored. Nothing here creates operational files outside that tree.
 """
+
 from __future__ import annotations
 
 import json
@@ -86,9 +87,9 @@ class SQLiteIncoming:
     def __init__(self, path: Path | str, outgoing_path: Path | str | None = None) -> None:
         self.path = Path(path)
         self.outgoing_path = (
-            Path(outgoing_path) if outgoing_path is not None else self.path.with_name(
-                "pipeline_outgoing.sqlite3"
-            )
+            Path(outgoing_path)
+            if outgoing_path is not None
+            else self.path.with_name("pipeline_outgoing.sqlite3")
         )
         self.connection = _connect(self.path)
 
@@ -141,9 +142,7 @@ class SQLiteIncoming:
         outgoing = SQLiteOutgoing(self.outgoing_path)
         try:
             return any(
-                outgoing.is_eligible(
-                    document, step, project=project, retry_errors=retry_errors
-                )
+                outgoing.is_eligible(document, step, project=project, retry_errors=retry_errors)
                 for step in STEP_NAMES
             )
         finally:

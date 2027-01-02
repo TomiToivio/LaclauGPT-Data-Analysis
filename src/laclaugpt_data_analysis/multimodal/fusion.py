@@ -1,4 +1,5 @@
 """Deterministic multimodal evidence fusion and researcher-readable rendering."""
+
 from __future__ import annotations
 
 from .evidence import MultimodalEvidenceBundle
@@ -11,12 +12,16 @@ def build_evidence_text(bundle: MultimodalEvidenceBundle) -> str:
         metadata = "; ".join(f"{key}={bundle.metadata[key]}" for key in sorted(bundle.metadata))
         parts.append(f"Metadata: {metadata}")
 
-    for segment in sorted(bundle.transcript, key=lambda item: (item.start_seconds, item.segment_id)):
+    for segment in sorted(
+        bundle.transcript, key=lambda item: (item.start_seconds, item.segment_id)
+    ):
         parts.append(
             f"Transcript [{segment.start_seconds:.1f}-{segment.end_seconds:.1f}s] "
             f"({segment.segment_id}): {segment.text}"
         )
-    for observation in sorted(bundle.ocr, key=lambda item: (item.timestamp_seconds, item.observation_id)):
+    for observation in sorted(
+        bundle.ocr, key=lambda item: (item.timestamp_seconds, item.observation_id)
+    ):
         parts.append(
             f"OCR [{observation.timestamp_seconds:.1f}s] "
             f"({observation.observation_id}, frame={observation.frame_id}): {observation.text}"

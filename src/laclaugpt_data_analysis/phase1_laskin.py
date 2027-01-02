@@ -3,6 +3,7 @@
 The runner consumes copied Phase 0 JSONL and never claims the live Phase 0 queue.
 It is deliberately text-only, bounded, and disabled by default.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -140,7 +141,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--input",
         type=Path,
-        default=Path(os.getenv("LACLAUGPT_PHASE1_INPUT", "data/exports/phase0-laskin-sample.jsonl")),
+        default=Path(
+            os.getenv("LACLAUGPT_PHASE1_INPUT", "data/exports/phase0-laskin-sample.jsonl")
+        ),
     )
     parser.add_argument(
         "--output",
@@ -175,7 +178,9 @@ def main(argv: list[str] | None = None) -> int:
             "failed": 0,
         }
         args.status.parent.mkdir(parents=True, exist_ok=True)
-        args.status.write_text(json.dumps(disabled, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        args.status.write_text(
+            json.dumps(disabled, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+        )
         print(json.dumps(disabled, sort_keys=True))
         return 0
 

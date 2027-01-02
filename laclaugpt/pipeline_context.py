@@ -16,6 +16,7 @@ technically. A text-only record has nothing for frame analysis to read: that is
 error would make a perfectly good text-only study look broken, and would hide a
 real failure among the non-failures.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field

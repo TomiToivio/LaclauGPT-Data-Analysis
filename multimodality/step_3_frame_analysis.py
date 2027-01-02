@@ -157,7 +157,9 @@ def analyze_frame(
         raise QwenCloudError(f"Image file not found: {image}")
 
     prompt = system_prompt if system_prompt is not None else load_system_prompt()
-    user_prompt = build_user_prompt(timestamp=timestamp, metadata=None if minimal.profile() else metadata)
+    user_prompt = build_user_prompt(
+        timestamp=timestamp, metadata=None if minimal.profile() else metadata
+    )
     if minimal.profile() and analyser is chat_image:
         return minimal.complete(3, analyser, prompt, user_prompt, model, image)
     return analyser(
@@ -189,7 +191,7 @@ def _run_dataset_mode(args: Any) -> int:
         source_id = str(row.get("source_id") or "unknown")
         post_dir = posts_dir / source_id.replace("/", "_")
         if minimal.profile() and minimal.blocked(post_dir):
-            return source_id, {"skipped":"policy"}, None, {"status":"skipped:policy"}
+            return source_id, {"skipped": "policy"}, None, {"status": "skipped:policy"}
         if not post_dir.is_dir():
             return source_id, {"skipped": "no post dir"}, None, {"status": "skipped:no-post-dir"}
         images = [
@@ -209,7 +211,12 @@ def _run_dataset_mode(args: Any) -> int:
         if minimal.profile():
             images = [frame] if frame in images else sorted(images)[:1]
         for image in sorted(images):
-            analysis = analyze_frame(image, timestamp="00:01" if minimal.profile() and image == frame else "", metadata=metadata, model=args.model)
+            analysis = analyze_frame(
+                image,
+                timestamp="00:01" if minimal.profile() and image == frame else "",
+                metadata=metadata,
+                model=args.model,
+            )
             sections += [f"## {image.name}", "", analysis, ""]
             done += 1
         out_doc = post_dir / "frame-analysis.md"
@@ -221,7 +228,14 @@ def _run_dataset_mode(args: Any) -> int:
             {"status": "ok", "images": done, "output": str(out_doc)},
         )
 
-    summary = run_step("3", rows, process, save=not args.no_save, allow_cloud=args.allow_cloud, gate_cloud=not minimal.profile() or minimal.cloud())
+    summary = run_step(
+        "3",
+        rows,
+        process,
+        save=not args.no_save,
+        allow_cloud=args.allow_cloud,
+        gate_cloud=not minimal.profile() or minimal.cloud(),
+    )
     return 0 if summary["failed"] == 0 else 1
 
 

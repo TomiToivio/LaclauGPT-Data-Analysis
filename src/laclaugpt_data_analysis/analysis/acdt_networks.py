@@ -1,4 +1,5 @@
 """Source-factual actor-network compatibility plugin for AC/DT workflows."""
+
 from __future__ import annotations
 
 from collections import Counter

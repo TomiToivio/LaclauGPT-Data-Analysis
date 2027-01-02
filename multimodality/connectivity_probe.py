@@ -1,4 +1,5 @@
 """Check approved MongoDB and Redis access from a worker, without source data."""
+
 from __future__ import annotations
 
 import argparse
@@ -11,8 +12,9 @@ from uuid import uuid4
 def mongo_probe(uri: str, database: str, *, write: bool) -> None:
     from pymongo import MongoClient
 
-    with MongoClient(uri, serverSelectionTimeoutMS=5000, connectTimeoutMS=5000,
-                     socketTimeoutMS=5000) as client:
+    with MongoClient(
+        uri, serverSelectionTimeoutMS=5000, connectTimeoutMS=5000, socketTimeoutMS=5000
+    ) as client:
         client.admin.command("ping")
         if not write:
             return
@@ -45,8 +47,11 @@ def redis_probe(uri: str, *, write: bool) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--write-test", action="store_true",
-                        help="Use a dedicated temporary test record/key, then remove it")
+    parser.add_argument(
+        "--write-test",
+        action="store_true",
+        help="Use a dedicated temporary test record/key, then remove it",
+    )
     args = parser.parse_args(argv)
     mongo = os.getenv("LACLAUGPT_MONGODB_URI")
     database = os.getenv("LACLAUGPT_MONGODB_DB", "laclaugpt")

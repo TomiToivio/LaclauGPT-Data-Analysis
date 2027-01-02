@@ -5,6 +5,7 @@ identifies a canonical frame with a readable local ``media_ref``, the adapter at
 the actual image to Ollama's user message and records exactly which frame/path was sent.
 Remote object references must first be materialized by the preprocessing/storage layer.
 """
+
 from __future__ import annotations
 
 import logging

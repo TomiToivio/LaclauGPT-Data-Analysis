@@ -4,6 +4,7 @@ These methods preserve the older exploratory workflow without promoting computat
 signals to Laclaudian theoretical findings. Every plugin declares a stable method ID and
 an interpretation mode that is emitted by :mod:`plugin_pipeline`.
 """
+
 from __future__ import annotations
 
 import random
@@ -221,7 +222,7 @@ class CloseReadingSamplerPlugin:
             selected = [record for record in records if record.source.author == actor][:n]
         elif mode in {"peak", "event", "topic", "outlier", "validation"}:
             wanted = {str(value) for value in config.get("record_ids", [])}
-            selected = [record for record in records if _record_id(record) in wanted][:n or None]
+            selected = [record for record in records if _record_id(record) in wanted][: n or None]
         else:
             raise ValueError(f"unsupported close-reading sampling mode: {mode}")
         return {
@@ -285,8 +286,16 @@ class TopicModelAdapterPlugin:
 class LegacyMeasurementPassThroughPlugin:
     """Expose imported legacy measurements without recomputing or reinterpreting them."""
 
-    def __init__(self, *, method_id: str, field_names: Sequence[str], name: str | None = None) -> None:
-        if method_id not in {"wordscores", "wordfish", "sentiment_analysis", "emotion_analysis", "emotion_intensity"}:
+    def __init__(
+        self, *, method_id: str, field_names: Sequence[str], name: str | None = None
+    ) -> None:
+        if method_id not in {
+            "wordscores",
+            "wordfish",
+            "sentiment_analysis",
+            "emotion_analysis",
+            "emotion_intensity",
+        }:
             raise ValueError(f"unsupported legacy measurement method: {method_id}")
         self.field_names = tuple(field_names)
         self.spec = PluginSpec(

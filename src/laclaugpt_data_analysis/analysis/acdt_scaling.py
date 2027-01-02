@@ -3,6 +3,7 @@
 The adapters can wrap a real Wordscores/Wordfish executor or expose imported legacy
 measurements. They require an explicit scaling dimension and preserve validation metadata.
 """
+
 from __future__ import annotations
 
 from typing import Any, Callable, Mapping, Sequence
@@ -54,7 +55,9 @@ class LegacyScalingPlugin:
             values = []
             missing = []
             for record in records:
-                original = record.legacy.get("original") if isinstance(record.legacy, dict) else None
+                original = (
+                    record.legacy.get("original") if isinstance(record.legacy, dict) else None
+                )
                 source = original if isinstance(original, dict) else {}
                 if field in source:
                     values.append({"record_id": record.source_url, "value": source[field]})
@@ -75,7 +78,9 @@ class LegacyScalingPlugin:
             "diagnostics": diagnostics,
             "validation": validation,
             "preprocessing": preprocessing,
-            "reference_texts": list(config.get("reference_texts", [])) if self.method_id == "wordscores" else [],
+            "reference_texts": list(config.get("reference_texts", []))
+            if self.method_id == "wordscores"
+            else [],
             "recomputed": recomputed,
             "semantic_status": "latent_scale_not_ideology_without_substantive_validation",
         }

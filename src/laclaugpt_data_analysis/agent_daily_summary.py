@@ -1,4 +1,5 @@
 """Comparative deterministic summary tools for the optional Hermes analyst."""
+
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
@@ -33,18 +34,23 @@ def _share_changes(current, baseline):
             for metrics, window in zip(periods, (current, baseline), strict=True):
                 denominator = window["analyzed_denominator"]
                 metric = metrics.get(label)
-                share = metric["document_frequency"] / denominator if metric and denominator else None
+                share = (
+                    metric["document_frequency"] / denominator if metric and denominator else None
+                )
                 shares.append(share)
             current_share, baseline_share = shares
-            rows.append({
-                "label": label,
-                "current_share": current_share,
-                "baseline_share": baseline_share,
-                "change_percentage_points": (
-                    100 * (current_share - baseline_share)
-                    if current_share is not None and baseline_share is not None else None
-                ),
-            })
+            rows.append(
+                {
+                    "label": label,
+                    "current_share": current_share,
+                    "baseline_share": baseline_share,
+                    "change_percentage_points": (
+                        100 * (current_share - baseline_share)
+                        if current_share is not None and baseline_share is not None
+                        else None
+                    ),
+                }
+            )
         changes[family] = rows
     return changes
 
@@ -76,13 +82,21 @@ def daily_comparison(records, *, end: datetime, scope: SummaryScope | None = Non
         ("baseline_7d", start - timedelta(days=7), start),
         ("baseline_30d", start - timedelta(days=30), start),
     ]:
-        selected = [r for r in values if record_timestamp(r) is not None
-                    and lower <= record_timestamp(r) < upper
-                    and record_matches_scope(r, scope)]
+        selected = [
+            r
+            for r in values
+            if record_timestamp(r) is not None
+            and lower <= record_timestamp(r) < upper
+            and record_matches_scope(r, scope)
+        ]
         analyzed = [r for r in selected if r.analysis.status == "analyzed"]
         summary = build_periodic_summary(
-            analyzed, project_id="ai26", window_start=lower, window_end=upper,
-            scope=scope, revisions=revisions,
+            analyzed,
+            project_id="ai26",
+            window_start=lower,
+            window_end=upper,
+            scope=scope,
+            revisions=revisions,
         )
         result[label] = {
             "summary": summary.model_dump(mode="json"),

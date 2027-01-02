@@ -54,7 +54,9 @@ def test_qwen_text_calls_disable_hidden_thinking_by_default(monkeypatch):
         "analysis.phase_1.social_semiotics.inference.urlopen",
         return_value=_reply("fine", "stop"),
     ) as send:
-        analyze_endpoint("prompt", "text", base_url="https://example.invalid/v1", model="qwen3.8-flash")
+        analyze_endpoint(
+            "prompt", "text", base_url="https://example.invalid/v1", model="qwen3.8-flash"
+        )
     assert json.loads(send.call_args.args[0].data)["enable_thinking"] is False
 
 
@@ -64,7 +66,9 @@ def test_qwen_thinking_can_be_enabled_deliberately(monkeypatch):
         "analysis.phase_1.social_semiotics.inference.urlopen",
         return_value=_reply("fine", "stop"),
     ) as send:
-        analyze_endpoint("prompt", "text", base_url="https://example.invalid/v1", model="qwen3.8-flash")
+        analyze_endpoint(
+            "prompt", "text", base_url="https://example.invalid/v1", model="qwen3.8-flash"
+        )
     assert json.loads(send.call_args.args[0].data)["enable_thinking"] is True
 
 

@@ -18,8 +18,16 @@ from analysis.simple import (
 )
 
 RECORDS = [
-    {"id": "s1", "title": "Minister defends AI plan", "text": "The minister said the reform is necessary."},
-    {"id": "s2", "title": "Opposition replies", "text": "The opposition called the reform reckless."},
+    {
+        "id": "s1",
+        "title": "Minister defends AI plan",
+        "text": "The minister said the reform is necessary.",
+    },
+    {
+        "id": "s2",
+        "title": "Opposition replies",
+        "text": "The opposition called the reform reckless.",
+    },
 ]
 
 
@@ -36,6 +44,7 @@ def reply(mapping):
 
 
 # --- phase 1 -------------------------------------------------------------------
+
 
 def test_phase1_returns_the_descriptive_keys_and_never_judges():
     fake = llm.fake(
@@ -59,6 +68,7 @@ def test_phase1_returns_the_descriptive_keys_and_never_judges():
 
 
 # --- phase 2 -------------------------------------------------------------------
+
 
 def test_phase2_uses_laclau_and_mouffe_only():
     prompt = phase2_discourse.PROMPT.lower()
@@ -92,6 +102,7 @@ def test_phase2_accepts_abstention():
 
 # --- phase 3: DNA --------------------------------------------------------------
 
+
 def test_dna_congruence_counts_shared_concepts_once_per_concept():
     statements = [
         {"actor": "A", "concept": "reform", "stance": "support"},
@@ -122,20 +133,36 @@ def test_dna_ignores_abstentions_in_both_networks():
 
 
 def test_dna_frequency_does_not_change_the_network():
-    once = [{"actor": "A", "concept": "reform", "stance": "support"}, {"actor": "B", "concept": "reform", "stance": "support"}]
+    once = [
+        {"actor": "A", "concept": "reform", "stance": "support"},
+        {"actor": "B", "concept": "reform", "stance": "support"},
+    ]
     ten_times = once + [{"actor": "A", "concept": "reform", "stance": "support"}] * 9
     assert phase3_dna.congruence(once) == phase3_dna.congruence(ten_times)
 
 
 # --- phase 3: SNA --------------------------------------------------------------
 
+
 def test_sna_records_the_tie_criterion_and_counts_degrees():
     fake = llm.fake(
         {
             "identities": [{"name": "minister", "type": "person", "quote": "the minister said"}],
             "ties": [
-                {"from": "minister", "to": "ministry", "domain": "employment", "verb": "leads", "quote": "x"},
-                {"from": "minister", "to": "reform", "domain": "advocacy", "verb": "defends", "quote": "y"},
+                {
+                    "from": "minister",
+                    "to": "ministry",
+                    "domain": "employment",
+                    "verb": "leads",
+                    "quote": "x",
+                },
+                {
+                    "from": "minister",
+                    "to": "reform",
+                    "domain": "advocacy",
+                    "verb": "defends",
+                    "quote": "y",
+                },
             ],
             "unconnected": [],
         }
@@ -156,11 +183,14 @@ def test_sna_co_mention_is_not_a_tie():
 
 # --- phase 3: controversy ------------------------------------------------------
 
+
 def test_controversy_declares_its_boundary_and_keeps_abstention_visible():
     fake = llm.fake(
         {
             "issues": ["is the reform necessary"],
-            "actors": [{"name": "minister", "claims": ["yes"], "weight": "high", "basis": "quoted twice"}],
+            "actors": [
+                {"name": "minister", "claims": ["yes"], "weight": "high", "basis": "quoted twice"}
+            ],
             "positions": [],
             "storyline": "A defended, B attacked.",
             "unmapped": ["no data from parliament"],
@@ -174,10 +204,16 @@ def test_controversy_declares_its_boundary_and_keeps_abstention_visible():
 
 # --- phase 3: RDF --------------------------------------------------------------
 
+
 def test_rdf_links_the_same_label_across_phases():
     results = {
         "phase1": [{"id": "s1", "result": {"participants": ["The Minister"], "modes": []}}],
-        "phase2": [{"id": "s1", "result": {"demands": ["minister"], "nodal_points": [], "empty_signifiers": []}}],
+        "phase2": [
+            {
+                "id": "s1",
+                "result": {"demands": ["minister"], "nodal_points": [], "empty_signifiers": []},
+            }
+        ],
     }
     graph = phase3_rdf.analyse(results)
     assert graph["cross_phase_links"] == 1  # "The Minister" == "minister" after normalisation
@@ -192,21 +228,47 @@ def test_rdf_ntriples_is_one_triple_per_line_and_escapes_quotes():
 
 # --- the runner ----------------------------------------------------------------
 
+
 def test_run_writes_every_requested_phase(tmp_path):
     fake = reply(
         {
-            "social semiotician": {"modes": ["text"], "participants": ["minister"], "setting": "",
-                                   "salience": [], "framing": "", "modality": "", "beyond_words": "",
-                                   "evidence": []},
-            "Laclau and": {"demands": ["reform"], "nodal_points": ["reform"], "equivalence_chain": [],
-                           "differences": [], "frontier": "", "empty_signifiers": [], "excluded": "",
-                           "sedimented": [], "abstained": [], "evidence": []},
-            "discourse network analysis": {"statements": [
-                {"actor": "minister", "concept": "reform", "stance": "support", "quote": "x"}],
-                "proposed_concepts": []},
+            "social semiotician": {
+                "modes": ["text"],
+                "participants": ["minister"],
+                "setting": "",
+                "salience": [],
+                "framing": "",
+                "modality": "",
+                "beyond_words": "",
+                "evidence": [],
+            },
+            "Laclau and": {
+                "demands": ["reform"],
+                "nodal_points": ["reform"],
+                "equivalence_chain": [],
+                "differences": [],
+                "frontier": "",
+                "empty_signifiers": [],
+                "excluded": "",
+                "sedimented": [],
+                "abstained": [],
+                "evidence": [],
+            },
+            "discourse network analysis": {
+                "statements": [
+                    {"actor": "minister", "concept": "reform", "stance": "support", "quote": "x"}
+                ],
+                "proposed_concepts": [],
+            },
             "relational sociology": {"identities": [], "ties": [], "unconnected": []},
-            "mapping one bounded controversy": {"issues": [], "actors": [], "positions": [],
-                                               "storyline": "", "unmapped": [], "position_taken": ""},
+            "mapping one bounded controversy": {
+                "issues": [],
+                "actors": [],
+                "positions": [],
+                "storyline": "",
+                "unmapped": [],
+                "position_taken": "",
+            },
         }
     )
     results = run.run(RECORDS[:1], phases=("dna", "sna", "controversy", "rdf"), ask=fake)

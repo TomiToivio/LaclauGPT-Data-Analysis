@@ -1,4 +1,5 @@
 """Opt-in study addenda. No scheduler, storage mutation or core prompt modification."""
+
 from __future__ import annotations
 
 import hashlib
@@ -73,8 +74,10 @@ def snapshot(entries: tuple[ContextEntry, ...], as_of: datetime) -> ContextSnaps
     if as_of.utcoffset() is None:
         raise ValueError("as_of must be timezone aware")
     eligible = tuple(
-        entry for entry in entries
-        if entry.observed_at <= as_of and entry.valid_from <= as_of
+        entry
+        for entry in entries
+        if entry.observed_at <= as_of
+        and entry.valid_from <= as_of
         and (entry.valid_to is None or as_of < entry.valid_to)
     )
     return ContextSnapshot(as_of=as_of, entries=eligible)

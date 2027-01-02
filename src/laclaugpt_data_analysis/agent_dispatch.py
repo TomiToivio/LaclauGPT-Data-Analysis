@@ -1,4 +1,5 @@
 """Wire durable AI26 tasks to the optional atomic Hermes dispatcher."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -30,9 +31,9 @@ class Dispatch:
 
 def durable_request(document: dict) -> Request:
     """Read the original immutable envelope, ignoring Mongo lifecycle metadata."""
-    return Request.model_validate({
-        key: document[key] for key in Request.model_fields if key in document
-    })
+    return Request.model_validate(
+        {key: document[key] for key in Request.model_fields if key in document}
+    )
 
 
 def _redis_errors() -> tuple[type[Exception], ...]:
@@ -108,5 +109,7 @@ def retry_due(*, registry, store, now: datetime, limit: int = 100) -> list[Dispa
     """One bounded scheduler cycle; the supervisor decides when to call it."""
     if registry is None:
         return []
-    return [dispatch(durable_request(document), registry=registry, store=store,
-                     now=now, scheduled=True) for document in store.due(now, limit=limit)]
+    return [
+        dispatch(durable_request(document), registry=registry, store=store, now=now, scheduled=True)
+        for document in store.due(now, limit=limit)
+    ]

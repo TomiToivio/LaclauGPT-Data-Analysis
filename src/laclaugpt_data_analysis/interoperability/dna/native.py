@@ -4,6 +4,7 @@ This is adapted from the predecessor repository's tested DNA 3.x adapter. The
 adapter writes new files only and keeps LaclauGPT semantics separate from DNA
 qualifiers. It is optional and has no effect on the normal analysis pipeline.
 """
+
 from __future__ import annotations
 
 import json
@@ -74,7 +75,7 @@ def _document_text(statement: DiscourseStatement, document_texts: dict[str, str]
 def _anchor(statement: DiscourseStatement, text: str) -> tuple[int, int, bool]:
     e = statement.evidence
     if e.start_char is not None and e.end_char is not None and e.end_char <= len(text):
-        exact = text[e.start_char:e.end_char] == e.quote if e.quote else e.exact
+        exact = text[e.start_char : e.end_char] == e.quote if e.quote else e.exact
         return e.start_char, e.end_char, exact
     if e.quote:
         start = text.find(e.quote)
@@ -86,16 +87,31 @@ def _anchor(statement: DiscourseStatement, text: str) -> tuple[int, int, bool]:
 def validate_dna_project(path: str | Path) -> dict[str, Any]:
     con = sqlite3.connect(f"file:{Path(path)}?mode=ro", uri=True)
     try:
-        tables = {row[0] for row in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-        required = {"SETTINGS", "DOCUMENTS", "STATEMENTTYPES", "VARIABLES", "STATEMENTS", "ENTITIES"}
+        tables = {
+            row[0] for row in con.execute("SELECT name FROM sqlite_master WHERE type='table'")
+        }
+        required = {
+            "SETTINGS",
+            "DOCUMENTS",
+            "STATEMENTTYPES",
+            "VARIABLES",
+            "STATEMENTS",
+            "ENTITIES",
+        }
         missing = sorted(required - tables)
-        version_row = con.execute("SELECT Value FROM SETTINGS WHERE Property='version'").fetchone() if "SETTINGS" in tables else None
+        version_row = (
+            con.execute("SELECT Value FROM SETTINGS WHERE Property='version'").fetchone()
+            if "SETTINGS" in tables
+            else None
+        )
         version = str(version_row[0]) if version_row else "unknown"
         return {
-            "valid": not missing and (version == "unknown" or version.startswith(SUPPORTED_SCHEMA_PREFIXES)),
+            "valid": not missing
+            and (version == "unknown" or version.startswith(SUPPORTED_SCHEMA_PREFIXES)),
             "version": version,
             "missing_tables": missing,
-            "supported_version": version == "unknown" or version.startswith(SUPPORTED_SCHEMA_PREFIXES),
+            "supported_version": version == "unknown"
+            or version.startswith(SUPPORTED_SCHEMA_PREFIXES),
         }
     finally:
         con.close()
@@ -120,20 +136,33 @@ def export_dna_project(
         for ddl in _DDL:
             cur.execute(ddl)
         cur.execute("INSERT INTO SETTINGS VALUES (?, ?)", ("version", "3.0.7"))
-        cur.execute("INSERT INTO SETTINGS VALUES (?, ?)", ("date", datetime.now(timezone.utc).date().isoformat()))
+        cur.execute(
+            "INSERT INTO SETTINGS VALUES (?, ?)",
+            ("date", datetime.now(timezone.utc).date().isoformat()),
+        )
         cur.execute("INSERT INTO CODERS(ID,Name,Password) VALUES (1,'LaclauGPT','')")
-        cur.execute("INSERT INTO STATEMENTTYPES(Label,Red,Green,Blue) VALUES (?,?,?,?)", (statement_type, 120, 120, 120))
+        cur.execute(
+            "INSERT INTO STATEMENTTYPES(Label,Red,Green,Blue) VALUES (?,?,?,?)",
+            (statement_type, 120, 120, 120),
+        )
         st_id = int(cur.lastrowid)
         var_ids: dict[str, int] = {}
         for name, dtype in _VARIABLES.items():
-            cur.execute("INSERT INTO VARIABLES(Variable,DataType,StatementTypeId) VALUES (?,?,?)", (name, dtype, st_id))
+            cur.execute(
+                "INSERT INTO VARIABLES(Variable,DataType,StatementTypeId) VALUES (?,?,?)",
+                (name, dtype, st_id),
+            )
             var_ids[name] = int(cur.lastrowid)
 
         entities: dict[tuple[str, str], int] = {}
+
         def entity(variable: str, value: str) -> int:
             key = (variable, value)
             if key not in entities:
-                cur.execute("INSERT INTO ENTITIES(VariableId,Value) VALUES (?,?)", (var_ids[variable], value[:190]))
+                cur.execute(
+                    "INSERT INTO ENTITIES(VariableId,Value) VALUES (?,?)",
+                    (var_ids[variable], value[:190]),
+                )
                 entities[key] = int(cur.lastrowid)
             return entities[key]
 
@@ -143,12 +172,23 @@ def export_dna_project(
                 text = _document_text(statement, texts)
                 cur.execute(
                     "INSERT INTO DOCUMENTS(Title,Text,Coder,Source,Section,Type,Date) VALUES (?,?,?,?,?,?,?)",
-                    (statement.source_url[:190], text, 1, statement.source_url[:190], statement.collection_id or "", "laclaugpt", _epoch(statement.timestamp)),
+                    (
+                        statement.source_url[:190],
+                        text,
+                        1,
+                        statement.source_url[:190],
+                        statement.collection_id or "",
+                        "laclaugpt",
+                        _epoch(statement.timestamp),
+                    ),
                 )
                 documents[statement.source_url] = int(cur.lastrowid)
             text = _document_text(statement, texts)
             start, stop, exact = _anchor(statement, text)
-            cur.execute("INSERT INTO STATEMENTS(StatementTypeId,DocumentId,Start,Stop,Coder) VALUES (?,?,?,?,1)", (st_id, documents[statement.source_url], start, stop))
+            cur.execute(
+                "INSERT INTO STATEMENTS(StatementTypeId,DocumentId,Start,Stop,Coder) VALUES (?,?,?,?,1)",
+                (st_id, documents[statement.source_url], start, stop),
+            )
             sid = int(cur.lastrowid)
             # DNA's native model distinguishes people and organizations.
             # Preserve the legacy generic actor field as an additional
@@ -171,7 +211,10 @@ def export_dna_project(
                 if not value and variable in {"person", "organization"}:
                     continue
                 eid = entity(variable, value)
-                cur.execute("INSERT INTO DATASHORTTEXT(StatementId,VariableId,Entity) VALUES (?,?,?)", (sid, var_ids[variable], eid))
+                cur.execute(
+                    "INSERT INTO DATASHORTTEXT(StatementId,VariableId,Entity) VALUES (?,?,?)",
+                    (sid, var_ids[variable], eid),
+                )
             metadata = {
                 "actor_id": statement.actor_id,
                 "person_id": statement.person_id,
@@ -192,7 +235,10 @@ def export_dna_project(
                 "evidence": statement.evidence.quote,
                 "metadata_json": json.dumps(metadata, ensure_ascii=False, sort_keys=True),
             }.items():
-                cur.execute("INSERT INTO DATALONGTEXT(StatementId,VariableId,Value) VALUES (?,?,?)", (sid, var_ids[variable], value))
+                cur.execute(
+                    "INSERT INTO DATALONGTEXT(StatementId,VariableId,Value) VALUES (?,?,?)",
+                    (sid, var_ids[variable], value),
+                )
             # DNA agreement is genuinely binary: support=1, reject=0. Missing or
             # ambiguous agreement remains missing instead of being coerced to support.
             if statement.agreement is not None:
@@ -201,7 +247,11 @@ def export_dna_project(
                     (sid, var_ids["agreement"], 1 if statement.agreement else 0),
                 )
         con.commit()
-        return {"documents": len(documents), "statements": len(statements), "entities": len(entities)}
+        return {
+            "documents": len(documents),
+            "statements": len(statements),
+            "entities": len(entities),
+        }
     except Exception:
         con.rollback()
         con.close()
@@ -219,11 +269,20 @@ def import_dna_documents(path: str | Path) -> list[dict[str, Any]]:
     try:
         return [
             {
-                "dna_document_id": str(row[0]), "title": row[1], "text": row[2],
-                "author": row[3], "source": row[4], "section": row[5], "type": row[6],
-                "timestamp": datetime.fromtimestamp(row[7], tz=timezone.utc).isoformat() if row[7] else None,
+                "dna_document_id": str(row[0]),
+                "title": row[1],
+                "text": row[2],
+                "author": row[3],
+                "source": row[4],
+                "section": row[5],
+                "type": row[6],
+                "timestamp": datetime.fromtimestamp(row[7], tz=timezone.utc).isoformat()
+                if row[7]
+                else None,
             }
-            for row in con.execute("SELECT ID,Title,Text,Author,Source,Section,Type,Date FROM DOCUMENTS ORDER BY ID")
+            for row in con.execute(
+                "SELECT ID,Title,Text,Author,Source,Section,Type,Date FROM DOCUMENTS ORDER BY ID"
+            )
         ]
     finally:
         con.close()
@@ -251,8 +310,7 @@ def import_dna_statements(
     con.row_factory = sqlite3.Row
     try:
         statement_types = {
-            row["ID"]: row["Label"]
-            for row in con.execute("SELECT ID, Label FROM STATEMENTTYPES")
+            row["ID"]: row["Label"] for row in con.execute("SELECT ID, Label FROM STATEMENTTYPES")
         }
         present = [
             row["StatementTypeId"]
@@ -293,14 +351,22 @@ def import_dna_statements(
             vid = variables.get(name)
             if vid is None:
                 return ""
-            row = con.execute("SELECT Value FROM DATALONGTEXT WHERE StatementId=? AND VariableId=?", (statement_id, vid)).fetchone()
+            row = con.execute(
+                "SELECT Value FROM DATALONGTEXT WHERE StatementId=? AND VariableId=?",
+                (statement_id, vid),
+            ).fetchone()
             return str(row[0]) if row else ""
+
         def short_value(statement_id: int, name: str) -> str:
             vid = variables.get(name)
             if vid is None:
                 return ""
-            row = con.execute("SELECT e.Value FROM DATASHORTTEXT d JOIN ENTITIES e ON e.ID=d.Entity WHERE d.StatementId=? AND d.VariableId=?", (statement_id, vid)).fetchone()
+            row = con.execute(
+                "SELECT e.Value FROM DATASHORTTEXT d JOIN ENTITIES e ON e.ID=d.Entity WHERE d.StatementId=? AND d.VariableId=?",
+                (statement_id, vid),
+            ).fetchone()
             return str(row[0]) if row else ""
+
         def boolean_value(statement_id: int, name: str) -> bool | None:
             vid = variables.get(name)
             if vid is None:
@@ -320,10 +386,17 @@ def import_dna_statements(
             metadata_raw = long_value(row["ID"], "metadata_json")
             metadata = json.loads(metadata_raw) if metadata_raw else {}
             quote = long_value(row["ID"], "evidence")
-            source_url = long_value(row["ID"], "source_url") or row["Source"] or f"dna:document:{row['ID']}"
-            exact = 0 <= row["Start"] < row["Stop"] <= len(row["Text"]) and (not quote or row["Text"][row["Start"]:row["Stop"]] == quote)
+            source_url = (
+                long_value(row["ID"], "source_url") or row["Source"] or f"dna:document:{row['ID']}"
+            )
+            exact = 0 <= row["Start"] < row["Stop"] <= len(row["Text"]) and (
+                not quote or row["Text"][row["Start"] : row["Stop"]] == quote
+            )
             provenance = dict(metadata.get("provenance") or {})
-            provenance["dna_import"] = {"schema_version": status["version"], "human_coded": human_coded}
+            provenance["dna_import"] = {
+                "schema_version": status["version"],
+                "human_coded": human_coded,
+            }
             agreement = boolean_value(row["ID"], "agreement")
             stance = short_value(row["ID"], "stance")
             if not stance and agreement is not None:
@@ -332,31 +405,39 @@ def import_dna_statements(
             organization_name = short_value(row["ID"], "organization")
             legacy_actor_name = short_value(row["ID"], "actor")
             actor_name = person_name or organization_name or legacy_actor_name
-            result.append(DiscourseStatement(
-                statement_id=long_value(row["ID"], "statement_id") or f"dna:{row['ID']}",
-                source_url=source_url,
-                source_record_id=metadata.get("source_record_id"),
-                actor_id=metadata.get("actor_id") or actor_name,
-                actor_name=actor_name,
-                person_id=metadata.get("person_id"),
-                person_name=person_name or None,
-                organization_id=metadata.get("organization_id"),
-                organization_name=organization_name or None,
-                concept_id=metadata.get("concept_id") or short_value(row["ID"], "concept"),
-                concept_label=short_value(row["ID"], "concept"),
-                concept_type=short_value(row["ID"], "concept_type") or "concept",
-                stance=stance or "unknown",
-                agreement=agreement,
-                relation_type=short_value(row["ID"], "relation_type") or None,
-                timestamp=datetime.fromtimestamp(row["Date"], tz=timezone.utc) if row["Date"] else None,
-                evidence=EvidenceSpan(quote=quote, start_char=row["Start"], end_char=row["Stop"], exact=exact),
-                coder_type="human" if human_coded else metadata.get("coder_type", "dna"),
-                coder_id_or_model=metadata.get("coder_id_or_model"),
-                confidence=metadata.get("confidence"),
-                codebook_version=metadata.get("codebook_version"),
-                validation_status="validated" if human_coded else metadata.get("validation_status", "provisional"),
-                provenance=provenance,
-            ))
+            result.append(
+                DiscourseStatement(
+                    statement_id=long_value(row["ID"], "statement_id") or f"dna:{row['ID']}",
+                    source_url=source_url,
+                    source_record_id=metadata.get("source_record_id"),
+                    actor_id=metadata.get("actor_id") or actor_name,
+                    actor_name=actor_name,
+                    person_id=metadata.get("person_id"),
+                    person_name=person_name or None,
+                    organization_id=metadata.get("organization_id"),
+                    organization_name=organization_name or None,
+                    concept_id=metadata.get("concept_id") or short_value(row["ID"], "concept"),
+                    concept_label=short_value(row["ID"], "concept"),
+                    concept_type=short_value(row["ID"], "concept_type") or "concept",
+                    stance=stance or "unknown",
+                    agreement=agreement,
+                    relation_type=short_value(row["ID"], "relation_type") or None,
+                    timestamp=datetime.fromtimestamp(row["Date"], tz=timezone.utc)
+                    if row["Date"]
+                    else None,
+                    evidence=EvidenceSpan(
+                        quote=quote, start_char=row["Start"], end_char=row["Stop"], exact=exact
+                    ),
+                    coder_type="human" if human_coded else metadata.get("coder_type", "dna"),
+                    coder_id_or_model=metadata.get("coder_id_or_model"),
+                    confidence=metadata.get("confidence"),
+                    codebook_version=metadata.get("codebook_version"),
+                    validation_status="validated"
+                    if human_coded
+                    else metadata.get("validation_status", "provisional"),
+                    provenance=provenance,
+                )
+            )
         return result
     finally:
         con.close()
@@ -370,6 +451,15 @@ def import_dna_concepts(path: str | Path, variable: str = "concept") -> list[dic
             "SELECT DISTINCT e.Value FROM ENTITIES e JOIN VARIABLES v ON v.ID=e.VariableId WHERE v.Variable=? ORDER BY e.Value",
             (variable,),
         )
-        return [{"label": str(row[0]), "type": "concept", "source": "human_dna_coding", "status": "provisional"} for row in rows if row[0]]
+        return [
+            {
+                "label": str(row[0]),
+                "type": "concept",
+                "source": "human_dna_coding",
+                "status": "provisional",
+            }
+            for row in rows
+            if row[0]
+        ]
     finally:
         con.close()
