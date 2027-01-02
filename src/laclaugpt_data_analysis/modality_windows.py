@@ -57,6 +57,12 @@ class ModalityLimits:
 
     @classmethod
     def from_env(cls, env: dict[str, str] | None = None) -> ModalityLimits:
+        """Read modality limits from environment variables (or test override dict).
+
+        Uses ``LACLAUGPT_MAX_MEDIA_SECONDS`` and ``LACLAUGPT_MAX_IMAGES`` by default;
+        raises :class:`BudgetError` on invalid values. An empty dict returns the 
+        configured defaults.
+        """
         source = os.environ if env is None else env
         values: dict[str, int] = {}
         for name, env_name in (
@@ -250,6 +256,12 @@ class ImageCandidate:
 
 @dataclass(frozen=True, slots=True)
 class ImageSelection:
+    """The deterministic outcome of image selection for a multimodal prompt window.
+
+    Records which candidate was chosen (if any), the selection policy applied,
+    the reason in plain language, and how many candidates were considered. Used
+    by stage coverage dashboards to verify that not every item had an image.
+    """
     selected: ImageCandidate | None
     policy: str
     reason: str

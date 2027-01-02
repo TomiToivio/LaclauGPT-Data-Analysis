@@ -32,12 +32,21 @@ from .storage import artifact_store, cache, record_store
 
 
 class CheckpointConfig(BaseModel):
+    """How often to write durable checkpoint CSVs during a reprocessing run."""
+
     every_records: int = Field(default=25, ge=1)
     every_seconds: int = Field(default=600, ge=30)
     retain: int = Field(default=8, ge=1)
 
 
 class ReprocessingConfig(BaseModel):
+    """Configuration for a single project's restricted reprocessing run.
+
+    Reads from YAML or JSON. The manifest field points to a JSONL/JSON list of
+    CanonicalRecords; the codebook supplies classification vocabulary and rules.
+    All other fields control model selection, prompt versioning, preprocessor hooks,
+    Redis lease behaviour, checkpoint frequency, and post-run cleanup.
+    """
     project_id: str
     project_profile: str = "generic"
     manifest: str
@@ -54,6 +63,7 @@ class ReprocessingConfig(BaseModel):
 
 
 def load_reprocessing_config(path: str | Path) -> ReprocessingConfig:
+    """Load a ReprocessingConfig from a YAML file on the filesystem."""
     payload = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
     return ReprocessingConfig.model_validate(payload)
 
@@ -82,6 +92,7 @@ def _load_hook(
 
 
 def load_manifest(path: str | Path) -> list[CanonicalRecord]:
+    """Load a manifest of CanonicalRecords from JSONL, NDJSON, or JSON."""
     source = Path(path)
     records: list[CanonicalRecord] = []
     if source.suffix.casefold() in {".jsonl", ".ndjson"}:
@@ -179,6 +190,8 @@ class AtomicCheckpointWriter:
 
 @dataclass
 class RunSummary:
+    """Counts for one restricted reprocessing run iteration."""
+
     project_id: str
     processed: int = 0
     skipped: int = 0
@@ -186,6 +199,12 @@ class RunSummary:
 
 
 class ReprocessingEngine:
+    """Restricted reprocessing engine for CSC Roihu batch hosts.
+
+    Orchestrates loading manifests, staging media objects, running the canonical
+    pipeline over each record, and writing checkpoint CSVs. Uses Redis for best-effort
+    lease deduplication so two concurrent workers never reprocess the same source.
+    """
     def __init__(self, settings: Settings, config: ReprocessingConfig):
         if settings.project_id != config.project_id:
             raise ValueError("runtime project_id must match restricted reprocessing config")
@@ -268,6 +287,13 @@ class ReprocessingEngine:
         start: int = 0,
         stop: int | None = None,
     ) -> RunSummary:
+        """Execute restricted reprocessing over a slice of the manifest.
+
+        Iterates ``records[start:stop]``, skips items already marked as analysed
+        (unless ``force=True`` or still held by another worker's lease), runs the
+        canonical pipeline on each, and writes checkpoints after every
+        :attr:`CheckpointConfig.every_records` processed items. Returns summary counts.
+        """
         summary = RunSummary(project_id=self.config.project_id)
         selected = records[start:stop]
         for record in selected:
