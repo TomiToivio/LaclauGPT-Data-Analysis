@@ -1,5 +1,8 @@
 # AI26 Step 0: the local relevance gate (#597)
 
+**Related Step 0 documents:** [`AI26_STEP0_RELEVANCE_GATE.md`](AI26_STEP0_RELEVANCE_GATE.md) · [`STAGE0_AI26_LOCAL.md`](STAGE0_AI26_LOCAL.md) · [`STAGE0_CLI_AND_DISPATCH.md`](STAGE0_CLI_AND_DISPATCH.md) · [`STAGE0_SWITCHES_AND_REVIEW.md`](STAGE0_SWITCHES_AND_REVIEW.md) · [`STAGE_0_PREPROCESSING.md`](STAGE_0_PREPROCESSING.md) · [`EP24_COMPATIBLE_STAGE0_1.md`](stage0/EP24_COMPATIBLE_STAGE0_1.md) · [`EU_PARLIAMENTARY_ARENA.md`](stage0/EU_PARLIAMENTARY_ARENA.md).
+
+
 Before analysis steps 1–9, every collected item is classified `relevant` or `non_relevant` by a local decision model through Ollama's typed `/v1/systemone` endpoint. Only relevant items reach the pipeline. Excluded items stay in the store with the decision that excluded them.
 
 ## The worker gate

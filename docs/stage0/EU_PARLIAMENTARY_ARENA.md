@@ -1,5 +1,8 @@
 # The European Union parliamentary arena (#313)
 
+**Related Step 0 documents:** [`AI26_STEP0_RELEVANCE_GATE.md`](../AI26_STEP0_RELEVANCE_GATE.md) · [`STAGE0_AI26_LOCAL.md`](../STAGE0_AI26_LOCAL.md) · [`STAGE0_CLI_AND_DISPATCH.md`](../STAGE0_CLI_AND_DISPATCH.md) · [`STAGE0_SWITCHES_AND_REVIEW.md`](../STAGE0_SWITCHES_AND_REVIEW.md) · [`STAGE_0_PREPROCESSING.md`](../STAGE_0_PREPROCESSING.md) · [`EP24_COMPATIBLE_STAGE0_1.md`](EP24_COMPATIBLE_STAGE0_1.md) · [`EU_PARLIAMENTARY_ARENA.md`](EU_PARLIAMENTARY_ARENA.md).
+
+
 Status: reviewable example policy and code support; **not activated**. The active policy lives in
 the private runtime configuration. This document says what the arena is, why it differs from AI26,
 and which parts are machine-checked.

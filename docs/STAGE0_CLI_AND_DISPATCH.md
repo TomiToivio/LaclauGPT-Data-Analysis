@@ -1,5 +1,8 @@
 # Stage 0 extensions: policy file, CLI and dispatch preflight (#841)
 
+**Related Step 0 documents:** [`AI26_STEP0_RELEVANCE_GATE.md`](AI26_STEP0_RELEVANCE_GATE.md) · [`STAGE0_AI26_LOCAL.md`](STAGE0_AI26_LOCAL.md) · [`STAGE0_CLI_AND_DISPATCH.md`](STAGE0_CLI_AND_DISPATCH.md) · [`STAGE0_SWITCHES_AND_REVIEW.md`](STAGE0_SWITCHES_AND_REVIEW.md) · [`STAGE_0_PREPROCESSING.md`](STAGE_0_PREPROCESSING.md) · [`EP24_COMPATIBLE_STAGE0_1.md`](stage0/EP24_COMPATIBLE_STAGE0_1.md) · [`EU_PARLIAMENTARY_ARENA.md`](stage0/EU_PARLIAMENTARY_ARENA.md).
+
+
 Stage 0 itself is documented in `stage0/` and the parent specification (#273). This note covers the
 three things added for #841 — a versioned policy file, a command line, and the checks that must pass
 before a record may start Stage 1 — plus the optional adapters and what they may not do.

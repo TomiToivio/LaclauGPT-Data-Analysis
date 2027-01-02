@@ -1,5 +1,8 @@
 # EP24-compatible Stage 0–1 contract — proposal for review (#866)
 
+**Related Step 0 documents:** [`AI26_STEP0_RELEVANCE_GATE.md`](../AI26_STEP0_RELEVANCE_GATE.md) · [`STAGE0_AI26_LOCAL.md`](../STAGE0_AI26_LOCAL.md) · [`STAGE0_CLI_AND_DISPATCH.md`](../STAGE0_CLI_AND_DISPATCH.md) · [`STAGE0_SWITCHES_AND_REVIEW.md`](../STAGE0_SWITCHES_AND_REVIEW.md) · [`STAGE_0_PREPROCESSING.md`](../STAGE_0_PREPROCESSING.md) · [`EP24_COMPATIBLE_STAGE0_1.md`](EP24_COMPATIBLE_STAGE0_1.md) · [`EU_PARLIAMENTARY_ARENA.md`](EU_PARLIAMENTARY_ARENA.md).
+
+
 **Status: review-only. Not activated.** Nothing in the live pipeline imports `ep24_compat`, no prompt in this
 contract is wired to a stage, and no collection has been written. The module is inert until someone reviews and
 wires it.
