@@ -308,6 +308,7 @@ def _load_records(path: str | Path) -> list[CanonicalRecord]:
 def main(argv: list[str] | None = None) -> int:
     """CLI tool to run EP24 reprocessing on a live study checkout."""
     parser = argparse.ArgumentParser(prog="laclaugpt-ep24")
+    sub = parser.add_subparsers(dest="command", required=True)
 
     merge = sub.add_parser("merge-codebooks")
     merge.add_argument("--public", required=True)

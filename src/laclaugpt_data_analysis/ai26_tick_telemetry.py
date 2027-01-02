@@ -291,6 +291,10 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         description="Record sanitized AI26 cron outcome in private JSONL"
     )
+    parser.add_argument("--path", type=Path, required=True)
+    parser.add_argument(
+        "--stage", required=True, choices=("preflight", "check", "lock", "worker", "complete")
+    )
     parser.add_argument("--exit-code", type=int, required=True)
     parser.add_argument("--check-only", action="store_true")
     parser.add_argument("--worker-status", default="")
