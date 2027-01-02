@@ -74,6 +74,7 @@ def parse_output(phase: str, raw: str) -> dict:
 
 
 def analyze_core(phase: str, content: str, analyze) -> dict:
+    """Run the prompt through *analyze* and return a validated structured result."""
     prompt = system_prompt(phase)
     result = parse_output(phase, analyze(prompt, content))
     return {

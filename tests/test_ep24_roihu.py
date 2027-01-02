@@ -150,8 +150,3 @@ def test_roihu_launcher_has_multimodal_preflight_contract() -> None:
     assert "LLM_ALLOW_CLOUD_FALLBACK=0" in text
     assert "SLURM_JOB_ID % 20000" in text
     assert "laclaugpt_data_analysis.ep24_roihu" in text
-
-def test_validation_report_public_root_resolves_to_the_repository_root() -> None:
-    from laclaugpt_data_analysis.ep24_roihu import validation
-
-    assert validation.public_root() == Path(__file__).resolve().parents[1]

@@ -32,13 +32,6 @@ class RecordStore(Protocol):
 
 
 class CsvStore:
-    """Local CSV-backed record store (single-machine, no network dependency).
-
-    Reads return an empty list when the file is missing; writes create parent
-    directories automatically. Header columns follow first-write order -- if rows
-    carry different keys, every unique key appears exactly once in the header.
-    """
-
     def __init__(self, path: str | Path):
         self.path = Path(path)
 
@@ -62,13 +55,6 @@ class CsvStore:
 
 
 class SqliteStore:
-    """Local SQLite-backed record store for research data on a single machine.
-
-    Each row stores one JSON serialised record in a ``payload TEXT`` column;
-    the primary key is an auto-increment integer. Read wipes then replaces
-    all rows so the table always reflects the last write atomically.
-    """
-
     def __init__(self, path: str | Path, table: str = "analysis_records"):
         self.path = Path(path)
         self.table = table
@@ -160,45 +146,22 @@ class MongoStore:
                 }
             # Stage results are independently owned. Update each named stage atomically
             # so a partial write cannot erase sibling stages or intermediate evidence.
-            self._extract_intermediate_fields(payload)
+            intermediate = payload.get("intermediate")
+            if isinstance(intermediate, Mapping) and isinstance(
+                intermediate.get("stage_outputs"), Mapping
+            ):
+                del payload["intermediate"]
+                for name, value in intermediate.items():
+                    if "." in name or name.startswith("$") or not name:
+                        raise ValueError("invalid intermediate field name")
+                    if name != "stage_outputs":
+                        payload[f"intermediate.{name}"] = value
+                        continue
+                    for stage, output in value.items():
+                        if not stage or "." in stage or stage.startswith("$"):
+                            raise ValueError("invalid stage output name")
+                        payload[f"intermediate.stage_outputs.{stage}"] = output
             self.collection.update_one(identity, {"$set": payload}, upsert=True)
-
-    def _validate_field_name(self, name: str) -> None:
-        """Raise ValueError when *name* is illegal as a MongoDB field."""
-        if "." in name or name.startswith("$") or not name:
-            raise ValueError("invalid intermediate field name")
-
-    def _apply_intermediate_entry(self, payload: dict[str, Any], name: str, value: Any) -> None:
-        """Expand a single intermediate entry into dotted-field paths.
-
-        Top-level intermediate keys (except ``stage_outputs``) are spread
-        under ``intermediate.<name>``; ``stage_outputs`` entries become
-        ``intermediate.stage_outputs.<stage>`` with full validation.
-        """
-        if name != "stage_outputs":
-            self._validate_field_name(name)
-            payload["intermediate." + name] = value
-            return
-        if isinstance(value, Mapping):
-            for stage, output in value.items():
-                if not stage or "." in stage or stage.startswith("$"):
-                    raise ValueError("invalid stage output name")
-                payload["intermediate.stage_outputs." + stage] = output
-
-    def _extract_intermediate_fields(self, payload: dict[str, Any]) -> None:
-        """Spread all intermediate sub-fields under their dotted keys.
-
-        Called after removing ``"intermediate"`` from *payload*; mutates
-        *payload* in-place.
-        """
-        intermediate = payload.get("intermediate")
-        if not isinstance(intermediate, Mapping):
-            return
-        if "stage_outputs" not in intermediate:
-            return
-        del payload["intermediate"]
-        for name, value in intermediate.items():
-            self._apply_intermediate_entry(payload, name, value)
 
 
 class LocalArtifactStore:
@@ -467,12 +430,6 @@ def redis_client(
 
 
 class MemoryCache:
-    """In-process dict-based cache (ephemeral -- survives only within one Python process).
-
-    Used for fast lookup of short-lived intermediaries during stage execution;
-    never relied on across restarts or between workers.
-    """
-
     def __init__(self):
         self.values: dict[str, str] = {}
 
@@ -484,13 +441,6 @@ class MemoryCache:
 
 
 class RedisCache:
-    """Distributed in-memory cache backed by Redis, keyed by ``namespace:key``.
-
-    All namespaces are namespaced under a project-scoped prefix set at
-    construction time so two deployments sharing a Redis instance do not
-    collide. Raises ``RuntimeError`` if the ``redis`` package is unavailable.
-    """
-
     def __init__(self, url: str, namespace: str):
         if importlib.util.find_spec("redis") is None:
             raise RuntimeError("Redis support requires: pip install '.[remote]'")
@@ -572,27 +522,6 @@ def resolved_storage_backend(settings: Settings) -> str:
 
 
 def record_store(settings: Settings, name: str = "analysis") -> RecordStore:
-    """Return a :class:`RecordStore` adapter for the configured data backend.
-
-    Instantiates either :class:`CsvStore`, :class:`SqliteStore`, or
-    :class:`MongoStore` depending on what ``resolved_storage_backend`` returns.
-    The *name* parameter controls the file/table/collection identifier.
-
-    Parameters
-    ----------
-    settings : Settings
-        Runtime configuration object read from environment variables.
-    name : str, default ``"analysis"``
-        Identifier fragment used as CSV filename, SQLite table prefix, and
-        MongoDB collection namespace suffix.
-
-    Returns
-    -------
-    RecordStore
-        A concrete store instance matching the effective backend (CSV, SQLite,
-        or MongoDB).  Callers use the :class:`RecordStore` Protocol interface
-        uniformly regardless of which implementation is returned.
-    """
     backend = resolved_storage_backend(settings)
     if backend == "csv":
         return CsvStore(settings.data_dir / f"{name}.csv")
@@ -609,29 +538,6 @@ def record_store(settings: Settings, name: str = "analysis") -> RecordStore:
 
 
 def artifact_store(settings: Settings):
-    """Return an artifact :class:`LocalArtifactStore` or :class:`S3ArtifactStore`.
-
-    The *object_backend* setting (``"local"`` or ``"s3"``) determines which
-    implementation is returned.  An S3-backed store requires
-    ``LACLAUGPT_S3_BUCKET`` to be configured; a missing bucket raises.
-
-    Parameters
-    ----------
-    settings : Settings
-        Runtime configuration read from environment variables.
-
-    Returns
-    -------
-    LocalArtifactStore | S3ArtifactStore
-        A concrete store that supports put/get text and binary blobs plus
-        file upload/download by key name.
-
-    Raises
-    ------
-    ValueError
-        When ``settings.object_backend`` is neither ``"local"`` nor ``"s3"``,
-        or when ``"s3"`` is requested but ``LACLAUGPT_S3_BUCKET`` is unset.
-    """
     if settings.object_backend == "local":
         return LocalArtifactStore(settings.artifact_dir)
     if settings.object_backend == "s3":
@@ -651,26 +557,6 @@ def artifact_store(settings: Settings):
 
 
 def cache_store(settings: Settings):
-    """Return an in-process :class:`MemoryCache` or a :class:`RedisCache`.
-
-    Parameters
-    ----------
-    settings : Settings
-        Runtime configuration; ``cache_backend`` selects ``"memory"`` or
-        ``"redis"``.  When redis is selected, ``LACLAUGPT_REDIS_URL`` must be
-        set.
-
-    Returns
-    -------
-    MemoryCache | RedisCache
-        A concrete cache supporting synchronous get/set by string key.
-
-    Raises
-    ------
-    ValueError
-        When ``cache_backend`` is neither ``"memory"`` nor ``"redis"``, or when
-        ``"redis"`` is requested but no URL is configured.
-    """
     if settings.cache_backend == "memory":
         return MemoryCache()
     if settings.cache_backend == "redis":
