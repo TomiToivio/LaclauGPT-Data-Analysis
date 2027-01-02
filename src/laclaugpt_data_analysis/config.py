@@ -218,7 +218,48 @@ class Settings:
             self.data_path(*relative.split("/")).mkdir(parents=True, exist_ok=True)
 
 
-def load_settings() -> Settings:
+def _validation_errors(settings: Settings) -> list[str]:
+    """Collect every configuration rule that fails, by name.
+
+    One pass names all of them, so an operator sees every broken setting of a run at once
+    rather than fixing them one deploy at a time.
+    """
+    errors = settings.deployment_profile.validate()
+    if settings.storage_backend.casefold() not in {"auto", "mongodb", "csv", "sqlite"}:
+        errors.append(f"unsupported storage backend: {settings.storage_backend}")
+    if settings.rag_mode.casefold() not in {"none", "vector", "graph", "hybrid"}:
+        errors.append(f"unsupported RAG mode: {settings.rag_mode}")
+    if settings.rag_backend.casefold() not in {"mongodb", "neo4j", "none"}:
+        errors.append(f"unsupported RAG backend: {settings.rag_backend}")
+    if settings.rag_top_k < 1:
+        errors.append("RAG top_k must be >= 1")
+    if settings.rag_graph_depth < 1 or settings.rag_graph_depth > 5:
+        errors.append("RAG graph depth must be between 1 and 5")
+    if (
+        settings.rag_enabled
+        and settings.rag_mode.casefold() in {"vector", "hybrid"}
+        and not settings.embedding_model
+    ):
+        errors.append("vector/hybrid RAG requires LACLAUGPT_EMBEDDING_MODEL")
+    if settings.storage_backend.casefold() == "mongodb" and not settings.mongo_url:
+        errors.append(
+            "storage_backend=mongodb requires LACLAUGPT_MONGODB_URI or LACLAUGPT_MONGO_URL"
+        )
+    if settings.s3_signature_version.casefold() not in {"s3", "s3v4"}:
+        errors.append("S3 signature version must be s3 or s3v4")
+    if settings.s3_addressing_style.casefold() not in {"auto", "virtual", "path"}:
+        errors.append("S3 addressing style must be auto, virtual, or path")
+    if settings.periodic_summary_interval_hours < 1:
+        errors.append("periodic summary interval hours must be >= 1")
+    if settings.periodic_summary_history_context < 0:
+        errors.append("periodic summary history context must be >= 0")
+    if not settings.periodic_summary_scopes:
+        errors.append("periodic summary scopes must not be empty")
+    return errors
+
+
+def _settings_from_env() -> Settings:
+    """Build the Settings object from the environment, with its defaults in view."""
     collection_data = _env("COLLECTION_DATA_DIR")
     scratch = _env("SCRATCH_DIR")
     settings = Settings(
@@ -303,37 +344,13 @@ def load_settings() -> Settings:
         ),
         castells_enabled=_bool_env("CASTELLS_ENABLED", False),
     )
-    errors = settings.deployment_profile.validate()
-    if settings.storage_backend.casefold() not in {"auto", "mongodb", "csv", "sqlite"}:
-        errors.append(f"unsupported storage backend: {settings.storage_backend}")
-    if settings.rag_mode.casefold() not in {"none", "vector", "graph", "hybrid"}:
-        errors.append(f"unsupported RAG mode: {settings.rag_mode}")
-    if settings.rag_backend.casefold() not in {"mongodb", "neo4j", "none"}:
-        errors.append(f"unsupported RAG backend: {settings.rag_backend}")
-    if settings.rag_top_k < 1:
-        errors.append("RAG top_k must be >= 1")
-    if settings.rag_graph_depth < 1 or settings.rag_graph_depth > 5:
-        errors.append("RAG graph depth must be between 1 and 5")
-    if (
-        settings.rag_enabled
-        and settings.rag_mode.casefold() in {"vector", "hybrid"}
-        and not settings.embedding_model
-    ):
-        errors.append("vector/hybrid RAG requires LACLAUGPT_EMBEDDING_MODEL")
-    if settings.storage_backend.casefold() == "mongodb" and not settings.mongo_url:
-        errors.append(
-            "storage_backend=mongodb requires LACLAUGPT_MONGODB_URI or LACLAUGPT_MONGO_URL"
-        )
-    if settings.s3_signature_version.casefold() not in {"s3", "s3v4"}:
-        errors.append("S3 signature version must be s3 or s3v4")
-    if settings.s3_addressing_style.casefold() not in {"auto", "virtual", "path"}:
-        errors.append("S3 addressing style must be auto, virtual, or path")
-    if settings.periodic_summary_interval_hours < 1:
-        errors.append("periodic summary interval hours must be >= 1")
-    if settings.periodic_summary_history_context < 0:
-        errors.append("periodic summary history context must be >= 0")
-    if not settings.periodic_summary_scopes:
-        errors.append("periodic summary scopes must not be empty")
+    return settings
+
+
+def load_settings() -> Settings:
+    """Read, validate and prepare the run configuration: environment, checks, directories."""
+    settings = _settings_from_env()
+    errors = _validation_errors(settings)
     if errors:
         raise ValueError("invalid deployment configuration: " + "; ".join(errors))
     settings.ensure_local_directories()
