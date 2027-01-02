@@ -21,7 +21,6 @@ title, so it cannot drift from what the file says about itself. Start with
 - [AI26 arena metadata and the publication privacy boundary (#772)](AI26_ARENA_PRIVACY_BOUNDARY.md)
 - [Future enrichment: linked text, quoted posts and attached media (design only)](AI26_FUTURE_TEXT_AND_MEDIA_ENRICHMENT.md)
 - [AI26 Step 0: the local relevance gate (#597)](AI26_STEP0_RELEVANCE_GATE.md)
-- [AI26 Step 0 relevance gate (#597)](AI26_STEP0_RELEVANCE.md)
 - [AI26 Discourse Cartographer: deterministic trends (#602)](AI26_DISCOURSE_ANALYST_TRENDS.md)
 - [AI26 Discourse Cartographer: daily report (#602)](AI26_DISCOURSE_CARTOGRAPHER_DAILY.md)
 - [Bounded AI26 run-next delegation (#341)](AI26_BOUNDED_RUN_NEXT.md)
