@@ -250,7 +250,7 @@ def test_freeze_manifest_records_the_layer_identities(tmp_path: Path) -> None:
 
 def test_worker_context_carries_the_layers(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setattr(
-        "laclaugpt_data_analysis.distributed_worker.resolve_llm_host", lambda: None
+        "laclaugpt_data_analysis.distributed_worker.handler.resolve_llm_host", lambda: None
     )
     effective_path, config, manifest, _layers = _frozen_run(tmp_path)
     private = effective_path.parent

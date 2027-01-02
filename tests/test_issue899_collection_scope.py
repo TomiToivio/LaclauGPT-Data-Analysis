@@ -85,6 +85,7 @@ def test_collection_scope_composes_with_date_bounds():
 
 # --- env wiring: LACLAUGPT_COLLECTION_ID -> MongoCollectionHandoff.readers ---
 
+
 class _FakeCursor:
     def __init__(self, rows):
         self._rows = list(rows)
@@ -142,9 +143,10 @@ class _Settings:
 
 def _make_handoff(monkeypatch, rows=()):
     from laclaugpt_data_analysis import distributed_worker as dw
+    from laclaugpt_data_analysis.distributed_worker import handoff as handoff_module
 
-    monkeypatch.setattr(dw, "mongo_client", lambda url: _FakeMongoClient())
-    monkeypatch.setattr(dw, "collection_records_name", lambda settings: "records")
+    monkeypatch.setattr(handoff_module, "mongo_client", lambda url: _FakeMongoClient())
+    monkeypatch.setattr(handoff_module, "collection_records_name", lambda settings: "records")
     handoff = dw.MongoCollectionHandoff(_Settings())
     handoff.collection = _FakeCollection(rows=rows)
     return dw, handoff
@@ -165,7 +167,7 @@ def test_init_leaves_collection_unscoped_when_env_unset(monkeypatch):
 
 
 def _capture_collection_id(monkeypatch, rows, call):
-    from laclaugpt_data_analysis import distributed_worker as dw
+    from laclaugpt_data_analysis.distributed_worker import handoff as handoff_module
 
     captured: dict = {}
 
@@ -173,8 +175,8 @@ def _capture_collection_id(monkeypatch, rows, call):
         captured.update(kwargs)
         return {"project_id": kwargs.get("project_id"), "handoff.status": "ready"}
 
-    monkeypatch.setattr(dw, "ready_handoff_query", fake_query)
-    monkeypatch.setattr(dw.tiktok_pilot, "scoped_query", lambda q, run_id: q)
+    monkeypatch.setattr(handoff_module, "ready_handoff_query", fake_query)
+    monkeypatch.setattr(handoff_module.tiktok_pilot, "scoped_query", lambda q, run_id: q)
     _, handoff = _make_handoff(monkeypatch, rows=rows)
     handoff.collection_id = "ai26"
     handoff.media_capability = "text"

@@ -153,7 +153,8 @@ def test_there_is_exactly_one_decode_classifier_and_one_attribute_name():
         pathlib.Path(__file__).resolve().parents[1]
         / "src"
         / "laclaugpt_data_analysis"
-        / "distributed_worker.py"
+        / "distributed_worker"
+        / "handler.py"
     ).read_text(encoding="utf-8")
     assert 'getattr(exc, "decode_diagnostics", None)' in worker
     assert "exc.decode_diagnostics = " in source, (

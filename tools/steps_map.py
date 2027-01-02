@@ -33,7 +33,7 @@ STEPS = (
         "Decide whether the collected item contains meaningful AI discourse before steps 1–6",
         (
             ("src/laclaugpt_data_analysis/relevance_gate.py", "relevance_gate.py"),
-            ("src/laclaugpt_data_analysis/distributed_worker.py", "distributed_worker.py"),
+            ("src/laclaugpt_data_analysis/distributed_worker/handler.py", "distributed_worker/handler.py"),
         ),
         "; worker wiring in ",
         "the collected record and its trusted provenance",

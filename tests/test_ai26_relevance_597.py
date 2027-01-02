@@ -75,6 +75,7 @@ def test_worker_opt_in(monkeypatch, enabled, label, expected):
 
     from laclaugpt_data_analysis import distributed_worker as worker
     from laclaugpt_data_analysis.canonical_pipeline import PipelineContext
+    from laclaugpt_data_analysis.distributed_worker import handler as worker_handler
 
     handler = object.__new__(worker.AI26Handler)
     ledger = Mock()
@@ -89,10 +90,10 @@ def test_worker_opt_in(monkeypatch, enabled, label, expected):
     handler.provider = object()
     handler.codebook = SimpleNamespace(entries=[])
     decision_provider = Mock()
-    monkeypatch.setattr(worker, "OllamaDecisionProvider", decision_provider)
+    monkeypatch.setattr(worker_handler, "OllamaDecisionProvider", decision_provider)
     monkeypatch.setenv("LACLAUGPT_STEP0_HOST", "http://127.0.0.1:11435")
     monkeypatch.setattr(
-        worker,
+        worker_handler,
         "run_canonical_pipeline",
         lambda *a, **kw: SimpleNamespace(model_dump=lambda **_: {"analyzed": True}),
     )
