@@ -77,8 +77,11 @@ DEFAULT_TIMEOUT_SECONDS = 300
 #: Completion budget per call. The analysis step writes a long structured description, and 2 048 tokens
 #: is not enough for a 12 000-character source: measured on a real AI26 document the model produced
 #: 4 151 characters and stopped at ``finish_reason=length``, so the run failed with everything it had
-#: written thrown away. Raise it per deployment with ``LACLAUGPT_PHASE1_MAX_TOKENS``.
-DEFAULT_MAX_TOKENS = 4096
+#: written thrown away. Measured again on 2027-01-02 on the two provider-comparison probe items:
+#: gemma4:12b's phase-2 discourse output stopped at ``finish_reason=length`` on both items at 4 096
+#: and succeeded unchanged at 8 192 (Qwen Cloud qwen3.8-flash and gemma4:31b-cloud fit under 4 096).
+#: Raise it per deployment with ``LACLAUGPT_PHASE1_MAX_TOKENS``.
+DEFAULT_MAX_TOKENS = 8192
 #: 20 MiB of source video becomes ~27 MiB of base64 before the JSON envelope. Above that most gateways
 #: reject the request, and a clear error here beats a 413 after a long upload.
 DEFAULT_MAX_MEDIA_BYTES = 20 * 1024 * 1024

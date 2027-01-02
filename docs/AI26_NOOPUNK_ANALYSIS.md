@@ -153,6 +153,13 @@ It applies to every call in the pipeline (the variable is read once by the adapt
 leaves it at the default will fail on the discourse call of every item, not occasionally. If a later
 provider raises the budget need, raise this value deliberately and record the new number here.
 
+*2027-01-02:* the adapter default itself was raised from 4 096 to **8 192**. On the two
+provider-comparison probe items (same `analysis/run.py --phases phase_1,phase_2` path, Laskin)
+gemma4:12b's phase-2 output stopped at `finish_reason=length` on both items at 4 096 and finished
+unchanged at 8 192; Qwen Cloud `qwen3.8-flash` and Ollama Cloud `gemma4:31b-cloud` fit under 4 096
+on those items. A Qwen Cloud run still exports 16 384 as above, and `LACLAUGPT_PHASE1_MAX_TOKENS`
+still wins over the default.
+
 ## Model selection
 
 Model selection is configuration, and it is explicit on both nodes.
