@@ -64,6 +64,7 @@ class Interval:
 
 @dataclass
 class OutageReport:
+    """Immutable summary of provider-capacity outages derived from the journal."""
     cycles: dict[str, int]
     intervals: list[Interval]
     last_success_utc: str | None
@@ -73,10 +74,12 @@ class OutageReport:
 
     @property
     def capacity_cycles(self) -> int:
+        """Return the number of cycles with ``provider_unavailable`` outcome in this report."""
         return self.cycles.get(CAPACITY, 0)
 
     @property
     def completed_cycles(self) -> int:
+        """Return the number of successfully completed cycles in this report."""
         return self.cycles.get("cycle_completed", 0)
 
     def as_dict(self) -> dict[str, object]:
@@ -135,6 +138,7 @@ class OutageReport:
 
 
 def summarise(lines: Iterable[str]) -> OutageReport:
+    """Parse journal lines into an OutageReport with intervals and cycle counts."""
     events = malformed = 0
     cycles: dict[str, int] = {}
     intervals: list[Interval] = []
@@ -196,6 +200,7 @@ def summarise(lines: Iterable[str]) -> OutageReport:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """CLI entry-point for the provider-capacity outage summariser."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--journal", type=Path, required=True, help="AI26 tick journal (JSONL)")
     parser.add_argument("--json", action="store_true", help="print the report as JSON")

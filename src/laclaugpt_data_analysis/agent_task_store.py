@@ -17,10 +17,13 @@ MAX_ATTEMPTS = 5
 
 
 class TaskStore:
+    """MongoDB-backed task queue store with deduplication, claims, and lifecycle transitions."""
+
     def __init__(self, collection):
         self.collection = collection
 
     def ensure_indexes(self):
+        """Create unique indexes for task_id and the project/permission/idempotency composite key."""
         self.collection.create_index("task_id", unique=True)
         self.collection.create_index(
             [("project_id", 1), ("permission_scope", 1), ("idempotency_key", 1)],
@@ -64,6 +67,7 @@ class TaskStore:
         )
 
     def claim(self, request: Request, worker: Worker, now: datetime):
+        """Atomically claim a task for this worker with lease and idempotency protection."""
         if choose_worker(request, [worker], now).status != "available":
             return None
         # The heartbeat's `in_flight` is what the worker last advertised; this is the authority. Without
@@ -154,6 +158,7 @@ class TaskStore:
         )
 
     def defer(self, task_id: str, now: datetime):
+        """Defer a pending task to a future retry window by updating ``next_attempt_at``."""
         return bool(
             self.collection.update_one(
                 {
@@ -171,6 +176,7 @@ class TaskStore:
         )
 
     def cancel(self, task_id: str, permission_scope: str, now: datetime):
+        """Cancel a queued or in-flight task by updating its state to ``cancelled``."""
         return bool(
             self.collection.update_one(
                 {

@@ -53,6 +53,7 @@ def _stable_id(row: dict[str, str], row_number: int) -> str:
 
 
 def load_country_rows(path: str | Path, country: str) -> tuple[list[dict[str, str]], list[str]]:
+    """Load CSV rows filtered to a single country, returning (rows, fieldnames)."""
     expected = COUNTRY_NAMES[country]
     with Path(path).open(encoding="utf-8-sig", newline="") as handle:
         reader = csv.DictReader(handle)
@@ -62,6 +63,7 @@ def load_country_rows(path: str | Path, country: str) -> tuple[list[dict[str, st
 
 
 def audit_legacy_csv(path: str | Path, country: str) -> dict[str, Any]:
+    """Run a privacy-safe quality audit on legacy EP24 CSV rows for duplicate detection and missingness."""
     rows, fields = load_country_rows(path, country)
     ids = [_stable_id(row, i + 2) for i, row in enumerate(rows)]
     counts = Counter(ids)
@@ -138,6 +140,7 @@ def deterministic_sample(
 
 
 def write_sample_csv(source: str | Path, country: str, output: str | Path, size: int) -> Path:
+    """Write a deterministic random sample of CSV rows to a new file."""
     rows, fields = load_country_rows(source, country)
     sample = deterministic_sample(rows, size=size, country=country)
     target = Path(output)
@@ -156,6 +159,7 @@ def _index_rows(path: str | Path) -> dict[str, dict[str, str]]:
 
 
 def compare_csvs(old_path: str | Path, new_path: str | Path) -> dict[str, Any]:
+    """Compare old and new CSV files by ID, returning sets of added/removed/shared rows."""
     old = _index_rows(old_path)
     new = _index_rows(new_path)
     shared = sorted(set(old) & set(new))
@@ -324,6 +328,7 @@ def _write_report(payload: dict[str, Any], output: str | Path, title: str) -> Pa
 
 
 def main(argv: Iterable[str] | None = None) -> int:
+    """CLI entry-point for legacy CSV audit, sample, and comparison commands."""
     parser = argparse.ArgumentParser(prog="python -m laclaugpt_data_analysis.ep24_quality")
     sub = parser.add_subparsers(dest="command", required=True)
 
