@@ -507,6 +507,191 @@ def project_dna(
     return graph
 
 
+@dataclass
+class _SnaProjection:
+    """One SNA snapshot being projected: its graph, identifiers and the endpoints already seen."""
+
+    graph: AnalyticalGraph
+    project_id: str
+    base_uri: str
+    run_id: str | None
+    seen: set[str]
+    by_relation: dict[str, SNARelation]
+
+
+def _add_sna_relations(p: _SnaProjection, relations: Sequence[SNARelation]) -> None:
+    """Add a source and actor node once per endpoint, and one edge per SNA relation."""
+    for relation in relations:
+        source_id = f"source:{relation.source_url}"
+        if source_id not in p.seen:
+            p.graph.nodes.append(
+                GraphNode(
+                    id=source_id,
+                    uri=stable_uri(p.base_uri, p.project_id, "source", relation.source_url),
+                    kind="source",
+                    layer="source",
+                    assertion_kind="empirical",
+                    provenance=_prov(
+                        source_id=source_id,
+                        source_url=relation.source_url,
+                        run_id=p.run_id,
+                        provenance_id=relation.provenance_id,
+                        method="social-network-source",
+                    ),
+                )
+            )
+            p.seen.add(source_id)
+        for actor_id in (relation.source_actor_id, relation.target_actor_id):
+            if actor_id not in p.seen:
+                p.graph.nodes.append(
+                    GraphNode(
+                        id=actor_id,
+                        uri=canonical_actor_uri(p.base_uri, p.project_id, actor_id),
+                        kind="actor",
+                        layer="sna",
+                        assertion_kind="empirical",
+                        provenance=_prov(
+                            source_id=source_id,
+                            source_url=relation.source_url,
+                            run_id=p.run_id,
+                            provenance_id=relation.provenance_id,
+                            method="social-network-relation",
+                        ),
+                    )
+                )
+                p.seen.add(actor_id)
+        p.graph.edges.append(
+            GraphEdge(
+                id=relation.relation_id,
+                uri=_edge_uri(p.base_uri, p.project_id, "sna", relation.relation_id),
+                source=relation.source_actor_id,
+                target=relation.target_actor_id,
+                kind=relation.relation_type,
+                layer="sna",
+                directed=relation.directed,
+                weight=relation.weight,
+                assertion_kind="empirical",
+                properties={"platform": relation.platform, **relation.properties},
+                provenance=_prov(
+                    source_id=source_id,
+                    source_url=relation.source_url,
+                    run_id=p.run_id,
+                    provenance_id=relation.provenance_id,
+                    method="social-network-relation",
+                    evidence_ids=relation.evidence_ids,
+                ),
+                valid_from=relation.timestamp,
+            )
+        )
+
+
+def _add_sna_derived(p: _SnaProjection, derived: Sequence[SNADerivedResult]) -> None:
+    """Add each derived result: its target node, the result node and the describes edge."""
+    for result in derived:
+        if result.actor_id:
+            target_id = result.actor_id
+            if target_id not in p.seen:
+                p.graph.nodes.append(
+                    GraphNode(
+                        id=target_id,
+                        uri=canonical_actor_uri(p.base_uri, p.project_id, target_id),
+                        kind="actor",
+                        layer="sna",
+                        assertion_kind="empirical",
+                        provenance=_prov(
+                            source_id="derived:sna",
+                            source_url=None,
+                            run_id=p.run_id,
+                            provenance_id=result.provenance_id,
+                            method=result.method,
+                        ),
+                    )
+                )
+                p.seen.add(target_id)
+        else:
+            target_id = f"community:{result.community_id}"
+            if target_id not in p.seen:
+                p.graph.nodes.append(
+                    GraphNode(
+                        id=target_id,
+                        uri=stable_uri(
+                            p.base_uri,
+                            p.project_id,
+                            "community",
+                            result.community_id or result.result_id,
+                        ),
+                        kind="community",
+                        layer="sna",
+                        assertion_kind="graph-statistical",
+                        provenance=_prov(
+                            source_id="derived:sna",
+                            source_url=None,
+                            run_id=p.run_id,
+                            provenance_id=result.provenance_id,
+                            method=result.method,
+                        ),
+                        valid_from=result.window_start,
+                        valid_to=result.window_end,
+                        snapshot_id=result.snapshot_id,
+                    )
+                )
+                p.seen.add(target_id)
+        result_node = f"derived:{result.result_id}"
+        relation_sources = [
+            p.by_relation[rid].source_url
+            for rid in result.source_relation_ids
+            if rid in p.by_relation
+        ]
+        p.graph.nodes.append(
+            GraphNode(
+                id=result_node,
+                uri=stable_uri(p.base_uri, p.project_id, "sna-result", result.result_id),
+                kind=f"derived-{result.metric}",
+                layer="sna",
+                assertion_kind="graph-statistical",
+                properties={"value": result.value, "parameters": result.parameters},
+                provenance=_prov(
+                    source_id="derived:sna",
+                    source_url=relation_sources[0] if relation_sources else None,
+                    run_id=p.run_id,
+                    provenance_id=result.provenance_id,
+                    method=result.method,
+                    transformation="graph-statistical-analysis",
+                ),
+                valid_from=result.window_start,
+                valid_to=result.window_end,
+                snapshot_id=result.snapshot_id,
+            )
+        )
+        edge_id = f"{result.result_id}:describes"
+        p.graph.edges.append(
+            GraphEdge(
+                id=edge_id,
+                uri=_edge_uri(p.base_uri, p.project_id, "sna-derived", edge_id),
+                source=result_node,
+                target=target_id,
+                kind="describes",
+                layer="sna",
+                assertion_kind="graph-statistical",
+                properties={
+                    "metric": result.metric,
+                    "source_relation_ids": result.source_relation_ids,
+                },
+                provenance=_prov(
+                    source_id="derived:sna",
+                    source_url=relation_sources[0] if relation_sources else None,
+                    run_id=p.run_id,
+                    provenance_id=result.provenance_id,
+                    method=result.method,
+                    transformation="graph-statistical-analysis",
+                ),
+                valid_from=result.window_start,
+                valid_to=result.window_end,
+                snapshot_id=result.snapshot_id,
+            )
+        )
+
+
 def project_sna(
     relations: Sequence[SNARelation],
     derived: Sequence[SNADerivedResult] = (),
@@ -521,172 +706,16 @@ def project_sna(
         base_uri=base_uri,
         metadata={"projection": "sna", "phase": 2, "active": False},
     )
-    seen: set[str] = set()
-    by_relation = {relation.relation_id: relation for relation in relations}
-    for relation in relations:
-        source_id = f"source:{relation.source_url}"
-        if source_id not in seen:
-            graph.nodes.append(
-                GraphNode(
-                    id=source_id,
-                    uri=stable_uri(base_uri, project_id, "source", relation.source_url),
-                    kind="source",
-                    layer="source",
-                    assertion_kind="empirical",
-                    provenance=_prov(
-                        source_id=source_id,
-                        source_url=relation.source_url,
-                        run_id=run_id,
-                        provenance_id=relation.provenance_id,
-                        method="social-network-source",
-                    ),
-                )
-            )
-            seen.add(source_id)
-        for actor_id in (relation.source_actor_id, relation.target_actor_id):
-            if actor_id not in seen:
-                graph.nodes.append(
-                    GraphNode(
-                        id=actor_id,
-                        uri=canonical_actor_uri(base_uri, project_id, actor_id),
-                        kind="actor",
-                        layer="sna",
-                        assertion_kind="empirical",
-                        provenance=_prov(
-                            source_id=source_id,
-                            source_url=relation.source_url,
-                            run_id=run_id,
-                            provenance_id=relation.provenance_id,
-                            method="social-network-relation",
-                        ),
-                    )
-                )
-                seen.add(actor_id)
-        graph.edges.append(
-            GraphEdge(
-                id=relation.relation_id,
-                uri=_edge_uri(base_uri, project_id, "sna", relation.relation_id),
-                source=relation.source_actor_id,
-                target=relation.target_actor_id,
-                kind=relation.relation_type,
-                layer="sna",
-                directed=relation.directed,
-                weight=relation.weight,
-                assertion_kind="empirical",
-                properties={"platform": relation.platform, **relation.properties},
-                provenance=_prov(
-                    source_id=source_id,
-                    source_url=relation.source_url,
-                    run_id=run_id,
-                    provenance_id=relation.provenance_id,
-                    method="social-network-relation",
-                    evidence_ids=relation.evidence_ids,
-                ),
-                valid_from=relation.timestamp,
-            )
-        )
-
-    for result in derived:
-        if result.actor_id:
-            target_id = result.actor_id
-            if target_id not in seen:
-                graph.nodes.append(
-                    GraphNode(
-                        id=target_id,
-                        uri=canonical_actor_uri(base_uri, project_id, target_id),
-                        kind="actor",
-                        layer="sna",
-                        assertion_kind="empirical",
-                        provenance=_prov(
-                            source_id="derived:sna",
-                            source_url=None,
-                            run_id=run_id,
-                            provenance_id=result.provenance_id,
-                            method=result.method,
-                        ),
-                    )
-                )
-                seen.add(target_id)
-        else:
-            target_id = f"community:{result.community_id}"
-            if target_id not in seen:
-                graph.nodes.append(
-                    GraphNode(
-                        id=target_id,
-                        uri=stable_uri(
-                            base_uri,
-                            project_id,
-                            "community",
-                            result.community_id or result.result_id,
-                        ),
-                        kind="community",
-                        layer="sna",
-                        assertion_kind="graph-statistical",
-                        provenance=_prov(
-                            source_id="derived:sna",
-                            source_url=None,
-                            run_id=run_id,
-                            provenance_id=result.provenance_id,
-                            method=result.method,
-                        ),
-                        valid_from=result.window_start,
-                        valid_to=result.window_end,
-                        snapshot_id=result.snapshot_id,
-                    )
-                )
-                seen.add(target_id)
-        result_node = f"derived:{result.result_id}"
-        relation_sources = [
-            by_relation[rid].source_url for rid in result.source_relation_ids if rid in by_relation
-        ]
-        graph.nodes.append(
-            GraphNode(
-                id=result_node,
-                uri=stable_uri(base_uri, project_id, "sna-result", result.result_id),
-                kind=f"derived-{result.metric}",
-                layer="sna",
-                assertion_kind="graph-statistical",
-                properties={"value": result.value, "parameters": result.parameters},
-                provenance=_prov(
-                    source_id="derived:sna",
-                    source_url=relation_sources[0] if relation_sources else None,
-                    run_id=run_id,
-                    provenance_id=result.provenance_id,
-                    method=result.method,
-                    transformation="graph-statistical-analysis",
-                ),
-                valid_from=result.window_start,
-                valid_to=result.window_end,
-                snapshot_id=result.snapshot_id,
-            )
-        )
-        edge_id = f"{result.result_id}:describes"
-        graph.edges.append(
-            GraphEdge(
-                id=edge_id,
-                uri=_edge_uri(base_uri, project_id, "sna-derived", edge_id),
-                source=result_node,
-                target=target_id,
-                kind="describes",
-                layer="sna",
-                assertion_kind="graph-statistical",
-                properties={
-                    "metric": result.metric,
-                    "source_relation_ids": result.source_relation_ids,
-                },
-                provenance=_prov(
-                    source_id="derived:sna",
-                    source_url=relation_sources[0] if relation_sources else None,
-                    run_id=run_id,
-                    provenance_id=result.provenance_id,
-                    method=result.method,
-                    transformation="graph-statistical-analysis",
-                ),
-                valid_from=result.window_start,
-                valid_to=result.window_end,
-                snapshot_id=result.snapshot_id,
-            )
-        )
+    p = _SnaProjection(
+        graph=graph,
+        project_id=project_id,
+        base_uri=base_uri,
+        run_id=run_id,
+        seen=set(),
+        by_relation={relation.relation_id: relation for relation in relations},
+    )
+    _add_sna_relations(p, relations)
+    _add_sna_derived(p, derived)
     graph.validate_references()
     return graph
 
