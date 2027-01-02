@@ -108,6 +108,7 @@ class PromptEnvelope(BaseModel):
         return packet.text, report
 
     def provenance_snapshot(self) -> dict[str, list[str]]:
+        """Collect the provenance string from every contextual sub-object."""
         return {
             "project": self.project.provenance,
             "source": self.source.provenance,

@@ -18,6 +18,7 @@ def stable_statement_id(
     end_char: int | None,
     proposition: str | None,
 ) -> str:
+    """Derive a deterministic claim ID from the five disambiguating fields."""
     payload = "|".join(
         [
             source_url,
