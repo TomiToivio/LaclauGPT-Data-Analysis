@@ -35,6 +35,30 @@ It writes a `relevance` block and a handoff decision; it is off by default. See
 [`AI26_STEP0_RELEVANCE_GATE.md`](AI26_STEP0_RELEVANCE_GATE.md). It is not part of the default
 runner below.
 
+## What shapes the interpretation
+
+Three code-level decisions decide which model proposals reach the canonical record. They are
+recorded here because changing any of them changes what the instrument measures; treat a change
+as a methodological decision, not as cleanup.
+
+| Decision | Default | What it does | Where |
+| --- | --- | --- | --- |
+| Step 0 relevance gate | off | Classifies whether a record contains AI discourse before the pipeline and writes a handoff decision. The review line (confidence 0.60) flags uncertain items for a human but never changes the label. Text longer than the 9,000-character state cap is classified chunk by chunk (4,000-character chunks) so truncation cannot decide the label. | [`relevance_gate.py`](../src/laclaugpt_data_analysis/relevance_gate.py), [`AI26_STEP0_RELEVANCE_GATE.md`](AI26_STEP0_RELEVANCE_GATE.md) |
+| Evidence verification | on | A quotation is evidence only when it occurs in the retained source text after whitespace/case normalisation; offsets stay in the original text. Quotes shorter than 12 characters are refused as exact evidence. A quote that cannot be located is kept with `exact=False` and no offsets rather than dropped, so paraphrase rates stay visible. A located match is mechanical only: it does not establish who said the words, whether the surrounding text endorses or reports them, or what they signify politically. | [`stages/evidence.py`](../src/laclaugpt_data_analysis/stages/evidence.py), `_MIN_QUOTE_CHARS = 12` in [`stages/proposals.py`](../src/laclaugpt_data_analysis/stages/proposals.py) |
+| Evidence gate | off (env `LACLAUGPT_AI26_REQUIRE_EVIDENCE`) | Drops the coded object fields in `CODED_OBJECT_FIELDS` (formations, signifiers, nodal points, floating signifiers, empty-signifier candidates, imaginaries, us, them) and relation fields (antagonisms, equivalence chains, difference chains) whose evidence ids never resolve to `exact=True`. `demands` and the summary projections are not covered by this gate. Dropped labels are recorded in `analysis.uncertainty` and the failed evidence is kept. | [`evidence_gate.py`](../src/laclaugpt_data_analysis/evidence_gate.py) — decision D4 in [`AI26_OPEN_DECISIONS.md`](AI26_OPEN_DECISIONS.md) |
+
+Two further boundaries matter when reading results:
+
+- Graph membership is not validation: the graph emits `EVIDENCE_IN` links for every evidence record, including `exact=False` quotations; read the evidence record's `exact` flag or run the evidence gate.
+- The source-evidence abstention (`analysis.status = "no_evidence"`) is mechanical: when a record
+  has no materialised text, transcript, OCR or frame description, the pipeline records an
+  abstention instead of interpreting metadata as source evidence
+  ([`stages/evidence_gate.py`](../src/laclaugpt_data_analysis/stages/evidence_gate.py)).
+- Optional Phase 3 methods are opt-in; a failure is written to `analysis.plugin_failures` and
+  cannot block the Phase 0–2 record ([`stages/optional.py`](../src/laclaugpt_data_analysis/stages/optional.py)).
+  Every coded object stays `PROVISIONAL`; corpus-level claims carry
+  `corpus_validation_required` ([`stages/postprocess.py`](../src/laclaugpt_data_analysis/stages/postprocess.py)).
+
 ## What the researcher can inspect afterwards
 
 - the original `source_url` and `content.text` are unchanged;
