@@ -21,6 +21,7 @@ from .memory.models import KIND_PREFIX, KINDS
 
 
 class CodebookEntry(BaseModel):
+    """One codebook entry: kind, label, aliases, definition and provenance metadata."""
     kind: str
     label: str
     aliases: list[str] = Field(default_factory=list)
@@ -33,6 +34,7 @@ class CodebookEntry(BaseModel):
 
 
 class Codebook(BaseModel):
+    """Named, versioned codebook with project/arena scoping and required/optional sections."""
     codebook_id: str
     version: str
     title: str

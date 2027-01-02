@@ -23,6 +23,7 @@ EvidenceRole = Literal["source_evidence", "context", "task_contract"]
 
 
 class AnalysisContextFragment(BaseModel):
+    """Analysis-stage context fragment with kind, text, source and evidence role."""
     kind: str
     text: str = ""
     source: str = ""
@@ -104,6 +105,7 @@ class AnalysisContextBundle(BaseModel):
         )
 
     def audit_snapshot(self) -> dict[str, Any]:
+        """Export all fragments (excluding provenance) as a flat dict for human inspection."""
         fragments = self.model_dump(mode="python", exclude={"provenance"})
         result: dict[str, Any] = {"profile": self.profile, "fragments": {}}
         for name, value in fragments.items():

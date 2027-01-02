@@ -45,11 +45,13 @@ _BY_NAME = {name: (header, priority, cap) for name, header, priority, cap in SEC
 
 
 class ContextFragment(BaseModel):
+    """One context text fragment with provenance tracking for pipeline stages."""
     text: str = ""
     provenance: list[str] = Field(default_factory=list)
 
 
 class PromptEnvelope(BaseModel):
+    """Full prompt envelope: project/source/situational/memory/rag/context fragments for analysis."""
     project: ContextFragment = Field(default_factory=ContextFragment)
     source: ContextFragment = Field(default_factory=ContextFragment)
     situational: ContextFragment = Field(default_factory=ContextFragment)
