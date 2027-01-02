@@ -35,15 +35,30 @@ def public_nodes(tree: ast.Module) -> list[ast.ClassDef | ast.FunctionDef]:
     ]
 
 
+def module_sources(module: str) -> list[Path]:
+    """The Python sources for a module: one file, or every file of a package."""
+    single = PACKAGE / f"{module}.py"
+    if single.is_file():
+        return [single]
+    package = PACKAGE / module
+    files = sorted(path for path in package.rglob("*.py") if "__pycache__" not in path.parts)
+    assert files, f"module not found: {module}"
+    return files
+
+
 @pytest.mark.parametrize("module", MODULES)
 def test_public_surface_is_documented(module: str):
-    path = PACKAGE / f"{module}.py"
-    tree = ast.parse(path.read_text(encoding="utf-8"))
-    missing = [node.name for node in public_nodes(tree) if not ast.get_docstring(node)]
-    assert not missing, f"{module}.py has undocumented public names: {missing}"
+    missing = []
+    for path in module_sources(module):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        missing += [
+            f"{path.name}:{node.name}" for node in public_nodes(tree) if not ast.get_docstring(node)
+        ]
+    assert not missing, f"{module} has undocumented public names: {missing}"
 
 
 @pytest.mark.parametrize("module", MODULES)
 def test_module_docstring_exists(module: str):
-    tree = ast.parse((PACKAGE / f"{module}.py").read_text(encoding="utf-8"))
-    assert ast.get_docstring(tree), f"{module}.py needs a module docstring (purpose + boundary)"
+    for path in module_sources(module):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        assert ast.get_docstring(tree), f"{path.name} needs a module docstring (purpose + boundary)"

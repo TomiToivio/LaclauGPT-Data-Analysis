@@ -14,7 +14,7 @@ Assemblage Graph Theory (AGT) is a proposed computational operationalisation of 
 
 ## Graph contract decision
 
-The implementation uses the existing `AnalyticalGraph` (`knowledge_graph.py`) and keeps `layer="cross-layer"` with `metadata["assemblage_layer"] = true`. This preserves graph schema `1.0.0` and avoids breaking dashboards or the RDF consumer. The representation is explicit in the graph metadata and in every node’s `properties`:
+The implementation uses the existing `AnalyticalGraph` (`knowledge_graph/`) and keeps `layer="cross-layer"` with `metadata["assemblage_layer"] = true`. This preserves graph schema `1.0.0` and avoids breaking dashboards or the RDF consumer. The representation is explicit in the graph metadata and in every node’s `properties`:
 
 ```json
 {
