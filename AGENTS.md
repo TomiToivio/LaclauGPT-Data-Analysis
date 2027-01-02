@@ -344,6 +344,11 @@ purpose, inputs, outputs and source file of every active step; keep it in sync w
 The runnable example under `examples/synthetic_walkthrough/` is the reference for what "a researcher can
 trace one record through the pipeline" means; keep it working when you change the control flow.
 
+These rules are the shared LaclauGPT standard for every repository (hub
+[#421](https://github.com/TomiToivio/LaclauGPT/issues/421); this repository's tracker is
+[#1064](https://github.com/TomiToivio/LaclauGPT-Data-Analysis/issues/1064)); the other repositories
+carry the same standard in their `AGENTS.md`.
+
 ## Python architecture
 
 - use `src/laclaugpt_data_analysis/`
