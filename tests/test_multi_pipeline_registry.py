@@ -10,6 +10,7 @@ Two properties are load-bearing and both are cheap to break:
 The imports themselves are checked too: a snapshot that cannot be imported is not an imported
 pipeline, and the failure should surface in CI rather than during a research run.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -69,7 +70,14 @@ def test_namespaces_separate_pipeline_versions_even_for_the_same_run_id():
     current = pipeline_keys(pipeline_id="ep24", **common)
     legacy = pipeline_keys(pipeline_id="ep24-legacy", **common)
 
-    for key in ("redis_stream", "redis_group", "redis_dead_letter", "redis_worker_key", "mongo_results", "s3_prefix"):
+    for key in (
+        "redis_stream",
+        "redis_group",
+        "redis_dead_letter",
+        "redis_worker_key",
+        "mongo_results",
+        "s3_prefix",
+    ):
         values = {ai26[key], current[key], legacy[key]}
         assert len(values) == 3, f"{key} collides: {values}"
 
@@ -133,7 +141,9 @@ def test_vendored_modules_are_syntactically_whole():
 
 def test_snapshot_scripts_have_module_level_execution():
     """Guard the finding above: if upstream ever becomes importable, this test tells us."""
-    legacy = (PIPELINES_DIR / "ep24_legacy" / "vendor" / "puhti_populism.py").read_text(encoding="utf-8")
+    legacy = (PIPELINES_DIR / "ep24_legacy" / "vendor" / "puhti_populism.py").read_text(
+        encoding="utf-8"
+    )
     # a top-level analysis loop: importing this file runs the pipeline
     assert "for country in countries:" in legacy
     guard = PIPELINES_DIR / "ep24_legacy" / "vendor" / "__init__.py"
@@ -143,7 +153,10 @@ def test_snapshot_scripts_have_module_level_execution():
 def test_ai26_entrypoints_are_untouched_by_the_registry():
     """Backward compatibility: the production command still exists and points at the same module."""
     text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    assert 'laclaugpt-analysis-worker = "laclaugpt_data_analysis.contextual_entrypoints:worker_main"' in text
+    assert (
+        'laclaugpt-analysis-worker = "laclaugpt_data_analysis.contextual_entrypoints:worker_main"'
+        in text
+    )
     assert 'laclaugpt-analysis = "laclaugpt_data_analysis.pipelines.cli:main"' in text
 
 
@@ -167,4 +180,6 @@ def test_run_id_rejects_unsafe_namespace_segments():
     for run_id in ("../production", "..", ".", "a b", "a\\nb", "x\\t", "a\\\\b", "☃", "a" * 129):
         with pytest.raises(ValueError):
             pipeline_keys(pipeline_id="ep24", project_id="ep24", run_id=run_id)
-    assert pipeline_keys(pipeline_id="ep24", project_id="ep24", run_id="roihu-test-001")["s3_prefix"].endswith("roihu-test-001")
+    assert pipeline_keys(pipeline_id="ep24", project_id="ep24", run_id="roihu-test-001")[
+        "s3_prefix"
+    ].endswith("roihu-test-001")

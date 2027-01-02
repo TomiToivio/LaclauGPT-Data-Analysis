@@ -11,6 +11,7 @@ small fields, only the retained candidates are read with their payload, and the 
 comparison stays a parsed-datetime comparison so stored string formats cannot reorder
 which window counts as previous.
 """
+
 import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -49,8 +50,7 @@ class _Collection:
 
         selected = [document for document in self.documents if matches(document)]
         return _Cursor(
-            {key: document[key] for key in projection if key in document}
-            for document in selected
+            {key: document[key] for key in projection if key in document} for document in selected
         )
 
 

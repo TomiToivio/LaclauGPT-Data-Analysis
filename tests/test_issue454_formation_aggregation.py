@@ -1,4 +1,5 @@
 """Regression checks for issue #454: fallback labels are not formations."""
+
 from datetime import date
 from types import SimpleNamespace
 
@@ -24,13 +25,20 @@ def test_fallbacks_are_excluded_but_historical_valid_labels_remain():
 def test_report_and_scope_ignore_unresolved_fallbacks():
     record = SimpleNamespace(
         source=SimpleNamespace(
-            created_at=None, collected_at=None, author="test", author_fullname="",
-            platform="rss", country="FI",
+            created_at=None,
+            collected_at=None,
+            author="test",
+            author_fullname="",
+            platform="rss",
+            country="FI",
         ),
         analysis=SimpleNamespace(
-            entities=[], signifiers=[],
-            formations=[formation("unknown", formation_label_resolved=False),
-                        formation("critical_ai", formation_label_resolved=True)],
+            entities=[],
+            signifiers=[],
+            formations=[
+                formation("unknown", formation_label_resolved=False),
+                formation("critical_ai", formation_label_resolved=True),
+            ],
         ),
         human_readable=SimpleNamespace(summary="synthetic test"),
         source_url="https://example.org/synthetic",

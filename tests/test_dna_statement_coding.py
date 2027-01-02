@@ -144,7 +144,7 @@ def test_enabled_pipeline_stage_projects_person_concept_agreement_and_exact_offs
                         "require_binary_agreement": False,
                         "duplicate_policy": "preserve",
                     }
-                }
+                },
             },
         ),
         project_profile="ai26",
@@ -161,7 +161,10 @@ def test_enabled_pipeline_stage_projects_person_concept_agreement_and_exact_offs
     assert statement["metadata"]["agreement"] is True
     assert statement["metadata"]["organization"]["label"] == "Example Institute"
     assert statement["evidence"]["exact"] is True
-    assert text[statement["evidence"]["start_char"] : statement["evidence"]["end_char"]] == statement["evidence"]["quote"]
+    assert (
+        text[statement["evidence"]["start_char"] : statement["evidence"]["end_char"]]
+        == statement["evidence"]["quote"]
+    )
     assert statement["metadata"]["duplicate_key"].startswith("synthetic:doc-1|")
     assert statement["codebook_version"] == "ai26-codebook-v2"
     assert result.analysis.plugin_results["dna_statement_coding"]["proposal"]["statements"]
@@ -175,11 +178,16 @@ def test_ambiguous_stance_abstains_instead_of_forcing_binary_agreement() -> None
         record(text),
         provider=provider,
         context=PipelineContext(
-            project_config={"analysis_phase": 2, "analysis": {"dna_statement_coding": {"enabled": True}}}
+            project_config={
+                "analysis_phase": 2,
+                "analysis": {"dna_statement_coding": {"enabled": True}},
+            }
         ),
         project_profile="ai26",
     )
-    statement = result.intermediate.stage_outputs["dna_statement_coding"][-1]["proposal"]["statements"][0]
+    statement = result.intermediate.stage_outputs["dna_statement_coding"][-1]["proposal"][
+        "statements"
+    ][0]
     assert statement["stance"] == "unknown"
     assert statement["abstained"] is True
     assert statement["metadata"]["agreement"] is None
@@ -195,11 +203,16 @@ def test_organization_can_speak_without_named_person() -> None:
         record(text),
         provider=provider,
         context=PipelineContext(
-            project_config={"analysis_phase": 2, "analysis": {"dna_statement_coding": {"enabled": True}}}
+            project_config={
+                "analysis_phase": 2,
+                "analysis": {"dna_statement_coding": {"enabled": True}},
+            }
         ),
         project_profile="ai26",
     )
-    statement = result.intermediate.stage_outputs["dna_statement_coding"][-1]["proposal"]["statements"][0]
+    statement = result.intermediate.stage_outputs["dna_statement_coding"][-1]["proposal"][
+        "statements"
+    ][0]
     assert statement["actor_name"] == "Example Institute"
     assert statement["metadata"]["person"] is None
 
@@ -221,12 +234,16 @@ def test_organization_can_speak_without_named_person() -> None:
         ),
     ],
 )
-def test_multilingual_unicode_offsets_are_repaired_from_exact_evidence(text: str, quote: str) -> None:
+def test_multilingual_unicode_offsets_are_repaired_from_exact_evidence(
+    text: str, quote: str
+) -> None:
     batch = DNAStatementBatch(
         statements=[
             DNAStatementCandidate(
                 person=DNAEntityCandidate(label="Ada"),
-                concept=DNAConceptCandidate(label="Open-source AI models should remain legally available"),
+                concept=DNAConceptCandidate(
+                    label="Open-source AI models should remain legally available"
+                ),
                 agreement=True,
                 agreement_status="coded",
                 evidence_text=quote,
@@ -240,11 +257,16 @@ def test_multilingual_unicode_offsets_are_repaired_from_exact_evidence(text: str
         record(text),
         provider=provider,
         context=PipelineContext(
-            project_config={"analysis_phase": 2, "analysis": {"dna_statement_coding": {"enabled": True}}}
+            project_config={
+                "analysis_phase": 2,
+                "analysis": {"dna_statement_coding": {"enabled": True}},
+            }
         ),
         project_profile="ai26",
     )
-    evidence = result.intermediate.stage_outputs["dna_statement_coding"][-1]["proposal"]["statements"][0]["evidence"]
+    evidence = result.intermediate.stage_outputs["dna_statement_coding"][-1]["proposal"][
+        "statements"
+    ][0]["evidence"]
     assert evidence["exact"] is True
     assert text[evidence["start_char"] : evidence["end_char"]] == quote
 
@@ -257,10 +279,15 @@ def test_unlocatable_evidence_is_kept_for_review_not_claimed_exact() -> None:
         record(text),
         provider=provider,
         context=PipelineContext(
-            project_config={"analysis_phase": 2, "analysis": {"dna_statement_coding": {"enabled": True}}}
+            project_config={
+                "analysis_phase": 2,
+                "analysis": {"dna_statement_coding": {"enabled": True}},
+            }
         ),
         project_profile="ai26",
     )
-    statement = result.intermediate.stage_outputs["dna_statement_coding"][-1]["proposal"]["statements"][0]
+    statement = result.intermediate.stage_outputs["dna_statement_coding"][-1]["proposal"][
+        "statements"
+    ][0]
     assert statement["evidence"]["exact"] is False
     assert statement["validation_status"] == "needs_review"

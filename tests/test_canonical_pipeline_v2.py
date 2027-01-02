@@ -204,13 +204,9 @@ def test_discourse_graph_has_no_dangling_edge_endpoints():
         str(edge["source"]) in node_ids and str(edge["target"]) in node_ids
         for edge in graph["edges"]
     )
-    relation_edge = next(
-        edge for edge in graph["edges"] if edge["id"] == "relation:articulation"
-    )
+    relation_edge = next(edge for edge in graph["edges"] if edge["id"] == "relation:articulation")
     assert relation_edge["evidence_ids"] == ["evidence:1"]
-    assert not any(
-        edge["type"] == "EVIDENCE_FOR_RELATION" for edge in graph["edges"]
-    )
+    assert not any(edge["type"] == "EVIDENCE_FOR_RELATION" for edge in graph["edges"])
 
 
 def test_daily_reports_can_filter_by_signifier_and_feed_context():

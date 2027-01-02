@@ -13,6 +13,7 @@ They assert *structure*, not behaviour, so they stay cheap and readable:
   identity preserved (two `PipelineContext` classes would not compare equal);
 * every stage module documents its purpose, inputs and outputs.
 """
+
 from __future__ import annotations
 
 import ast
@@ -67,9 +68,7 @@ FACADE_EXPORTS = {
 def _module_functions(path: Path) -> set[str]:
     tree = ast.parse(path.read_text(encoding="utf-8"))
     return {
-        node.name
-        for node in tree.body
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+        node.name for node in tree.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
     }
 
 
@@ -192,9 +191,7 @@ def test_no_science_left_in_the_facade() -> None:
     source = (SRC / "canonical_pipeline.py").read_text(encoding="utf-8")
     tree = ast.parse(source)
     defined = {
-        node.name
-        for node in tree.body
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+        node.name for node in tree.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
     }
     assert not defined, (
         f"canonical_pipeline.py defines {sorted(defined)}; the pipeline lives in "

@@ -7,7 +7,7 @@ def test_roihu_harness_matches_issue_245_deployment_contract() -> None:
 
     assert "#SBATCH --account=" not in batch
     assert "/scratch/" not in batch
-    assert 'LACLAUGPT_EP24_PRIVATE_ROOT:?' in batch
+    assert "LACLAUGPT_EP24_PRIVATE_ROOT:?" in batch
     assert "gemma4:12b" in batch
     assert "LLM_MODE=local" in batch
     assert "LLM_ALLOW_CLOUD_FALLBACK=0" in batch

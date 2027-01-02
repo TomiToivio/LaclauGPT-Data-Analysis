@@ -52,9 +52,7 @@ class MergeRepairTest(unittest.TestCase):
             )
 
     def test_disabled_graph_does_not_connect(self):
-        args = argparse.Namespace(
-            context_requested=True, rag_query="Eduskunta", rag_falkor=True
-        )
+        args = argparse.Namespace(context_requested=True, rag_query="Eduskunta", rag_falkor=True)
         with patch("multimodality.rag_context.client_from_env", return_value=None):
             self.assertEqual(resolve_context(args, {})[1]["status"], "disabled")
 
@@ -99,9 +97,7 @@ class MergeRepairTest(unittest.TestCase):
         client = FalkorDBClient(FalkorDBConfig(enabled=True, port=port), graph=graph)
         facts = rag_context.retrieve(["eduskunta"], client=client)
         self.assertEqual(len(facts), 2)
-        self.assertTrue(
-            all(f.source_url == "https://vaalit.fi/eduskuntavaalit" for f in facts)
-        )
+        self.assertTrue(all(f.source_url == "https://vaalit.fi/eduskuntavaalit" for f in facts))
         args = argparse.Namespace(
             context_requested=True,
             rag_query=None,
@@ -110,8 +106,6 @@ class MergeRepairTest(unittest.TestCase):
             context_term=["eduskunta"],
         )
         with patch("multimodality.rag_context.client_from_env", return_value=client):
-            self.assertIn(
-                "Eduskunta", resolve_context(args, {"author": "private identifier"})[0]
-            )
+            self.assertIn("Eduskunta", resolve_context(args, {"author": "private identifier"})[0])
             args.context_term = []
             self.assertEqual(resolve_context(args, {"author": "Eduskunta"})[0], "")

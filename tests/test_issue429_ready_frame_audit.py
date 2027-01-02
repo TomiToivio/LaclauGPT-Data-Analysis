@@ -3,6 +3,7 @@
 Every individual cycle looks healthy — it examines a few thousand records and publishes its ten.
 The property that is broken only exists across cycles, so it needs a measurement, not a log line.
 """
+
 from __future__ import annotations
 
 import sys
@@ -49,8 +50,10 @@ def test_the_order_is_the_worker_s_order_not_the_input_order():
 
 def test_a_starved_tail_is_visible_as_a_position_beyond_the_cycle_capacity():
     rows = frame()
-    report = audit_tool.audit(rows, analysed_urls=[row["source_url"] for row in rows
-                                                   if row["source"]["platform"] == "rss"])
+    report = audit_tool.audit(
+        rows,
+        analysed_urls=[row["source_url"] for row in rows if row["source"]["platform"] == "rss"],
+    )
     bluesky = report["platforms"]["bluesky"]
     assert bluesky["ready"] == 2
     assert bluesky["analysed"] == 0
@@ -80,8 +83,9 @@ def test_the_backlog_is_attributed_to_publication_months():
 
 def test_a_closed_stratum_is_reported_but_never_raises_the_alarm():
     rows = frame()
-    report = audit_tool.audit(rows, [row["source_url"] for row in rows
-                                     if row["source"]["platform"] == "rss"])
+    report = audit_tool.audit(
+        rows, [row["source_url"] for row in rows if row["source"]["platform"] == "rss"]
+    )
     assert report["platforms"]["x"]["closed_stratum"] is True
     problems = audit_tool.verdict(report, fail_under=0.8)
     assert not any(problem.startswith("x:") for problem in problems), (
@@ -92,8 +96,9 @@ def test_a_closed_stratum_is_reported_but_never_raises_the_alarm():
 
 def test_the_verdict_names_the_position_that_explains_the_starvation():
     rows = frame()
-    report = audit_tool.audit(rows, [row["source_url"] for row in rows
-                                     if row["source"]["platform"] == "rss"])
+    report = audit_tool.audit(
+        rows, [row["source_url"] for row in rows if row["source"]["platform"] == "rss"]
+    )
     problems = audit_tool.verdict(report, fail_under=0.8)
     assert "first unanalysed at position 11" in problems[0]
 

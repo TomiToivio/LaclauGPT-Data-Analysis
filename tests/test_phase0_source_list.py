@@ -4,6 +4,7 @@ The live-feed checks are exercised by ``laclaugpt_validate_rss.py`` against the
 network; these tests pin the *offline* contract so a regression is caught in CI
 without contacting a single external host.
 """
+
 from __future__ import annotations
 
 import sys
@@ -17,11 +18,25 @@ import ai26_rss  # noqa: E402
 # Source-list contract
 # --------------------------------------------------------------------------
 
+
 def test_every_source_declares_the_canonical_metadata_fields() -> None:
     required = {
-        "id", "project", "arena", "actor_name", "actor_type", "ai_formation",
-        "political_formation", "source_type", "source_name", "source_url",
-        "feed_url", "country", "language", "description", "notes", "active",
+        "id",
+        "project",
+        "arena",
+        "actor_name",
+        "actor_type",
+        "ai_formation",
+        "political_formation",
+        "source_type",
+        "source_name",
+        "source_url",
+        "feed_url",
+        "country",
+        "language",
+        "description",
+        "notes",
+        "active",
     }
     for source in ai26_rss.SOURCES:
         missing = required - set(source)
@@ -47,8 +62,14 @@ def test_formations_default_to_unknown() -> None:
 
 def test_canonical_ai_formations_are_the_documented_set() -> None:
     assert ai26_rss.AI_FORMATIONS == {
-        "existential_risk", "accelerationist", "left_accelerationist",
-        "ai_safety", "critical_ai", "anti_ai", "other", "unknown",
+        "existential_risk",
+        "accelerationist",
+        "left_accelerationist",
+        "ai_safety",
+        "critical_ai",
+        "anti_ai",
+        "other",
+        "unknown",
     }
 
 
@@ -59,8 +80,13 @@ def test_ai_system_is_an_actor_type() -> None:
 
 def test_arenas_are_the_documented_set() -> None:
     assert ai26_rss.ARENAS == {
-        "elite", "parliamentary", "grassroots", "media", "science",
-        "corporation", "other",
+        "elite",
+        "parliamentary",
+        "grassroots",
+        "media",
+        "science",
+        "corporation",
+        "other",
     }
 
 

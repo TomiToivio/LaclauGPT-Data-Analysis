@@ -45,7 +45,9 @@ def test_contextual_runner_executes_enabled_dna_and_critical_ai_stages() -> None
     provider = SequencedProvider(
         [
             MultimodalSummaryProposal(summary="Synthetic AI policy source."),
-            DiscourseProposal(populist=False, non_populist_reason="No populist relation evidenced."),
+            DiscourseProposal(
+                populist=False, non_populist_reason="No populist relation evidenced."
+            ),
             DNAStatementBatch(statements=[]),
             CriticalAIAnalysis(overall_summary="Synthetic Critical AI analysis."),
         ]
@@ -77,6 +79,9 @@ def test_contextual_runner_executes_enabled_dna_and_critical_ai_stages() -> None
     assert "critical_ai_analysis" in result.intermediate.stage_outputs
     assert "Discourse Network Analysis" in provider.requests[2].system
     assert "Critical AI Studies" in provider.requests[3].system
-    assert result.intermediate.stage_outputs["critical_ai_analysis"][-1]["model_run"][
-        "project_config_revision"
-    ] == "project-r1"
+    assert (
+        result.intermediate.stage_outputs["critical_ai_analysis"][-1]["model_run"][
+            "project_config_revision"
+        ]
+        == "project-r1"
+    )

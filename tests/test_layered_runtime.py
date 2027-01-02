@@ -43,7 +43,9 @@ def test_explicit_override_cannot_replace_layer_identity():
 def test_private_external_config_files_are_supported_without_path_leak(tmp_path: Path):
     project = tmp_path / "private-project.yaml"
     machine = tmp_path / "private-machine.yaml"
-    project.write_text("context_profile: high_accuracy\nanalysis:\n  discourse: true\n", encoding="utf-8")
+    project.write_text(
+        "context_profile: high_accuracy\nanalysis:\n  discourse: true\n", encoding="utf-8"
+    )
     machine.write_text("storage:\n  backend: mongo\n", encoding="utf-8")
     effective = compose_run_config_from_files(
         project="private-demo",
@@ -71,7 +73,9 @@ def test_context_runtime_is_bounded_and_offline():
         codebook_items=[ContextItem("codebook", "AI safety", "synthetic-codebook")],
         previous_summary=[ContextItem("previous_summary", "Yesterday summary", "previous.json")],
         corpus_context=[ContextItem("corpus_stats", "documents=10", "stats.json")],
-        researcher_validation=[ContextItem("validation", "human accepted actor A", "review.csv", trust="human")],
+        researcher_validation=[
+            ContextItem("validation", "human accepted actor A", "review.csv", trust="human")
+        ],
     )
     assert "AI safety" in snapshot.text
     assert "Yesterday summary" in snapshot.text

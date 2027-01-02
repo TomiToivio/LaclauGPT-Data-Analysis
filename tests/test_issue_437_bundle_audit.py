@@ -1,4 +1,5 @@
 """Synthetic, privacy-safe regression tests for upstream EP24 export QA class (#437)."""
+
 from __future__ import annotations
 
 import csv
@@ -14,9 +15,7 @@ def _bundle(tmp_path, json_ids=("https://example.test/a",), csv_ids=None, report
         "".join(json.dumps({"source_url": key}) + "\n" for key in json_ids),
         encoding="utf-8",
     )
-    with (tmp_path / "analysis_researchers.csv").open(
-        "w", encoding="utf-8", newline=""
-    ) as handle:
+    with (tmp_path / "analysis_researchers.csv").open("w", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=["source_url"])
         writer.writeheader()
         writer.writerows({"source_url": key} for key in csv_ids)
@@ -64,9 +63,7 @@ def test_broken_jsonl_is_a_failure_not_a_success(tmp_path):
 def test_missing_artifacts_fail_closed(tmp_path):
     result = audit_research_bundle(tmp_path)
     assert result["ok"] is False
-    assert set(result["problems"]) == {
-        "jsonl_missing", "csv_missing", "reports_directory_missing"
-    }
+    assert set(result["problems"]) == {"jsonl_missing", "csv_missing", "reports_directory_missing"}
     assert main([str(tmp_path)]) == 1
 
 

@@ -4,6 +4,7 @@ The scripts are exercised through their refusal and dry-run paths, because those
 that must hold before a GPU hour is spent. Live Roihu execution cannot be verified from a workstation
 and is not claimed here.
 """
+
 from __future__ import annotations
 
 import os
@@ -24,7 +25,9 @@ def run(script: Path, env: dict[str, str] | None = None) -> subprocess.Completed
         "HOME": os.environ.get("HOME", "/tmp"),
     }
     base.update(env or {})
-    return subprocess.run(["bash", str(script)], capture_output=True, text=True, env=base, timeout=120)
+    return subprocess.run(
+        ["bash", str(script)], capture_output=True, text=True, env=base, timeout=120
+    )
 
 
 def write_env(tmp_path: Path, mode: int = 0o600, **overrides: str) -> Path:

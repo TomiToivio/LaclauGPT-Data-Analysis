@@ -11,6 +11,7 @@ No model is called and no network is touched: the locked schema and validator ar
 exercised directly, and the canonical projection runs through the existing
 postprocess path with synthetic proposals.
 """
+
 from __future__ import annotations
 
 from laclaugpt_data_analysis.canonical import CanonicalRecord
@@ -79,11 +80,16 @@ def test_demand_claim_observed_vs_claimed_source_round_trips():
     spec.loader.exec_module(module)
 
     observed = module.Candidate(
-        id="d1", label="freeze rents", kind="demand", interpretation="x",
+        id="d1",
+        label="freeze rents",
+        kind="demand",
+        interpretation="x",
         evidence_ids=["e1"],
         demand_claim=module.DemandClaim(
-            scope="democratic", satisfaction="refused",
-            satisfaction_source="observed", in_chain=False,
+            scope="democratic",
+            satisfaction="refused",
+            satisfaction_source="observed",
+            in_chain=False,
         ),
     )
     restored = module.Candidate.model_validate_json(observed.model_dump_json())
@@ -91,10 +97,15 @@ def test_demand_claim_observed_vs_claimed_source_round_trips():
 
     # Legacy absent source stays None — "never asked" is not collapsed into either value.
     legacy = module.Candidate(
-        id="d2", label="fund the clinic", kind="demand", interpretation="x",
+        id="d2",
+        label="fund the clinic",
+        kind="demand",
+        interpretation="x",
         evidence_ids=["e1"],
         demand_claim=module.DemandClaim(
-            scope="democratic", satisfaction="pending", in_chain=False,
+            scope="democratic",
+            satisfaction="pending",
+            in_chain=False,
         ),
     )
     assert legacy.demand_claim.satisfaction_source is None
@@ -150,16 +161,24 @@ def test_in_chain_and_demand_ids_disagreement_is_caught():
     record = module.InputRecord.model_validate(
         {
             "source_id": "synthetic:demand-disagreement",
-            "evidence": [{"id": "e1", "source_id": "synthetic:demand-disagreement",
-                          "text": "Freeze rents.", "locator": "t 0:01", "kind": "source_text"}],
+            "evidence": [
+                {
+                    "id": "e1",
+                    "source_id": "synthetic:demand-disagreement",
+                    "text": "Freeze rents.",
+                    "locator": "t 0:01",
+                    "kind": "source_text",
+                }
+            ],
         }
     )
     d_lonely = module.Candidate(
-        id="d1", label="freeze rents", kind="demand", interpretation="a demand",
+        id="d1",
+        label="freeze rents",
+        kind="demand",
+        interpretation="a demand",
         evidence_ids=["e1"],
-        demand_claim=module.DemandClaim(
-            scope="popular", satisfaction="pending", in_chain=True
-        ),
+        demand_claim=module.DemandClaim(scope="popular", satisfaction="pending", in_chain=True),
     )
     # d1 is NOT in demand_ids: the reading claims it is in the chain, the list says it is not.
     analysis = module.DiscourseAnalysis(
@@ -249,6 +268,7 @@ def test_term_map_says_demands_are_fully_carried():
     assert terms["popular_demand"]["status"] == "fully_carried"
     assert "gap" not in terms["popular_demand"]
     assert field_map.check(document) == []
+
 
 def test_ai26_invalid_satisfaction_is_not_silently_reinterpreted():
     """Synthetic #390 failure modes. Keep malformed JSON separate from enum errors."""

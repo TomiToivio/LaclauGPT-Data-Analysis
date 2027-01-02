@@ -9,6 +9,7 @@ returned True for any stored row, so a run with a different model, prompt versio
 never re-analysed it. The port binds the stored result to a fingerprint of the *effective*
 settings.
 """
+
 from __future__ import annotations
 
 from types import SimpleNamespace

@@ -23,8 +23,10 @@ CYCLE = (
     "failure_classes={'JSONDecodeError': 2} failure_summary={'events': 1610}\n"
 )
 
-TRUNC = ("2026-11-10 13:05:00,000 WARNING laclaugpt_data_analysis.llm.structured_output: "
-         "structured generation truncated (call 1, finish_reason=length, num_predict=4096)\n")
+TRUNC = (
+    "2026-11-10 13:05:00,000 WARNING laclaugpt_data_analysis.llm.structured_output: "
+    "structured generation truncated (call 1, finish_reason=length, num_predict=4096)\n"
+)
 
 BUDGET = (
     "2026-11-10 13:09:46,353 WARNING laclaugpt_data_analysis.stages.shared: prompt_budget "
@@ -40,8 +42,12 @@ BUDGET = (
 def run(tmp_path: Path, *args: str) -> subprocess.CompletedProcess:
     log = tmp_path / "analysis.log"
     log.write_text(CYCLE + TRUNC + BUDGET, encoding="utf-8")
-    return subprocess.run([sys.executable, str(TOOL), "--log", str(log), *args],
-                          capture_output=True, text=True, cwd=ROOT)
+    return subprocess.run(
+        [sys.executable, str(TOOL), "--log", str(log), *args],
+        capture_output=True,
+        text=True,
+        cwd=ROOT,
+    )
 
 
 def test_cycles_are_counted_even_with_extra_dicts_on_the_line(tmp_path):
@@ -82,8 +88,12 @@ def test_the_human_table_reports_the_ratios_that_decide_the_question(tmp_path):
 
 
 def test_an_unreadable_log_is_an_error_not_an_empty_report(tmp_path):
-    result = subprocess.run([sys.executable, str(TOOL), "--log", str(tmp_path / "missing.log")],
-                             capture_output=True, text=True, cwd=ROOT)
+    result = subprocess.run(
+        [sys.executable, str(TOOL), "--log", str(tmp_path / "missing.log")],
+        capture_output=True,
+        text=True,
+        cwd=ROOT,
+    )
     assert result.returncode == 2
     assert "cannot read log" in result.stderr
 
@@ -91,7 +101,8 @@ def test_an_unreadable_log_is_an_error_not_an_empty_report(tmp_path):
 def test_a_log_without_the_patterns_says_so(tmp_path):
     log = tmp_path / "empty.log"
     log.write_text("nothing here\n", encoding="utf-8")
-    result = subprocess.run([sys.executable, str(TOOL), "--log", str(log)],
-                            capture_output=True, text=True, cwd=ROOT)
+    result = subprocess.run(
+        [sys.executable, str(TOOL), "--log", str(log)], capture_output=True, text=True, cwd=ROOT
+    )
     assert result.returncode == 0
     assert "no dated lines found" in result.stdout

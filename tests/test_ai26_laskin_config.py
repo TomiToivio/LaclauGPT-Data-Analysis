@@ -4,6 +4,7 @@ These tests pin the issue #65 acceptance criteria that can be checked offline:
 the composed configuration must resolve the local model, the local Ollama mode
 and the configured endpoint, and must not leak private paths into provenance.
 """
+
 from __future__ import annotations
 
 import json

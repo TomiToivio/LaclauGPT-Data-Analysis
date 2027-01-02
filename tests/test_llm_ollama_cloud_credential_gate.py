@@ -10,6 +10,7 @@ The gate now parses the endpoint and compares its hostname against the
 ``ollama.com`` domain. These tests pin both directions: the credential must
 reach the real hosted service, and must not reach anything else.
 """
+
 from __future__ import annotations
 
 import pytest
@@ -76,9 +77,7 @@ def test_credential_is_only_attached_for_the_hosted_cloud(monkeypatch) -> None:
 
     # Attached for the hosted cloud...
     mod._client("https://ollama.com")
-    assert captured[-1].get("headers") == {
-        "Authorization": "Bearer test-key-not-a-real-credential"
-    }
+    assert captured[-1].get("headers") == {"Authorization": "Bearer test-key-not-a-real-credential"}
 
     # ...and not for any endpoint that merely contains the domain.
     for hostile in (

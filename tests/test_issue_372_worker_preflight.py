@@ -6,6 +6,7 @@ checks the endpoint, the model, the private files and the composed settings, and
 ``preflight.py`` reports the store drivers — but the *worker* still imported the provider
 lazily, so a missing ``ollama`` package only surfaced after a task had been claimed.
 """
+
 from __future__ import annotations
 
 import importlib.util

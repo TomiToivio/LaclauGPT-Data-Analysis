@@ -66,10 +66,12 @@ def _ctx(**analysis):
 
 
 def test_phase1_text_only_order_skips_frame_and_postprocesses_last():
-    provider = SequencedProvider([
-        MultimodalSummaryProposal(summary="summary", topics=["AI policy"]),
-        DiscourseProposal(),
-    ])
+    provider = SequencedProvider(
+        [
+            MultimodalSummaryProposal(summary="summary", topics=["AI policy"]),
+            DiscourseProposal(),
+        ]
+    )
     result = run_canonical_pipeline(
         _record(with_frame=False),
         provider=provider,
@@ -93,11 +95,13 @@ def test_phase1_text_only_order_skips_frame_and_postprocesses_last():
 def test_phase1_multimodal_order_runs_frame_before_summary_and_discourse():
     from laclaugpt_data_analysis.canonical_pipeline import MultimodalFrameProposal
 
-    provider = SequencedProvider([
-        MultimodalFrameProposal(scene_and_participants=["speaker"]),
-        MultimodalSummaryProposal(summary="summary"),
-        DiscourseProposal(),
-    ])
+    provider = SequencedProvider(
+        [
+            MultimodalFrameProposal(scene_and_participants=["speaker"]),
+            MultimodalSummaryProposal(summary="summary"),
+            DiscourseProposal(),
+        ]
+    )
     result = run_canonical_pipeline(
         _record(with_frame=True),
         provider=provider,
@@ -140,4 +144,5 @@ def test_ep24_and_ai26_prompt_profiles_are_distinct():
 def test_phase1_gate_blocks_phase2_module_even_when_flag_is_accidentally_enabled():
     ctx = _ctx(sna={"enabled": True, "phase": 2, "experimental": True, "optional": True})
     from laclaugpt_data_analysis.canonical_pipeline import _effective_stage_set
+
     assert "sna" not in _effective_stage_set(ctx)

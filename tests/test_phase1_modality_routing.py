@@ -158,9 +158,7 @@ def test_audio_only_never_becomes_visual() -> None:
                     "local_ref": "/synthetic/materialized/audio.mp3",
                 }
             ],
-            "transcripts": [
-                {"id": "asr-1", "text": "Spoken words", "language": "en"}
-            ],
+            "transcripts": [{"id": "asr-1", "text": "Spoken words", "language": "en"}],
         },
     )
     plan = build_modality_plan(record)

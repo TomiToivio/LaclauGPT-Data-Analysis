@@ -7,8 +7,10 @@ def test_language_filter_precedes_ner(monkeypatch):
     monkeypatch.setattr(
         ai26_screen, "identify", lambda _: LanguageRecord(code="sw", confidence=0.99)
     )
+
     def unexpected(*args):
         raise AssertionError("NER should not run")
+
     monkeypatch.setattr(ai26_screen, "extract_entities", unexpected)
     result = run_stage0(
         [{"source_id": "x", "video_description": "synthetic text"}],
@@ -36,6 +38,7 @@ def test_signifier_gate(monkeypatch):
 def test_failure_holds(monkeypatch):
     def offline(_):
         raise RuntimeError("offline")
+
     monkeypatch.setattr(ai26_screen, "identify", offline)
     result = ai26_screen.run_ai26({"text": "test"}, Stage0Config(profile="ai26_local"))
     assert result.status == "error"

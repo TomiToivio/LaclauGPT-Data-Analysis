@@ -63,8 +63,18 @@ class Redis60Client:
 def test_reclaim_falls_back_to_redis_60_xpending_and_xclaim() -> None:
     client = Redis60Client(
         [
-            {"message_id": "1-0", "consumer": "old", "time_since_delivered": 100, "times_delivered": 1},
-            {"message_id": "2-0", "consumer": "old", "time_since_delivered": 6000, "times_delivered": 1},
+            {
+                "message_id": "1-0",
+                "consumer": "old",
+                "time_since_delivered": 100,
+                "times_delivered": 1,
+            },
+            {
+                "message_id": "2-0",
+                "consumer": "old",
+                "time_since_delivered": 6000,
+                "times_delivered": 1,
+            },
         ]
     )
     queue = _queue(client)
@@ -80,7 +90,14 @@ def test_reclaim_falls_back_to_redis_60_xpending_and_xclaim() -> None:
 
 def test_reclaim_legacy_returns_none_when_no_entry_is_idle_enough() -> None:
     client = Redis60Client(
-        [{"message_id": "1-0", "consumer": "old", "time_since_delivered": 100, "times_delivered": 1}]
+        [
+            {
+                "message_id": "1-0",
+                "consumer": "old",
+                "time_since_delivered": 100,
+                "times_delivered": 1,
+            }
+        ]
     )
     queue = _queue(client)
 
@@ -99,7 +116,12 @@ def test_reclaim_legacy_paginates_without_xpending_idle_filter() -> None:
         for index in range(100)
     ]
     pending.append(
-        {"message_id": "1-100", "consumer": "old", "time_since_delivered": 6000, "times_delivered": 1}
+        {
+            "message_id": "1-100",
+            "consumer": "old",
+            "time_since_delivered": 6000,
+            "times_delivered": 1,
+        }
     )
     client = Redis60Client(pending)
     queue = _queue(client)
@@ -152,12 +174,15 @@ def test_reclaim_falls_back_when_redis_raises_responserror() -> None:
 
     class RealRedis60Client(Redis60Client):
         def xautoclaim(self, *args, **kwargs):
-            raise ResponseError(
-                "unknown command `XAUTOCLAIM`, with args beginning with: stream"
-            )
+            raise ResponseError("unknown command `XAUTOCLAIM`, with args beginning with: stream")
 
     pending = [
-        {"message_id": "1-100", "consumer": "old", "time_since_delivered": 6000, "times_delivered": 1}
+        {
+            "message_id": "1-100",
+            "consumer": "old",
+            "time_since_delivered": 6000,
+            "times_delivered": 1,
+        }
     ]
     client = RealRedis60Client(pending)
     queue = _queue(client)
@@ -208,9 +233,7 @@ def test_reclaim_xpending_idle_falls_back_on_redis6_responserror() -> None:
             if "idle" in kwargs:
                 self.filtered_pending_calls += 1
                 raise ResponseError("syntax error")
-            return super().xpending_range(
-                stream, group, min=min, max=max, count=count, **kwargs
-            )
+            return super().xpending_range(stream, group, min=min, max=max, count=count, **kwargs)
 
     client = Redis60IdleSyntaxClient(
         [
@@ -240,9 +263,7 @@ def test_reclaim_xpending_idle_non_compatibility_responserror_propagates() -> No
 
     class BrokenPendingClient(Redis60Client):
         def xpending_range(self, stream, group, *, min, max, count, **kwargs):
-            raise ResponseError(
-                "WRONGTYPE Operation against a key holding the wrong kind of value"
-            )
+            raise ResponseError("WRONGTYPE Operation against a key holding the wrong kind of value")
 
     queue = _queue(BrokenPendingClient([]))
 

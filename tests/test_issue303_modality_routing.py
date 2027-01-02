@@ -15,6 +15,7 @@ Cases covered (issue #303 requirement 6):
 5. representative legacy EP24-style record   -> still routed
 6. current AI26-style text record            -> text path
 """
+
 from __future__ import annotations
 
 import sys
@@ -98,7 +99,9 @@ def test_case2b_declared_but_unmaterialized_image_does_not_fake_visual_evidence(
         content={
             "text": "Caption only.",
             "media_references": [
-                MediaReference(kind="image", media_type="image/jpeg", url="https://cdn.invalid/x.jpg")
+                MediaReference(
+                    kind="image", media_type="image/jpeg", url="https://cdn.invalid/x.jpg"
+                )
             ],
         },
     )

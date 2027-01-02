@@ -32,26 +32,33 @@ def _private_dir(tmp_path: Path, run_id: str = "roihu-test-abc123") -> Path:
     codebook = '{"codes": []}'
     (d / "analysis.json").write_text(analysis)
     (d / "codebook.json").write_text(codebook)
-    (d / "run-manifest.json").write_text(json.dumps({
-        "project_id": "ai26",
-        "run_id": run_id,
-        "config_sha256": hashlib.sha256(analysis.encode()).hexdigest(),
-        "codebook_sha256": hashlib.sha256(codebook.encode()).hexdigest(),
-    }, indent=2))
+    (d / "run-manifest.json").write_text(
+        json.dumps(
+            {
+                "project_id": "ai26",
+                "run_id": run_id,
+                "config_sha256": hashlib.sha256(analysis.encode()).hexdigest(),
+                "codebook_sha256": hashlib.sha256(codebook.encode()).hexdigest(),
+            },
+            indent=2,
+        )
+    )
     return d
 
 
 def _env(**extra) -> dict[str, str]:
     env = dict(os.environ)
-    env.update({
-        "LACLAUGPT_RUN_ID": "roihu-test-abc123",
-        "LACLAUGPT_PROJECT_ID": "ai26",
-        "LACLAUGPT_MACHINE": "roihu",
-        "LACLAUGPT_EXECUTION": "slurm",
-        "LACLAUGPT_OLLAMA_MODEL": "gemma4:12b",
-        "SLURM_JOB_ID": "4242",
-        "SLURM_PARTITION": "gpumedium",
-    })
+    env.update(
+        {
+            "LACLAUGPT_RUN_ID": "roihu-test-abc123",
+            "LACLAUGPT_PROJECT_ID": "ai26",
+            "LACLAUGPT_MACHINE": "roihu",
+            "LACLAUGPT_EXECUTION": "slurm",
+            "LACLAUGPT_OLLAMA_MODEL": "gemma4:12b",
+            "SLURM_JOB_ID": "4242",
+            "SLURM_PARTITION": "gpumedium",
+        }
+    )
     env.update(extra)
     return env
 
@@ -60,9 +67,22 @@ def test_start_phase_records_the_facts_needed_to_reproduce(tmp_path: Path) -> No
     out = tmp_path / "provenance.json"
     cfg = _private_dir(tmp_path)
     result = subprocess.run(
-        [sys.executable, str(RECORDER), "--phase", "start", "--out", str(out),
-         "--root", str(ROOT), "--config-dir", str(cfg)],
-        env=_env(), capture_output=True, text=True, check=True,
+        [
+            sys.executable,
+            str(RECORDER),
+            "--phase",
+            "start",
+            "--out",
+            str(out),
+            "--root",
+            str(ROOT),
+            "--config-dir",
+            str(cfg),
+        ],
+        env=_env(),
+        capture_output=True,
+        text=True,
+        check=True,
     )
     doc = json.loads(out.read_text())
     start = doc["start"]
@@ -81,9 +101,23 @@ def test_end_phase_keeps_the_start_and_adds_status(tmp_path: Path) -> None:
     cfg = _private_dir(tmp_path)
     for phase, extra in (("start", []), ("end", ["--status", "1", "--elapsed-seconds", "97"])):
         subprocess.run(
-            [sys.executable, str(RECORDER), "--phase", phase, "--out", str(out),
-             "--root", str(ROOT), "--config-dir", str(cfg), *extra],
-            env=_env(), capture_output=True, text=True, check=True,
+            [
+                sys.executable,
+                str(RECORDER),
+                "--phase",
+                phase,
+                "--out",
+                str(out),
+                "--root",
+                str(ROOT),
+                "--config-dir",
+                str(cfg),
+                *extra,
+            ],
+            env=_env(),
+            capture_output=True,
+            text=True,
+            check=True,
         )
     doc = json.loads(out.read_text())
     assert doc["start"]["run_id"] == "roihu-test-abc123", "start must survive the end write"
@@ -105,17 +139,34 @@ def test_dirty_checkout_is_recorded_as_dirty(tmp_path: Path) -> None:
     (repo / "a.txt").write_text("two")
 
     out = tmp_path / "p.json"
-    subprocess.run([sys.executable, str(RECORDER), "--phase", "start", "--out", str(out),
-                    "--root", str(repo)], env=_env(), capture_output=True, text=True, check=True)
+    subprocess.run(
+        [sys.executable, str(RECORDER), "--phase", "start", "--out", str(out), "--root", str(repo)],
+        env=_env(),
+        capture_output=True,
+        text=True,
+        check=True,
+    )
     assert json.loads(out.read_text())["start"]["git_sha"].endswith("-dirty")
 
 
 def test_missing_config_dir_is_refused(tmp_path: Path) -> None:
     out = tmp_path / "p.json"
     result = subprocess.run(
-        [sys.executable, str(RECORDER), "--phase", "start", "--out", str(out),
-         "--root", str(ROOT), "--config-dir", str(tmp_path / "absent")],
-        env=_env(), capture_output=True, text=True,
+        [
+            sys.executable,
+            str(RECORDER),
+            "--phase",
+            "start",
+            "--out",
+            str(out),
+            "--root",
+            str(ROOT),
+            "--config-dir",
+            str(tmp_path / "absent"),
+        ],
+        env=_env(),
+        capture_output=True,
+        text=True,
     )
     assert result.returncode == 2
     assert not out.exists()
@@ -168,8 +219,13 @@ def fake_launcher_env(tmp_path: Path) -> dict[str, str]:
 
 def test_dry_run_stops_before_claiming_any_task(tmp_path: Path, fake_launcher_env) -> None:
     """The launcher must be provable on a host without spending a single task."""
-    result = subprocess.run(["bash", str(SBATCH)], env=dict(fake_launcher_env),
-                            capture_output=True, text=True, cwd=str(ROOT))
+    result = subprocess.run(
+        ["bash", str(SBATCH)],
+        env=dict(fake_launcher_env),
+        capture_output=True,
+        text=True,
+        cwd=str(ROOT),
+    )
     combined = result.stdout + result.stderr
     assert "DRY RUN" in combined, combined[:800]
     assert "the worker will not start" in combined
@@ -184,17 +240,25 @@ def test_launcher_refuses_a_non_test_run_id(tmp_path: Path, fake_launcher_env) -
     """
     env_file = Path(fake_launcher_env["LACLAUGPT_ENV_FILE"])
     env_file.write_text(
-        env_file.read_text().replace("LACLAUGPT_RUN_ID=roihu-test-abc123",
-                                     "LACLAUGPT_RUN_ID=ai26-production")
+        env_file.read_text().replace(
+            "LACLAUGPT_RUN_ID=roihu-test-abc123", "LACLAUGPT_RUN_ID=ai26-production"
+        )
     )
-    result = subprocess.run(["bash", str(SBATCH)], env=dict(fake_launcher_env),
-                            capture_output=True, text=True, cwd=str(ROOT))
+    result = subprocess.run(
+        ["bash", str(SBATCH)],
+        env=dict(fake_launcher_env),
+        capture_output=True,
+        text=True,
+        cwd=str(ROOT),
+    )
     combined = result.stdout + result.stderr
     assert result.returncode != 0
     assert "Refusing production/shared run ID" in combined, combined[:500]
 
 
-def test_launcher_refuses_when_the_manifest_disagrees_with_the_env(tmp_path: Path, fake_launcher_env) -> None:
+def test_launcher_refuses_when_the_manifest_disagrees_with_the_env(
+    tmp_path: Path, fake_launcher_env
+) -> None:
     """The sbatch guard and the manifest must not be separable.
 
     The worker takes its run id from the frozen manifest, not from the environment, so a
@@ -208,13 +272,17 @@ def test_launcher_refuses_when_the_manifest_disagrees_with_the_env(tmp_path: Pat
     # Dry run stops before preflight by design, so this test needs the real path.
     env_file = Path(fake_launcher_env["LACLAUGPT_ENV_FILE"])
     env_file.write_text(
-        "\n".join(line for line in env_file.read_text().splitlines()
-                  if not line.startswith("LACLAUGPT_DRY_RUN"))
+        "\n".join(
+            line
+            for line in env_file.read_text().splitlines()
+            if not line.startswith("LACLAUGPT_DRY_RUN")
+        )
     )
     env = dict(fake_launcher_env)
     env["LACLAUGPT_DRY_RUN"] = "0"
-    result = subprocess.run(["bash", str(SBATCH)], env=env, capture_output=True, text=True,
-                            cwd=str(ROOT))
+    result = subprocess.run(
+        ["bash", str(SBATCH)], env=env, capture_output=True, text=True, cwd=str(ROOT)
+    )
     combined = result.stdout + result.stderr
     assert result.returncode != 0
     assert "Run ID mismatch" in combined, combined[:500]
@@ -226,6 +294,7 @@ def test_launcher_has_exactly_one_exit_trap() -> None:
     traps = [line for line in text.splitlines() if line.startswith("trap ")]
     assert len(traps) == 1, traps
     assert "cleanup" in traps[0]
+
 
 def _launcher_repo(tmp_path: Path) -> Path:
     """A throwaway repo root holding the launcher plus stubs for the cluster-only pieces.
@@ -294,7 +363,11 @@ def test_failed_worker_is_recorded_as_failed_not_successful(tmp_path: Path) -> N
 
     result = subprocess.run(
         ["bash", str(root / "scripts" / "roihu" / "ai26_full_pipeline.sbatch")],
-        env=env, capture_output=True, text=True, cwd=str(root), timeout=120,
+        env=env,
+        capture_output=True,
+        text=True,
+        cwd=str(root),
+        timeout=120,
     )
 
     assert result.returncode == 7, result.stdout + result.stderr

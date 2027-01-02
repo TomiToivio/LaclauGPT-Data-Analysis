@@ -1,4 +1,5 @@
 """Regression tests for issue #282 periodic-report namespace/status drift."""
+
 from __future__ import annotations
 
 import ast

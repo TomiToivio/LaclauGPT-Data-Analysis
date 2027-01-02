@@ -37,7 +37,7 @@ def test_laskin_wrapper_is_bounded_cron_safe():
     assert "flock -n" in script
     assert "--max-tasks" in script
     assert "--reclaim-idle-ms" in script
-    assert "--worker-id \"laskin-cron-" in script
+    assert '--worker-id "laskin-cron-' in script
     assert "LACLAUGPT_OBJECT_BACKEND=local" in script
     assert "LACLAUGPT_OBJECT_STORE_REQUIRED=0" in script
     assert "laclaugpt-analysis-worker" in script

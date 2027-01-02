@@ -91,7 +91,10 @@ def test_stage_writes_target_only_the_supplied_stage():
     store = MongoStore.__new__(MongoStore)
     store.collection = collection
     store.project_id = "ai26"
-    row = {"source_url": "https://example.invalid/1", "intermediate": {"stage_outputs": {"summary": ["text"]}}}
+    row = {
+        "source_url": "https://example.invalid/1",
+        "intermediate": {"stage_outputs": {"summary": ["text"]}},
+    }
 
     store.write([row, row])
     for update in collection.written:

@@ -194,6 +194,6 @@ class TestPostSpans:
         payload = self.day().to_document()
 
         assert [span["post_id"] for span in payload["spans"]] == ["p1", "p2", "p3"]
-        assert payload["text"][
-            payload["spans"][0]["start"] : payload["spans"][0]["end"]
-        ] == ("First post about AI.")
+        assert payload["text"][payload["spans"][0]["start"] : payload["spans"][0]["end"]] == (
+            "First post about AI."
+        )

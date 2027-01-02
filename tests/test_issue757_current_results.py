@@ -162,9 +162,7 @@ def test_explicit_empty_source_scope_never_queries_the_project():
 def test_none_and_nonempty_source_scope_are_distinct():
     collection = _Collection([])
     select_current_results(collection, project_id="ai26", source_urls=None)
-    select_current_results(
-        collection, project_id="ai26", source_urls=["https://example.test/a"]
-    )
+    select_current_results(collection, project_id="ai26", source_urls=["https://example.test/a"])
     assert collection.pipelines[0][0] == {"$match": {"project_id": "ai26"}}
     assert collection.pipelines[1][0] == {
         "$match": {"project_id": "ai26", "source_url": {"$in": ["https://example.test/a"]}}

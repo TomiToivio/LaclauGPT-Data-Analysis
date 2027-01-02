@@ -65,7 +65,9 @@ def test_hashtag_network_is_explicitly_not_laclaudian_articulation():
 def test_legacy_absolute_peak_threshold_keeps_evidence_record_ids():
     plugin = TemporalPeakPlugin()
     records = [_record(str(i), "mask", day=2, hashtags=("mask",)) for i in range(3)]
-    output = plugin.process_corpus(records, PluginContext(), {"threshold_count": 3, "hashtag": "mask"})
+    output = plugin.process_corpus(
+        records, PluginContext(), {"threshold_count": 3, "hashtag": "mask"}
+    )
     assert output["threshold_rule"] == "absolute_count_gte"
     assert len(output["peaks"]) == 1
     assert output["peaks"][0]["record_ids"] == ["x:0", "x:1", "x:2"]

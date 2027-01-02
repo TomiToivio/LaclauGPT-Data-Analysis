@@ -10,6 +10,7 @@ shipped beside it.
 The contract pinned here does not depend on the platform: ``sha256(text.encode("utf-8"))`` must
 equal the digest the command reports, for a CRLF file as much as for an LF one.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -42,7 +43,9 @@ def test_published_prompt_digest_verifies_published_text(
     root = _fake_prompts(tmp_path, newline=newline)
     monkeypatch.setattr(ai26, "PROMPT_DIR", root)
     monkeypatch.setattr(ai26, "REPOSITORY_ROOT", tmp_path)
-    monkeypatch.setattr(prompt_map, "prompt_ids_for_stage", lambda profile, stage: (SYSTEM_ID, TASK_ID))
+    monkeypatch.setattr(
+        prompt_map, "prompt_ids_for_stage", lambda profile, stage: (SYSTEM_ID, TASK_ID)
+    )
 
     record = ai26._prompt_record("discourse", "default")
 
@@ -53,12 +56,16 @@ def test_published_prompt_digest_verifies_published_text(
         assert item["chars"] == len(text), label
 
 
-def test_digest_is_unchanged_on_an_lf_checkout(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_digest_is_unchanged_on_an_lf_checkout(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """The fix must not move the hashes published from an LF checkout (CI, Laskin)."""
     root = _fake_prompts(tmp_path, newline="\n")
     monkeypatch.setattr(ai26, "PROMPT_DIR", root)
     monkeypatch.setattr(ai26, "REPOSITORY_ROOT", tmp_path)
-    monkeypatch.setattr(prompt_map, "prompt_ids_for_stage", lambda profile, stage: (SYSTEM_ID, TASK_ID))
+    monkeypatch.setattr(
+        prompt_map, "prompt_ids_for_stage", lambda profile, stage: (SYSTEM_ID, TASK_ID)
+    )
 
     record = ai26._prompt_record("discourse", "default")
 

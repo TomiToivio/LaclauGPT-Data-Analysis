@@ -24,7 +24,9 @@ def _fixture(text: str = "Äly ja tekoäly 🚀") -> DiscourseStatement:
         concept_label="AI regulation",
         concept_type="policy_claim",
         stance="support",
-        evidence=EvidenceSpan(quote=quote, start_char=start, end_char=start + len(quote), exact=True),
+        evidence=EvidenceSpan(
+            quote=quote, start_char=start, end_char=start + len(quote), exact=True
+        ),
         coder_type="model",
         coder_id_or_model="synthetic",
         codebook_version="test-v1",

@@ -1,4 +1,5 @@
 """Offline tests for Stage 1 routing, lease fencing and connectivity checks."""
+
 from datetime import datetime, timezone
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -8,8 +9,14 @@ from multimodality.worker_claims import claim, finish, route
 
 
 def record(**changes):
-    return {"_id": "test", "source_project": "FI27", "source_url": "https://example.org/1",
-            "source_text": "synthetic", "attachments": [], **changes}
+    return {
+        "_id": "test",
+        "source_project": "FI27",
+        "source_url": "https://example.org/1",
+        "source_text": "synthetic",
+        "attachments": [],
+        **changes,
+    }
 
 
 class Collection:
@@ -66,11 +73,16 @@ def test_completion_is_fenced_and_preserves_module_state():
 
 
 def test_probe_redacts_and_continues():
-    with patch.dict("os.environ", {"LACLAUGPT_MONGODB_URI": "private",
-                                   "LACLAUGPT_REDIS_URL": "private"}, clear=True):
-        with patch.object(connectivity_probe, "mongo_probe", side_effect=ValueError("secret")), \
-             patch.object(connectivity_probe, "redis_probe") as redis_call, \
-             patch("builtins.print") as output:
+    with patch.dict(
+        "os.environ",
+        {"LACLAUGPT_MONGODB_URI": "private", "LACLAUGPT_REDIS_URL": "private"},
+        clear=True,
+    ):
+        with (
+            patch.object(connectivity_probe, "mongo_probe", side_effect=ValueError("secret")),
+            patch.object(connectivity_probe, "redis_probe") as redis_call,
+            patch("builtins.print") as output,
+        ):
             assert connectivity_probe.main([]) == 1
             redis_call.assert_called_once()
             assert "secret" not in str(output.call_args_list)

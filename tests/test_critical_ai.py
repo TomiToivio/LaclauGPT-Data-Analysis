@@ -43,7 +43,9 @@ class SequencedProvider:
         )
 
 
-def record(text: str = "The company says adoption of its AI platform is unavoidable.") -> CanonicalRecord:
+def record(
+    text: str = "The company says adoption of its AI platform is unavoidable.",
+) -> CanonicalRecord:
     return CanonicalRecord(
         source_url="https://example.invalid/critical-ai/1",
         raw_capture={"payload": {"synthetic": True}},
@@ -219,7 +221,9 @@ def test_rag_and_periodic_context_can_be_excluded_without_removing_source() -> N
         ("The firm says AI adoption is inevitable.", "inevitable"),
     ],
 )
-def test_multilingual_source_material_is_preserved_in_critical_ai_prompt(text: str, quote: str) -> None:
+def test_multilingual_source_material_is_preserved_in_critical_ai_prompt(
+    text: str, quote: str
+) -> None:
     provider = SequencedProvider([summary(), discourse(), CriticalAIAnalysis()])
     run_canonical_pipeline(
         record(text),

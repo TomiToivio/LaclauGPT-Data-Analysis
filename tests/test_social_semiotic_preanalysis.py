@@ -46,7 +46,6 @@ def test_schema_handles_text_only_and_preserves_source_form() -> None:
     assert item.modalities_missing == ["visual", "auditory"]
 
 
-
 def test_evidence_pointer_normalises_null_optional_fields_and_known_source_ref_typo() -> None:
     item = MultimodalSummaryProposal.model_validate(
         {
@@ -177,9 +176,16 @@ def test_extra_political_classification_is_rejected() -> None:
 @pytest.mark.parametrize(
     "key",
     [
-        "nodal_points", "floating_signifiers", "empty_signifiers", "antagonisms",
-        "frontiers", "ideology", "political_alignment", "hegemony",
-        "political_demands", "sentiment",
+        "nodal_points",
+        "floating_signifiers",
+        "empty_signifiers",
+        "antagonisms",
+        "frontiers",
+        "ideology",
+        "political_alignment",
+        "hegemony",
+        "political_demands",
+        "sentiment",
     ],
 )
 def test_boundary_guard_rejects_downstream_fields(key: str) -> None:

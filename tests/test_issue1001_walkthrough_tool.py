@@ -78,4 +78,5 @@ def test_topics_are_stringable():
 
 if __name__ == "__main__":
     import pytest
+
     raise SystemExit(pytest.main([__file__, "-v"]))

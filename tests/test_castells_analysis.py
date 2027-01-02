@@ -24,8 +24,12 @@ def _fixture():
     t1 = datetime(2026, 9, 1, tzinfo=UTC)
     t2 = datetime(2026, 9, 2, tzinfo=UTC)
     edges = [
-        NetworkEdge("a", "b", "mention", timestamp=t1, platform="x", source_url="https://x.example/1"),
-        NetworkEdge("b", "c", "mention", timestamp=t2, platform="x", source_url="https://x.example/2"),
+        NetworkEdge(
+            "a", "b", "mention", timestamp=t1, platform="x", source_url="https://x.example/1"
+        ),
+        NetworkEdge(
+            "b", "c", "mention", timestamp=t2, platform="x", source_url="https://x.example/2"
+        ),
         NetworkEdge("c", "d", "semantic_similarity", observed=False, source_url="urn:test:3"),
     ]
     return nodes, edges
@@ -67,6 +71,8 @@ def test_temporal_and_geographic_flows_keep_provenance() -> None:
 
 def test_edge_definition_sensitivity_separates_observed_and_inferred() -> None:
     _, edges = _fixture()
-    summary = edge_definition_sensitivity({"all": edges, "observed": [e for e in edges if e.observed]})
+    summary = edge_definition_sensitivity(
+        {"all": edges, "observed": [e for e in edges if e.observed]}
+    )
     assert summary["all"]["inferred_edges"] == 1
     assert summary["observed"]["inferred_edges"] == 0

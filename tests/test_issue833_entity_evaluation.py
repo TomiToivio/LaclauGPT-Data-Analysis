@@ -312,7 +312,10 @@ def test_one_correct_and_one_wrong_link_is_half_recall_not_full() -> None:
     gold = {"m1": "person:sanna_marin", "m2": "person:petteri_orpo"}
     report = score_links(
         gold,
-        [_result("m1", "person:sanna_marin", "exact"), _result("m2", "person:someone_else", "fuzzy")],
+        [
+            _result("m1", "person:sanna_marin", "exact"),
+            _result("m2", "person:someone_else", "fuzzy"),
+        ],
     )
     assert (report.correct, report.wrong, report.missed) == (1, 1, 1)
     assert report.precision == 0.5 and report.recall == 0.5
@@ -324,7 +327,10 @@ def test_duplicate_result_rows_are_refused_before_scoring() -> None:
     with pytest.raises(ValueError, match="duplicate result rows"):
         score_links(
             {"m1": "person:sanna_marin"},
-            [_result("m1", "person:sanna_marin", "exact"), _result("m1", "person:sanna_marin", "exact")],
+            [
+                _result("m1", "person:sanna_marin", "exact"),
+                _result("m1", "person:sanna_marin", "exact"),
+            ],
         )
 
 

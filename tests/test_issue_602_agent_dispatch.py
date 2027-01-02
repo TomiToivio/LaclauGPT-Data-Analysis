@@ -74,11 +74,14 @@ class FakeRegistry:
         self.calls = []
 
     def select(self, req, now):
-        return Decision(status="available" if self.status == "dispatched" else "offline",
-                        worker_id="a" if self.status == "dispatched" else None)
+        return Decision(
+            status="available" if self.status == "dispatched" else "offline",
+            worker_id="a" if self.status == "dispatched" else None,
+        )
 
     def dispatch(self, req, now):
         from laclaugpt_data_analysis.agent_registry import Dispatch as Reservation
+
         assert self.store.document is not None
         self.calls.append(req.task_id)
         if self.status == "error":
@@ -92,8 +95,12 @@ class FakeStore:
 
     def submit(self, req, now, *, retry_enabled=False):
         if self.document is None:
-            self.document = {**req.model_dump(), "state": "queued",
-                             "next_attempt_at": now, "retry_enabled": retry_enabled}
+            self.document = {
+                **req.model_dump(),
+                "state": "queued",
+                "next_attempt_at": now,
+                "retry_enabled": retry_enabled,
+            }
         return self.document
 
     def defer(self, task_id, now):
@@ -107,8 +114,10 @@ class FakeStore:
 
 class DispatchTests(unittest.TestCase):
     def test_disabled(self):
-        self.assertEqual(dispatch(request(), registry=None, store=Explodes(), now=NOW),
-                         Dispatch("disabled", "optional agents are not configured"))
+        self.assertEqual(
+            dispatch(request(), registry=None, store=Explodes(), now=NOW),
+            Dispatch("disabled", "optional agents are not configured"),
+        )
 
     def test_durable_identity_and_atomic_dispatch(self):
         store = FakeStore()
@@ -120,6 +129,7 @@ class DispatchTests(unittest.TestCase):
 
     def test_offline_scheduled_work_retries_original_task(self):
         from laclaugpt_data_analysis.agent_dispatch import retry_due
+
         store = FakeStore()
         registry = FakeRegistry(store, "offline")
         outcome = dispatch(request(), registry=registry, store=store, now=NOW)
@@ -140,8 +150,12 @@ class DispatchTests(unittest.TestCase):
 
     def test_interactive_fallback_no_storage(self):
         for operation, status in [(Operation.RETRIEVE, "local"), (Operation.ANSWER, "unavailable")]:
-            outcome = dispatch(request(operation=operation), registry=FakeRegistry(None, "offline"),
-                               store=Explodes(), now=NOW)
+            outcome = dispatch(
+                request(operation=operation),
+                registry=FakeRegistry(None, "offline"),
+                store=Explodes(),
+                now=NOW,
+            )
             self.assertEqual(outcome.status, status)
 
     def test_expired_request_is_not_deferred(self):

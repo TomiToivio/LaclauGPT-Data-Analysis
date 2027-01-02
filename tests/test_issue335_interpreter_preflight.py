@@ -6,6 +6,7 @@ from ``src/laclaugpt_data_analysis/canonical.py``, which reads like a contract
 violation and was briefly reported as one by the daily maintenance job. The tool
 must instead say what is actually wrong, on a status distinct from a failed check.
 """
+
 from __future__ import annotations
 
 import importlib.util

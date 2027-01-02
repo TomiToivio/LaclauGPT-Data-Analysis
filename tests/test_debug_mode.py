@@ -1,4 +1,5 @@
 """Offline tests for debug/verbose mode and its redaction guarantees."""
+
 from __future__ import annotations
 
 import logging

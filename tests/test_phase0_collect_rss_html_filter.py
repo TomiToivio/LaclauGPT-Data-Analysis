@@ -9,6 +9,7 @@ The filter now uses ``html.parser.HTMLParser``, which understands end-tag
 syntax. These tests pin both the security property (nothing hidden leaks) and
 the visible-text behaviour the previous implementation produced.
 """
+
 from __future__ import annotations
 
 import laclaugpt_collect_rss

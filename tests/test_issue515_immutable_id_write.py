@@ -40,7 +40,9 @@ def test_an_id_in_the_row_is_not_written_back():
     store.collection = collection
     store.project_id = "ai26"
 
-    store.write([{"_id": "6b030455821a4e578bdb238d", "source_url": "https://example.test/a", "x": 1}])
+    store.write(
+        [{"_id": "6b030455821a4e578bdb238d", "source_url": "https://example.test/a", "x": 1}]
+    )
 
     identity, update = collection.updates[0]
     assert "_id" not in update["$set"], "an immutable field in $set is WriteError code 66"

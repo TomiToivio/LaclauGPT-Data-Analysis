@@ -142,6 +142,7 @@ def test_canary_uses_publication_date_not_insertion_order():
             assert query["content.media_references.0"] == {"$exists": False}
             bounds = query["handoff.published_at"]
             from datetime import timedelta
+
             assert datetime.fromisoformat(bounds["$lte"]) - datetime.fromisoformat(
                 bounds["$gte"]
             ) == timedelta(days=7)

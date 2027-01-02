@@ -1,4 +1,5 @@
 """#341: the documented operator entrypoints must be runnable exactly as documented."""
+
 from __future__ import annotations
 
 import stat
@@ -22,6 +23,5 @@ OPERATOR_SCRIPTS = (
 def test_documented_operator_entrypoint_is_executable(relative):
     mode = (REPO_ROOT / relative).stat().st_mode
     assert mode & (stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH), (
-        f"{relative} is not executable; the documented invocation fails with "
-        "'Permission denied'"
+        f"{relative} is not executable; the documented invocation fails with 'Permission denied'"
     )

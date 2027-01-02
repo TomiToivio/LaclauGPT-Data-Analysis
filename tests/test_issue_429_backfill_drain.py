@@ -11,6 +11,7 @@ drains at a known rate instead of never. These tests pin the four things that ca
 idea: the slice starving the fresh work, the slice exceeding the budget, the slice counting work that
 was already done, and the slice silently disappearing when a handoff reader cannot serve it.
 """
+
 from __future__ import annotations
 
 import pytest
@@ -212,6 +213,8 @@ def test_an_idle_frame_reports_no_backfill_instead_of_failing():
 
 @pytest.mark.parametrize("backfill", [-2, 0])
 def test_a_negative_slice_is_treated_as_off(backfill):
-    published, keys, diagnostics = seed(frame_with_fresh_p1_and_old_p2(), limit=4, backfill=backfill)
+    published, keys, diagnostics = seed(
+        frame_with_fresh_p1_and_old_p2(), limit=4, backfill=backfill
+    )
     assert published == 4
     assert diagnostics["backfill_limit"] == 0

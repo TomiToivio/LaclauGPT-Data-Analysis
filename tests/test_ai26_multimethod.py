@@ -70,9 +70,24 @@ def test_ai26_bundle_integrates_claims_frames_dna_and_mca():
         ],
     )
     social_rows = [
-        {"id": "actor-a", "actor_type": "founder", "arena": "elite", "formation": "accelerationist"},
-        {"id": "actor-b", "actor_type": "researcher", "arena": "elite", "formation": "techno-optimist"},
-        {"id": "actor-c", "actor_type": "researcher", "arena": "grassroots", "formation": "critical-ai"},
+        {
+            "id": "actor-a",
+            "actor_type": "founder",
+            "arena": "elite",
+            "formation": "accelerationist",
+        },
+        {
+            "id": "actor-b",
+            "actor_type": "researcher",
+            "arena": "elite",
+            "formation": "techno-optimist",
+        },
+        {
+            "id": "actor-c",
+            "actor_type": "researcher",
+            "arena": "grassroots",
+            "formation": "critical-ai",
+        },
     ]
     config = SocialSpaceConfig(
         unit="actor",
@@ -139,4 +154,7 @@ def test_ai26_filters_and_abstention_do_not_create_false_network_positions():
     artifact = build_ai26_artifact(statements, arena="elite", platform="rss")
     assert {row["statement_id"] for row in artifact["statements"]} == {"s1", "s2", "s3"}
     assert artifact["dna"]["coverage"]["abstained"] == 1
-    assert all(edge["source"] != "actor-c" and edge["target"] != "actor-c" for edge in artifact["dna"]["actor_congruence"])
+    assert all(
+        edge["source"] != "actor-c" and edge["target"] != "actor-c"
+        for edge in artifact["dna"]["actor_congruence"]
+    )

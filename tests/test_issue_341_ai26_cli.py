@@ -5,6 +5,7 @@ reviewable at the CLI without a model call, and that the output be human-readabl
 machine-readable. It also forbids the CLI from silently doing work. These tests pin all
 four, plus the read-only guarantee itself.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -36,9 +37,9 @@ def test_the_stage_map_keeps_phase_2_separate_and_non_blocking(capsys) -> None:
     payload = capsys_json(capsys)
     assert ai26.PHASE_STATUS["dna"] == "experimental_phase_2"
     assert ai26.PHASE_STATUS["sna"] == "experimental_phase_2"
-    assert not any(
-        row["phase_status"] == "experimental_phase_2" for row in payload["stages"]
-    ), "Phase 2 steps are not part of the canonical step list"
+    assert not any(row["phase_status"] == "experimental_phase_2" for row in payload["stages"]), (
+        "Phase 2 steps are not part of the canonical step list"
+    )
 
 
 def test_stages_is_readable_without_json(capsys) -> None:
@@ -80,9 +81,7 @@ def test_every_prompt_version_is_listed_rather_than_collapsed(capsys) -> None:
 
 
 def test_show_prints_the_prompt_text_itself(capsys) -> None:
-    assert ai26.main(
-        ["render-prompt", "--stage", "discourse", "--profile", "ai26", "--show"]
-    ) == 0
+    assert ai26.main(["render-prompt", "--stage", "discourse", "--profile", "ai26", "--show"]) == 0
     out = capsys.readouterr().out
     assert "### laclau.discourse_analysis" in out
     assert len(out) > 400, "the prompt text itself is what a researcher comes here to read"
@@ -164,4 +163,3 @@ def test_show_json_includes_prompt_bodies_and_remains_valid_json(capsys) -> None
     for item in record["files"]:
         assert item["text"] == (REPO_ROOT / item["path"]).read_text(encoding="utf-8")
         assert hashlib.sha256(item["text"].encode("utf-8")).hexdigest() == item["sha256"]
-

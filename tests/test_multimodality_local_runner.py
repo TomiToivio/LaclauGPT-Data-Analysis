@@ -1,9 +1,14 @@
 """Offline tests for the bounded TikTok runner."""
+
 from multimodality.run_pipeline import eligible, identity, timestamps
 
 
 def test_project_platform_selection():
-    record = {"source_project": "FI27", "source_type": "tiktok", "source_url": "https://example.org/1"}
+    record = {
+        "source_project": "FI27",
+        "source_type": "tiktok",
+        "source_url": "https://example.org/1",
+    }
     assert eligible(record, "fi27")
     assert not eligible(record, "ai26")
     assert not eligible({**record, "source_type": "rss"}, "fi27")
@@ -11,8 +16,14 @@ def test_project_platform_selection():
 
 
 def test_nested_record():
-    assert eligible({"project_id": "ai26", "source": {"platform": "tiktok"},
-                     "source_url": "https://example.org/1"}, "ai26")
+    assert eligible(
+        {
+            "project_id": "ai26",
+            "source": {"platform": "tiktok"},
+            "source_url": "https://example.org/1",
+        },
+        "ai26",
+    )
 
 
 def test_keyframes_only_and_bounded():

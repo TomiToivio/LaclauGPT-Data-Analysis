@@ -9,6 +9,7 @@ This test pins the fields the canonical pipeline is responsible for, so
 declaring a new field without projecting it fails loudly instead of silently
 producing an empty list forever.
 """
+
 from __future__ import annotations
 
 import re
@@ -31,6 +32,7 @@ def _pipeline_source() -> str:
     for path in sorted(STAGES.glob("*.py")):
         parts.append(path.read_text(encoding="utf-8"))
     return "\n".join(parts)
+
 
 # Fields the canonical AI26 pipeline is expected to project from its stage
 # outputs. Anything added to AnalysisSection must be added here deliberately,
@@ -123,8 +125,7 @@ def test_pipeline_actually_writes_the_projected_fields() -> None:
     written = _written_fields()
     missing = PROJECTED_BY_CANONICAL_PIPELINE - written
     assert not missing, (
-        "Declared as projected by the canonical pipeline but never assigned: "
-        f"{sorted(missing)}"
+        f"Declared as projected by the canonical pipeline but never assigned: {sorted(missing)}"
     )
 
 

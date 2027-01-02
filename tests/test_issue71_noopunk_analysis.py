@@ -47,9 +47,6 @@ SECRET_PATTERNS = (
 )
 
 
-
-
-
 def _run_wrapper(args, env_file, cwd):
     """Execute the wrapper with a minimal environment (its guard rails are the feature)."""
 
@@ -60,7 +57,11 @@ def _run_wrapper(args, env_file, cwd):
     }
     return subprocess.run(
         ["bash", str(NOOPUNK_SCRIPT), *args],
-        capture_output=True, text=True, env=env, cwd=str(ROOT), timeout=60,
+        capture_output=True,
+        text=True,
+        env=env,
+        cwd=str(ROOT),
+        timeout=60,
     )
 
 
@@ -75,28 +76,35 @@ def _write_env(tmp_path):
     )
     return path
 
+
 """See the module docstring for what each group guards."""
+
 
 def test_artifact_runbook_machine_config_and_script_exist(tmp_path=None) -> None:
     for path in (NOOPUNK_RUNBOOK, NOOPUNK_MACHINE, NOOPUNK_SCRIPT):
         assert path.exists(), f"{path.name} is missing"
 
+
 def test_artifact_script_is_executable(tmp_path=None) -> None:
     assert NOOPUNK_SCRIPT.stat().st_mode & stat.S_IXUSR
+
 
 def test_artifact_runbook_references_the_script_and_machine_config(tmp_path=None) -> None:
     text = _text(NOOPUNK_RUNBOOK)
     assert "scripts/run_ai26_noopunk_analysis.sh" in text
     assert "config/machines/noopunk.yaml" in text
 
+
 def test_artifact_machine_template_names_the_node_and_its_class(tmp_path=None) -> None:
     text = _text(NOOPUNK_MACHINE)
     assert "machine: noopunk" in text
     assert "machine_class: laptop" in text
 
+
 """See the module docstring for what each group guards."""
 
 """NooPunk must not become an unattended analysis node."""
+
 
 def test_schedule_no_execution_layer_exists_for_noopunk(tmp_path=None) -> None:
     schedules = [p.name for p in EXECUTION_DIR.glob("*noopunk*")]
@@ -105,22 +113,26 @@ def test_schedule_no_execution_layer_exists_for_noopunk(tmp_path=None) -> None:
         "analysis on this node is user-activated, not periodic"
     )
 
+
 def test_schedule_machine_config_declares_cron_disabled(tmp_path=None) -> None:
     text = _text(NOOPUNK_MACHINE)
     assert re.search(r"^\s*cron:\s*false", text, re.MULTILINE), (
         "the NooPunk machine layer must declare cron: false"
     )
 
+
 def test_schedule_runbook_states_there_is_no_cron_entry(tmp_path=None) -> None:
     text = " ".join(_text(NOOPUNK_RUNBOOK).split()).lower()
     assert "no cron entry" in text
     assert "user activated" in text or "user-activated" in text
+
 
 def test_schedule_script_has_no_scheduler_or_loop(tmp_path=None) -> None:
     """A bounded batch, not a perpetual worker."""
     text = _text(NOOPUNK_SCRIPT)
     for forbidden in ("while true", "systemd", "crontab", "sleep 60"):
         assert forbidden not in text, f"the NooPunk wrapper contains {forbidden!r}"
+
 
 def test_schedule_machine_config_sets_a_small_default_batch(tmp_path=None) -> None:
     text = _text(NOOPUNK_MACHINE)
@@ -131,9 +143,11 @@ def test_schedule_machine_config_sets_a_small_default_batch(tmp_path=None) -> No
         "session does not drain the shared queue"
     )
 
+
 """See the module docstring for what each group guards."""
 
 """Cloud inference must be explicit, announced, and never a fallback."""
+
 
 def test_model_local_is_the_default_model(tmp_path=None) -> None:
     text = _text(NOOPUNK_SCRIPT)
@@ -142,14 +156,17 @@ def test_model_local_is_the_default_model(tmp_path=None) -> None:
         "the default model branch must be the local gemma4:e2b"
     )
 
+
 def test_model_cloud_model_is_named_and_announced(tmp_path=None) -> None:
     text = _text(NOOPUNK_SCRIPT)
     assert "gemma4:31b-cloud" in text
     assert "cloud model explicitly requested" in text
 
+
 def test_model_cloud_fallback_is_disabled_on_both_paths(tmp_path=None) -> None:
     text = _text(NOOPUNK_SCRIPT)
     assert "LLM_ALLOW_CLOUD_FALLBACK=0" in text
+
 
 def test_model_an_unknown_model_is_rejected_rather_than_defaulted(tmp_path=None) -> None:
     """Unchanged rule, new wording: an unknown mode is still refused, never defaulted.
@@ -182,9 +199,11 @@ def test_model_legacy_ollama_modes_are_refused(tmp_path=None) -> None:
     assert "legacy Ollama plumbing" in text
     assert "not" in text and "evidence" in text
 
+
 """See the module docstring for what each group guards."""
 
 """Same system as Laskin; only machine class and execution differ."""
+
 
 def test_identity_shared_identity_matches_the_laskin_worker(tmp_path=None) -> None:
     noopunk = _text(NOOPUNK_SCRIPT)
@@ -205,6 +224,7 @@ def test_identity_shared_identity_matches_the_laskin_worker(tmp_path=None) -> No
     assert "export LACLAUGPT_OBJECT_STORE_REQUIRED=0" in _text(LASKIN_SCRIPT)
     assert "export LACLAUGPT_OBJECT_BACKEND=s3" in noopunk
 
+
 def test_identity_machine_and_execution_differ_from_laskin(tmp_path=None) -> None:
     noopunk = _text(NOOPUNK_SCRIPT)
     laskin = _text(LASKIN_SCRIPT)
@@ -212,6 +232,7 @@ def test_identity_machine_and_execution_differ_from_laskin(tmp_path=None) -> Non
     assert "export LACLAUGPT_MACHINE=linux-server" in laskin
     assert "export LACLAUGPT_EXECUTION=interactive" in noopunk
     assert "export LACLAUGPT_EXECUTION=cron" in laskin
+
 
 def test_identity_required_environment_is_the_same_surface_as_laskin(tmp_path=None) -> None:
     noopunk = _text(NOOPUNK_SCRIPT)
@@ -223,21 +244,24 @@ def test_identity_required_environment_is_the_same_surface_as_laskin(tmp_path=No
         "LACLAUGPT_LLM_ENDPOINT",
     ):
         assert f"{required}:?required" in noopunk, (
-            f"{required} must be required, not optional: a local substitute "
-            "would fork the corpus"
+            f"{required} must be required, not optional: a local substitute would fork the corpus"
         )
+
 
 def test_identity_script_refuses_to_create_a_local_namespace(tmp_path=None) -> None:
     text = _text(NOOPUNK_SCRIPT)
     for invented in ("noopunk__", "LACLAUGPT_MONGODB_DATABASE=noopunk"):
         assert invented not in text
 
+
 """See the module docstring for what each group guards."""
+
 
 def test_runbook_runbook_states_the_resource_policy(tmp_path=None) -> None:
     text = " ".join(_text(NOOPUNK_RUNBOOK).split()).lower()
     assert "off by default" in text
     assert "always on" in text
+
 
 def test_runbook_runbook_documents_both_model_modes(tmp_path=None) -> None:
     text = _text(NOOPUNK_RUNBOOK)
@@ -246,25 +270,29 @@ def test_runbook_runbook_documents_both_model_modes(tmp_path=None) -> None:
     assert "--model cloud" in text
     assert "--model local" in text
 
+
 def test_runbook_runbook_states_cloud_is_never_implicit(tmp_path=None) -> None:
     text = " ".join(_text(NOOPUNK_RUNBOOK).split()).lower()
     assert "cloud is never implicit" in text
+
 
 def test_runbook_runbook_documents_dry_run_and_bounded_batch(tmp_path=None) -> None:
     text = _text(NOOPUNK_RUNBOOK)
     assert "--dry-run" in text
     assert "--max-tasks" in text
 
+
 def test_runbook_runbook_states_that_laskin_stays_the_always_on_node(tmp_path=None) -> None:
     text = " ".join(_text(NOOPUNK_RUNBOOK).split()).lower()
     assert "laskin" in text and "always-on" in text
-    assert "noopunk does not run analysis by default" in text or \
-        "does not run analysis by" in text
+    assert "noopunk does not run analysis by default" in text or "does not run analysis by" in text
+
 
 def test_runbook_runbook_keeps_secrets_out(tmp_path=None) -> None:
     text = _text(NOOPUNK_RUNBOOK)
     assert "LaclauGPT-Private" in text
     assert "No hostname, port, URI, bucket name, account, credential" in text
+
 
 """See the module docstring for what each group guards."""
 
@@ -273,9 +301,8 @@ def test_secrets_public_artifacts_contain_no_credential(tmp_path=None) -> None:
     for path in (NOOPUNK_RUNBOOK, NOOPUNK_MACHINE, NOOPUNK_SCRIPT):
         text = _text(path)
         for pattern in SECRET_PATTERNS:
-            assert re.search(pattern, text) is None, (
-                f"{path.name} may contain a credential"
-            )
+            assert re.search(pattern, text) is None, f"{path.name} may contain a credential"
+
 
 def test_secrets_machine_template_has_no_absolute_private_path(tmp_path=None) -> None:
     text = _text(NOOPUNK_MACHINE)
@@ -300,8 +327,9 @@ def test_secrets_machine_template_has_no_absolute_private_path(tmp_path=None) ->
         assert "explicitly requested" in result.stderr
 
     def test_behaviour_test_an_unknown_model_is_refused(tmp_path) -> None:
-        result = _run_wrapper(["--model", "gemma4:31b-cloud", "--dry-run"],
-                           _write_env(tmp_path), tmp_path)
+        result = _run_wrapper(
+            ["--model", "gemma4:31b-cloud", "--dry-run"], _write_env(tmp_path), tmp_path
+        )
         assert result.returncode != 0
         assert "must be local or cloud" in result.stderr
 

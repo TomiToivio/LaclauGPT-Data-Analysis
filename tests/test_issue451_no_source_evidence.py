@@ -5,6 +5,7 @@ received a formation, signifiers and an antagonism. The model was answering from
 the record's metadata. These tests pin the behaviour the pipeline now has:
 nothing to read means no interpretation, a recorded reason, and no provider call.
 """
+
 from __future__ import annotations
 
 from datetime import UTC, datetime
@@ -41,9 +42,7 @@ def rich_proposal() -> tuple[MultimodalSummaryProposal, DiscourseProposal]:
         floating_signifier_candidates=[DiscursiveElement(label="innovation")],
         nodal_point_candidates=[DiscursiveElement(label="safety")],
         antagonisms=[
-            DiscursiveRelation(
-                relation_type="antagonism", source="the public", target="Big Tech"
-            )
+            DiscursiveRelation(relation_type="antagonism", source="the public", target="Big Tech")
         ],
     )
     return summary, discourse
@@ -132,4 +131,7 @@ def test_canonical_runner_abstains_without_spending_a_model_call():
     assert result.analysis.summary is None
     assert NO_SOURCE_EVIDENCE_REASON in result.analysis.abstentions
     assert result.intermediate.stage_outputs["evidence_gate"][-1]["stage"] == "runner"
-    assert result.intermediate.stage_outputs["pipeline_abstained"][-1]["reason"] == "no_source_evidence"
+    assert (
+        result.intermediate.stage_outputs["pipeline_abstained"][-1]["reason"]
+        == "no_source_evidence"
+    )

@@ -14,6 +14,7 @@ Root cause, and therefore what these tests pin:
    with no deadline does not raise — it waits — so the retry/dead-letter policy
    never saw an exception to act on.
 """
+
 from __future__ import annotations
 
 import ast
@@ -36,6 +37,7 @@ def wrapper() -> str:
 
 # --------------------------------------------------------------- the ceiling --
 
+
 def test_the_worker_invocation_is_wrapped_in_a_wall_clock_ceiling() -> None:
     """The core defect: the worker was invoked with nothing bounding its time."""
     script = wrapper()
@@ -52,7 +54,9 @@ def test_the_ceiling_is_configurable_from_the_environment() -> None:
     """An operator must be able to raise it through the private env, not edit code."""
     script = wrapper()
     assert re.search(r"CYCLE_MAX_SECONDS=\$\{LACLAUGPT_CYCLE_MAX_SECONDS:-(\d+)\}", script)
-    assert re.search(r"CYCLE_KILL_GRACE_SECONDS=\$\{LACLAUGPT_CYCLE_KILL_GRACE_SECONDS:-(\d+)\}", script)
+    assert re.search(
+        r"CYCLE_KILL_GRACE_SECONDS=\$\{LACLAUGPT_CYCLE_KILL_GRACE_SECONDS:-(\d+)\}", script
+    )
 
 
 def test_the_default_ceiling_is_above_the_documented_healthy_band() -> None:
@@ -102,6 +106,7 @@ def test_the_documented_exit_codes_include_the_timeout_codes() -> None:
 
 
 # ------------------------------------------------------- the network clients --
+
 
 def test_s3_client_bounds_connect_and_read_timeouts() -> None:
     """The object-store socket was the one actually stuck in CLOSE-WAIT (#332)."""
@@ -167,6 +172,7 @@ def test_the_bounded_redis_factory_sets_both_timeouts() -> None:
 
 
 # ------------------------------------------------ timeout config never disabled --
+
 
 @pytest.mark.parametrize(
     "env_name,reader,default",

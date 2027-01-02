@@ -2,6 +2,7 @@
 
 No private data, Slurm, Allas, or Ollama is needed for these assertions.
 """
+
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]

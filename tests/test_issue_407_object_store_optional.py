@@ -7,6 +7,7 @@ worker at all — for 59 cycles — and 1,172 ready X records stayed unseeded be
 The flag is deliberately not a silencer: the check still runs and its verdict stays in the report, so the
 quota is visible in every log line. It only stops being *blocking* when the run declares it does not need it.
 """
+
 from __future__ import annotations
 
 from laclaugpt_data_analysis import preflight
@@ -14,22 +15,38 @@ from laclaugpt_data_analysis.config import Settings
 
 
 def _settings(*, required: bool) -> Settings:
-    return Settings(project_id="ai26", object_backend="s3", object_store_required=required,
-                    s3_bucket="bucket", s3_endpoint_url="https://example.invalid")
+    return Settings(
+        project_id="ai26",
+        object_backend="s3",
+        object_store_required=required,
+        s3_bucket="bucket",
+        s3_endpoint_url="https://example.invalid",
+    )
 
 
 def _patch(monkeypatch, store_check, settings):
     monkeypatch.setattr("laclaugpt_data_analysis.config.load_settings", lambda: settings)
-    monkeypatch.setattr(preflight, "_check_mongodb", lambda s: {"configured": False, "reachable": None})
-    monkeypatch.setattr(preflight, "_check_redis", lambda s: {"configured": False, "reachable": None})
+    monkeypatch.setattr(
+        preflight, "_check_mongodb", lambda s: {"configured": False, "reachable": None}
+    )
+    monkeypatch.setattr(
+        preflight, "_check_redis", lambda s: {"configured": False, "reachable": None}
+    )
     monkeypatch.setattr(preflight, "_check_object_store", lambda s: dict(store_check))
-    monkeypatch.setattr(preflight, "_check_ollama",
-                        lambda s: {"reachable": True, "model_present": True})
+    monkeypatch.setattr(
+        preflight, "_check_ollama", lambda s: {"reachable": True, "model_present": True}
+    )
     monkeypatch.setattr(preflight, "_dependency_problems", lambda *a, **k: [])
 
 
-QUOTA = {"configured": True, "reachable": True, "writeable": False,
-         "error": "ClientError", "error_code": "QuotaExceeded", "http_status": 403}
+QUOTA = {
+    "configured": True,
+    "reachable": True,
+    "writeable": False,
+    "error": "ClientError",
+    "error_code": "QuotaExceeded",
+    "http_status": 403,
+}
 
 
 def test_a_required_store_still_blocks_on_quota(monkeypatch):
@@ -51,7 +68,9 @@ def test_a_run_that_does_not_need_the_store_is_not_blocked_by_it(monkeypatch):
 
 def test_the_flag_does_not_hide_other_problems(monkeypatch):
     _patch(monkeypatch, QUOTA, _settings(required=False))
-    monkeypatch.setattr(preflight, "_check_ollama", lambda s: {"reachable": True, "model_present": False})
+    monkeypatch.setattr(
+        preflight, "_check_ollama", lambda s: {"reachable": True, "model_present": False}
+    )
     report = preflight.preflight_report()
     assert report["status"] == "invalid"
     assert any("model not present" in p for p in report["problems"])

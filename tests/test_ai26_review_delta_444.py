@@ -3,6 +3,7 @@
 Two properties matter and both are easy to get wrong: reading a real export (whose cells are whole
 source texts, well past csv's 128 kB default), and never letting a net number hide a regression.
 """
+
 from __future__ import annotations
 
 import csv
@@ -19,9 +20,23 @@ sys.path.insert(0, str(ROOT / "tools"))
 
 import ai26_review_delta as delta  # noqa: E402
 
-COLUMNS = ["record_id", "source_url", "platform", "analysis_summary", "formations", "signifiers",
-           "nodal_points", "imaginaries", "floating_signifiers", "antagonisms", "equivalences",
-           "discourses", "themes", "formation", "text_excerpt"]
+COLUMNS = [
+    "record_id",
+    "source_url",
+    "platform",
+    "analysis_summary",
+    "formations",
+    "signifiers",
+    "nodal_points",
+    "imaginaries",
+    "floating_signifiers",
+    "antagonisms",
+    "equivalences",
+    "discourses",
+    "themes",
+    "formation",
+    "text_excerpt",
+]
 
 
 def write_export(path: Path, rows: list[dict[str, str]]) -> Path:
@@ -61,10 +76,16 @@ class TestReading:
 
 class TestCompare:
     def test_gains_and_regressions_are_separate(self):
-        before = [{"record_id": "a", "formations": ""}, {"record_id": "b", "formations": "f"},
-                  {"record_id": "c", "formations": "f"}]
-        after = [{"record_id": "a", "formations": "f"}, {"record_id": "b", "formations": ""},
-                 {"record_id": "c", "formations": "f"}]
+        before = [
+            {"record_id": "a", "formations": ""},
+            {"record_id": "b", "formations": "f"},
+            {"record_id": "c", "formations": "f"},
+        ]
+        after = [
+            {"record_id": "a", "formations": "f"},
+            {"record_id": "b", "formations": ""},
+            {"record_id": "c", "formations": "f"},
+        ]
         result = delta.compare(before, after)
         formations = result["concepts"]["formations"]
         assert (formations["gained"], formations["lost"], formations["net"]) == (1, 1, 0)
@@ -72,13 +93,16 @@ class TestCompare:
         assert result["regressions_total"] == 1
 
     def test_ids_on_one_side_only_are_counted_not_scored(self):
-        result = delta.compare([{"record_id": "a"}, {"record_id": "b"}], [{"record_id": "b"}, {"record_id": "c"}])
+        result = delta.compare(
+            [{"record_id": "a"}, {"record_id": "b"}], [{"record_id": "b"}, {"record_id": "c"}]
+        )
         assert result["shared_record_ids"] == 1
         assert (result["only_before"], result["only_after"]) == (1, 1)
 
     def test_summary_changes_are_counted_across_either_column_name(self):
-        result = delta.compare([{"record_id": "a", "summary": "one"}],
-                               [{"record_id": "a", "analysis_summary": "two"}])
+        result = delta.compare(
+            [{"record_id": "a", "summary": "one"}], [{"record_id": "a", "analysis_summary": "two"}]
+        )
         assert result["summary_changed"] == 1
 
     def test_a_column_absent_from_both_exports_is_reported_not_silently_zero(self):
@@ -87,8 +111,10 @@ class TestCompare:
         assert result["concepts"]["formations"]["present_before"] == 0
 
     def test_coverage_is_the_only_claim(self):
-        result = delta.compare([{"record_id": "a", "formations": ""}],
-                               [{"record_id": "a", "formations": "People vs elites"}])
+        result = delta.compare(
+            [{"record_id": "a", "formations": ""}],
+            [{"record_id": "a", "formations": "People vs elites"}],
+        )
         assert result["concepts"]["formations"]["gained"] == 1
         assert "accuracy" not in json.dumps(result)
 
@@ -96,10 +122,25 @@ class TestCompare:
 class TestCli:
     def test_cli_compares_two_files_and_writes_json(self, tmp_path):
         before = write_export(tmp_path / "b.csv", [{"record_id": "a", "antagonisms": ""}])
-        after = write_export(tmp_path / "a.csv", [{"record_id": "a", "antagonisms": "antagonism: x -> y"}])
+        after = write_export(
+            tmp_path / "a.csv", [{"record_id": "a", "antagonisms": "antagonism: x -> y"}]
+        )
         out = tmp_path / "delta.json"
-        result = subprocess.run([sys.executable, str(TOOL), "--before", str(before), "--after", str(after),
-                                 "--json", str(out)], capture_output=True, text=True, timeout=120)
+        result = subprocess.run(
+            [
+                sys.executable,
+                str(TOOL),
+                "--before",
+                str(before),
+                "--after",
+                str(after),
+                "--json",
+                str(out),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
         assert result.returncode == 0
         payload = json.loads(out.read_text(encoding="utf-8"))
         assert payload["delta"]["concepts"]["antagonisms"]["gained"] == 1
@@ -108,16 +149,42 @@ class TestCli:
     def test_fail_on_regression_is_opt_in(self, tmp_path):
         before = write_export(tmp_path / "b.csv", [{"record_id": "a", "formations": "f"}])
         after = write_export(tmp_path / "a.csv", [{"record_id": "a", "formations": ""}])
-        plain = subprocess.run([sys.executable, str(TOOL), "--before", str(before), "--after", str(after)],
-                               capture_output=True, text=True, timeout=120)
-        gated = subprocess.run([sys.executable, str(TOOL), "--before", str(before), "--after", str(after),
-                                "--fail-on-regression"], capture_output=True, text=True, timeout=120)
+        plain = subprocess.run(
+            [sys.executable, str(TOOL), "--before", str(before), "--after", str(after)],
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
+        gated = subprocess.run(
+            [
+                sys.executable,
+                str(TOOL),
+                "--before",
+                str(before),
+                "--after",
+                str(after),
+                "--fail-on-regression",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
         assert plain.returncode == 0
         assert gated.returncode == 1
 
     def test_usage_error_on_missing_file(self, tmp_path):
-        result = subprocess.run([sys.executable, str(TOOL), "--before", str(tmp_path / "no.csv"),
-                                 "--after", str(tmp_path / "no2.csv")],
-                                capture_output=True, text=True, timeout=120)
+        result = subprocess.run(
+            [
+                sys.executable,
+                str(TOOL),
+                "--before",
+                str(tmp_path / "no.csv"),
+                "--after",
+                str(tmp_path / "no2.csv"),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
         assert result.returncode == 2
         assert "error:" in result.stderr

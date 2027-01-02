@@ -14,8 +14,13 @@ import unittest
 from pathlib import Path
 
 REGISTRY = json.loads(
-    (Path(__file__).resolve().parents[1]
-     / "src" / "laclaugpt_data_analysis" / "stages" / "registry.json").read_text()
+    (
+        Path(__file__).resolve().parents[1]
+        / "src"
+        / "laclaugpt_data_analysis"
+        / "stages"
+        / "registry.json"
+    ).read_text()
 )
 
 
@@ -55,14 +60,27 @@ class DryRunStatesTheDecisionTests(unittest.TestCase):
 
         env = dict(os.environ)
         env["PYTHONPATH"] = os.pathsep.join(
-            [str(Path(__file__).resolve().parents[1] / "src"),
-             env.get("PYTHONPATH", "")]
+            [str(Path(__file__).resolve().parents[1] / "src"), env.get("PYTHONPATH", "")]
         ).rstrip(os.pathsep)
         completed = subprocess.run(
-            [sys.executable, "-m", "laclaugpt_data_analysis.ai26", "step",
-             str(number), "--project", "ai26", "--machine", "laskin",
-             "--limit", "1", "--dry-run", "--json"],
-            capture_output=True, text=True, env=env,
+            [
+                sys.executable,
+                "-m",
+                "laclaugpt_data_analysis.ai26",
+                "step",
+                str(number),
+                "--project",
+                "ai26",
+                "--machine",
+                "laskin",
+                "--limit",
+                "1",
+                "--dry-run",
+                "--json",
+            ],
+            capture_output=True,
+            text=True,
+            env=env,
         )
         self.assertEqual(completed.returncode, 0, completed.stderr[-400:])
         return json.loads(completed.stdout)

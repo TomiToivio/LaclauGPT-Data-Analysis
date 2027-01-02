@@ -22,16 +22,14 @@ def _make_strict_workbook(path: Path) -> None:
     workbook.save(source)
 
     replacements = {
-        b"http://schemas.openxmlformats.org/spreadsheetml/2006/main":
-            b"http://purl.oclc.org/ooxml/spreadsheetml/main",
-        b"http://schemas.openxmlformats.org/officeDocument/2006/relationships":
-            b"http://purl.oclc.org/ooxml/officeDocument/relationships",
-        b"http://schemas.openxmlformats.org/package/2006/relationships":
-            b"http://purl.oclc.org/ooxml/package/relationships",
+        b"http://schemas.openxmlformats.org/spreadsheetml/2006/main": b"http://purl.oclc.org/ooxml/spreadsheetml/main",
+        b"http://schemas.openxmlformats.org/officeDocument/2006/relationships": b"http://purl.oclc.org/ooxml/officeDocument/relationships",
+        b"http://schemas.openxmlformats.org/package/2006/relationships": b"http://purl.oclc.org/ooxml/package/relationships",
     }
-    with zipfile.ZipFile(source, "r") as incoming, zipfile.ZipFile(
-        path, "w", compression=zipfile.ZIP_DEFLATED
-    ) as outgoing:
+    with (
+        zipfile.ZipFile(source, "r") as incoming,
+        zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED) as outgoing,
+    ):
         for info in incoming.infolist():
             data = incoming.read(info.filename)
             if info.filename.endswith((".xml", ".rels")):

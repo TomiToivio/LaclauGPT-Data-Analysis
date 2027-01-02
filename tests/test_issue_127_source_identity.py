@@ -47,7 +47,11 @@ def test_mongo_result_persists_canonical_source_url_at_top_level(monkeypatch):
     class DuplicateKeyError(Exception):
         pass
 
-    monkeypatch.setitem(__import__("sys").modules, "pymongo.errors", type("E", (), {"DuplicateKeyError": DuplicateKeyError}))
+    monkeypatch.setitem(
+        __import__("sys").modules,
+        "pymongo.errors",
+        type("E", (), {"DuplicateKeyError": DuplicateKeyError}),
+    )
 
     source_url = "https://example.invalid/source/1"
     task = _task(source_url)
@@ -70,7 +74,11 @@ def test_mongo_result_rejects_missing_source_url(monkeypatch):
     class DuplicateKeyError(Exception):
         pass
 
-    monkeypatch.setitem(__import__("sys").modules, "pymongo.errors", type("E", (), {"DuplicateKeyError": DuplicateKeyError}))
+    monkeypatch.setitem(
+        __import__("sys").modules,
+        "pymongo.errors",
+        type("E", (), {"DuplicateKeyError": DuplicateKeyError}),
+    )
 
     task = _task("")
     try:

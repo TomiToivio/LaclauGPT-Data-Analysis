@@ -19,6 +19,7 @@ What they protect:
 
 Run: python -m pytest tests/test_issue198_coding_style.py
 """
+
 from __future__ import annotations
 
 import re

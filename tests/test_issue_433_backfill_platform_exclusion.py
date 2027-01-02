@@ -16,6 +16,7 @@ These tests pin the opt-in exclusion that makes that pool reachable:
 * a handoff reader that cannot skip a platform does not crash the cycle — it keeps its old ordering and
   says so.
 """
+
 from __future__ import annotations
 
 import pytest
@@ -27,6 +28,7 @@ from laclaugpt_data_analysis.distributed_worker import (
 )
 
 # ---------------------------------------------------------------- query builder
+
 
 def test_no_exclusion_leaves_the_query_untouched():
     query = ready_handoff_query(project_id="ai26", run_id="ai26-distributed-001")
@@ -54,6 +56,7 @@ def test_blank_exclusions_are_ignored():
 
 
 # ---------------------------------------------------------------- the walk itself
+
 
 class Task:
     def __init__(self, key: str) -> None:
@@ -118,7 +121,9 @@ class Frame:
             excluded = set(kwargs.get("exclude_platforms") or [])
             rows = [row for row in rows if row["platform"] not in excluded]
         elif kwargs.get("exclude_platforms"):
-            raise AssertionError("the exclusion must not be passed to a reader that cannot honour it")
+            raise AssertionError(
+                "the exclusion must not be passed to a reader that cannot honour it"
+            )
         ordered = sorted(rows, key=lambda row: (row["published_at"], row["source_url"]))
         return ordered[offset : offset + limit]
 
@@ -133,15 +138,24 @@ class LegacyFrame(Frame):
 
 def closed_x_stratum() -> list[dict]:
     return [
-        handoff(f"x-{index:02d}", platform="x", priority=3, published_at=f"2026-09-{index + 1:02d}T00:00:00Z")
+        handoff(
+            f"x-{index:02d}",
+            platform="x",
+            priority=3,
+            published_at=f"2026-09-{index + 1:02d}T00:00:00Z",
+        )
         for index in range(10)
     ]
 
 
 def live_tail() -> list[dict]:
     return [
-        handoff(f"bluesky-{index:02d}", platform="bluesky", priority=1,
-                published_at=f"2026-10-{index + 10:02d}T00:00:00Z")
+        handoff(
+            f"bluesky-{index:02d}",
+            platform="bluesky",
+            priority=1,
+            published_at=f"2026-10-{index + 10:02d}T00:00:00Z",
+        )
         for index in range(5)
     ]
 
@@ -175,7 +189,9 @@ def test_an_exclusion_reaches_the_non_x_tail_in_the_same_slots():
     frame = Frame(closed_x_stratum() + live_tail())
     _, published, diagnostics = seed(frame, limit=4, backfill=1, exclude=["x"])
     assert diagnostics["backfill_published"] == 1
-    assert published[0] == "bluesky-00", "the reserved slice must reach the live tail, not September X"
+    assert published[0] == "bluesky-00", (
+        "the reserved slice must reach the live tail, not September X"
+    )
     assert diagnostics["backfill_excluded_platforms"] == 1
 
 

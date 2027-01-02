@@ -19,9 +19,7 @@ class SourcesTest(unittest.TestCase):
     def test_html(self):
         result = fetch_review(
             "vaalit",
-            lambda *a, **k: io.BytesIO(
-                b"<html><script>hidden</script><p>fixture</p></html>"
-            ),
+            lambda *a, **k: io.BytesIO(b"<html><script>hidden</script><p>fixture</p></html>"),
         )
         self.assertEqual(result["text"], "fixture")
         with self.assertRaises(ValueError):

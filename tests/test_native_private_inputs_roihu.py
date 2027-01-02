@@ -2,6 +2,7 @@
 
 Synthetic/static checks only: do not read private research data in public CI.
 """
+
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -13,7 +14,9 @@ def test_ep24_launcher_only_reads_canonical_private_sources():
     assert "git submodule" not in script
     assert "migrate_from_legacy.sh" not in script
     for name in (
-        "research_notes.xlsx", "entities.xlsx", "themes.xlsx",
+        "research_notes.xlsx",
+        "entities.xlsx",
+        "themes.xlsx",
         "ep24_finland_dashboard_9_1_2026.csv",
         "ep24_poland_dashboard_9_1_2026.csv",
     ):

@@ -5,6 +5,7 @@ than an installed package (see ``laclaugpt/README.md``). Its tests import those
 modules directly, so the directory must be importable regardless of the directory
 pytest is invoked from.
 """
+
 from __future__ import annotations
 
 import sys

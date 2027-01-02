@@ -107,7 +107,9 @@ def test_worker_publishes_frozen_private_config_to_pipeline_context(
         captured["allow_cloud_fallback"] = allow_cloud_fallback
         return record
 
-    monkeypatch.setattr("laclaugpt_data_analysis.distributed_worker.handler.OllamaProvider", _Provider)
+    monkeypatch.setattr(
+        "laclaugpt_data_analysis.distributed_worker.handler.OllamaProvider", _Provider
+    )
     monkeypatch.setattr(
         "laclaugpt_data_analysis.distributed_worker.handler.run_canonical_pipeline",
         fake_pipeline,
@@ -123,7 +125,10 @@ def test_worker_publishes_frozen_private_config_to_pipeline_context(
     assert context.provenance["private_config_sha256"] == [binding.manifest.config_sha256]
     assert context.provenance["codebook_sha256"] == [binding.manifest.codebook_sha256]
     assert captured["provider_args"] == {
-        "host": __import__("laclaugpt_data_analysis.distributed_worker.handler", fromlist=["resolve_llm_host"]).resolve_llm_host() or None,
+        "host": __import__(
+            "laclaugpt_data_analysis.distributed_worker.handler", fromlist=["resolve_llm_host"]
+        ).resolve_llm_host()
+        or None,
         "min_vram_gb": None,
     }
     assert captured["provider"] is handler.provider
@@ -142,7 +147,9 @@ def test_worker_fails_closed_on_malformed_private_config(tmp_path: Path, monkeyp
         def __init__(self, *args, **kwargs):
             pass
 
-    monkeypatch.setattr("laclaugpt_data_analysis.distributed_worker.handler.OllamaProvider", _Provider)
+    monkeypatch.setattr(
+        "laclaugpt_data_analysis.distributed_worker.handler.OllamaProvider", _Provider
+    )
 
     with pytest.raises(ValueError, match="unreadable or malformed"):
         AI26Handler(binding, Settings(project_id="ai26"), _Handoff())
@@ -155,7 +162,9 @@ def test_worker_fails_closed_on_non_object_private_config(tmp_path: Path, monkey
         def __init__(self, *args, **kwargs):
             pass
 
-    monkeypatch.setattr("laclaugpt_data_analysis.distributed_worker.handler.OllamaProvider", _Provider)
+    monkeypatch.setattr(
+        "laclaugpt_data_analysis.distributed_worker.handler.OllamaProvider", _Provider
+    )
 
     with pytest.raises(ValueError, match="must be a JSON object"):
         AI26Handler(binding, Settings(project_id="ai26"), _Handoff())
@@ -170,10 +179,6 @@ def test_ai26_handler_uses_real_runtime_signatures(tmp_path: Path, monkeypatch) 
 
     assert handler.provider.__class__.__name__ == "OllamaProvider"
     assert handler.context.project_config == {}
-    assert handler.context.provenance["private_config_sha256"] == [
-        binding.manifest.config_sha256
-    ]
-    assert handler.context.provenance["codebook_sha256"] == [
-        binding.manifest.codebook_sha256
-    ]
+    assert handler.context.provenance["private_config_sha256"] == [binding.manifest.config_sha256]
+    assert handler.context.provenance["codebook_sha256"] == [binding.manifest.codebook_sha256]
     assert handler.stager is None

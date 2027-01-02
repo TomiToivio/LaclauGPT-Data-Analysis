@@ -109,7 +109,10 @@ def test_phase1_discourse_is_second_call_and_evidence_links_to_source():
     assert record.evidence
     assert record.evidence[0].source_url == record.source_url
     assert record.evidence[0].metadata["exact"] is True
-    assert all(run["stage"] not in {"critical_ai", "dna_statement_coding"} for run in record.analysis.model_runs)
+    assert all(
+        run["stage"] not in {"critical_ai", "dna_statement_coding"}
+        for run in record.analysis.model_runs
+    )
 
 
 class FakeCollection:
@@ -140,7 +143,12 @@ def test_phase1_persistence_is_namespaced_and_never_overwrites_phase0():
     assert identity == {"_id": "mongo-id"}
     assert set(update["$set"]) == {"phase1"}
     assert update["$set"]["phase1"]["schema_version"] == record.schema_version
-    assert update["$set"]["phase1"]["canonical_record"]["legacy"]["phase0"]["phase0_summary"]["summary"] == "Stable Phase 0 baseline."
+    assert (
+        update["$set"]["phase1"]["canonical_record"]["legacy"]["phase0"]["phase0_summary"][
+            "summary"
+        ]
+        == "Stable Phase 0 baseline."
+    )
     assert upsert is False
 
 
@@ -165,15 +173,21 @@ def test_ep24_frame_opt_in_runs_before_summary_for_framed_record():
     document = phase0_document() | {
         "frames": [{"id": "frame-1", "timestamp_seconds": 1.0, "description": "fixture"}]
     }
-    provider = SequencedProvider([
-        MultimodalFrameProposal(denotation=["A campaign poster."]),
-        MultimodalSummaryProposal(summary="EP24 summary."),
-    ])
+    provider = SequencedProvider(
+        [
+            MultimodalFrameProposal(denotation=["A campaign poster."]),
+            MultimodalSummaryProposal(summary="EP24 summary."),
+        ]
+    )
     record = run_phase1_text_record(
-        document, provider=provider,
+        document,
+        provider=provider,
         config=Phase1TextConfig(
-            enabled=True, discourse_enabled=False, project_profile="ep24",
-            ep24_frame_analysis_enabled=True, model="fake-model",
+            enabled=True,
+            discourse_enabled=False,
+            project_profile="ep24",
+            ep24_frame_analysis_enabled=True,
+            model="fake-model",
         ),
     )
     assert len(provider.requests) == 2
@@ -182,12 +196,18 @@ def test_ep24_frame_opt_in_runs_before_summary_for_framed_record():
 
 
 def test_ep24_frame_opt_in_tolerates_text_only_record_and_ai26_stays_text_only():
-    ep24_provider = SequencedProvider([MultimodalSummaryProposal(summary="EP24 text-only summary.")])
+    ep24_provider = SequencedProvider(
+        [MultimodalSummaryProposal(summary="EP24 text-only summary.")]
+    )
     ep24_record = run_phase1_text_record(
-        phase0_document(), provider=ep24_provider,
+        phase0_document(),
+        provider=ep24_provider,
         config=Phase1TextConfig(
-            enabled=True, discourse_enabled=False, project_profile="ep24",
-            ep24_frame_analysis_enabled=True, model="fake-model",
+            enabled=True,
+            discourse_enabled=False,
+            project_profile="ep24",
+            ep24_frame_analysis_enabled=True,
+            model="fake-model",
         ),
     )
     assert len(ep24_provider.requests) == 1
@@ -196,10 +216,14 @@ def test_ep24_frame_opt_in_tolerates_text_only_record_and_ai26_stays_text_only()
 
     provider = SequencedProvider([MultimodalSummaryProposal(summary="AI26 summary.")])
     record = run_phase1_text_record(
-        phase0_document(), provider=provider,
+        phase0_document(),
+        provider=provider,
         config=Phase1TextConfig(
-            enabled=True, discourse_enabled=False, project_profile="ai26",
-            ep24_frame_analysis_enabled=True, model="fake-model",
+            enabled=True,
+            discourse_enabled=False,
+            project_profile="ai26",
+            ep24_frame_analysis_enabled=True,
+            model="fake-model",
         ),
     )
     assert len(provider.requests) == 1

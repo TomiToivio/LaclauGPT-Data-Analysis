@@ -60,9 +60,7 @@ def test_dats_rejects_unreconstructable_span() -> None:
     payload = {
         "project_id": "bad",
         "documents": [{"id": "d", "text": "abc"}],
-        "annotations": [
-            {"id": "a", "document_id": "d", "code_id": "c", "start": 0, "end": 99}
-        ],
+        "annotations": [{"id": "a", "document_id": "d", "code_id": "c", "start": 0, "end": 99}],
     }
     try:
         import_dats_project(payload)

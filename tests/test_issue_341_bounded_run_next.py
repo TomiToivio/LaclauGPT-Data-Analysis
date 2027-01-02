@@ -1,4 +1,5 @@
 """Offline acceptance for the bounded, single-owner AI26 run-next entrypoint."""
+
 from __future__ import annotations
 
 import subprocess
@@ -26,7 +27,11 @@ def test_bounded_dry_run() -> None:
 
 def test_leading_zeroes_are_normalised_not_rejected() -> None:
     """The guard forbade the only input the normalisation line was written for."""
-    for value, expected in (("003", "max_tasks=3"), ("0100", "max_tasks=100"), ("0010", "max_tasks=10")):
+    for value, expected in (
+        ("003", "max_tasks=3"),
+        ("0100", "max_tasks=100"),
+        ("0010", "max_tasks=10"),
+    ):
         result = run("--limit", value)
         assert result.returncode == 0, (value, result.stderr)
         assert expected in result.stdout, (value, result.stdout)

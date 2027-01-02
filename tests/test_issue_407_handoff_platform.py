@@ -5,6 +5,7 @@ claims ten tasks an hour can never reach the stratum it is meant to repair, so t
 would be untestable in production. The scoped filter exists for that, and only for that: it narrows the ready
 query, it never widens it.
 """
+
 from __future__ import annotations
 
 from laclaugpt_data_analysis.distributed_worker import ready_handoff_query
@@ -24,12 +25,14 @@ def test_a_platform_filter_narrows_the_same_ready_query():
 
 
 def test_the_platform_filter_composes_with_the_date_floor():
-    query = ready_handoff_query(project_id="ai26", run_id=None,
-                                not_before="2026-09-01T00:00:00+00:00", platform="x")
+    query = ready_handoff_query(
+        project_id="ai26", run_id=None, not_before="2026-09-01T00:00:00+00:00", platform="x"
+    )
     assert query["handoff.published_at"] == {"$gt": "2026-09-01T00:00:00+00:00"}
 
 
 def test_no_filter_means_no_platform_key():
     for platform in (None, ""):
         assert "source.platform" not in ready_handoff_query(
-            project_id="ai26", run_id=None, not_before=None, platform=platform)
+            project_id="ai26", run_id=None, not_before=None, platform=platform
+        )

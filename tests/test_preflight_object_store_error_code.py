@@ -5,6 +5,7 @@ preflight reported only ``type(exc).__name__``, the daily log recorded a generic
 store fault for 59 consecutive analysis cycles (AI26 #396) while the actionable
 fact -- ``QuotaExceeded`` -- was in the discarded boto3 response.
 """
+
 from __future__ import annotations
 
 from laclaugpt_data_analysis import preflight
@@ -80,8 +81,12 @@ def test_quota_refusal_is_named_in_problems(monkeypatch):
         "http_status": 403,
     }
     monkeypatch.setattr("laclaugpt_data_analysis.config.load_settings", _s3_settings)
-    monkeypatch.setattr(preflight, "_check_mongodb", lambda s: {"configured": False, "reachable": None})
-    monkeypatch.setattr(preflight, "_check_redis", lambda s: {"configured": False, "reachable": None})
+    monkeypatch.setattr(
+        preflight, "_check_mongodb", lambda s: {"configured": False, "reachable": None}
+    )
+    monkeypatch.setattr(
+        preflight, "_check_redis", lambda s: {"configured": False, "reachable": None}
+    )
     monkeypatch.setattr(preflight, "_check_object_store", lambda s: dict(store_check))
     monkeypatch.setattr(
         preflight,
@@ -102,13 +107,24 @@ def test_non_quota_write_failure_still_names_the_code(monkeypatch):
     monkeypatch.setattr(
         preflight,
         "_check_object_store",
-        lambda s: {"configured": True, "reachable": False, "writeable": False,
-                   "error": "ClientError", "error_code": "AccessDenied"},
+        lambda s: {
+            "configured": True,
+            "reachable": False,
+            "writeable": False,
+            "error": "ClientError",
+            "error_code": "AccessDenied",
+        },
     )
     monkeypatch.setattr("laclaugpt_data_analysis.config.load_settings", _s3_settings)
-    monkeypatch.setattr(preflight, "_check_mongodb", lambda s: {"configured": False, "reachable": None})
-    monkeypatch.setattr(preflight, "_check_redis", lambda s: {"configured": False, "reachable": None})
-    monkeypatch.setattr(preflight, "_check_ollama", lambda s: {"reachable": True, "model_present": True})
+    monkeypatch.setattr(
+        preflight, "_check_mongodb", lambda s: {"configured": False, "reachable": None}
+    )
+    monkeypatch.setattr(
+        preflight, "_check_redis", lambda s: {"configured": False, "reachable": None}
+    )
+    monkeypatch.setattr(
+        preflight, "_check_ollama", lambda s: {"reachable": True, "model_present": True}
+    )
     monkeypatch.setattr(preflight, "_dependency_problems", lambda *a, **k: [])
 
     problems = preflight.preflight_report()["problems"]

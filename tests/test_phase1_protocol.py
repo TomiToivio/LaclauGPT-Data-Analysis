@@ -76,8 +76,20 @@ def test_protocol_snapshot_is_deeply_immutable():
 def test_codebook_rejects_alias_collision():
     data = load_mapping(CODEBOOK)
     data["actors"] = [
-        {"id": "actor.one", "label": "One", "aliases": ["same"], "state": "authoritative", "provenance": "researcher"},
-        {"id": "actor.two", "label": "Two", "aliases": ["SAME"], "state": "authoritative", "provenance": "researcher"},
+        {
+            "id": "actor.one",
+            "label": "One",
+            "aliases": ["same"],
+            "state": "authoritative",
+            "provenance": "researcher",
+        },
+        {
+            "id": "actor.two",
+            "label": "Two",
+            "aliases": ["SAME"],
+            "state": "authoritative",
+            "provenance": "researcher",
+        },
     ]
     with pytest.raises(ProtocolValidationError, match="alias collision"):
         validate_codebook(data)
@@ -86,7 +98,13 @@ def test_codebook_rejects_alias_collision():
 def test_codebook_rejects_alias_collision_with_id():
     data = load_mapping(CODEBOOK)
     data["actors"] = [
-        {"id": "actor.one", "label": "One", "aliases": ["actor.two"], "state": "authoritative", "provenance": "researcher"},
+        {
+            "id": "actor.one",
+            "label": "One",
+            "aliases": ["actor.two"],
+            "state": "authoritative",
+            "provenance": "researcher",
+        },
         {"id": "actor.two", "label": "Two", "state": "authoritative", "provenance": "researcher"},
     ]
     with pytest.raises(ProtocolValidationError, match="alias collision"):
@@ -105,7 +123,13 @@ def test_codebook_rejects_model_candidate_promoted_to_authoritative():
 def test_codebook_rejects_dangling_reference():
     data = load_mapping(CODEBOOK)
     data["actors"] = [
-        {"id": "actor.one", "label": "One", "refs": ["missing.ref"], "state": "authoritative", "provenance": "researcher"}
+        {
+            "id": "actor.one",
+            "label": "One",
+            "refs": ["missing.ref"],
+            "state": "authoritative",
+            "provenance": "researcher",
+        }
     ]
     with pytest.raises(ProtocolValidationError, match="dangling"):
         validate_codebook(data)

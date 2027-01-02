@@ -12,7 +12,9 @@ from laclaugpt_data_analysis.hungary26 import (
 )
 
 
-def record(doc: str, platform: str, *, caption: str = "Magyar szöveg", media: str = "v.mp4") -> WorkbookRecord:
+def record(
+    doc: str, platform: str, *, caption: str = "Magyar szöveg", media: str = "v.mp4"
+) -> WorkbookRecord:
     return WorkbookRecord(
         document_id=doc,
         media_id=f"media-{doc}",

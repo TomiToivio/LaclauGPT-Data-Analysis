@@ -60,7 +60,11 @@ def test_dashboard_projection_preserves_legacy_and_appends_modern_fields(tmp_pat
         source_url="https://example.invalid/video/1",
         source_native_ids={"video_id": "vid-1"},
         source={"platform": "TikTok", "author": "example", "language": "fi", "country": "FI"},
-        content={"text": "Alkuperäinen puhe", "language": "fi", "translated_text": "Original speech"},
+        content={
+            "text": "Alkuperäinen puhe",
+            "language": "fi",
+            "translated_text": "Original speech",
+        },
         intermediate={
             "ocr": [{"text": "VISIBLE TEXT", "timestamp_seconds": 0}],
             "frame_analysis": [{"analysis": "Literal visual description", "timestamp_seconds": 0}],

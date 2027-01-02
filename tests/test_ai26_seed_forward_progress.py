@@ -79,7 +79,6 @@ def test_repeated_seed_cycles_advance_past_completed_head_page():
     assert queue.published == []
 
 
-
 def test_terminal_failures_do_not_consume_seed_limit() -> None:
     binding = FakeBinding()
     handoff = FakeHandoff(5)

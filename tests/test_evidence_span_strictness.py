@@ -12,6 +12,7 @@ is measurable and the item is never citable as a verbatim quotation. This mirror
 ``dna_statement_coding._validated_span`` and ``claims.py``, which already enforce
 verbatim-ness on their own paths.
 """
+
 from datetime import UTC, datetime
 
 import pytest
@@ -34,6 +35,7 @@ def synthetic_record() -> CanonicalRecord:
 # --------------------------------------------------------------------------
 # exact=True: a verbatim quotation is located and marked exact
 # --------------------------------------------------------------------------
+
 
 def test_verbatim_quote_is_located_and_marked_exact() -> None:
     record = synthetic_record()
@@ -59,6 +61,7 @@ def test_offsets_slice_back_to_the_quote_exactly() -> None:
 # --------------------------------------------------------------------------
 # exact=False: a paraphrase is preserved but flagged, never silently accepted
 # --------------------------------------------------------------------------
+
 
 def test_paraphrase_is_kept_but_flagged_inexact() -> None:
     record = synthetic_record()
@@ -87,6 +90,7 @@ def test_inexact_evidence_remains_citable_as_provisional() -> None:
 # accounting: the inexact count is what makes the rate measurable
 # --------------------------------------------------------------------------
 
+
 def test_exact_count_is_recoverable_from_the_record() -> None:
     """The reportable metric: exact_true / total, computed from evidence metadata."""
     record = synthetic_record()
@@ -105,6 +109,7 @@ def test_exact_count_is_recoverable_from_the_record() -> None:
 # --------------------------------------------------------------------------
 # robustness
 # --------------------------------------------------------------------------
+
 
 def test_whitespace_and_empty_quotes() -> None:
     record = synthetic_record()
@@ -140,6 +145,7 @@ def test_missing_content_text_never_raises() -> None:
 # --------------------------------------------------------------------------
 # both pipeline entry points must behave identically
 # --------------------------------------------------------------------------
+
 
 @pytest.mark.parametrize(
     "impl",

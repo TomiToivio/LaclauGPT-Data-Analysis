@@ -4,6 +4,7 @@ One classifier, one attribute name. An earlier duplicate classifier lived beside
 set an attribute nothing consumed, so the diagnosis it produced never reached the durable
 record; the guard at the end of this file exists so that cannot come back.
 """
+
 from __future__ import annotations
 
 import json

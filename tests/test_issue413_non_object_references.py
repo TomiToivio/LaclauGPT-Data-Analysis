@@ -10,6 +10,7 @@ can address a reference at all, skips the ones it cannot, and records them as sk
 attempting a download that can only fail. The record's real object is still staged, which is what lets
 the analysis proceed.
 """
+
 import sys
 from pathlib import Path
 
@@ -36,7 +37,7 @@ class RecordingStore:
         self.downloads.append(key)
         path = Path(target)
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(b"{\"ok\": true}\n")
+        path.write_bytes(b'{"ok": true}\n')
         return path
 
     def exists(self, key: str) -> bool:

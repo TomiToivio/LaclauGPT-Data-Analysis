@@ -44,11 +44,7 @@ def test_exports_jsonld_and_turtle_with_provenance():
 def test_keeps_similar_signifiers_distinct():
     record, discourse = _sample()
     graph = build_jsonld(record, discourse)["@graph"]
-    labels = {
-        node.get("skos:prefLabel")
-        for node in graph
-        if node.get("@type") == "lg:Signifier"
-    }
+    labels = {node.get("skos:prefLabel") for node in graph if node.get("@type") == "lg:Signifier"}
     assert "AI" in labels
     assert "artificial intelligence" in labels
 
@@ -57,9 +53,7 @@ def test_covers_phase0_relations_without_network_projection():
     record, discourse = _sample()
     graph = build_jsonld(record, discourse)["@graph"]
     relation_ids = {
-        node["lg:relation"]["@id"]
-        for node in graph
-        if node.get("@type") == "lg:AnalysisAssertion"
+        node["lg:relation"]["@id"] for node in graph if node.get("@type") == "lg:AnalysisAssertion"
     }
     assert "https://laclaugpt.org/ontology/articulates" in relation_ids
     assert "https://laclaugpt.org/ontology/equivalentTo" in relation_ids

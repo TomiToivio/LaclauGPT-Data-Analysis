@@ -1,4 +1,5 @@
 """#458: AI26 summary receives a versioned verbatim-text instruction without changing EP24."""
+
 import pytest
 
 from laclaugpt_data_analysis.canonical import CanonicalRecord

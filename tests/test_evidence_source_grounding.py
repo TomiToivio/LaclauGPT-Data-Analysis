@@ -58,7 +58,10 @@ class TestLocateQuote:
         assert SOURCE[start:end] == "The ministry confirmed"
 
     def test_a_paraphrase_is_not_located(self):
-        assert locate_quote(SOURCE, "the ministry said the audit schedule was fixed") == (None, None)
+        assert locate_quote(SOURCE, "the ministry said the audit schedule was fixed") == (
+            None,
+            None,
+        )
 
     def test_a_fragment_shorter_than_the_minimum_is_refused_even_when_it_matches(self):
         fragment = "the audit w"
@@ -80,7 +83,7 @@ class TestEvidenceRecording:
         item = record.evidence[0]
         assert item.quote == "confirmed the timetable"
         assert item.start_offset is not None and item.end_offset is not None
-        assert SOURCE[item.start_offset:item.end_offset] == item.quote
+        assert SOURCE[item.start_offset : item.end_offset] == item.quote
         assert item.metadata["exact"] is True
         assert item.metadata["review_status"] == "PROVISIONAL"
 
@@ -115,28 +118,38 @@ class TestElidedQuotations:
     an ellipsis, and they were counted against the model's grounding for no reason.
     """
 
-    SOURCE = ("The ministry confirmed the timetable for the audit would not change, "
-              "and the opposition said it would hold the government to that promise in parliament.")
+    SOURCE = (
+        "The ministry confirmed the timetable for the audit would not change, "
+        "and the opposition said it would hold the government to that promise in parliament."
+    )
 
     def test_elided_quote_is_located_as_an_outer_span(self):
         start, end = locate_quote(
             self.SOURCE,
-            "The ministry confirmed the timetable... hold the government to that promise")
+            "The ministry confirmed the timetable... hold the government to that promise",
+        )
         assert start is not None and end is not None
         assert self.SOURCE[start:end].startswith("The ministry confirmed")
         assert "that promise" in self.SOURCE[start:end]
 
     def test_segments_must_appear_in_order(self):
-        assert locate_quote(self.SOURCE,
-                            "hold the government... The ministry confirmed") == (None, None)
+        assert locate_quote(self.SOURCE, "hold the government... The ministry confirmed") == (
+            None,
+            None,
+        )
 
     def test_a_segment_not_in_the_source_still_fails(self):
-        assert locate_quote(self.SOURCE,
-                            "The ministry confirmed... a sentence nobody wrote") == (None, None)
+        assert locate_quote(self.SOURCE, "The ministry confirmed... a sentence nobody wrote") == (
+            None,
+            None,
+        )
 
     def test_one_short_segment_does_not_count(self):
         # "audit..." — the second segment is below the minimum length, so the quote is not accepted.
-        assert locate_quote(self.SOURCE, "The ministry confirmed the timetable... audit") == (None, None)
+        assert locate_quote(self.SOURCE, "The ministry confirmed the timetable... audit") == (
+            None,
+            None,
+        )
 
     def test_plain_quote_still_works(self):
         assert locate_quote(self.SOURCE, "the opposition said it would hold")[0] is not None

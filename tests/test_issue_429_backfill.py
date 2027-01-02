@@ -1,4 +1,5 @@
 """Regression coverage for #429: bounded old-tail backfill without widening Phase 1."""
+
 from __future__ import annotations
 
 import pytest
@@ -11,7 +12,8 @@ from laclaugpt_data_analysis.distributed_worker import (
 
 def test_default_query_remains_unchanged():
     assert ready_handoff_query(project_id="ai26") == {
-        "project_id": "ai26", "handoff.status": "ready"
+        "project_id": "ai26",
+        "handoff.status": "ready",
     }
 
 
@@ -33,10 +35,13 @@ def test_backfill_window_keeps_project_readiness_floor_and_platform():
     }
 
 
-@pytest.mark.parametrize("before", [
-    "2026-09-01T00:00:00+00:00",
-    "2026-08-31T00:00:00+00:00",
-])
+@pytest.mark.parametrize(
+    "before",
+    [
+        "2026-09-01T00:00:00+00:00",
+        "2026-08-31T00:00:00+00:00",
+    ],
+)
 def test_empty_or_inverted_backfill_window_fails_loudly(before):
     with pytest.raises(ValueError, match="HANDOFF_BEFORE"):
         ready_handoff_query(
@@ -79,10 +84,13 @@ class Collection:
         return self.cursor
 
 
-@pytest.mark.parametrize("before,expected_direction", [
-    (None, -1),
-    ("2026-11-01T00:00:00+00:00", 1),
-])
+@pytest.mark.parametrize(
+    "before,expected_direction",
+    [
+        (None, -1),
+        ("2026-11-01T00:00:00+00:00", 1),
+    ],
+)
 def test_backfill_uses_oldest_first_within_priority_only_when_enabled(before, expected_direction):
     handoff = MongoCollectionHandoff.__new__(MongoCollectionHandoff)
     handoff.collection = Collection()

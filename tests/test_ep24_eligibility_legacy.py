@@ -340,7 +340,6 @@ def test_filter_and_elisions_are_consistent_across_rows() -> None:
     assert not el.select_reprocess(rows, [6], countries=[])["selected"]
 
 
-
 def test_frame_quality_flag_is_not_an_artifact() -> None:
     verdict = el.assess(row(frame_analysis_status="error", frame_quality_status="REPROCESS"), 2)
     assert not verdict.output_available

@@ -10,14 +10,18 @@ def test_analytical_memory_resolves_only_accepted_aliases(tmp_path):
 
     # Fixture persistence setup marks only the actor as researcher-accepted.
     import sqlite3
+
     with sqlite3.connect(memory.path) as connection:
         connection.execute("UPDATE objects SET state = 'CANONICAL' WHERE obj_id = 'A-accepted'")
 
-    refs = resolve_analytical_memory(memory, [
-        ("actor", "A. Lovelace"),
-        ("signifier", "democratic AI"),
-        ("actor", "unknown LLM guess"),
-    ])
+    refs = resolve_analytical_memory(
+        memory,
+        [
+            ("actor", "A. Lovelace"),
+            ("signifier", "democratic AI"),
+            ("actor", "unknown LLM guess"),
+        ],
+    )
 
     assert refs == ["A-accepted"]
     assert memory.resolve("unknown LLM guess", "actor").decision == "NEW"

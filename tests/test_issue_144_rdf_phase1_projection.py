@@ -14,6 +14,7 @@ They also pin the explicit omissions/typing decisions:
   investment;
 * the Formula of Populism is projected as its own resource.
 """
+
 from __future__ import annotations
 
 import sys
@@ -72,37 +73,78 @@ def _phase1_record() -> CanonicalRecord:
 
     # Phase 1 discourse-theoretical objects.
     analysis.imaginaries = [
-        DiscourseObject(object_id="imaginary:1", label="AI-driven abundance", kind="imaginary",
-                        evidence_ids=["ev-1"], confidence=0.4, uncertainty="weak", metadata={"corpus_validation_required": True})
+        DiscourseObject(
+            object_id="imaginary:1",
+            label="AI-driven abundance",
+            kind="imaginary",
+            evidence_ids=["ev-1"],
+            confidence=0.4,
+            uncertainty="weak",
+            metadata={"corpus_validation_required": True},
+        )
     ]
-    analysis.us = [DiscourseObject(object_id="us:1", label="the builders", kind="collective_subject", evidence_ids=["ev-1"])]
-    analysis.them = [DiscourseObject(object_id="them:1", label="regulators", kind="other", evidence_ids=["ev-1"])]
-    analysis.affects = [DiscourseObject(object_id="affect:1", label="hope", kind="affect", uncertainty="weak")]
-    analysis.formations = [DiscourseObject(object_id="formation:1", label="accelerationism", kind="formation")]
-    analysis.nodal_points = [DiscourseObject(object_id="nodal:1", label="growth", kind="nodal_point")]
+    analysis.us = [
+        DiscourseObject(
+            object_id="us:1", label="the builders", kind="collective_subject", evidence_ids=["ev-1"]
+        )
+    ]
+    analysis.them = [
+        DiscourseObject(object_id="them:1", label="regulators", kind="other", evidence_ids=["ev-1"])
+    ]
+    analysis.affects = [
+        DiscourseObject(object_id="affect:1", label="hope", kind="affect", uncertainty="weak")
+    ]
+    analysis.formations = [
+        DiscourseObject(object_id="formation:1", label="accelerationism", kind="formation")
+    ]
+    analysis.nodal_points = [
+        DiscourseObject(object_id="nodal:1", label="growth", kind="nodal_point")
+    ]
 
     # Chains and relations.
     analysis.equivalence_chains = [
-        RelationChain(chain_id="eq:1", chain_type="equivalence", member_refs=["us:1", "imaginary:1"], evidence_ids=["ev-1"])
+        RelationChain(
+            chain_id="eq:1",
+            chain_type="equivalence",
+            member_refs=["us:1", "imaginary:1"],
+            evidence_ids=["ev-1"],
+        )
     ]
     analysis.difference_chains = [
         RelationChain(chain_id="diff:1", chain_type="difference", member_refs=["us:1", "them:1"])
     ]
     analysis.relations = [
-        Relation(relation_id="rel:1", relation_type="articulation", source_ref="us:1", target_ref="imaginary:1", evidence_ids=["ev-1"])
+        Relation(
+            relation_id="rel:1",
+            relation_type="articulation",
+            source_ref="us:1",
+            target_ref="imaginary:1",
+            evidence_ids=["ev-1"],
+        )
     ]
     analysis.antagonisms = [
-        Relation(relation_id="ant:1", relation_type="antagonism", source_ref="us:1", target_ref="them:1")
+        Relation(
+            relation_id="ant:1", relation_type="antagonism", source_ref="us:1", target_ref="them:1"
+        )
     ]
 
     # Descriptive computation.
     analysis.topics = [Topic(topic_id="topic:1", canonical_label="AI governance")]
-    analysis.sentiments = [DiscourseObject(object_id="sentiment:1", label="positive", kind="sentiment")]
+    analysis.sentiments = [
+        DiscourseObject(object_id="sentiment:1", label="positive", kind="sentiment")
+    ]
     analysis.stances = [DiscourseObject(object_id="stance:1", label="supportive", kind="stance")]
     analysis.themes = [DiscourseObject(object_id="theme:1", label="growth", kind="theme")]
 
     # Entities and the Formula of Populism.
-    analysis.entities = [Entity(entity_id="entity:1", label="Example Corp", entity_type="organization", evidence_ids=["ev-1"])]
+    analysis.entities = [
+        Entity(
+            entity_id="entity:1",
+            label="Example Corp",
+            entity_type="organization",
+            evidence_ids=["ev-1"],
+        )
+    ]
     analysis.formula_of_populism = {
         "populist": True,
         "non_populist_reason": "",
@@ -141,14 +183,20 @@ def test_phase1_objects_retain_provenance_and_review_state(dataset) -> None:
         NS.Affect,
     ):
         for node in _subjects_of(dataset, rdf_type):
-            assert list(dataset.quads((node, rdflib.PROV.wasGeneratedBy, None))), f"{rdf_type}: no provenance"
+            assert list(dataset.quads((node, rdflib.PROV.wasGeneratedBy, None))), (
+                f"{rdf_type}: no provenance"
+            )
             assert list(dataset.quads((node, NS.reviewState, None))), f"{rdf_type}: no review state"
 
 
 def test_phase1_objects_retain_evidence_and_uncertainty(dataset) -> None:
     discourse = next(iter(_subjects_of(dataset, NS.SociotechnicalImaginary)))
-    assert list(dataset.quads((discourse, NS.hasEvidence, None))), "discourse lost its evidence link"
-    assert list(dataset.quads((discourse, NS.uncertainty, None))), "discourse lost its uncertainty note"
+    assert list(dataset.quads((discourse, NS.hasEvidence, None))), (
+        "discourse lost its evidence link"
+    )
+    assert list(dataset.quads((discourse, NS.uncertainty, None))), (
+        "discourse lost its uncertainty note"
+    )
     assert list(dataset.quads((discourse, NS.confidence, None))), "discourse lost its confidence"
 
 
@@ -175,7 +223,9 @@ def test_formula_of_populism_is_projected(dataset) -> None:
     assert formula, "Formula of Populism must be projected"
     node = next(iter(formula))
     assert [str(o) for _, _, o, _ in dataset.quads((node, NS.populist, None))] == ["true"]
-    assert list(dataset.quads((node, NS.formulaComponent, None))), "formula components must be retained"
+    assert list(dataset.quads((node, NS.formulaComponent, None))), (
+        "formula components must be retained"
+    )
     assert list(dataset.quads((node, rdflib.PROV.wasGeneratedBy, None)))
 
 
@@ -188,15 +238,18 @@ def test_summary_uncertainty_and_abstentions_are_projected(dataset) -> None:
 
 def test_descriptive_observations_are_typed_not_theoretical(dataset) -> None:
     """Topics/sentiments/stances/themes must be explicitly descriptive."""
-    observations = _subjects_of(dataset, NS.DescriptiveObservation) | _subjects_of(dataset, NS.Topic)
+    observations = _subjects_of(dataset, NS.DescriptiveObservation) | _subjects_of(
+        dataset, NS.Topic
+    )
     assert observations, "descriptive observations must be projected"
     for node in observations:
         flagged = [str(o) for _, _, o, _ in dataset.quads((node, NS.descriptive, None))]
         assert flagged == ["true"], f"{node} not marked descriptive"
         # must never be typed as a discourse-theoretical object
         for theoretical in (NS.Affect, NS.DiscursiveFrontier, NS.DiscourseFormation):
-            assert not list(dataset.quads((node, rdflib.RDF.type, theoretical))), \
+            assert not list(dataset.quads((node, rdflib.RDF.type, theoretical))), (
                 f"descriptive node {node} typed as {theoretical}"
+            )
 
 
 def test_sentiment_is_not_projected_as_affect(dataset) -> None:
@@ -206,8 +259,16 @@ def test_sentiment_is_not_projected_as_affect(dataset) -> None:
     assert affects and sentiments
     assert not (affects & sentiments), "sentiment and affect must be distinct resources"
     # An affect carries the affect label; the sentiment node must not.
-    affect_labels = {str(o) for node in affects for _, _, o, _ in dataset.quads((node, rdflib.SKOS.prefLabel, None))}
-    sentiment_labels = {str(o) for node in sentiments for _, _, o, _ in dataset.quads((node, rdflib.SKOS.prefLabel, None))}
+    affect_labels = {
+        str(o)
+        for node in affects
+        for _, _, o, _ in dataset.quads((node, rdflib.SKOS.prefLabel, None))
+    }
+    sentiment_labels = {
+        str(o)
+        for node in sentiments
+        for _, _, o, _ in dataset.quads((node, rdflib.SKOS.prefLabel, None))
+    }
     assert "hope" in affect_labels
     assert "hope" not in sentiment_labels
 
@@ -235,8 +296,10 @@ def _canonical_triples(dataset):
     triples = set()
     for graph in dataset.graphs():
         for subject, predicate, obj in graph:
+
             def clean(term):
                 return None if isinstance(term, rdflib.BNode) else str(term)
+
             triples.add((clean(subject), str(predicate), clean(obj)))
     return triples
 

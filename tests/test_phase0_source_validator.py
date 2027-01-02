@@ -4,6 +4,7 @@ These tests stub the network and exercise ``validate_source`` directly. They nee
 the Phase 0 extras (``feedparser``, ``requests``); the repository venv installs
 only the Phase 1 stack, so the module skips cleanly there.
 """
+
 from __future__ import annotations
 
 import sys
@@ -31,8 +32,8 @@ def _fake_response(*args, **kwargs) -> _FakeResponse:
     return _FakeResponse()
 
 
-
 # --------------------------------------------------------------------------
+
 
 def test_validate_source_flags_a_filter_that_cannot_match(monkeypatch) -> None:
     """A feed can pass every other check yet yield nothing.
@@ -41,14 +42,18 @@ def test_validate_source_flags_a_filter_that_cannot_match(monkeypatch) -> None:
     carries no such category. Validation reported PASS while collection would
     have produced an empty corpus, so the filter is now part of validation.
     """
+
     class _Entry(dict):
         pass
 
     class _Parsed:
         bozo = False
         entries = [
-            {"link": f"https://example.invalid/{index}",
-             "title": "General news", "category": "Kotimaa"}
+            {
+                "link": f"https://example.invalid/{index}",
+                "title": "General news",
+                "category": "Kotimaa",
+            }
             for index in range(3)
         ]
 
@@ -70,8 +75,7 @@ def test_validate_source_accepts_a_matching_filter(monkeypatch) -> None:
     class _Parsed:
         bozo = False
         entries = [
-            {"link": "https://example.invalid/1",
-             "title": "AI story", "category": "Tekoäly"},
+            {"link": "https://example.invalid/1", "title": "AI story", "category": "Tekoäly"},
         ]
 
     monkeypatch.setattr("laclaugpt_validate_rss.requests.get", _fake_response)

@@ -45,9 +45,7 @@ def sample_record() -> CanonicalRecord:
             content_type="application/json",
         ),
         source=SourceSection(platform="synthetic", author="researcher", language="en"),
-        provenance=[
-            Provenance(method="synthetic", created_at=datetime(2026, 9, 15, tzinfo=UTC))
-        ],
+        provenance=[Provenance(method="synthetic", created_at=datetime(2026, 9, 15, tzinfo=UTC))],
     )
     record.content.text = "A synthetic political statement."
     record.content.transcripts = [
@@ -201,7 +199,9 @@ def test_an_explicit_content_language_is_never_overwritten() -> None:
     record = CanonicalRecord(
         source_url="https://example.invalid/post/816-explicit",
         source=SourceSection(platform="web", language="fi"),
-        content=ContentSection(text="A synthetic summary written in another language.", language="en"),
+        content=ContentSection(
+            text="A synthetic summary written in another language.", language="en"
+        ),
     )
     assert record.content.language == "en"
 
@@ -211,7 +211,9 @@ def test_translated_content_does_not_inherit_the_source_language() -> None:
     record = CanonicalRecord(
         source_url="https://example.invalid/post/816-translation",
         source=SourceSection(platform="rss", language="fi"),
-        content=ContentSection(text="Synthetic English rendering", translated_text="Synthetic English rendering"),
+        content=ContentSection(
+            text="Synthetic English rendering", translated_text="Synthetic English rendering"
+        ),
     )
     assert record.content.language is None
 

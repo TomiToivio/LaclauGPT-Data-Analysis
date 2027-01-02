@@ -16,6 +16,7 @@ What is worth pinning, because getting it wrong is silent rather than loud:
 * the runner does not swallow ``NotImplementedError`` — an unfinished step must
   never look like a successful one.
 """
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -206,9 +207,7 @@ def test_pending_is_scoped_to_the_project(databases) -> None:
     incoming.add(text_record(project="ai26"))
     incoming.add(text_record("https://example.invalid/3", project="other"))
 
-    assert [item.source_url for item in incoming.pending("other")] == [
-        "https://example.invalid/3"
-    ]
+    assert [item.source_url for item in incoming.pending("other")] == ["https://example.invalid/3"]
 
 
 def test_step_outcome_round_trips_with_provenance(databases) -> None:
@@ -233,9 +232,7 @@ def test_step_outcome_round_trips_with_provenance(databases) -> None:
 def test_ran_step_is_not_offered_again(databases) -> None:
     _, outgoing = databases
     document = text_record().model_dump(mode="json")
-    outgoing.save_outcome(
-        document["source_url"], outcome("preprocess", StepStatus.RAN)
-    )
+    outgoing.save_outcome(document["source_url"], outcome("preprocess", StepStatus.RAN))
 
     assert outgoing.is_eligible(document, "preprocess") is False
     assert outgoing.is_eligible(document, "preprocess", retry_errors=True) is True
@@ -251,7 +248,9 @@ def test_an_earlier_failure_blocks_later_steps(databases) -> None:
     """A record stuck at the summary must not be handed to DNA forever."""
     _, outgoing = databases
     document = text_record().model_dump(mode="json")
-    outgoing.save_outcome(document["source_url"], outcome("summary", StepStatus.FAILED, error="boom"))
+    outgoing.save_outcome(
+        document["source_url"], outcome("summary", StepStatus.FAILED, error="boom")
+    )
 
     assert outgoing.is_eligible(document, "laclau") is False
     assert outgoing.is_eligible(document, "dna") is False
@@ -275,9 +274,7 @@ def test_finished_bundle_is_written_with_source_url_identity(databases) -> None:
     run = run_record(record, steps=stub_steps())
     outgoing.save(run.bundle)
 
-    row = outgoing.connection.execute(
-        "SELECT source_url, bundle FROM outgoing_bundles"
-    ).fetchone()
+    row = outgoing.connection.execute("SELECT source_url, bundle FROM outgoing_bundles").fetchone()
     assert row["source_url"] == record.source_url
     assert record.source_url in row["bundle"], "source_url must survive persistence unchanged"
 

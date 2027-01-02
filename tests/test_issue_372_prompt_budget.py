@@ -7,6 +7,7 @@ a single global flag. AI26's envelope had the same hole from the other direction
 produced a prompt larger than the context window, which the server then truncated from
 the front, i.e. from the system prompt and the task.
 """
+
 from __future__ import annotations
 
 from datetime import UTC, datetime
@@ -57,8 +58,7 @@ def test_a_zero_budget_is_the_documented_escape_hatch() -> None:
 
 def test_rendered_text_never_exceeds_the_model_visible_budget() -> None:
     sections = [
-        Section(f"s{index}", f"[S{index}]", "x" * 50_000, priority=index)
-        for index in range(6)
+        Section(f"s{index}", f"[S{index}]", "x" * 50_000, priority=index) for index in range(6)
     ]
     packet = allocate(sections, total=12_000, reserve_output=2_000, reserve_schema=500)
 
@@ -103,9 +103,7 @@ def test_a_section_with_no_room_left_is_reported_as_omitted_not_dropped() -> Non
 
 
 def test_every_section_header_survives_a_tiny_budget() -> None:
-    envelope = build_prompt_envelope(
-        _record(50_000), task="Analyse this item.", budget=6_000
-    )
+    envelope = build_prompt_envelope(_record(50_000), task="Analyse this item.", budget=6_000)
     text = envelope.render()
 
     for _attribute, header, _priority, _cap in SECTION_PLAN:

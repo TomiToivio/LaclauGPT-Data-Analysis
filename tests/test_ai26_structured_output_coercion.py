@@ -4,6 +4,7 @@ Issue #100: a bare string where a list of strings is declared must coerce.
 Issue #101: a cycle that attempts work and completes none of it must not
 report success, while an idle/all-duplicate cycle still must.
 """
+
 from __future__ import annotations
 
 import pytest

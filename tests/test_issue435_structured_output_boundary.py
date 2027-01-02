@@ -49,7 +49,9 @@ def test_malformed_but_complete_json_is_not_reported_as_truncation():
     with pytest.raises(json.JSONDecodeError) as caught:
         parse_structured(content, _Proposal)
 
-    assert classify_json_decode_failure(content, caught.value)["decode_shape"] != "possibly_truncated"
+    assert (
+        classify_json_decode_failure(content, caught.value)["decode_shape"] != "possibly_truncated"
+    )
 
 
 def test_complete_json_that_violates_the_schema_is_a_validation_error():

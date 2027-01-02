@@ -1,4 +1,5 @@
 """#341: the logical-step dry-run is a transparent, non-executing contract view."""
+
 from __future__ import annotations
 
 import json

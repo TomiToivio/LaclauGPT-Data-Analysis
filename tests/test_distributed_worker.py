@@ -189,8 +189,12 @@ def test_capture_run_is_not_required_to_equal_frozen_analysis_run(tmp_path: Path
 @pytest.mark.parametrize("missing", ["source_url", "handoff_key"])
 def test_malformed_ready_handoff_still_rejected(tmp_path: Path, missing: str) -> None:
     binding = make_binding(tmp_path)
-    handoff = {"status": "ready", "run_id": "capture",
-               "handoff_key": "handoff-123", "source_url": "https://example.invalid/1"}
+    handoff = {
+        "status": "ready",
+        "run_id": "capture",
+        "handoff_key": "handoff-123",
+        "source_url": "https://example.invalid/1",
+    }
     handoff[missing] = ""
     with pytest.raises(ValueError, match=missing):
         binding.task_from_handoff(handoff)
@@ -394,7 +398,6 @@ def test_manifest_validation_failure_is_quarantined_without_blocking_queue(recla
     assert not queue.claimed
 
 
-
 def test_permanent_failure_is_not_reseeded_across_cycles_until_rearmed() -> None:
     class Binding:
         manifest = type("Manifest", (), {"run_id": "run-001"})()
@@ -472,15 +475,26 @@ def test_gpu_capacity_parks_cycle_and_moves_tasks_to_tail(caplog) -> None:
         raise ProviderError("scheduler: no GPU capacity for model within 900s")
 
     for i in range(3):
-        queue.publish(TaskEnvelope(
-            task_id=str(i), idempotency_key=str(i), project_id="ai26",
-            run_id="run-001", task_type="analyze-record",
-            record_ref=f"https://example.invalid/{i}", schema_version=SCHEMA_VERSION,
-            config_revision="cfg", codebook_revision="cb",
-        ))
+        queue.publish(
+            TaskEnvelope(
+                task_id=str(i),
+                idempotency_key=str(i),
+                project_id="ai26",
+                run_id="run-001",
+                task_type="analyze-record",
+                record_ref=f"https://example.invalid/{i}",
+                schema_version=SCHEMA_VERSION,
+                config_revision="cfg",
+                codebook_revision="cb",
+            )
+        )
     worker = AI26TaskWorker(
-        queue=queue, durable_store=store, handler=unavailable,
-        worker_id="worker-1", provenance={}, max_attempts=1,
+        queue=queue,
+        durable_store=store,
+        handler=unavailable,
+        worker_id="worker-1",
+        provenance={},
+        max_attempts=1,
     )
     counts, _ = _run_bounded_cycle(worker, max_tasks=10, reclaim_idle_ms=None)
     assert seen == ["0", "1"]
@@ -500,7 +514,11 @@ def test_live_seed_quarantines_bad_route_and_continues(tmp_path):
     class Handoff:
         def ready_handoffs(self, run_id, *, limit, offset=0):
             rows = [
-                {"status": "ready", "handoff_key": key, "source_url": f"https://example.invalid/{key}"}
+                {
+                    "status": "ready",
+                    "handoff_key": key,
+                    "source_url": f"https://example.invalid/{key}",
+                }
                 for key in ("bad", "good")
             ]
             return rows[offset : offset + limit]
@@ -513,6 +531,9 @@ def test_live_seed_quarantines_bad_route_and_continues(tmp_path):
     transport = InMemoryTaskQueue()
     queue = ModalityQueue(transport, None, route)
     rejected = []
-    assert seed_ready_tasks(binding, Handoff(), queue, InMemoryTaskStore(), limit=1, rejected=rejected) == 1
+    assert (
+        seed_ready_tasks(binding, Handoff(), queue, InMemoryTaskStore(), limit=1, rejected=rejected)
+        == 1
+    )
     assert rejected[0]["handoff_key"] == "bad"
     assert transport.pending[0].task.idempotency_key == "good"

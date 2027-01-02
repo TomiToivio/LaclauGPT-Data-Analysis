@@ -1,4 +1,5 @@
 """Issue #503: all AI26 Laskin entry points must distinguish a skipped tick from success."""
+
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -16,8 +17,8 @@ def test_both_laskin_entrypoints_return_three_when_lock_held():
 
 def test_legacy_entrypoint_does_not_reintroduce_s3_for_text_only_ai26():
     script = (ROOT / "scripts/run_ai26_laskin_analysis.sh").read_text(encoding="utf-8")
-    assert 'export LACLAUGPT_OBJECT_BACKEND=local' in script
-    assert 'export LACLAUGPT_OBJECT_STORE_REQUIRED=0' in script
-    assert 'LACLAUGPT_S3_BUCKET:?' not in script
-    assert 'export LACLAUGPT_DATA_BACKEND=mongodb' in script
-    assert 'export LACLAUGPT_CACHE_BACKEND=redis' in script
+    assert "export LACLAUGPT_OBJECT_BACKEND=local" in script
+    assert "export LACLAUGPT_OBJECT_STORE_REQUIRED=0" in script
+    assert "LACLAUGPT_S3_BUCKET:?" not in script
+    assert "export LACLAUGPT_DATA_BACKEND=mongodb" in script
+    assert "export LACLAUGPT_CACHE_BACKEND=redis" in script

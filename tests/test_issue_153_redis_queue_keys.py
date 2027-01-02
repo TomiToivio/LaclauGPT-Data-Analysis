@@ -10,6 +10,7 @@ invisible.
 These tests exercise the function directly and assert the keys match the
 documented namespace scheme.
 """
+
 from __future__ import annotations
 
 import pytest
@@ -21,7 +22,9 @@ from laclaugpt_data_analysis.task_queue import RedisStreamQueue, redis_queue_fro
 class _Settings:
     """Minimal stand-in; avoids depending on the full Settings surface."""
 
-    def __init__(self, *, project_id: str = "ai26", redis_url: str = "redis://127.0.0.1:6379/0") -> None:
+    def __init__(
+        self, *, project_id: str = "ai26", redis_url: str = "redis://127.0.0.1:6379/0"
+    ) -> None:
         self.project_id = project_id
         self.redis_url = redis_url
         self.distributed_namespace = ProjectNamespace(project_id)
@@ -96,9 +99,7 @@ def test_missing_redis_url_is_rejected(monkeypatch) -> None:
     """A distributed run without a Redis URL must fail loudly, not silently."""
     monkeypatch.setattr(RedisStreamQueue, "__init__", lambda self, *a, **k: None)
     with pytest.raises(ValueError):
-        redis_queue_from_settings(
-            _Settings(redis_url=""), run_id="run-1", worker_id="worker-1"
-        )
+        redis_queue_from_settings(_Settings(redis_url=""), run_id="run-1", worker_id="worker-1")
 
 
 _captured: dict[str, str] = {}

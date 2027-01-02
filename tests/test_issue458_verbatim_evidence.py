@@ -54,9 +54,11 @@ def test_an_abstention_marker_is_neither_accepted_nor_counted_as_unlocatable():
 
 def test_one_correction_resolves_the_quote_on_the_same_source():
     calls = []
+
     def reprompt(failed):
         calls.append(failed)
         return ["thousands of reindeer herders near Inari"]
+
     outcome = apply_verbatim_policy(SOURCE, ["herders forced out"], reprompt=reprompt)
     assert outcome.status == "verified"
     assert outcome.accepted == ["thousands of reindeer herders near Inari"]
@@ -65,7 +67,9 @@ def test_one_correction_resolves_the_quote_on_the_same_source():
 
 
 def test_a_failed_correction_abstains_and_keeps_the_object():
-    outcome = apply_verbatim_policy(SOURCE, ["herders forced out"], reprompt=lambda f: ["still a paraphrase"])
+    outcome = apply_verbatim_policy(
+        SOURCE, ["herders forced out"], reprompt=lambda f: ["still a paraphrase"]
+    )
     assert outcome.status == "abstained_unlocatable"
     assert outcome.corrections_attempted == 1 and outcome.corrections_resolved == 0
     assert outcome.telemetry()["accepted"] == 0
@@ -73,9 +77,11 @@ def test_a_failed_correction_abstains_and_keeps_the_object():
 
 def test_the_correction_is_never_attempted_more_than_once():
     calls = []
+
     def reprompt(failed):
         calls.append(failed)
         return ["still wrong"]
+
     apply_verbatim_policy(SOURCE, ["wrong"], reprompt=reprompt)
     assert len(calls) == 1 and MAX_CORRECTIONS == 1
 
@@ -95,6 +101,11 @@ def test_an_object_with_no_quotes_reports_no_evidence_not_abstention():
 def test_telemetry_is_attributable_per_run():
     outcome = EvidenceVerification(accepted=["a"], unlocatable=[])
     assert outcome.telemetry() == {
-        "status": "verified", "accepted": 1, "unlocatable": 0, "abstained": False,
-        "corrections_attempted": 0, "corrections_resolved": 0, "corrections_failed": 0,
+        "status": "verified",
+        "accepted": 1,
+        "unlocatable": 0,
+        "abstained": False,
+        "corrections_attempted": 0,
+        "corrections_resolved": 0,
+        "corrections_failed": 0,
     }

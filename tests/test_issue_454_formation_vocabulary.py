@@ -14,9 +14,7 @@ def test_known_aliases_collapse_without_guessing() -> None:
     assert normalize_formation_label("Critical AI") == ("critical_ai", True)
     assert normalize_formation_label("critical_ai") == ("critical_ai", True)
     assert normalize_formation_label("AI doomerism") == ("existential_risk", True)
-    assert normalize_formation_label("left-wing accelerationism") == (
-        "left_accelerationist", True
-    )
+    assert normalize_formation_label("left-wing accelerationism") == ("left_accelerationist", True)
     assert normalize_formation_label("Automated Gatekeeping") == ("unknown", False)
     assert normalize_formation_label("techno-optimism") == ("unknown", False)
     assert "other" not in FORMATION_LABELS

@@ -9,7 +9,10 @@ def test_laskin_wrapper_auto_refreezes_stale_manifest() -> None:
     assert "AI26 manifest stale; re-freezing before scheduled analysis" in script
     assert "laclaugpt-freeze-ai26" in script
     assert '--public-git-sha "$RUNTIME_GIT"' in script
-    assert 'if [[ "$MANIFEST_TREE" != "$RUNTIME_TREE" || "$MANIFEST_GIT" != "$RUNTIME_GIT" ]]' in script
+    assert (
+        'if [[ "$MANIFEST_TREE" != "$RUNTIME_TREE" || "$MANIFEST_GIT" != "$RUNTIME_GIT" ]]'
+        in script
+    )
 
 
 def test_laskin_wrapper_refreezes_under_worker_lock() -> None:

@@ -1,4 +1,5 @@
 """Issue #341: offline stage-registry and prompt reference validation."""
+
 from __future__ import annotations
 
 import copy

@@ -57,7 +57,9 @@ def test_active_runtime_does_not_import_quarantined_puhti_modules() -> None:
     for path in SRC.rglob("*.py"):
         for imported in _legacy_puhti_imports(path):
             offenders.append(f"{path.relative_to(ROOT)} -> {imported}")
-    assert offenders == [], "active runtime imports quarantined legacy code: " + ", ".join(offenders)
+    assert offenders == [], "active runtime imports quarantined legacy code: " + ", ".join(
+        offenders
+    )
 
 
 def test_console_entry_points_do_not_target_quarantined_legacy_scripts() -> None:

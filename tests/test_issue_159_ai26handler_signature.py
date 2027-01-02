@@ -16,6 +16,7 @@ Existing coverage in `test_issue_75_private_config.py` stubs both collaborators 
 the **real** objects and ``inspect.signature``, which is what lets them catch this class
 of defect.
 """
+
 import hashlib
 import inspect
 import json
@@ -86,6 +87,7 @@ def _settings() -> Settings:
 # Ground truth: the real signatures the handler must respect
 # --------------------------------------------------------------------------
 
+
 def test_ollama_provider_does_not_accept_model() -> None:
     params = set(inspect.signature(OllamaProvider.__init__).parameters) - {"self"}
     assert "model" not in params, (
@@ -113,13 +115,16 @@ def test_pipeline_context_silently_drops_unknown_kwargs() -> None:
 # The regression: construction against the real constructors
 # --------------------------------------------------------------------------
 
+
 def test_handler_construction_does_not_raise(tmp_path, monkeypatch) -> None:
     """The direct guard for issue #159.
 
     Before the fix this raised
     ``TypeError: OllamaProvider.__init__() got an unexpected keyword argument 'model'``.
     """
-    monkeypatch.setattr("laclaugpt_data_analysis.distributed_worker.handler.resolve_llm_host", lambda: None)
+    monkeypatch.setattr(
+        "laclaugpt_data_analysis.distributed_worker.handler.resolve_llm_host", lambda: None
+    )
     binding = _binding(tmp_path)
     try:
         AI26Handler(binding, _settings(), _Handoff())
@@ -128,14 +133,18 @@ def test_handler_construction_does_not_raise(tmp_path, monkeypatch) -> None:
 
 
 def test_handler_exposes_a_provider(tmp_path, monkeypatch) -> None:
-    monkeypatch.setattr("laclaugpt_data_analysis.distributed_worker.handler.resolve_llm_host", lambda: None)
+    monkeypatch.setattr(
+        "laclaugpt_data_analysis.distributed_worker.handler.resolve_llm_host", lambda: None
+    )
     handler = AI26Handler(_binding(tmp_path), _settings(), _Handoff())
     assert hasattr(handler, "provider"), "run_canonical_pipeline requires a provider"
 
 
 def test_context_uses_only_declared_fields(tmp_path, monkeypatch) -> None:
     """No undeclared kwarg may be silently dropped on the way in."""
-    monkeypatch.setattr("laclaugpt_data_analysis.distributed_worker.handler.resolve_llm_host", lambda: None)
+    monkeypatch.setattr(
+        "laclaugpt_data_analysis.distributed_worker.handler.resolve_llm_host", lambda: None
+    )
     handler = AI26Handler(_binding(tmp_path), _settings(), _Handoff())
     declared = set(PipelineContext.model_fields)
     dumped = set(handler.context.model_dump())
@@ -144,7 +153,9 @@ def test_context_uses_only_declared_fields(tmp_path, monkeypatch) -> None:
 
 def test_context_carries_manifest_revisions(tmp_path, monkeypatch) -> None:
     """Config/codebook hashes must reach the context, not be dropped."""
-    monkeypatch.setattr("laclaugpt_data_analysis.distributed_worker.handler.resolve_llm_host", lambda: None)
+    monkeypatch.setattr(
+        "laclaugpt_data_analysis.distributed_worker.handler.resolve_llm_host", lambda: None
+    )
     binding = _binding(tmp_path)
     handler = AI26Handler(binding, _settings(), _Handoff())
     joined = json.dumps(handler.context.provenance)
@@ -153,14 +164,18 @@ def test_context_carries_manifest_revisions(tmp_path, monkeypatch) -> None:
 
 
 def test_malformed_private_config_fails_closed(tmp_path, monkeypatch) -> None:
-    monkeypatch.setattr("laclaugpt_data_analysis.distributed_worker.handler.resolve_llm_host", lambda: None)
+    monkeypatch.setattr(
+        "laclaugpt_data_analysis.distributed_worker.handler.resolve_llm_host", lambda: None
+    )
     binding = _binding(tmp_path, "{not-json")
     with pytest.raises(ValueError, match="unreadable or malformed"):
         AI26Handler(binding, _settings(), _Handoff())
 
 
 def test_non_object_private_config_fails_closed(tmp_path, monkeypatch) -> None:
-    monkeypatch.setattr("laclaugpt_data_analysis.distributed_worker.handler.resolve_llm_host", lambda: None)
+    monkeypatch.setattr(
+        "laclaugpt_data_analysis.distributed_worker.handler.resolve_llm_host", lambda: None
+    )
     binding = _binding(tmp_path, "[]")
     with pytest.raises(ValueError, match="must be a JSON object"):
         AI26Handler(binding, _settings(), _Handoff())

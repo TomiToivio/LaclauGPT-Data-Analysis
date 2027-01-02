@@ -72,7 +72,11 @@ def test_rag_chunks_are_explicitly_context_not_evidence():
 
 def test_public_codebook_has_required_issue_174_sections():
     data = yaml.safe_load((REPO / "codebooks/public/ai26_v2.yaml").read_text(encoding="utf-8"))
-    ids = {entry.get("id") or entry.get("label") for entry in data["entries"] if entry.get("kind") == "formation"}
+    ids = {
+        entry.get("id") or entry.get("label")
+        for entry in data["entries"]
+        if entry.get("kind") == "formation"
+    }
     assert {
         "existential_risk",
         "accelerationist",
@@ -83,4 +87,7 @@ def test_public_codebook_has_required_issue_174_sections():
     } <= ids
     assert data["sections"]["entity_seeds"]
     assert data["sections"]["bibliography"]
-    assert data["sections"]["rdf_mapping"]["identity"]["external_identity"] == "wikidata_qid_when_available"
+    assert (
+        data["sections"]["rdf_mapping"]["identity"]["external_identity"]
+        == "wikidata_qid_when_available"
+    )

@@ -15,7 +15,9 @@ def _record() -> CanonicalRecord:
             author="Example Actor",
             created_at=datetime(2026, 9, 16, tzinfo=UTC),
         ),
-        content=ContentSection(text="AI development should proceed rapidly but with worker protections."),
+        content=ContentSection(
+            text="AI development should proceed rapidly but with worker protections."
+        ),
     )
 
 

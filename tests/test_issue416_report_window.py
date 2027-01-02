@@ -12,6 +12,7 @@ itself uses, so the two cannot disagree about what belongs in a window.
 It also pins the grading half: a worker cycle that did its work and only lost its report must not be
 graded as a failed cycle.
 """
+
 import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -90,9 +91,11 @@ def test_the_window_is_decided_before_any_record_is_validated(monkeypatch):
     documents = [
         _document(1, "2026-11-02T10:00:00Z"),
         _document(2, "2026-11-02T11:30:00Z"),
-        _document(3, "2026-11-03T02:00:00Z"),   # outside the window
-        _document(4, None, collected="2026-11-02T12:00:00Z"),  # timestamp falls back to collected_at
-        _document(5, None),                      # no timestamp at all
+        _document(3, "2026-11-03T02:00:00Z"),  # outside the window
+        _document(
+            4, None, collected="2026-11-02T12:00:00Z"
+        ),  # timestamp falls back to collected_at
+        _document(5, None),  # no timestamp at all
     ]
     collection = _Collection(documents)
     monkeypatch.setattr(report, "_mongo_client", lambda _settings: _Client(collection))
@@ -112,7 +115,9 @@ def test_the_window_is_decided_before_any_record_is_validated(monkeypatch):
     assert len(collection.aggregate_calls) == 1
     assert len(collection.calls) == 1
     first_projection = collection.aggregate_calls[0][1]["$project"]
-    assert {"result.source.created_at", "result.source.collected_at", "source_url"} <= set(first_projection)
+    assert {"result.source.created_at", "result.source.collected_at", "source_url"} <= set(
+        first_projection
+    )
     assert "_id" in collection.calls[0][0]
     # Only in-window documents (by created_at, or collected_at when created_at is absent) reach pydantic.
     assert sorted(validated) == [1, 2, 4]
@@ -123,9 +128,12 @@ def test_a_window_with_no_matches_does_not_run_a_second_query(monkeypatch):
     monkeypatch.setattr(report, "_mongo_client", lambda _settings: _Client(collection))
 
     start = datetime(2026, 11, 2, 10, tzinfo=UTC)
-    assert report.load_analysis_records(
-        _settings(), run_id="run", window=(start, start + timedelta(hours=1))
-    ) == []
+    assert (
+        report.load_analysis_records(
+            _settings(), run_id="run", window=(start, start + timedelta(hours=1))
+        )
+        == []
+    )
     assert len(collection.aggregate_calls) == 1
     assert len(collection.calls) == 0
 

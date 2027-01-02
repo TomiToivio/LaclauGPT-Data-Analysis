@@ -1,4 +1,5 @@
 """Regression coverage for issue #206 Phase 0 summary normalization."""
+
 from __future__ import annotations
 
 import pytest
@@ -25,9 +26,7 @@ def test_scalar_list_fields_are_normalized_and_recorded() -> None:
 
     validated = validate_summary(_record(), summary)
 
-    assert validated.future_visions == [
-        "Superhuman AI could cause catastrophic outcomes."
-    ]
+    assert validated.future_visions == ["Superhuman AI could cause catastrophic outcomes."]
     assert validated.governance_positions == ["Pause frontier model development."]
     assert validated.evidence == ["The document explicitly calls for a pause."]
     assert validated.uncertainty_notes[0] == "Model confidence is limited."
@@ -90,6 +89,7 @@ def test_non_string_invalid_container_still_fails() -> None:
 # --------------------------------------------------------------------------
 # issue #233: an explicit null is not the same as an absent key
 # --------------------------------------------------------------------------
+
 
 def test_null_in_several_fields_is_normalized_together() -> None:
     validated = validate_summary(

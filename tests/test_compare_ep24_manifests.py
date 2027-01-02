@@ -1,4 +1,5 @@
 """Offline guards for cross-version comparison (#399)."""
+
 import importlib.util
 from pathlib import Path
 

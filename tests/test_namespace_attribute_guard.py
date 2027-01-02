@@ -13,6 +13,7 @@ asserts that every attribute accessed on a value *known to be* a
 It is deliberately static and offline: no Redis, no network, no import of the
 module under test.
 """
+
 from __future__ import annotations
 
 import ast
@@ -79,8 +80,7 @@ def test_every_namespace_attribute_used_is_defined() -> None:
             if attr not in known:
                 offenders.append(f"{path.relative_to(SRC.parent)}:{lineno} namespace.{attr}")
     assert not offenders, (
-        "namespace attribute(s) not defined on ProjectNamespace:\n  "
-        + "\n  ".join(offenders)
+        "namespace attribute(s) not defined on ProjectNamespace:\n  " + "\n  ".join(offenders)
     )
 
 

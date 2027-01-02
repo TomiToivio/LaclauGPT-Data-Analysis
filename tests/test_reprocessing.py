@@ -29,7 +29,9 @@ def test_load_manifest_preserves_canonical_and_legacy_fields(tmp_path: Path):
     record = CanonicalRecord(source_url="urn:test:1", legacy={"old_frame_label": "x"})
     record.intermediate.asr.append({"text": "hei maailma", "provider": "synthetic"})
     manifest = tmp_path / "manifest.jsonl"
-    manifest.write_text(json.dumps(record.model_dump(mode="json"), ensure_ascii=False) + "\n", encoding="utf-8")
+    manifest.write_text(
+        json.dumps(record.model_dump(mode="json"), ensure_ascii=False) + "\n", encoding="utf-8"
+    )
 
     loaded = load_manifest(manifest)
 
@@ -39,10 +41,14 @@ def test_load_manifest_preserves_canonical_and_legacy_fields(tmp_path: Path):
 
 
 def test_atomic_checkpoint_round_trip_contains_non_lossy_json(tmp_path: Path):
-    record = CanonicalRecord(source_url="urn:test:unicode", legacy={"fi": "ääkkönen", "emoji": "🤖"})
+    record = CanonicalRecord(
+        source_url="urn:test:unicode", legacy={"fi": "ääkkönen", "emoji": "🤖"}
+    )
     record.analysis.status = "analyzed"
     record.analysis.summary = "Tutkijan yhteenveto"
-    writer = AtomicCheckpointWriter(tmp_path, CheckpointConfig(every_records=1, every_seconds=30, retain=2))
+    writer = AtomicCheckpointWriter(
+        tmp_path, CheckpointConfig(every_records=1, every_seconds=30, retain=2)
+    )
 
     snapshot = writer.write([record], completed_count=1)
 
@@ -58,7 +64,9 @@ def test_atomic_checkpoint_round_trip_contains_non_lossy_json(tmp_path: Path):
 
 
 def test_atomic_checkpoint_retention(tmp_path: Path):
-    writer = AtomicCheckpointWriter(tmp_path, CheckpointConfig(every_records=1, every_seconds=30, retain=2))
+    writer = AtomicCheckpointWriter(
+        tmp_path, CheckpointConfig(every_records=1, every_seconds=30, retain=2)
+    )
     record = CanonicalRecord(source_url="urn:test:retention")
     for count in range(1, 5):
         writer._last_time = 0

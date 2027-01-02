@@ -243,11 +243,17 @@ def test_background_context_appears_once_and_does_not_alter_the_prompt():
         captured["user"] = user_prompt
         return "analysis"
 
-    synthesize(main_text="A post about electricity bills.", background_context=block, analyser=fake_analyser)
+    synthesize(
+        main_text="A post about electricity bills.",
+        background_context=block,
+        analyser=fake_analyser,
+    )
 
     assert captured["system"] == load_system_prompt()
     assert captured["user"].count("won_seats: 46") == 1
-    assert block not in load_system_prompt(), "the methodological prompt must never absorb retrieved context"
+    assert block not in load_system_prompt(), (
+        "the methodological prompt must never absorb retrieved context"
+    )
 
 
 def test_without_background_context_the_prompt_is_the_baseline():

@@ -10,6 +10,7 @@ These tests pin the repair classes that were measured, and - at least as importa
 pin that the repair is narrow: valid JSON is returned byte-identical, and no
 alphanumeric content is ever invented.
 """
+
 from __future__ import annotations
 
 import json
@@ -42,6 +43,7 @@ class _Payload(BaseModel):
 
 
 # ------------------------------------------------------------------ the classes
+
 
 def test_repairs_a_quote_the_model_over_escaped_outside_a_string() -> None:
     """Measured ``Expecting value`` at a backslash: ``"key": \\\"value...``."""
@@ -192,6 +194,7 @@ def test_repairs_are_named_for_the_log() -> None:
 
 
 # --------------------------------------------------------------- the parse path
+
 
 def test_parse_structured_recovers_a_repairable_payload() -> None:
     payload = parse_structured('{"label": \\"x", "items": [], "note": "ok"}', _Payload)

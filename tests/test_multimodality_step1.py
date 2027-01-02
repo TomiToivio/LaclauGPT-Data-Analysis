@@ -427,6 +427,7 @@ def test_legacy_cli_metadata_pdf_text(tmp_path, capsys):
 
 # --------------------------------------------- long media: chunking (#178)
 
+
 def test_a_clip_that_fits_is_one_span():
     assert qwencloud.chunk_spans(60.0, 4_000_000) == [(0.0, 60.0)]
 
@@ -441,15 +442,31 @@ def test_a_long_recording_is_split_into_contiguous_spans():
 
 def test_merge_offsets_timestamps_and_joins_text():
     parts = [
-        (0.0, Transcription(
-            text="first",
-            sentences=[Sentence(text="first", begin_s=1.0, end_s=2.0,
-                               words=[Word(text="first", start_s=1.0, end_s=2.0)])],
-            model="m", request_id="r1")),
-        (125.0, Transcription(
-            text="second",
-            sentences=[Sentence(text="second", begin_s=0.5, end_s=1.5)],
-            model="m", request_id="r2")),
+        (
+            0.0,
+            Transcription(
+                text="first",
+                sentences=[
+                    Sentence(
+                        text="first",
+                        begin_s=1.0,
+                        end_s=2.0,
+                        words=[Word(text="first", start_s=1.0, end_s=2.0)],
+                    )
+                ],
+                model="m",
+                request_id="r1",
+            ),
+        ),
+        (
+            125.0,
+            Transcription(
+                text="second",
+                sentences=[Sentence(text="second", begin_s=0.5, end_s=1.5)],
+                model="m",
+                request_id="r2",
+            ),
+        ),
     ]
     merged = qwencloud.merge_transcriptions(parts)
     assert merged.text == "first\nsecond"

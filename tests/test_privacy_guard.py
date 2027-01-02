@@ -4,6 +4,7 @@ These tests verify the repository-level publication rules: ignored private
 paths, ignored data/config artefacts and a public-tree hygiene scan. All
 fixtures are synthetic.
 """
+
 from __future__ import annotations
 
 import re
@@ -63,7 +64,7 @@ def test_public_codebooks_declare_synthetic_or_public_grounding():
     assert public_codebooks, "public codebooks must exist"
     for codebook in public_codebooks:
         text = codebook.read_text(encoding="utf-8").lower()
-        assert ("paper" in text or "synthetic" in text or "exploratory" in text), (
+        assert "paper" in text or "synthetic" in text or "exploratory" in text, (
             f"{codebook.name} does not declare its grounding"
         )
 

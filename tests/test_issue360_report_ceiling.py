@@ -4,6 +4,7 @@ The report runs after the worker and inside the same flock, so an unbounded repo
 does not fail the cycle — it starves the next one. These tests pin the ceiling, the
 distinct status, and that the healthy path is untouched.
 """
+
 from __future__ import annotations
 
 import re
@@ -23,7 +24,9 @@ def test_the_report_invocation_is_wrapped_in_a_wall_clock_ceiling() -> None:
     assert timeout_pos < report_pos, "the report is no longer inside its own ceiling (#360)"
     # Same process-group semantics as the worker watchdog, or a stuck report's
     # threads survive the signal and keep holding the lock.
-    assert re.search(r"timeout --signal=TERM --kill-after=\"\$\{CYCLE_KILL_GRACE_SECONDS\}s\"", script)
+    assert re.search(
+        r"timeout --signal=TERM --kill-after=\"\$\{CYCLE_KILL_GRACE_SECONDS\}s\"", script
+    )
 
 
 def test_the_ceiling_is_configurable_from_the_environment() -> None:
@@ -54,7 +57,7 @@ def test_a_breach_is_distinguishable_from_a_report_error() -> None:
     assert "periodic report CEILING exceeded" in script
     # A breach still flows into the existing report-failure path, so monitoring
     # keeps its worker-versus-report distinction.
-    assert 'FINAL_STATUS=4' in script
+    assert "FINAL_STATUS=4" in script
 
 
 def test_the_ceiling_is_announced_at_report_start() -> None:

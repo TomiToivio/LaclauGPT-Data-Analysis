@@ -181,6 +181,7 @@ def test_ollama_chat_passes_real_local_image_path(monkeypatch, tmp_path: Path) -
             return {"message": {"content": json.dumps({"ok": True})}}
 
     import sys
+
     monkeypatch.setitem(sys.modules, "ollama", FakeOllama)
 
     raw = ollama_chat(

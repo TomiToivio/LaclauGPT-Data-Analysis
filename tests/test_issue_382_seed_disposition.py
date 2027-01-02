@@ -16,6 +16,7 @@ so these four situations were one number, ``0``:
 Only one of them is benign. These tests pin the distinction, and pin that the
 published count -- the contract eleven existing call sites depend on -- is unchanged.
 """
+
 from __future__ import annotations
 
 from types import SimpleNamespace
@@ -161,6 +162,7 @@ def test_a_page_of_malformed_handoffs_is_not_no_new_work() -> None:
     Rows arrived here; every one was refused. ``no_new_work`` would turn an identity
     regression into a quiet queue, which is the failure this whole issue is about.
     """
+
     class MalformedHandoff(FakeHandoff):
         @staticmethod
         def ready_handoffs(run_id: str, *, limit: int, offset: int = 0):
@@ -193,9 +195,7 @@ def test_a_page_of_malformed_handoffs_is_not_no_new_work() -> None:
 def test_diagnostics_are_optional_and_do_not_change_behaviour() -> None:
     """Callers that pass nothing keep the old signature and the old answer."""
     queue = FakeQueue()
-    seeded = seed_ready_tasks(
-        FakeBinding(), FakeHandoff(2), queue, FakeDurableStore(), limit=2
-    )
+    seeded = seed_ready_tasks(FakeBinding(), FakeHandoff(2), queue, FakeDurableStore(), limit=2)
 
     assert seeded == 2 == len(queue.published)
 

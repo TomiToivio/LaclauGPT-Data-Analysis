@@ -63,10 +63,15 @@ class DependencyNamingTests(unittest.TestCase):
 
 class StrictModeTests(unittest.TestCase):
     def test_strict_prints_named_error_and_exits_two(self) -> None:
-        report = {"status": "invalid", "problems": ["PREFLIGHT ERROR: redis unavailable in /usr/bin/python - x"]}
+        report = {
+            "status": "invalid",
+            "problems": ["PREFLIGHT ERROR: redis unavailable in /usr/bin/python - x"],
+        }
         err = io.StringIO()
-        with mock.patch.object(preflight, "preflight_report", return_value=report), \
-             redirect_stderr(err):
+        with (
+            mock.patch.object(preflight, "preflight_report", return_value=report),
+            redirect_stderr(err),
+        ):
             code = preflight.main(["--strict"])
         self.assertEqual(code, 2)
         self.assertIn("PREFLIGHT ERROR: redis", err.getvalue())
@@ -75,8 +80,10 @@ class StrictModeTests(unittest.TestCase):
     def test_non_strict_keeps_the_json_report(self) -> None:
         report = {"status": "ok", "checks": {}}
         out = io.StringIO()
-        with mock.patch.object(preflight, "preflight_report", return_value=report), \
-             redirect_stdout(out):
+        with (
+            mock.patch.object(preflight, "preflight_report", return_value=report),
+            redirect_stdout(out),
+        ):
             code = preflight.main([])
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(out.getvalue())["status"], "ok")
@@ -84,16 +91,24 @@ class StrictModeTests(unittest.TestCase):
     def test_strict_success_is_silent_on_stderr(self) -> None:
         report = {"status": "ok", "checks": {}}
         err = io.StringIO()
-        with mock.patch.object(preflight, "preflight_report", return_value=report), \
-             redirect_stderr(err), redirect_stdout(io.StringIO()):
+        with (
+            mock.patch.object(preflight, "preflight_report", return_value=report),
+            redirect_stderr(err),
+            redirect_stdout(io.StringIO()),
+        ):
             self.assertEqual(preflight.main(["--strict"]), 0)
         self.assertEqual(err.getvalue(), "")
 
     def test_credentials_never_reach_the_output(self) -> None:
-        report = {"status": "ok", "llm_endpoint": preflight.sanitize_url("http://u:secret@host:11434")}
+        report = {
+            "status": "ok",
+            "llm_endpoint": preflight.sanitize_url("http://u:secret@host:11434"),
+        }
         out = io.StringIO()
-        with mock.patch.object(preflight, "preflight_report", return_value=report), \
-             redirect_stdout(out):
+        with (
+            mock.patch.object(preflight, "preflight_report", return_value=report),
+            redirect_stdout(out),
+        ):
             preflight.main([])
         self.assertNotIn("secret", out.getvalue())
 

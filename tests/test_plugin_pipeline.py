@@ -117,7 +117,9 @@ def test_one_and_multiple_plugins_are_namespaced_with_provenance():
         [PluginSelection("uppercase"), PluginSelection("word_count")],
     )
     item = pipe.run_record(record(), PluginContext(project_id="ai26", run_id="run-1")).records[0]
-    assert item.analysis.plugin_results["uppercase"]["output"]["text"] == "HELLO SOCIAL DATA SCIENCE"
+    assert (
+        item.analysis.plugin_results["uppercase"]["output"]["text"] == "HELLO SOCIAL DATA SCIENCE"
+    )
     assert item.analysis.plugin_results["word_count"]["output"]["count"] == 4
     assert item.analysis.plugin_results["uppercase"]["run_id"] == "run-1"
     assert item.raw_capture.payload == {"original": True}

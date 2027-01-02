@@ -6,6 +6,7 @@ schemas inherit plain ``BaseModel``, so they hard-failed on the same reversible
 spelling drift the pre-analysis schema already canonicalises. These tests pin
 the shared behaviour and, just as importantly, pin that strictness is intact.
 """
+
 from __future__ import annotations
 
 import pytest

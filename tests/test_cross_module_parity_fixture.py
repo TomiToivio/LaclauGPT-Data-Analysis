@@ -22,7 +22,9 @@ def _assert_invariants(record) -> None:
     assert record.content.transcripts[0].text == "A synthetic transcript segment."
     assert record.content.ocr[0].text == "SYNTHETIC ONLY"
     assert record.content.frames[0].media_ref == "fixture://canonical-parity-v1/frame/002"
-    assert record.content.media_references[0].object_ref == "fixture://canonical-parity-v1/media/video"
+    assert (
+        record.content.media_references[0].object_ref == "fixture://canonical-parity-v1/media/video"
+    )
     assert record.review.status == "PROVISIONAL"
     assert "synthetic-codebook@1.0.0" in record.analysis.codebook_refs
     assert record.analysis.model_runs[0]["provider"] == "fake"

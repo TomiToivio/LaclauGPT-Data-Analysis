@@ -102,7 +102,10 @@ def test_namespace_exposes_cross_module_settings_and_lock_keys() -> None:
     namespace = ProjectNamespace("ai26")
     assert namespace.settings_key("analysis", "abc") == "laclaugpt:ai26:settings:analysis:abc"
     assert namespace.settings_key("storage", "current") == "laclaugpt:ai26:settings:storage:current"
-    assert namespace.worker_key("simulation", "worker-1") == "laclaugpt:ai26:worker:simulation:worker-1"
+    assert (
+        namespace.worker_key("simulation", "worker-1")
+        == "laclaugpt:ai26:worker:simulation:worker-1"
+    )
     assert namespace.lock_key("analysis:record-1") == "laclaugpt:ai26:lock:analysis:record-1"
 
 

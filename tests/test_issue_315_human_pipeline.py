@@ -19,6 +19,7 @@ readable and do not constrain Tomi's implementation:
 The precedent is `tests/test_issue303_pipeline_structure.py`, which guards the
 `src/laclaugpt_data_analysis/stages/` refactor the same way.
 """
+
 from __future__ import annotations
 
 import ast
@@ -96,8 +97,7 @@ def test_step_exposes_its_documented_entry_point(filename: str, expected: tuple)
         "steps but must not rename or remove them (issue #315 step 3)"
     )
     assert tuple(arg.arg for arg in functions[function_name].args.args) == parameters, (
-        f"{filename}:{function_name} signature changed; the step's inputs are part of "
-        "the contract"
+        f"{filename}:{function_name} signature changed; the step's inputs are part of the contract"
     )
 
 

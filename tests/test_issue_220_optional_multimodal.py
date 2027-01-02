@@ -154,10 +154,12 @@ def test_ep24_frame_analysis_tolerates_missing_ocr_and_transcript_modalities() -
 
 
 def test_ai26_with_frames_stays_text_only_by_default() -> None:
-    provider = SequencedProvider([
-        cp.MultimodalSummaryProposal(summary="Media-aware summary"),
-        cp.DiscourseProposal(),
-    ])
+    provider = SequencedProvider(
+        [
+            cp.MultimodalSummaryProposal(summary="Media-aware summary"),
+            cp.DiscourseProposal(),
+        ]
+    )
 
     result = cp.run_canonical_pipeline(
         _fixture_record(),
@@ -170,4 +172,6 @@ def test_ai26_with_frames_stays_text_only_by_default() -> None:
     assert len(provider.requests) == 2
     assert all(not request.images for request in provider.requests)
     assert result.intermediate.stage_outputs["ai26_frame"] == [{"status": "disabled"}]
-    assert not any(run.get("stage") == "social_semiotic_frame" for run in result.analysis.model_runs)
+    assert not any(
+        run.get("stage") == "social_semiotic_frame" for run in result.analysis.model_runs
+    )

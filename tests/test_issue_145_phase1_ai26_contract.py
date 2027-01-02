@@ -3,6 +3,7 @@
 This synthetic golden record exercises the canonical Phase 1 record, discourse graph
 projection, GraphML/GEXF exchange and RDF materialization without calling an LLM.
 """
+
 from __future__ import annotations
 
 import json
@@ -263,8 +264,7 @@ def _projection(graph: dict) -> GraphProjection:
 def _normalise_graph(graph: dict) -> tuple[set[str], set[tuple[str, str, str]]]:
     node_ids = {str(node["id"]) for node in graph["nodes"]}
     topology = {
-        (str(edge["source"]), str(edge["target"]), str(edge["type"]))
-        for edge in graph["edges"]
+        (str(edge["source"]), str(edge["target"]), str(edge["type"])) for edge in graph["edges"]
     }
     return node_ids, topology
 

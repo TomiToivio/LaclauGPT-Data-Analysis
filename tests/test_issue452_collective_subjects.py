@@ -9,6 +9,7 @@ The ruling applied here is codebook-derived: `phase1_v1.yaml` declares
 `collective_subjects` and no `them`, and the opposed pole, where the source
 states one, is already an `antagonism` with a `target_ref`.
 """
+
 from __future__ import annotations
 
 from datetime import UTC, datetime
@@ -50,7 +51,9 @@ def test_postprocess_writes_collective_subjects_and_no_pair():
 
 def test_legacy_us_is_lifted_to_the_codebook_field_on_load():
     rec = record()
-    rec.analysis.us = [DiscourseObject(object_id="us:1", label="the builders", kind="collective_subject")]
+    rec.analysis.us = [
+        DiscourseObject(object_id="us:1", label="the builders", kind="collective_subject")
+    ]
 
     ensure_research_layers(rec)
 

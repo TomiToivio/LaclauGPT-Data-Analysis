@@ -4,6 +4,7 @@ The classifier exists because the fix cannot be "always strip": the canonical co
 the captured material unchanged and evidence offsets index `content.text` as stored. A stage
 that wants a readable body has to say so, and then validate offsets against that body.
 """
+
 from __future__ import annotations
 
 from laclaugpt_data_analysis.text_quality import (
@@ -12,22 +13,28 @@ from laclaugpt_data_analysis.text_quality import (
     strip_markup,
 )
 
-CSS_PAGE = """
+CSS_PAGE = (
+    """
 #onetrust-pc-sdk .ot-cat-grp .ot-always-active { font-size: 14px !important; }
 :root { --dotcom-chart-color-background: var(--color-background); --color-primary: #1a1a1a; }
 @media (prefers-color-scheme: dark) { :root { background-color: #000; } }
 .dotcom-chart-theme-scope[data-provider-scope="_R_3knpfivb_"] { --color-muted: rgba(0,0,0,.6); }
-""" * 40
+"""
+    * 40
+)
 
-JS_PAGE = """
+JS_PAGE = (
+    """
 (window.NREUM||(NREUM={})).init={ajax:{deny_list:["bam.nr-data.net"]}};
 window.WIZ_global_data = {"AfY8Hf":false,"FL1an":true,"MUE6Ne":"youtube_web"};
 (()=>{var e={8122(e,t,r){"use strict";r.d(t,{a:()=>i});function i(e){try{return e}}catch(n){}}};
 !function(){var root=document.documentElement;function apply(){}}();
-""" * 30
+"""
+    * 30
+)
 
 RSS_WITH_TAGS = (
-    "<p><i><span style=\"white-space: pre-wrap;\">"
+    '<p><i><span style="white-space: pre-wrap;">'
     "AI in research and publishing: a discussion of how automated gatekeeping changes peer review, "
     "written as a long-form blog post with numbers, an argument and a conclusion.</span></i></p>"
 )

@@ -5,10 +5,24 @@ from laclaugpt_data_analysis.config import load_settings
 
 def test_local_defaults_are_zero_config(monkeypatch):
     for name in (
-        "PROFILE", "DATA_BACKEND", "DATABASE_URL", "DATA_DIR", "ARTIFACT_DIR",
-        "CACHE_BACKEND", "REDIS_URL", "MONGO_URL", "MONGODB_URI", "MONGO_DATABASE",
-        "MONGODB_DATABASE", "MONGO_VECTOR_INDEX", "MONGODB_VECTOR_INDEX",
-        "OBJECT_BACKEND", "S3_ENDPOINT", "S3_ENDPOINT_URL", "S3_BUCKET", "S3_REGION",
+        "PROFILE",
+        "DATA_BACKEND",
+        "DATABASE_URL",
+        "DATA_DIR",
+        "ARTIFACT_DIR",
+        "CACHE_BACKEND",
+        "REDIS_URL",
+        "MONGO_URL",
+        "MONGODB_URI",
+        "MONGO_DATABASE",
+        "MONGODB_DATABASE",
+        "MONGO_VECTOR_INDEX",
+        "MONGODB_VECTOR_INDEX",
+        "OBJECT_BACKEND",
+        "S3_ENDPOINT",
+        "S3_ENDPOINT_URL",
+        "S3_BUCKET",
+        "S3_REGION",
         "COLLECTION_DATA_DIR",
     ):
         monkeypatch.delenv(f"LACLAUGPT_{name}", raising=False)

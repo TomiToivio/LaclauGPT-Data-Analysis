@@ -186,17 +186,23 @@ def test_crosswalk_covers_every_value_one_to_one():
     """No value in either vocabulary may drift: each enum member maps 1:1."""
     # Scope: the locked vocabulary uses explicit cannot-tell values.
     assert demand_assertion_canonical_metadata(_demand_assertion())["scope"] == "democratic"
-    assert demand_assertion_canonical_metadata(
-        _demand_assertion(
-            scope=DemandScope.POPULAR,
-            chain=ChainEvidence(
-                linked_demand_ids=["d1", "d2"], links=["d1 and d2 share an addressee"]
-            ),
-        )
-    )["scope"] == "popular"
-    assert demand_assertion_canonical_metadata(
-        _demand_assertion(scope=DemandScope.UNDETERMINED, scope_reason="no links located")
-    )["scope"] == "not_decidable"
+    assert (
+        demand_assertion_canonical_metadata(
+            _demand_assertion(
+                scope=DemandScope.POPULAR,
+                chain=ChainEvidence(
+                    linked_demand_ids=["d1", "d2"], links=["d1 and d2 share an addressee"]
+                ),
+            )
+        )["scope"]
+        == "popular"
+    )
+    assert (
+        demand_assertion_canonical_metadata(
+            _demand_assertion(scope=DemandScope.UNDETERMINED, scope_reason="no links located")
+        )["scope"]
+        == "not_decidable"
+    )
 
     # Satisfaction: met/refused/partial/pending keep their senses; abstention is a value.
     for source_enum, locked_value in (
@@ -231,7 +237,11 @@ def test_crosswalk_covers_every_value_one_to_one():
 
     # Every canonical key is one the locked projection itself supplies.
     assert set(CROSSWALK_SUPPLIED_KEYS) == {
-        "scope", "satisfaction", "satisfaction_source", "in_chain", "addressee",
+        "scope",
+        "satisfaction",
+        "satisfaction_source",
+        "in_chain",
+        "addressee",
     }
 
 
@@ -287,7 +297,11 @@ def test_same_facts_land_on_the_same_canonical_metadata():
     for key, value in crosswalk_metadata.items():
         assert metadata.get(key) == value
     assert set(crosswalk_metadata) == {
-        "scope", "satisfaction", "satisfaction_source", "in_chain", "addressee",
+        "scope",
+        "satisfaction",
+        "satisfaction_source",
+        "in_chain",
+        "addressee",
     }
 
 
@@ -305,7 +319,10 @@ def test_crosswalk_keeps_the_as_record_shape_unchanged():
     record = demand.as_record()
     assert record["kind"] == "demand"
     assert record["scope"] == {
-        "role": "democratic", "evidence": [SPAN.model_dump()], "chain": None, "reason": "",
+        "role": "democratic",
+        "evidence": [SPAN.model_dump()],
+        "chain": None,
+        "reason": "",
     }
     assert record["satisfaction"]["verdict"] == "refused"
     assert record["satisfaction"]["source"] == "observed"

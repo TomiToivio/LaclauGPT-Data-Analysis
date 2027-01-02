@@ -1,4 +1,5 @@
 """Issue #488: stored identities and default-reader-safe researcher bundles."""
+
 import csv
 import json
 
@@ -17,10 +18,12 @@ def _source(number: int) -> str:
 
 def test_envelope_source_url_restores_distinct_canonical_identities():
     results = [
-        _decode_result({
-            "source_url": _source(i),
-            "result": {"analysis": {"status": "analyzed"}, "content": {"text": "sample"}},
-        })
+        _decode_result(
+            {
+                "source_url": _source(i),
+                "result": {"analysis": {"status": "analyzed"}, "content": {"text": "sample"}},
+            }
+        )
         for i in range(50)
     ]
     assert all(record is not None for record in results)
@@ -29,10 +32,15 @@ def test_envelope_source_url_restores_distinct_canonical_identities():
 
 def test_missing_or_conflicting_source_urls_fail_closed():
     assert _decode_result({"result": {"content": {"text": "sample"}}}) is None
-    assert _decode_result({
-        "source_url": _source(1),
-        "result": {"source_url": _source(2), "content": {"text": "sample"}},
-    }) is None
+    assert (
+        _decode_result(
+            {
+                "source_url": _source(1),
+                "result": {"source_url": _source(2), "content": {"text": "sample"}},
+            }
+        )
+        is None
+    )
 
 
 def test_large_source_text_is_lossless_in_jsonl_and_bounded_in_csv(tmp_path):
@@ -55,10 +63,13 @@ def test_large_source_text_is_lossless_in_jsonl_and_bounded_in_csv(tmp_path):
 
 def test_duplicate_source_urls_are_rejected_before_artifacts(tmp_path):
     with pytest.raises(ValueError, match="duplicate source identities"):
-        write_research_bundle([
-            CanonicalRecord(source_url=_source(1)),
-            CanonicalRecord(source_url=_source(1)),
-        ], tmp_path)
+        write_research_bundle(
+            [
+                CanonicalRecord(source_url=_source(1)),
+                CanonicalRecord(source_url=_source(1)),
+            ],
+            tmp_path,
+        )
     assert not (tmp_path / "analysis.jsonl").exists()
 
 
@@ -82,7 +93,8 @@ def test_strict_export_loading_rejects_missing_identity(monkeypatch):
     from types import SimpleNamespace
 
     settings = SimpleNamespace(
-        project_id="ai26", mongo_database="test",
+        project_id="ai26",
+        mongo_database="test",
         distributed_namespace=FakeNamespace(),
     )
     monkeypatch.setattr(report, "_mongo_client", lambda _: FakeClient())

@@ -4,6 +4,7 @@ CI must never require CSC credentials, so every test uses a fake object store
 that implements the same ``download_ref``/``stat_ref`` contract as
 ``S3ArtifactStore``.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -75,12 +76,16 @@ def _stager(tmp_path: Path, store: FakeObjectStore, **policy) -> MediaStager:
     )
 
 
-def _record(*, media_ref: str | None = None, frame_ref: str | None = None,
-            checksum: str | None = None) -> CanonicalRecord:
+def _record(
+    *, media_ref: str | None = None, frame_ref: str | None = None, checksum: str | None = None
+) -> CanonicalRecord:
     payload: dict = {"source_url": "https://example.invalid/item/1", "content": {}}
     if media_ref:
-        ref: dict = {"kind": "image", "url": "https://example.invalid/a.png",
-                     "object_ref": media_ref}
+        ref: dict = {
+            "kind": "image",
+            "url": "https://example.invalid/a.png",
+            "object_ref": media_ref,
+        }
         if checksum:
             ref["checksum"] = checksum
         payload["content"]["media_references"] = [ref]
@@ -332,9 +337,7 @@ def test_policy_rejects_invalid_bounds() -> None:
 def test_pruning_can_be_disabled_explicitly(tmp_path: Path) -> None:
     """Laskin retains staged objects until an operator clears them."""
     store = FakeObjectStore({REF: PAYLOAD})
-    stager = _stager(
-        tmp_path, store, max_cache_bytes=None, max_age_seconds=0
-    )
+    stager = _stager(tmp_path, store, max_cache_bytes=None, max_age_seconds=0)
     assert stager.policy.pruning_enabled is False
 
     stager.stage(REF)

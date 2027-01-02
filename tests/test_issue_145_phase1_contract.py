@@ -288,7 +288,9 @@ def test_phase1_ai26_golden_record_survives_graph_exchange_and_rdf(tmp_path) -> 
     edge_ids = {edge.get("id") for edge in graph["edges"]}
     assert {"ev-text", "ev-frame", "signifier-ai", "nodal-democratic-ai"} <= node_ids
     assert {"rel-articulation", "rel-antagonism"} <= edge_ids
-    assert any(edge["type"] == "EVIDENCE_FOR" and edge["source"] == "ev-text" for edge in graph["edges"])
+    assert any(
+        edge["type"] == "EVIDENCE_FOR" and edge["source"] == "ev-text" for edge in graph["edges"]
+    )
     assert any(edge["type"] == "EQUIVALENT_TO" for edge in graph["edges"])
     assert any(edge["type"] == "DIFFERENTIATED_FROM" for edge in graph["edges"])
 
@@ -317,8 +319,12 @@ def test_phase1_ai26_golden_record_survives_graph_exchange_and_rdf(tmp_path) -> 
     report = validate_dataset(dataset)
     assert report.conforms is True
     imported = import_profile_dataset(dataset)
-    assert any(item["kind"] == "source" and item["source_url"] == validated.source_url for item in imported)
-    assert any(item["kind"] == "articulation" and item["id"] == "rel-articulation" for item in imported)
+    assert any(
+        item["kind"] == "source" and item["source_url"] == validated.source_url for item in imported
+    )
+    assert any(
+        item["kind"] == "articulation" and item["id"] == "rel-articulation" for item in imported
+    )
     nquads = serialize_dataset(dataset, "nquads")
     assert "ev-text" in nquads
     assert "rel-articulation" in nquads

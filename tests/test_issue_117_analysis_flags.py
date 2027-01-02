@@ -59,13 +59,17 @@ def test_disabled_summary_capability_stays_empty() -> None:
 
 
 def test_phase2_capability_is_blocked_until_phase2_even_when_individually_enabled() -> None:
-    ctx = PipelineContext(project_config={"analysis_phase": 1, "analysis": {"sna": {"enabled": True}}})
+    ctx = PipelineContext(
+        project_config={"analysis_phase": 1, "analysis": {"sna": {"enabled": True}}}
+    )
     _validate_project_analysis_config(ctx)
     assert "sna" not in _effective_stage_set(ctx)
 
 
 def test_phase2_capability_requires_phase2_and_individual_opt_in() -> None:
-    ctx = PipelineContext(project_config={"analysis_phase": 2, "analysis": {"sna": {"enabled": True}}})
+    ctx = PipelineContext(
+        project_config={"analysis_phase": 2, "analysis": {"sna": {"enabled": True}}}
+    )
     _validate_project_analysis_config(ctx)
     assert "sna" in _effective_stage_set(ctx)
 

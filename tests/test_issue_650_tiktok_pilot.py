@@ -8,15 +8,22 @@ from laclaugpt_data_analysis.stages.preprocess import preprocess_record
 
 
 def record():
-    return CanonicalRecord.model_validate({
-        "source_url": "https://www.tiktok.com/@example/video/1",
-        "source": {"platform": "tiktok", "raw_metadata": {"collection_id": pilot.SAMPLE}},
-        "content": {"media_references": [{
-            "kind": "video", "object_ref": "s3://private/example.mp4",
-            "checksum": hashlib.sha256(b"test").hexdigest(),
-            "metadata": {"byte_size": 4, "download_status": "completed"},
-        }]},
-    })
+    return CanonicalRecord.model_validate(
+        {
+            "source_url": "https://www.tiktok.com/@example/video/1",
+            "source": {"platform": "tiktok", "raw_metadata": {"collection_id": pilot.SAMPLE}},
+            "content": {
+                "media_references": [
+                    {
+                        "kind": "video",
+                        "object_ref": "s3://private/example.mp4",
+                        "checksum": hashlib.sha256(b"test").hexdigest(),
+                        "metadata": {"byte_size": 4, "download_status": "completed"},
+                    }
+                ]
+            },
+        }
+    )
 
 
 @pytest.mark.parametrize("profile", [None, "localhost", "laskin", "unknown", "roihu"])

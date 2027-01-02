@@ -4,6 +4,7 @@ The issue asks for "a machine-readable stage registry". A registry that quietly 
 the pipeline is worse than none, because it reads like documentation. These tests pin the
 registry to the modules it names, to the prompt map, and to the read-only CLI that prints it.
 """
+
 from __future__ import annotations
 
 import importlib
@@ -76,7 +77,9 @@ def test_only_the_media_stage_is_conditional_and_it_is_the_only_one_needing_medi
     # record still has no conditional step in its mandatory flow.
     assert conditional == ["frame"], "the text-only flow must have no conditional step"
     assert [s["id"] for s in registry if s.get("conditional")] == [
-        "handoff", "frame", "video",
+        "handoff",
+        "frame",
+        "video",
     ]
 
 

@@ -9,6 +9,7 @@ The other half of the test is that this did not turn every failure into an infin
 error still advances the attempt and still reaches the dead-letter queue, and a long outage stops
 re-queueing the same document within one worker run instead of spinning on it for the whole cycle.
 """
+
 import sys
 from pathlib import Path
 
@@ -78,7 +79,9 @@ def test_a_provider_500_is_infrastructure_and_truncation_is_not():
 
 
 def test_a_provider_outage_does_not_advance_the_attempt():
-    worker, queue, store = _worker(_raising(ProviderError("Ollama call failed: 500 Internal Server Error")))
+    worker, queue, store = _worker(
+        _raising(ProviderError("Ollama call failed: 500 Internal Server Error"))
+    )
 
     assert worker.run_once() == "retry"
     assert store.failures[-1]["terminal"] is False

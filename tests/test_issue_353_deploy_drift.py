@@ -5,6 +5,7 @@ in effect, so every measurement taken from the live log described pre-fix behavi
 tests build real temporary git repositories - a bare "remote" and clones - and pin the
 behaviour the wrapper depends on: correct counts, warning-only, never raising.
 """
+
 from __future__ import annotations
 
 import json
@@ -119,7 +120,9 @@ def test_sibling_discovery_finds_the_cron_checkouts_beside_it(tmp_path) -> None:
     (tmp_path / "LaclauGPT-Data-Collection").mkdir()
     (tmp_path / "LaclauGPT-Data-Visualization").mkdir()
     (tmp_path / "LaclauGPT-Data-Analysis").mkdir()
-    found = {path.name for path in deploy_drift.sibling_checkouts(tmp_path / "LaclauGPT-Data-Analysis")}
+    found = {
+        path.name for path in deploy_drift.sibling_checkouts(tmp_path / "LaclauGPT-Data-Analysis")
+    }
     assert found == {"LaclauGPT-Data-Collection", "LaclauGPT-Data-Visualization"}
 
 
@@ -161,7 +164,9 @@ def test_a_bad_threshold_is_a_usage_error(capsys) -> None:
 
 def test_the_cron_wrapper_actually_calls_the_drift_check() -> None:
     """Shipping a module nobody invokes would leave the drift invisible in the hourly log."""
-    script = pathlib.Path(deploy_drift.__file__).resolve().parents[2] / "scripts" / "run_ai26_laskin.sh"
+    script = (
+        pathlib.Path(deploy_drift.__file__).resolve().parents[2] / "scripts" / "run_ai26_laskin.sh"
+    )
     text = script.read_text(encoding="utf-8")
     assert "laclaugpt_data_analysis.deploy_drift" in text
 

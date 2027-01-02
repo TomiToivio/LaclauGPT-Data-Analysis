@@ -222,10 +222,7 @@ def test_empty_window_and_bounded_evidence_are_serializable() -> None:
     assert empty.statistics.coverage.record_count == 0
     assert empty.model_dump(mode="json")["statistics"]["coverage"]["record_count"] == 0
 
-    records = [
-        _record(str(index), datetime(2026, 9, 16, 10, tzinfo=UTC))
-        for index in range(20)
-    ]
+    records = [_record(str(index), datetime(2026, 9, 16, 10, tzinfo=UTC)) for index in range(20)]
     bounded = build_periodic_summary(
         records,
         project_id="AI26",

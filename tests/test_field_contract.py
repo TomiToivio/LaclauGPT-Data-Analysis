@@ -5,6 +5,7 @@ reading a 5,302-record corpus and noticing a column that was always blank; the s
 the moment somebody adds a field to `AnalysisSection` and forgets the pipeline. It now fails here
 instead, and the failure names the field.
 """
+
 from __future__ import annotations
 
 import os
@@ -38,8 +39,11 @@ class TestTheRealContract:
             assert entry.issue.startswith("#"), name
             assert len(entry.reason) > 40, name
             assert len(entry.decision) > 40, name
-            assert entry.defect in {fc.NO_PRODUCER, fc.PRODUCER_WITHOUT_INPUT,
-                                   fc.PRODUCER_MISSING_UPSTREAM}, name
+            assert entry.defect in {
+                fc.NO_PRODUCER,
+                fc.PRODUCER_WITHOUT_INPUT,
+                fc.PRODUCER_MISSING_UPSTREAM,
+            }, name
 
     def test_the_three_defect_classes_are_all_represented(self):
         defects = {entry.defect for entry in fc.UNPRODUCED_FIELDS.values()}
@@ -55,11 +59,20 @@ class TestTheRealContract:
         # The child is a fresh interpreter: pytest's `pythonpath = ["src"]` only reaches this
         # process, so without passing it on the child cannot import the package at all and the
         # test fails for an environment reason rather than the contract it exists to check.
-        env = {**os.environ,
-               "PYTHONPATH": os.pathsep.join(filter(None, [str(ROOT / "src"),
-                                                           os.environ.get("PYTHONPATH")]))}
-        result = subprocess.run([sys.executable, "-m", "laclaugpt_data_analysis.field_contract"],
-                                capture_output=True, text=True, timeout=120, cwd=ROOT, env=env)
+        env = {
+            **os.environ,
+            "PYTHONPATH": os.pathsep.join(
+                filter(None, [str(ROOT / "src"), os.environ.get("PYTHONPATH")])
+            ),
+        }
+        result = subprocess.run(
+            [sys.executable, "-m", "laclaugpt_data_analysis.field_contract"],
+            capture_output=True,
+            text=True,
+            timeout=120,
+            cwd=ROOT,
+            env=env,
+        )
         assert result.returncode == 0, result.stdout + result.stderr
         for name in fc.UNPRODUCED_FIELDS:
             assert name in result.stdout
@@ -101,25 +114,36 @@ class TestTheScan:
         produced = fc.produced_fields(package)
         assert "zeta" not in produced and "eta" not in produced
 
-    def test_a_field_that_is_both_produced_and_registered_as_having_no_producer_is_stale(self, tmp_path, monkeypatch):
+    def test_a_field_that_is_both_produced_and_registered_as_having_no_producer_is_stale(
+        self, tmp_path, monkeypatch
+    ):
         package = self._package(tmp_path, "def f(record, x):\n    record.analysis.theta = x\n")
         monkeypatch.setattr(fc, "DEFAULT_PACKAGE", package)
         monkeypatch.setattr(fc, "produced_fields", lambda package=package: {"theta": ["mod.py"]})
         monkeypatch.setattr(fc, "analysis_fields", lambda: ("theta", "iota"))
-        monkeypatch.setitem(fc.UNPRODUCED_FIELDS, "theta",
-                            fc.UnproducedField("theta", "#0", fc.NO_PRODUCER, "r" * 50, "d" * 50))
+        monkeypatch.setitem(
+            fc.UNPRODUCED_FIELDS,
+            "theta",
+            fc.UnproducedField("theta", "#0", fc.NO_PRODUCER, "r" * 50, "d" * 50),
+        )
         report = fc.contract()
         assert report["stale"] == ["theta"]
         assert report["unregistered"] == ["iota"]
 
     def test_a_registered_field_with_a_producer_of_another_class_is_not_stale(self, monkeypatch):
-        monkeypatch.setattr(fc, "produced_fields", lambda package=fc.DEFAULT_PACKAGE: {"themes": ["x.py"]})
+        monkeypatch.setattr(
+            fc, "produced_fields", lambda package=fc.DEFAULT_PACKAGE: {"themes": ["x.py"]}
+        )
         monkeypatch.setattr(fc, "analysis_fields", lambda: ("themes",))
         assert fc.contract()["stale"] == []
 
 
 class TestNoMethodologicalChange:
     def test_the_module_only_reads(self):
-        source = (ROOT / "src" / "laclaugpt_data_analysis" / "field_contract.py").read_text(encoding="utf-8")
+        source = (ROOT / "src" / "laclaugpt_data_analysis" / "field_contract.py").read_text(
+            encoding="utf-8"
+        )
         for forbidden in ("open(", ".write_text(", "requests.", "MongoClient"):
-            assert forbidden not in source, f"{forbidden} would make a read-only contract check write"
+            assert forbidden not in source, (
+                f"{forbidden} would make a read-only contract check write"
+            )

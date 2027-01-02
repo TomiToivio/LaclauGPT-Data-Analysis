@@ -3,6 +3,7 @@
 A cycle that attempted work and completed none of it must report failure; an
 idle or all-duplicate cycle is a legitimate success.
 """
+
 from __future__ import annotations
 
 from laclaugpt_data_analysis.distributed_worker import _cycle_exit_status

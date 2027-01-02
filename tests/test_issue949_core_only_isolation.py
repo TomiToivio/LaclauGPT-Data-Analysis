@@ -242,7 +242,9 @@ def test_tags_and_truthy_text_do_not_select_plugins(monkeypatch):
     for module in ("dna_statement_coding", "critical_ai"):
         monkeypatch.setitem(sys.modules, f"laclaugpt_data_analysis.{module}", None)
     provider = StrictProvider(core_payloads())
-    ctx = context({"dna_statement_coding": {"enabled": "false"}, "critical_ai": {"enabled": "true"}})
+    ctx = context(
+        {"dna_statement_coding": {"enabled": "false"}, "critical_ai": {"enabled": "true"}}
+    )
     ctx.project_config["tags"] = ["critical_ai", "dna_statement_coding"]
     result = run(record(), provider, ctx)
     assert len(provider.requests) == 2

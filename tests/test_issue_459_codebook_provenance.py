@@ -8,6 +8,7 @@ those fields. Two consequences followed: a record could not be attributed to a c
 "the codebook-context stage never ran" was indistinguishable from "it ran and selected
 nothing".
 """
+
 from __future__ import annotations
 
 from types import SimpleNamespace
@@ -73,10 +74,18 @@ def test_context_provenance_names_the_codebook_not_just_its_hash():
 
 
 def test_a_merged_codebook_reports_the_merged_identity():
-    merged = merge_codebooks([codebook(), Codebook(
-        codebook_id="arena-overlay", version="0.1", title="Overlay",
-        entries=[CodebookEntry(kind="signifier", label="frontier pacing")],
-    )], codebook_id="ai26-effective")
+    merged = merge_codebooks(
+        [
+            codebook(),
+            Codebook(
+                codebook_id="arena-overlay",
+                version="0.1",
+                title="Overlay",
+                entries=[CodebookEntry(kind="signifier", label="frontier pacing")],
+            ),
+        ],
+        codebook_id="ai26-effective",
+    )
     identity = _codebook_identity(merged)
     assert identity["codebook_id"] == ["ai26-effective"]
     assert identity["codebook_version"][0].startswith("merged-")
@@ -101,7 +110,10 @@ class Provider:
 
 
 def document():
-    return {"source_url": "https://example.org/item", "normalized_text": "Democratic AI needs governance."}
+    return {
+        "source_url": "https://example.org/item",
+        "normalized_text": "Democratic AI needs governance.",
+    }
 
 
 def test_disabled_selection_is_recorded_as_disabled_not_as_absent():

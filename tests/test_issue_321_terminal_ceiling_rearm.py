@@ -1,4 +1,5 @@
 """Regression for issue #321: old truncation dead letters recover after ceiling increases."""
+
 from __future__ import annotations
 
 import sqlite3
@@ -48,7 +49,7 @@ class Handoff:
         ]
 
     def ready_handoffs(self, _run_id, *, limit, offset=0):
-        return self.rows[offset:offset + limit]
+        return self.rows[offset : offset + limit]
 
 
 def truncation_failure(store, key: str, budget: int) -> None:

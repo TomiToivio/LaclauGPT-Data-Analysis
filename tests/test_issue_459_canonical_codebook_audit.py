@@ -15,6 +15,7 @@ cover, and what these tests pin, is:
 3. the **public/private layer precedence** (base id + overlay id + merged hash) is
    recorded nowhere, so a merged codebook still hides which layer produced a label.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -171,14 +172,17 @@ def test_codebook_context_stage_is_recorded_even_with_no_entries() -> None:
 
 def test_worker_supplied_revision_is_preserved_and_named() -> None:
     frozen = "frozen-effective-codebook-sha256"
-    result = _run(_entries(), context=PipelineContext(
-        project_config={"analysis": {"laclau": True}},
-        codebook_revision=frozen,
-        codebook_provenance={
-            "frozen_file_sha256": frozen,
-            "effective": {"codebook_id": "ai26-effective"},
-        },
-    ))
+    result = _run(
+        _entries(),
+        context=PipelineContext(
+            project_config={"analysis": {"laclau": True}},
+            codebook_revision=frozen,
+            codebook_provenance={
+                "frozen_file_sha256": frozen,
+                "effective": {"codebook_id": "ai26-effective"},
+            },
+        ),
+    )
     assert all(run["codebook_revision"] == frozen for run in result.analysis.model_runs)
     audit = result.intermediate.stage_outputs["phase1_codebook_context"][-1]
     assert audit["codebook_revision"] == frozen
@@ -213,8 +217,12 @@ def _codebook_file(path: Path, *, codebook_id: str, label: str) -> Path:
 def _frozen_run(tmp_path: Path) -> tuple[Path, Path, dict, list[dict]]:
     private = tmp_path / "private"
     private.mkdir()
-    public = _codebook_file(tmp_path / "public.json", codebook_id="ai26-public", label="critical_ai")
-    overlay = _codebook_file(tmp_path / "overlay.json", codebook_id="ai26-overlay", label="sovereign_ai")
+    public = _codebook_file(
+        tmp_path / "public.json", codebook_id="ai26-public", label="critical_ai"
+    )
+    overlay = _codebook_file(
+        tmp_path / "overlay.json", codebook_id="ai26-overlay", label="sovereign_ai"
+    )
     config = private / "analysis.json"
     config.write_text('{"analysis": {}}', encoding="utf-8")
     effective_path = build_effective_codebook(

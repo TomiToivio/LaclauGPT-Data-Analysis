@@ -5,6 +5,7 @@ unloadable by the code, because ``SourceSection`` forbids undeclared keys. These
 fix: undeclared keys are preserved verbatim under ``source.extensions``, declared fields keep
 their place, and everything else stays strict.
 """
+
 from __future__ import annotations
 
 import pytest
@@ -48,17 +49,13 @@ def _record(**source_extra):
 
 def test_the_reproduction_from_the_issue_no_longer_fails() -> None:
     """The exact pair of fields a live record carries."""
-    record = normalize_schema_version(
-        _record(backfill="#250", backfilled_at="20261012T071912Z")
-    )
+    record = normalize_schema_version(_record(backfill="#250", backfilled_at="20261012T071912Z"))
     assert record.schema_version == SCHEMA_VERSION
     assert record.source_url == "https://example.invalid/synthetic/record-001"
 
 
 def test_undeclared_keys_are_preserved_verbatim_not_discarded() -> None:
-    record = normalize_schema_version(
-        _record(backfill="#250", backfilled_at="20261012T071912Z")
-    )
+    record = normalize_schema_version(_record(backfill="#250", backfilled_at="20261012T071912Z"))
     assert record.source.extensions["backfill"] == "#250"
     assert record.source.extensions["backfilled_at"] == "20261012T071912Z"
 

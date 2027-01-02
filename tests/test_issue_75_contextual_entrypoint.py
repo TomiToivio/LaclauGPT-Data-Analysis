@@ -17,10 +17,18 @@ def test_contextual_entrypoint_preserves_optional_stage_project_config(monkeypat
     )
     seen = {}
 
-    monkeypatch.setattr(contextual_entrypoints, "load_settings", lambda: type("S", (), {"project_id": "ai26"})())
-    monkeypatch.setattr(contextual_entrypoints, "production_context_policy", lambda *a, **k: object())
-    monkeypatch.setattr(contextual_entrypoints, "production_summary_repository", lambda *a, **k: None)
-    monkeypatch.setattr(contextual_entrypoints, "production_retrieval_backend", lambda *a, **k: None)
+    monkeypatch.setattr(
+        contextual_entrypoints, "load_settings", lambda: type("S", (), {"project_id": "ai26"})()
+    )
+    monkeypatch.setattr(
+        contextual_entrypoints, "production_context_policy", lambda *a, **k: object()
+    )
+    monkeypatch.setattr(
+        contextual_entrypoints, "production_summary_repository", lambda *a, **k: None
+    )
+    monkeypatch.setattr(
+        contextual_entrypoints, "production_retrieval_backend", lambda *a, **k: None
+    )
     monkeypatch.setattr(
         contextual_entrypoints,
         "run_contextual_canonical_pipeline",
@@ -51,9 +59,19 @@ def test_worker_keeps_core_when_selected_module_is_absent(monkeypatch):
     import sys
 
     record = CanonicalRecord(source_url="https://example.invalid/synthetic")
-    context = PipelineContext(project_config={"analysis": {"dna_statement_coding": {"enabled": True}}})
-    monkeypatch.setattr(contextual_entrypoints, "load_settings", lambda: type("S", (), {"project_id": "synthetic"})())
-    for name in ("production_context_policy", "production_summary_repository", "production_retrieval_backend"):
+    context = PipelineContext(
+        project_config={"analysis": {"dna_statement_coding": {"enabled": True}}}
+    )
+    monkeypatch.setattr(
+        contextual_entrypoints,
+        "load_settings",
+        lambda: type("S", (), {"project_id": "synthetic"})(),
+    )
+    for name in (
+        "production_context_policy",
+        "production_summary_repository",
+        "production_retrieval_backend",
+    ):
         monkeypatch.setattr(contextual_entrypoints, name, lambda *args, **kwargs: None)
     monkeypatch.setattr(
         contextual_entrypoints, "run_contextual_canonical_pipeline", lambda item, **kwargs: item

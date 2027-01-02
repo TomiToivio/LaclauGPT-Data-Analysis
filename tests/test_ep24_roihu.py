@@ -31,19 +31,31 @@ def test_stable_record_id_prefers_existing_identity() -> None:
 
 def test_sqlite_phase1_schema_and_cache_roundtrip(tmp_path: Path) -> None:
     state = EP24State(tmp_path / "ep24.sqlite3")
-    state.upsert(
-        "ep24-fi-a", "FI", "fi", "fi.csv", 2, "source-a", "legacy-a", {"video_id": "a"}
-    )
+    state.upsert("ep24-fi-a", "FI", "fi", "fi.csv", 2, "source-a", "legacy-a", {"video_id": "a"})
     state.write(StageResult("ep24-fi-a", "analysis", "fp-a", "ok", {"demands": ["x"]}))
     assert state.cached("ep24-fi-a", "analysis", "fp-a") == {"demands": ["x"]}
     assert state.cached("ep24-fi-a", "analysis", "fp-b") is None
     with sqlite3.connect(state.path) as db:
         tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     assert {
-        "records", "stages", "failures", "run_metadata", "representations", "media_assets",
-        "source_units", "alignments", "asr", "ocr", "frames",
-        "social_semiotic_preanalysis", "relations", "legacy_annotations",
-        "discourse_analysis", "postprocess", "comparative_analysis", "uncertainties",
+        "records",
+        "stages",
+        "failures",
+        "run_metadata",
+        "representations",
+        "media_assets",
+        "source_units",
+        "alignments",
+        "asr",
+        "ocr",
+        "frames",
+        "social_semiotic_preanalysis",
+        "relations",
+        "legacy_annotations",
+        "discourse_analysis",
+        "postprocess",
+        "comparative_analysis",
+        "uncertainties",
     } <= tables
 
 
@@ -69,12 +81,22 @@ def test_selection_balances_countries() -> None:
 def test_codebook_matching_preserves_diacritics_and_country_scope() -> None:
     entries = [
         {
-            "id": "fi1", "kind": "entity", "label": "Vihreät", "aliases": ["vihreiden"],
-            "country": "FI", "status": "researcher-grounded", "provenance": "synthetic",
+            "id": "fi1",
+            "kind": "entity",
+            "label": "Vihreät",
+            "aliases": ["vihreiden"],
+            "country": "FI",
+            "status": "researcher-grounded",
+            "provenance": "synthetic",
         },
         {
-            "id": "pl1", "kind": "entity", "label": "Koalicja Obywatelska", "aliases": ["KO"],
-            "country": "PL", "status": "researcher-grounded", "provenance": "synthetic",
+            "id": "pl1",
+            "kind": "entity",
+            "label": "Koalicja Obywatelska",
+            "aliases": ["KO"],
+            "country": "PL",
+            "status": "researcher-grounded",
+            "provenance": "synthetic",
         },
     ]
     assert match_codebook("Vihreiden ehdokas", entries, country="FI")[0]["label"] == "Vihreät"
@@ -112,9 +134,7 @@ def test_local_media_resolution_and_materialization(tmp_path: Path) -> None:
     paths["media"].mkdir(parents=True)
     row = {"video_path": str(source)}
     assert resolve_media_ref(row, {}) == str(source)
-    materialized = materialize_media(
-        row=row, record_id="ep24-fi-fixture", paths=paths, config={}
-    )
+    materialized = materialize_media(row=row, record_id="ep24-fi-fixture", paths=paths, config={})
     assert materialized["coverage"] == "processed"
     assert Path(materialized["local_path"]).read_bytes() == b"fixture-video"
     assert materialized["sha256"]

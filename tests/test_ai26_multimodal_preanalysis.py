@@ -31,7 +31,9 @@ class SequencedProvider:
         self.requests.append(request)
         payload = self.payloads.pop(0)
         return LLMResponse(
-            content=payload.model_dump_json() if hasattr(payload, "model_dump_json") else json.dumps(payload),
+            content=payload.model_dump_json()
+            if hasattr(payload, "model_dump_json")
+            else json.dumps(payload),
             provenance=LLMCallProvenance(
                 requested_mode="local",
                 requested_model="fake-model",

@@ -12,9 +12,7 @@ def _write_allas_conf_files(tmp_path: Path, monkeypatch) -> None:
     credentials = tmp_path / "credentials"
     config.write_text("[default]\nendpoint_url = https://a3s.fi\n", encoding="utf-8")
     credentials.write_text(
-        "[default]\n"
-        "aws_access_key_id = TESTACCESSKEY\n"
-        "aws_secret_access_key = TESTSECRETKEY\n",
+        "[default]\naws_access_key_id = TESTACCESSKEY\naws_secret_access_key = TESTSECRETKEY\n",
         encoding="utf-8",
     )
     monkeypatch.setenv("AWS_CONFIG_FILE", str(config))
@@ -24,9 +22,7 @@ def _write_allas_conf_files(tmp_path: Path, monkeypatch) -> None:
         monkeypatch.delenv(name, raising=False)
 
 
-def test_s3_artifact_store_uses_allas_conf_without_laclaugpt_credentials(
-    tmp_path, monkeypatch
-):
+def test_s3_artifact_store_uses_allas_conf_without_laclaugpt_credentials(tmp_path, monkeypatch):
     _write_allas_conf_files(tmp_path, monkeypatch)
 
     store = S3ArtifactStore(

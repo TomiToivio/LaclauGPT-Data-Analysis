@@ -9,6 +9,7 @@ It is off by default because turning it on changes what the instrument emits —
 and pin that `dry_run` measures without mutating, so the decision can be taken against the live
 corpus.
 """
+
 from __future__ import annotations
 
 from laclaugpt_data_analysis.canonical import (
@@ -58,12 +59,20 @@ def record_with(
             )
         )
     record.analysis.formations = [
-        DiscourseObject(object_id="formation:1", label="democratic AI", kind="formation",
-                        evidence_ids=["formation:1:evidence:1"]),
+        DiscourseObject(
+            object_id="formation:1",
+            label="democratic AI",
+            kind="formation",
+            evidence_ids=["formation:1:evidence:1"],
+        ),
     ]
     record.analysis.signifiers = [
-        DiscourseObject(object_id="signifier:1", label="unbacked signifier", kind="signifier",
-                        evidence_ids=["signifier:1:evidence:2"]),
+        DiscourseObject(
+            object_id="signifier:1",
+            label="unbacked signifier",
+            kind="signifier",
+            evidence_ids=["signifier:1:evidence:2"],
+        ),
     ]
     return record
 
@@ -94,7 +103,9 @@ def test_the_failed_evidence_is_never_deleted():
 def test_an_object_with_no_evidence_ids_at_all_is_dropped():
     record = record_with()
     record.analysis.nodal_points = [
-        DiscourseObject(object_id="nodal_points:1", label="AI", kind="nodal_point", evidence_ids=[]),
+        DiscourseObject(
+            object_id="nodal_points:1", label="AI", kind="nodal_point", evidence_ids=[]
+        ),
     ]
     report = apply_evidence_gate(record)
     assert record.analysis.nodal_points == []
@@ -104,10 +115,20 @@ def test_an_object_with_no_evidence_ids_at_all_is_dropped():
 def test_relations_are_gated_too():
     record = record_with()
     record.analysis.antagonisms = [
-        Relation(relation_id="antagonisms:1", relation_type="antagonism",
-                 source_ref="us", target_ref="them", evidence_ids=["signifier:1:evidence:2"]),
-        Relation(relation_id="antagonisms:2", relation_type="antagonism",
-                 source_ref="us", target_ref="them", evidence_ids=["formation:1:evidence:1"]),
+        Relation(
+            relation_id="antagonisms:1",
+            relation_type="antagonism",
+            source_ref="us",
+            target_ref="them",
+            evidence_ids=["signifier:1:evidence:2"],
+        ),
+        Relation(
+            relation_id="antagonisms:2",
+            relation_type="antagonism",
+            source_ref="us",
+            target_ref="them",
+            evidence_ids=["formation:1:evidence:1"],
+        ),
     ]
     apply_evidence_gate(record)
     assert [relation.relation_id for relation in record.analysis.antagonisms] == ["antagonisms:2"]

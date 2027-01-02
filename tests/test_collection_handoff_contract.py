@@ -11,6 +11,7 @@ This test converts a synthetic AI26 collection record through the real adapter a
 asserts that nothing the issue names is lost: source identity, native IDs,
 timestamps, language/source metadata, media/frame references and provenance.
 """
+
 from __future__ import annotations
 
 import json
@@ -31,6 +32,7 @@ def _payload() -> dict:
 # The authoritative handoff schema is versioned
 # --------------------------------------------------------------------------
 
+
 def test_fixture_declares_the_handoff_contract_version() -> None:
     payload = _payload()
     assert payload["schema_version"] == "1.1.0-draft"
@@ -41,8 +43,14 @@ def test_fixture_is_collection_neutral() -> None:
     """Collection must not carry Laclaudian analytical fields (#75)."""
     payload = _payload()
     forbidden = (
-        "formations", "signifiers", "nodal_points", "empty_signifier",
-        "floating_signifier", "equivalence", "antagonism", "formula_of_populism",
+        "formations",
+        "signifiers",
+        "nodal_points",
+        "empty_signifier",
+        "floating_signifier",
+        "equivalence",
+        "antagonism",
+        "formula_of_populism",
     )
     blob = json.dumps(payload).casefold()
     for field in forbidden:
@@ -52,6 +60,7 @@ def test_fixture_is_collection_neutral() -> None:
 # --------------------------------------------------------------------------
 # Nothing the issue names may be lost across the boundary
 # --------------------------------------------------------------------------
+
 
 def test_adapter_preserves_source_identity() -> None:
     payload = _payload()
@@ -153,6 +162,7 @@ def test_adapter_preserves_the_handoff_envelope() -> None:
 # The real Collection fixture must also convert
 # --------------------------------------------------------------------------
 
+
 def test_shared_cross_module_fixture_converts() -> None:
     """The fixture Collection itself validates must survive this adapter.
 
@@ -173,6 +183,7 @@ def test_shared_cross_module_fixture_converts() -> None:
 # --------------------------------------------------------------------------
 # Real collector-shaped routing metadata (#309)
 # --------------------------------------------------------------------------
+
 
 def test_real_collection_record_preserves_routing_metadata() -> None:
     """Production-shaped Collection records must survive strict validation.

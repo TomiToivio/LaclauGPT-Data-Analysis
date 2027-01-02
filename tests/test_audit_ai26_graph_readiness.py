@@ -1,4 +1,5 @@
 """The graph-readiness audit must refuse to call provisional coding validated (#578, #579)."""
+
 from __future__ import annotations
 
 import sys
@@ -33,7 +34,10 @@ def test_absent_sna_sources_are_reported_as_absent_not_as_empty() -> None:
     report = audit([_doc(relations=[{"review_status": "VALIDATED"}])])
     assert report["sna"]["publishable"] is False
     assert report["sna"]["sources"] == {
-        "actor_entity_relations": 0, "relations_observed": 0, "sna_relations": 0, "stances": 0
+        "actor_entity_relations": 0,
+        "relations_observed": 0,
+        "sna_relations": 0,
+        "stances": 0,
     }
     assert "inferred" in report["sna"]["reason"]
 
@@ -46,6 +50,8 @@ def test_observed_relations_make_sna_possible() -> None:
 def test_the_audit_counts_structures_without_treating_them_as_validated() -> None:
     report = audit([_doc(relations=[], equivalence_chains=[{"id": 1}], antagonisms=[{"id": 2}])])
     assert report["dna"]["other_structures"] == {
-        "equivalence_chains": 1, "difference_chains": 0, "antagonisms": 1
+        "equivalence_chains": 1,
+        "difference_chains": 0,
+        "antagonisms": 1,
     }
     assert report["dna"]["publishable"] is False

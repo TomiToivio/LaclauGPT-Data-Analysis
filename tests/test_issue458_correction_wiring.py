@@ -44,10 +44,14 @@ def test_the_prompt_asks_only_for_verbatim_replacements():
 
 def test_apply_corrections_rewrites_only_the_replaced_quotes():
     proposal = _proposal("a paraphrase", "an untouched span")
-    updated, count = apply_corrections(proposal, {"a paraphrase": "thousands of reindeer herders near Inari"})
+    updated, count = apply_corrections(
+        proposal, {"a paraphrase": "thousands of reindeer herders near Inari"}
+    )
     assert count == 1
     assert updated.demands[0].evidence == ["thousands of reindeer herders near Inari"]
-    assert updated.frontiers[0].evidence == ["an untouched span"], "an untouched quote must survive verbatim"
+    assert updated.frontiers[0].evidence == ["an untouched span"], (
+        "an untouched quote must survive verbatim"
+    )
 
 
 def test_apply_corrections_leaves_labels_and_other_fields_alone():

@@ -187,7 +187,10 @@ def test_person_without_supported_organization_keeps_organization_null() -> None
     [
         ("Reporter: Ada discussed AI policy.", "reporter narration has no attributable position"),
         ("Ada quoted Bob: 'AI development should be paused.'", "quoted opponent is not endorsed"),
-        ("Ada wrote 'sure, pausing AI will fix everything' sarcastically.", "sarcasm makes stance ambiguous"),
+        (
+            "Ada wrote 'sure, pausing AI will fix everything' sarcastically.",
+            "sarcasm makes stance ambiguous",
+        ),
     ],
 )
 def test_uncodable_narration_quotes_and_sarcasm_can_return_only_abstentions(
@@ -195,7 +198,9 @@ def test_uncodable_narration_quotes_and_sarcasm_can_return_only_abstentions(
 ) -> None:
     batch = DNAStatementBatch(statements=[], abstentions=[reason])
     record = _record(source)
-    statements = run_optional_dna_statement_coding(record, provider=Provider(batch), context=_context())
+    statements = run_optional_dna_statement_coding(
+        record, provider=Provider(batch), context=_context()
+    )
     assert statements == []
     stage = record.intermediate.stage_outputs["dna_statement_coding"][-1]
     assert stage["proposal"]["abstentions"] == [reason]
@@ -289,7 +294,9 @@ def test_prompt_statement_round_trips_through_native_dna_and_builds_network(tmp_
     assert statements is not None
 
     path = tmp_path / "prompt-produced.dna"
-    export_dna_project(statements, path, document_texts={"https://example.invalid/dna/cases": source})
+    export_dna_project(
+        statements, path, document_texts={"https://example.invalid/dna/cases": source}
+    )
     assert validate_dna_project(path)["valid"] is True
     imported = import_dna_statements(path)
     assert len(imported) == 2

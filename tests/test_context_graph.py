@@ -17,16 +17,10 @@ class ContextTest(unittest.TestCase):
     def test_seed_and_fuzzy(self):
         data = load_seed()
         self.assertEqual(len(data["facts"]), 11)
-        self.assertEqual(
-            match_entity("EDUSKUNTA", data["entities"])["status"], "exact_candidate"
-        )
-        self.assertEqual(
-            match_entity("Edusknta", data["entities"])["status"], "suggestion"
-        )
+        self.assertEqual(match_entity("EDUSKUNTA", data["entities"])["status"], "exact_candidate")
+        self.assertEqual(match_entity("Edusknta", data["entities"])["status"], "suggestion")
         self.assertEqual(match_entity("Ed", data["entities"])["status"], "unknown")
-        self.assertEqual(
-            match_entity("Eduskunta", data["entities"], "person")["status"], "unknown"
-        )
+        self.assertEqual(match_entity("Eduskunta", data["entities"], "person")["status"], "unknown")
         self.assertFalse(retrieve("Edusknta")["facts"])
         self.assertEqual(len(retrieve("Eduskunta")["facts"]), 2)
 
@@ -41,9 +35,7 @@ class ContextTest(unittest.TestCase):
         def analyser(system, user, model):
             return system, user
 
-        base = synthesize(
-            main_text="example", system_prompt="locked", analyser=analyser
-        )
+        base = synthesize(main_text="example", system_prompt="locked", analyser=analyser)
         augmented = synthesize(
             main_text="example",
             system_prompt="locked",
@@ -67,9 +59,7 @@ class ContextTest(unittest.TestCase):
                     },
                 )
 
-    @unittest.skipUnless(
-        os.getenv("TEST_FALKORDB_PORT"), "isolated real graph test opt-in"
-    )
+    @unittest.skipUnless(os.getenv("TEST_FALKORDB_PORT"), "isolated real graph test opt-in")
     def test_graph(self):
         from falkordb import FalkorDB
 
@@ -77,9 +67,7 @@ class ContextTest(unittest.TestCase):
         data = load_seed()
         seed_graph(graph, data)
         seed_graph(graph, data)
-        self.assertEqual(
-            graph.ro_query("MATCH (f:ContextFact) RETURN count(f)").result_set, [[11]]
-        )
+        self.assertEqual(graph.ro_query("MATCH (f:ContextFact) RETURN count(f)").result_set, [[11]])
         self.assertEqual(
             retrieve("Eduskunta", graph=graph)["facts"], retrieve("Eduskunta")["facts"]
         )
@@ -95,9 +83,7 @@ class ContextTest(unittest.TestCase):
             "output_sha256": "b" * 64,
             "codebook_revision": "fixture-v1",
         }
-        self.assertEqual(
-            project_analysis(graph, record), project_analysis(graph, record)
-        )
+        self.assertEqual(project_analysis(graph, record), project_analysis(graph, record))
         self.assertEqual(
             graph.ro_query("MATCH (a:ContextAnalysisRun) RETURN count(a)").result_set,
             [[1]],

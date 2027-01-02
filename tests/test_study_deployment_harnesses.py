@@ -7,9 +7,7 @@ def test_realtime_worker_preserves_collection_input_and_disables_cloud_fallback(
     worker = (ROOT / "scripts" / "realtime" / "analyze_jsonl_incremental.py").read_text(
         encoding="utf-8"
     )
-    loop = (ROOT / "scripts" / "realtime" / "run_analysis_loop.sh").read_text(
-        encoding="utf-8"
-    )
+    loop = (ROOT / "scripts" / "realtime" / "run_analysis_loop.sh").read_text(encoding="utf-8")
     assert "input and output must be different files" in worker
     assert "source_url" in worker
     assert "allow_cloud_fallback=False" in worker

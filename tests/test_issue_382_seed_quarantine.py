@@ -18,6 +18,7 @@ and rows that cannot be identified needing quarantine-with-audit rather than a c
 What is asserted here is the **behaviour of the seeding pass**: what it publishes, what it
 reports, and that it terminates. It is not a test of the case's prose or of any EP24 code.
 """
+
 from __future__ import annotations
 
 from laclaugpt_data_analysis.canonical import SCHEMA_VERSION
@@ -62,7 +63,7 @@ class Handoff:
         self.rows = list(rows)
 
     def ready_handoffs(self, _run_id, *, limit, offset=0):
-        return self.rows[offset:offset + limit]
+        return self.rows[offset : offset + limit]
 
 
 def row(key: str, *, url: str | None = None, run: str = RUN) -> dict:
@@ -86,9 +87,7 @@ def seed(handoff: Handoff, *, limit: int = 100, page_size: int | None = None):
 
 def test_one_unidentifiable_handoff_does_not_stop_the_batch() -> None:
     """The whole point: a bad row in the middle leaves every healthy row queued."""
-    published, queue, rejected = seed(
-        Handoff(row("good-1"), row("bad", url=""), row("good-2"))
-    )
+    published, queue, rejected = seed(Handoff(row("good-1"), row("bad", url=""), row("good-2")))
     assert published == 2, "the healthy records around the bad one must still be seeded"
     assert len(queue.pending) == 2
     assert [claimed.task.idempotency_key for claimed in queue.pending] == ["good-1", "good-2"]
@@ -113,9 +112,7 @@ def test_a_bad_row_does_not_stop_a_later_page() -> None:
 
 def test_an_all_invalid_batch_reports_and_returns_zero() -> None:
     """An all-invalid page is a reported condition, not an exception and not a success."""
-    published, queue, rejected = seed(
-        Handoff(row("a", url=""), row("b", url=""), row("c", url=""))
-    )
+    published, queue, rejected = seed(Handoff(row("a", url=""), row("b", url=""), row("c", url="")))
     assert published == 0
     assert queue.pending == []
     assert len(rejected) == 3, "nothing may be dropped silently"

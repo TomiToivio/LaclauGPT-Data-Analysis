@@ -6,6 +6,7 @@ list - ``methodology`` in ``ai_object.types``, ``not_applicable`` in a finding's
 attempts and a retry. These tests pin the fix and, just as importantly, pin that
 everything outside the declared policy table stays strict.
 """
+
 from __future__ import annotations
 
 import typing
@@ -37,35 +38,67 @@ from laclaugpt_data_analysis.social_semiotic import (
 #: companions that model requires. ``recorded`` is the string the vocabulary lacked.
 CASES = [
     pytest.param(
-        CriticalAIObject, "types", ["methodology"], {}, ["other"], "methodology",
+        CriticalAIObject,
+        "types",
+        ["methodology"],
+        {},
+        ["other"],
+        "methodology",
         id="types-methodology",
     ),
     pytest.param(
-        CriticalAIFinding, "dimension", "not_applicable", {"claim": "Synthetic claim."},
-        "other", "not_applicable", id="dimension-not_applicable",
+        CriticalAIFinding,
+        "dimension",
+        "not_applicable",
+        {"claim": "Synthetic claim."},
+        "other",
+        "not_applicable",
+        id="dimension-not_applicable",
     ),
     pytest.param(
-        CompositionObservation, "feature", "headline", {"description": "Synthetic."},
-        "other", "headline", id="feature-headline",
+        CompositionObservation,
+        "feature",
+        "headline",
+        {"description": "Synthetic."},
+        "other",
+        "headline",
+        id="feature-headline",
     ),
     pytest.param(
-        SignRelation, "relation_type", "comparison",
+        SignRelation,
+        "relation_type",
+        "comparison",
         {"source_sign_ref": "sign-1", "target_sign_ref": "sign-2"},
-        "other", "comparison", id="sign-relation-comparison",
+        "other",
+        "comparison",
+        id="sign-relation-comparison",
     ),
     pytest.param(
-        IntermodalRelation, "relation_type", "layering",
+        IntermodalRelation,
+        "relation_type",
+        "layering",
         {"modes": ["linguistic"], "description": "Synthetic."},
-        "other", "layering", id="intermodal-relation-layering",
+        "other",
+        "layering",
+        id="intermodal-relation-layering",
     ),
     pytest.param(
-        ProcessObservation, "process_type", "condition",
+        ProcessObservation,
+        "process_type",
+        "condition",
         {"process_id": "process-1", "description": "Synthetic."},
-        "other", "condition", id="process-condition",
+        "other",
+        "condition",
+        id="process-condition",
     ),
     pytest.param(
-        UncertaintyObservation, "category", "context", {"description": "Synthetic."},
-        "other", "context", id="uncertainty-context",
+        UncertaintyObservation,
+        "category",
+        "context",
+        {"description": "Synthetic."},
+        "other",
+        "context",
+        id="uncertainty-context",
     ),
 ]
 

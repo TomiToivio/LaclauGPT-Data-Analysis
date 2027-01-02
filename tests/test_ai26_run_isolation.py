@@ -9,6 +9,7 @@ make two runs share a key until they were already fighting over the same tasks i
 tests compare two run ids directly: if a future edit drops the run id from any key, the collision is a
 CI failure instead of a stolen task.
 """
+
 from __future__ import annotations
 
 import pytest
@@ -21,7 +22,9 @@ TEST_RUN = "roihu-test-0001"
 
 
 class _Settings:
-    def __init__(self, *, project_id: str = "ai26", redis_url: str = "redis://127.0.0.1:6379/0") -> None:
+    def __init__(
+        self, *, project_id: str = "ai26", redis_url: str = "redis://127.0.0.1:6379/0"
+    ) -> None:
         self.project_id = project_id
         self.redis_url = redis_url
         self.distributed_namespace = ProjectNamespace(project_id)
@@ -31,7 +34,9 @@ class _Settings:
 def captured(monkeypatch):
     seen: dict[str, list[dict[str, str | None]]] = {}
 
-    def fake_init(self, url, *, stream, group, consumer, dead_letter_stream=None, heartbeat_key=None):
+    def fake_init(
+        self, url, *, stream, group, consumer, dead_letter_stream=None, heartbeat_key=None
+    ):
         seen.setdefault("queues", []).append(
             {
                 "stream": stream,

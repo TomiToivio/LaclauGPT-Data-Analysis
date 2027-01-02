@@ -54,9 +54,7 @@ def test_textacy_uses_caller_prepared_doc(monkeypatch):
         assert topn == 1
         return [("governance", 0.5)]
 
-    fake = SimpleNamespace(
-        extract=SimpleNamespace(keyterms=SimpleNamespace(textrank=textrank))
-    )
+    fake = SimpleNamespace(extract=SimpleNamespace(keyterms=SimpleNamespace(textrank=textrank)))
     monkeypatch.setitem(sys.modules, "textacy", fake)
     rows = textacy_terms("prepared-spacy-doc", top_n=1)
     assert rows[0].term == "governance"

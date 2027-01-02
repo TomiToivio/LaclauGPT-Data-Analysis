@@ -5,6 +5,7 @@ The old code returned that as a normal answer, so a stage could store an empty
 description or checkpoint an empty output as a success. The port makes a blank answer a
 bounded retry and then a loud, typed failure, and records how many attempts it took.
 """
+
 from __future__ import annotations
 
 import pytest

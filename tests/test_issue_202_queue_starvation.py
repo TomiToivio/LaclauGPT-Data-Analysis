@@ -87,9 +87,7 @@ def test_unchanged_collected_content_preserves_phase0_results(monkeypatch):
     )
 
     _, update, upsert = collection.updates[-1]
-    assert update == {
-        "$set": {"content_hash": "same", "source_text": "same text"}
-    }
+    assert update == {"$set": {"content_hash": "same", "source_text": "same text"}}
     assert upsert is True
 
 

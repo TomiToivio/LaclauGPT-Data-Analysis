@@ -34,7 +34,9 @@ def _statement(**overrides):
 
 def test_export_uses_native_dna_actor_variables(tmp_path: Path):
     path = tmp_path / "native-actors.dna"
-    export_dna_project([_statement()], path, document_texts={"https://example.org/native": "CO2 legislation"})
+    export_dna_project(
+        [_statement()], path, document_texts={"https://example.org/native": "CO2 legislation"}
+    )
 
     con = sqlite3.connect(path)
     try:
@@ -61,7 +63,9 @@ def test_export_uses_native_dna_actor_variables(tmp_path: Path):
 
 def test_import_uses_person_and_organization_without_legacy_actor(tmp_path: Path):
     path = tmp_path / "native-only.dna"
-    export_dna_project([_statement()], path, document_texts={"https://example.org/native": "CO2 legislation"})
+    export_dna_project(
+        [_statement()], path, document_texts={"https://example.org/native": "CO2 legislation"}
+    )
 
     con = sqlite3.connect(path)
     try:
@@ -106,9 +110,7 @@ def _project_with_annotation(tmp_path: Path) -> Path:
     export_dna_project([_statement()], path)
     con = sqlite3.connect(path)
     try:
-        con.execute(
-            "INSERT INTO STATEMENTTYPES(ID,Label) VALUES (3,'Annotation')"
-        )
+        con.execute("INSERT INTO STATEMENTTYPES(ID,Label) VALUES (3,'Annotation')")
         con.execute(
             "INSERT INTO VARIABLES(Variable,DataType,StatementTypeId) VALUES ('note','long text',3)"
         )

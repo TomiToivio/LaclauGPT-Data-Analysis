@@ -3,6 +3,7 @@
 A scheduled analysis run must not be stopped by a docs-only, CI-only or
 test-only merge. It must still stop when the analysed source actually changes.
 """
+
 from __future__ import annotations
 
 from pathlib import Path
