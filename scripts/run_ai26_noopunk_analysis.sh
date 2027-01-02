@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# AI26 Phase 2 analysis on NooPunk -- a BOUNDED, USER-ACTIVATED batch
-# (issue LaclauGPT#71).
+# AI26 Phase 2 analysis on NooPunk -- a BOUNDED batch (issue LaclauGPT#71),
+# scheduled every 10 minutes by the NooPunk user timer
+# (noopunk-ai26-analysis.timer; owner direction 2027-01-02). There is no cron
+# entry and no perpetual scheduler here: each tick runs one bounded batch and
+# exits -- see docs/AI26_NOOPUNK_ANALYSIS.md. Laskin's cron is the other node.
 #
-# NooPunk is an interactive workstation: analysis is OFF BY DEFAULT and runs only
-# when the user asks for it. There is deliberately NO cron entry and no perpetual
-# scheduler here -- see docs/AI26_NOOPUNK_ANALYSIS.md. Laskin remains the
-# always-on execution node; this wrapper exists so the user can test the full
-# pipeline against the same shared queue without permanently consuming the GPU.
+# The owner uses NooPunk as a desktop: AI26 analysis here runs on Qwen Cloud only
+# and never on local Ollama (Tomi, 2027-01-02; provider contract 2026-12-08).
 #
 # PROVIDER CONTRACT (Tomi, 2026-12-08): AI26 analysis on NooPunk runs on **Qwen Cloud**
 # (the OpenAI-compatible DashScope endpoint), and that is required -- not a default a

@@ -1,12 +1,13 @@
 # AI26 analysis on NooPunk
 
-Operator guide for the **user-activated** AI26 analysis batch on **NooPunk**.
+Operator guide for the **scheduled** AI26 analysis batch on **NooPunk** (every 10 minutes).
 
 This is the counterpart to [`AI26_LASKIN_ANALYSIS.md`](AI26_LASKIN_ANALYSIS.md). The
-pipeline is the same and the shared backend is the same; what differs is the policy.
-Laskin drains the queue unattended from cron. NooPunk **does not run analysis by
-default** — it is an interactive workstation with one consumer GPU, and analysis
-starts only when the user starts it.
+pipeline is the same and the shared backend is the same; what differs is the machine.
+Laskin drains the queue unattended from cron every 10 minutes. NooPunk runs the same
+10-minute cadence from its user-level systemd timer `noopunk-ai26-analysis.timer`,
+on **Qwen Cloud only** — the owner uses the machine as a desktop, so AI26 never runs
+on local Ollama here. The batch stays bounded; the GPU is not used for AI26 analysis.
 
 Part of `TomiToivio/LaclauGPT#71`. Private settings, credentials and research data
 never live in this repository; the real machine configuration is in the private
@@ -14,7 +15,8 @@ repository.
 
 ```text
 NooPunk
-  user invokes scripts/run_ai26_noopunk_analysis.sh --model qwen
+  noopunk-ai26-analysis.timer (every 10 minutes) invokes
+  scripts/run_ai26_noopunk_analysis.sh --model qwen
     └─ bounded batch (--max-tasks records, then exits)
           ├─ maps ai26__records into analysis/run.py items   (read only)
           ├─ runs analysis/run.py: phase 1 -> phase 2 -> optional phase 3
@@ -25,18 +27,22 @@ NooPunk
     └─ legacy plumbing test only; that path is not the AI26 provider
 ```
 
-Laskin's own hourly cron continues independently, and the AI26 corpus in MongoDB keeps
-exactly one writer of durable results: the distributed worker. A NooPunk Qwen run reads
-the corpus and writes its own analysis artefacts to disk; it does not add documents to
-`ai26__analysis_results`.
+Laskin's own 10-minute cron continues independently. The AI26 corpus in MongoDB has
+two writers of durable results: the Laskin distributed worker, and the scheduled NooPunk
+Qwen batch, which promotes its finished phase-2 rows with `tools/export_noopunk_results.py`
+(#898). A NooPunk Qwen run reads the corpus and writes its SQLite artefacts under
+`--workdir`; the scheduled job exports those rows into `ai26__analysis_results` under
+the dedicated run id `ai26-noopunk-qwen-<UTC start>` (for example
+`ai26-noopunk-qwen-20270102T114001Z`), so the authorised dashboards show what the cloud
+leg concluded.
 
-**One explicit, operator-invoked exception (#898):** after a Qwen batch, the operator may
-run `tools/export_noopunk_results.py` to promote finished phase-2 rows into
-`ai26__analysis_results` under a dedicated run id (e.g. `ai26-noopunk-qwen-20261212T184007Z`),
-so the authorised dashboards can show what the cloud leg concluded. The exporter writes
-the same document shape and one-current-row/supersede semantics as the distributed
-writer (`task_queue/mongo_store.py`), is dry-run by default, and is never scheduled: it
-is a deliberate, dated promotion of a finished batch, not a second concurrent writer.
+**Promotion (#898):** `tools/export_noopunk_results.py` promotes finished phase-2 rows
+into `ai26__analysis_results`. It writes the same document shape and one-current-row /
+supersede semantics as the distributed writer (`task_queue/mongo_store.py`), is dry-run
+by default unless `--apply` is passed, and is aimed at NooPunk batches only. The
+scheduled NooPunk job runs it after the batch; an operator can also run it by hand for
+an older workdir. It is a promotion of finished batches, not a second writer of the
+same keys.
 
 
 Machine identity is execution provenance. It is never part of scientific source
@@ -47,14 +53,14 @@ identity, and NooPunk does not create its own database, bucket or codebook.
 | surface | policy |
 | --- | --- |
 | browser collection | **always on** — NooPunk's primary duty |
-| analysis | **scheduled hourly** — Qwen Cloud required (`qwen3.8-flash`) through `analysis/run.py`; `noopunk-ai26-analysis.timer` |
+| analysis | **scheduled every 10 minutes** — Qwen Cloud required (`qwen3.8-flash`) through `analysis/run.py`; `noopunk-ai26-analysis.timer`; never local Ollama |
 | visualization | off by default, user activated |
 
-There is deliberately **no cron entry** for analysis on this machine. `config/machines/noopunk.yaml`
-sets `capabilities.cron: false` and the execution layer has no NooPunk equivalent of
-`config/execution/laskin-cron.yaml`. If you find yourself adding a schedule here,
-stop — that would turn an interactive workstation into an always-on analysis node,
-which is Laskin's role.
+There is **no crontab entry** for analysis on this machine: the schedule is the user
+systemd timer `noopunk-ai26-analysis.timer` (every 10 minutes), so `config/machines/noopunk.yaml`
+keeps `capabilities.cron: false` and there is no `config/execution/noopunk-cron.yaml`.
+The timer owns the NooPunk schedule; keep each tick bounded (one Qwen Cloud batch, flock)
+and never move AI26 analysis to local Ollama — this is the owner's desktop.
 
 ## Canonical lookup order
 
@@ -77,11 +83,12 @@ file.
 |---|---|---|
 | project | `config/projects/ai26.yaml` | study semantics, codebook/context/prompt selection, stages |
 | machine | `config/machines/noopunk.yaml` | what this machine can do: GPU, local inference, browser capture, backend roles |
-| execution | *(none on NooPunk)* | NooPunk is user-activated; Laskin owns `config/execution/laskin-cron.yaml` |
+| execution | *(none on NooPunk)* | NooPunk's schedule is the user systemd timer `noopunk-ai26-analysis.timer` (no crontab); Laskin owns `config/execution/laskin-cron.yaml` |
 
 `config/machines/noopunk.yaml` differs from Laskin's in exactly the ways the role
-requires: `machine_class: laptop`, `browser_capture: true`, `cron: false`, a smaller
-default batch, a bounded media-staging cache, and two named models.
+requires: `machine_class: laptop`, `browser_capture: true`, `cron: false` (no crontab;
+its timer owns the schedule), a smaller default batch, a bounded media-staging cache,
+and the Qwen Cloud model (`qwen3.8-flash`).
 
 ## Provider: **Qwen Cloud** (required, Tomi 2026-12-08)
 

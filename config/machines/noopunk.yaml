@@ -7,9 +7,10 @@
 # The real machine profile lives in the private repository; this template
 # documents the shape and carries no credentials, hostnames or private paths.
 #
-# NooPunk is the second AI26 Phase 2 node. It is an INTERACTIVE WORKSTATION that
-# supplies the always-on browser collection and runs analysis only on demand.
-# Laskin remains the always-on execution node. See docs/AI26_NOOPUNK_ANALYSIS.md.
+# NooPunk is the second AI26 Phase 2 node. It is the owner's desktop that supplies
+# the always-on browser collection and runs a scheduled Qwen Cloud analysis batch
+# every 10 minutes (user timer; see docs/AI26_NOOPUNK_ANALYSIS.md). AI26 analysis
+# here never uses local Ollama. Laskin remains the other execution node.
 
 machine: noopunk
 machine_class: laptop
@@ -18,19 +19,18 @@ capabilities:
   gpu: true
   # One consumer GPU, and the user is sitting in front of it. A bounded batch is
   # the correct shape here, not a continuous run.
-  local_inference: true
+  local_inference: true   # hardware capability only; AI26 never uses local Ollama here
   browser_capture: true   # this node's always-on duty
-  cron: false             # NO schedule: analysis is user-activated, never periodic
+  cron: false             # no crontab: the NooPunk user timer owns the 10-minute schedule
 
 llm:
-  # Two explicit modes. Cloud is opt-in per invocation and is NEVER selected
-  # implicitly -- a run must not silently change inference provider mid-corpus,
-  # and a workstation that quietly reached for a cloud model would also spend
-  # someone else's quota without being asked.
-  mode: local-ollama
-  model: gemma4:e2b            # lighter local model for interactive testing
-  cloud_model: gemma4:31b-cloud
-  endpoint: http://127.0.0.1:11434
+  # AI26 analysis on NooPunk is Qwen Cloud only (owner directive 2026-12-08,
+  # restated 2027-01-02: the desktop must not run local Ollama). The endpoint and
+  # credential come from the private env (LACLAUGPT_QWENCLOUD_BASE_URL /
+  # LACLAUGPT_QWENCLOUD_API_KEY); never put them in this public template. The
+  # legacy `--model local|cloud` plumbing modes stay a test seam, not AI26.
+  mode: qwen-cloud
+  model: qwen3.8-flash
   allow_cloud_fallback: false
   think: false
 
