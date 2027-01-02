@@ -1,230 +1,18 @@
-"""Bounded multimodal object staging from object storage (CSC Allas / S3).
+"""Bounded multimodal object staging: verify cache hits, download missing objects, verify size/checksum and prune the cache."""
 
-Before a multimodal stage can call a model, every object the record references
-must exist locally. This module owns that step:
-
-- resolve canonical ``s3://`` (or local) object references from a record;
-- reuse a verified local cache hit instead of re-downloading;
-- download missing objects into a bounded, private cache area;
-- verify size and, where the record supplies one, the SHA-256 checksum;
-- report a retriable failure separately from a permanently missing object, and a
-  permanently unusable reference separately from a retriable transport failure;
-- keep object identity and staging outcome in provenance without credentials;
-- prune the cache by age/size so a server disk cannot grow forever;
-- never mutate or delete the canonical remote object.
-
-The remote object stays the source of truth. Staging is a local performance and
-availability concern, not a research-data operation.
-"""
 from __future__ import annotations
 
-import hashlib
 import logging
 import shutil
 import time
-from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any
 
-from .checksums import sha256_file as _sha256_file
+from ..checksums import sha256_file as _sha256_file
+from .models import ObjectMissingError, ObjectStore, StagedObject, StagingPolicy, StagingReport
+from .references import _digest, _dotted, object_references
 
 logger = logging.getLogger(__name__)
-
-# A record may name its object under any of these canonical locations. The order
-# is deliberate: a normalised media reference wins over a raw metadata string.
-MEDIA_REFERENCE_FIELDS = ("object_ref",)
-OBJECT_REF_FIELDS = (
-    "source.raw_metadata.object_ref",
-    "source.raw_ref",
-    "raw_capture.ref",
-)
-
-
-class ObjectStore(Protocol):
-    """The subset of the artifact-store contract staging depends on.
-
-    Only a download method is required. ``stat_ref`` is optional: when a store
-    exposes it, staging uses it to pre-check existence and enforce the
-    per-object size bound before spending bandwidth.
-    """
-
-    def download_to(self, key: str, target: str | Path) -> Path: ...
-    def download_ref(self, ref: str, target: str | Path) -> Path: ...
-    def stat_ref(self, ref: str) -> dict[str, Any] | None: ...
-
-
-class StagingError(RuntimeError):
-    """Base class for staging failures."""
-
-
-class ObjectMissingError(StagingError):
-    """The referenced object does not exist remotely (permanent)."""
-
-
-class ObjectCorruptError(StagingError):
-    """The object downloaded but failed integrity verification (permanent)."""
-
-
-class ObjectUnavailableError(StagingError):
-    """The object could not be fetched right now (retriable)."""
-
-
-class StagingPolicy:
-    """Bounded cache policy. Defaults are conservative for a shared server.
-
-    Pruning is opt-out rather than opt-in: passing ``max_age_seconds=0`` AND
-    ``max_cache_bytes=None`` disables automatic eviction, which is the
-    configured Laskin behaviour (retain staged objects until an operator clears
-    them). Pruning only ever removes *local* cache entries; the canonical remote
-    object is never touched.
-    """
-
-    def __init__(
-        self,
-        *,
-        max_cache_bytes: int | None = 8 * 1024**3,
-        max_object_bytes: int | None = 512 * 1024**2,
-        max_age_seconds: int = 14 * 24 * 3600,
-        verify_cached_size: bool = True,
-    ) -> None:
-        if max_cache_bytes is not None and max_cache_bytes < 1:
-            raise ValueError("max_cache_bytes must be positive (or None to disable)")
-        if max_object_bytes is not None and max_object_bytes < 1:
-            raise ValueError("max_object_bytes must be positive (or None to disable)")
-        if max_age_seconds < 0:
-            raise ValueError("max_age_seconds must not be negative")
-        self.max_cache_bytes = max_cache_bytes
-        self.max_object_bytes = max_object_bytes
-        self.max_age_seconds = max_age_seconds
-        #: Compare a cache entry against the store's reported size before reusing it when the
-        #: record carries no checksum. One metadata call per cache hit; the alternative is
-        #: upstream #297's failure mode, where a truncated or replaced object is reused forever
-        #: because "the file exists" was the only test. Entries whose remote size cannot be
-        #: established (store without ``stat_ref``, network error, object gone) are still reused:
-        #: dropping a perfectly good local copy because the network is down would lose data.
-        self.verify_cached_size = verify_cached_size
-        if max_cache_bytes is None and max_age_seconds == 0:
-            logger.warning(
-                "media staging cache pruning is DISABLED; staged objects are retained "
-                "until they are cleared manually"
-            )
-
-    @property
-    def pruning_enabled(self) -> bool:
-        return self.max_cache_bytes is not None or self.max_age_seconds > 0
-
-
-@dataclass(frozen=True, slots=True)
-class StagedObject:
-    """Outcome of staging one object reference."""
-
-    ref: str
-    path: Path | None
-    status: str  # cached | downloaded | missing | rejected | corrupt | failed
-    byte_size: int | None = None
-    checksum: str | None = None
-    cache_key: str = ""
-    reason: str = ""
-
-    @property
-    def local_available(self) -> bool:
-        return self.path is not None and self.status in {"cached", "downloaded"}
-
-    @property
-    def retriable(self) -> bool:
-        return self.status == "failed"
-
-    def provenance(self) -> dict[str, Any]:
-        """Credential-free staging record; safe to persist in model provenance."""
-        return {
-            "object_cache_key": self.cache_key,
-            "object_status": self.status,
-            "object_byte_size": self.byte_size,
-            "object_checksum": self.checksum,
-            "object_reason": self.reason,
-        }
-
-
-def _digest(text: str) -> str:
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
-
-
-def _dotted(payload: Any, dotted: str) -> Any:
-    current = payload
-    for part in dotted.split("."):
-        if isinstance(current, dict):
-            current = current.get(part)
-        else:
-            current = getattr(current, part, None)
-        if current is None:
-            return None
-    return current
-
-
-@dataclass
-class StagingReport:
-    """Aggregate outcome for one record."""
-
-    staged: list[StagedObject] = field(default_factory=list)
-    cache_hits: int = 0
-    downloads: int = 0
-    #: Cache entries that were present but refused (empty, checksum or size mismatch) and were
-    #: fetched again. Counted separately from ``downloads`` so a cache that keeps going bad is
-    #: visible rather than looking like ordinary first-time work.
-    invalidated: int = 0
-    pruned_files: int = 0
-    pruned_bytes: int = 0
-
-    @property
-    def ok(self) -> bool:
-        return all(
-            item.local_available or item.status == "missing"
-            for item in self.staged
-        )
-
-    @property
-    def local_paths(self) -> list[Path]:
-        return [item.path for item in self.staged if item.local_available and item.path]
-
-    def provenance(self) -> dict[str, Any]:
-        return {
-            "staged_objects": [item.provenance() for item in self.staged],
-            "staging_cache_hits": self.cache_hits,
-            "staging_downloads": self.downloads,
-            "staging_invalidated_cache_hits": self.invalidated,
-        }
-
-
-def object_references(record: Any, *, prefix: str = "") -> list[str]:
-    """Collect object references a record declares, in deterministic order."""
-    payload = record.model_dump(mode="json") if hasattr(record, "model_dump") else record
-    refs: list[str] = []
-
-    def add(value: Any) -> None:
-        if isinstance(value, str) and value.strip():
-            refs.append(value.strip())
-
-    for dotted in (f"{prefix}{name}" for name in OBJECT_REF_FIELDS):
-        add(_dotted(payload, dotted.rstrip(".") if prefix else dotted))
-
-    for ref in (_dotted(payload, "content.media_references") or []):
-        if isinstance(ref, dict):
-            for name in MEDIA_REFERENCE_FIELDS:
-                add(ref.get(name))
-    for ref in (_dotted(payload, "content.file_references") or []):
-        add(ref)
-    for frame in (_dotted(payload, "content.frames") or []):
-        if isinstance(frame, dict):
-            add(frame.get("media_ref"))
-
-    # Preserve first-seen order while removing duplicates.
-    seen: set[str] = set()
-    unique: list[str] = []
-    for ref in refs:
-        if ref not in seen:
-            seen.add(ref)
-            unique.append(ref)
-    return unique
 
 
 class MediaStager:
@@ -287,9 +75,7 @@ class MediaStager:
                 target.unlink(missing_ok=True)
                 self.invalidated_cache_hits += 1
             elif size <= 0:
-                logger.warning(
-                    "cached object is empty; refetching ref=%s cache_key=%s", ref, key
-                )
+                logger.warning("cached object is empty; refetching ref=%s cache_key=%s", ref, key)
                 target.unlink(missing_ok=True)
                 self.invalidated_cache_hits += 1
             elif not self._cached_size_is_stale(ref, size):
@@ -313,8 +99,9 @@ class MediaStager:
             try:
                 info = stat(ref)
             except ObjectMissingError:
-                return StagedObject(ref=ref, path=None, status="missing", cache_key=key,
-                                    reason="object_not_found")
+                return StagedObject(
+                    ref=ref, path=None, status="missing", cache_key=key, reason="object_not_found"
+                )
             except Exception as exc:  # noqa: BLE001 - classification is the point
                 return StagedObject(
                     ref=ref,
@@ -325,8 +112,9 @@ class MediaStager:
                 )
 
         if info is None and stat is not None:
-            return StagedObject(ref=ref, path=None, status="missing", cache_key=key,
-                                reason="object_not_found")
+            return StagedObject(
+                ref=ref, path=None, status="missing", cache_key=key, reason="object_not_found"
+            )
 
         remote_size = info.get("byte_size") if info else None
         limit = self.policy.max_object_bytes
@@ -346,8 +134,9 @@ class MediaStager:
             self._download(ref, temp)
         except ObjectMissingError:
             temp.unlink(missing_ok=True)
-            return StagedObject(ref=ref, path=None, status="missing", cache_key=key,
-                                reason="object_not_found")
+            return StagedObject(
+                ref=ref, path=None, status="missing", cache_key=key, reason="object_not_found"
+            )
         except ValueError as exc:
             # The store refused the reference by construction: ``S3ArtifactStore``
             # raises ValueError for a reference outside its configured bucket. An
@@ -380,8 +169,13 @@ class MediaStager:
             )
 
         if not temp.is_file():
-            return StagedObject(ref=ref, path=None, status="failed", cache_key=key,
-                                reason="download_produced_no_file")
+            return StagedObject(
+                ref=ref,
+                path=None,
+                status="failed",
+                cache_key=key,
+                reason="download_produced_no_file",
+            )
 
         actual_size = temp.stat().st_size
         if actual_size == 0 or (limit is not None and actual_size > limit):
@@ -516,7 +310,7 @@ class MediaStager:
         raw_checksum = _dotted(payload, "source.raw_metadata.sha256")
         if isinstance(raw_ref, str) and isinstance(raw_checksum, str):
             found[raw_ref] = raw_checksum
-        for ref in (_dotted(payload, "content.media_references") or []):
+        for ref in _dotted(payload, "content.media_references") or []:
             if isinstance(ref, dict):
                 object_ref = ref.get("object_ref")
                 checksum = ref.get("checksum")
