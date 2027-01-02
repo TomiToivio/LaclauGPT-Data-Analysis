@@ -20,10 +20,12 @@ def _id(prefix: str) -> str:
 
 
 class Model(BaseModel):
+    """Base Pydantic model for all analytical contracts — forbids extra fields."""
     model_config = ConfigDict(extra="forbid")
 
 
 class Provenance(Model):
+    """Provenance metadata — method, model versions, creation timestamp and arbitrary extras."""
     provenance_id: str = Field(default_factory=lambda: _id("prov"))
     method: str
     model: str | None = None
@@ -73,6 +75,7 @@ class Provenance(Model):
 
 
 class Representation(Model):
+    """Text/media representation of a source — text, language and provenance."""
     representation_id: str = Field(default_factory=lambda: _id("rep"))
     source_id: str
     source_url: str = ""
@@ -84,6 +87,7 @@ class Representation(Model):
 
 
 class EntityMention(Model):
+    """Named-entity mention in a representation — surface form, offset and candidate type."""
     mention_id: str = Field(default_factory=lambda: _id("mention"))
     representation_id: str
     source_url: str = ""
@@ -96,6 +100,7 @@ class EntityMention(Model):
 
 
 class NlpDocument(Model):
+    """Full NLP-processed document — tokens, sentences, POS, dependencies and entity mentions."""
     representation_id: str
     source_url: str = ""
     tokens: list[str] = Field(default_factory=list)
@@ -111,6 +116,7 @@ class NlpDocument(Model):
 
 
 class EmbeddingResult(Model):
+    """Vector embedding for an item — vector dimensions, model provenance."""
     item_id: str
     source_url: str = ""
     vector: list[float]
@@ -121,6 +127,7 @@ class EmbeddingResult(Model):
 
 
 class Topic(Model):
+    """A topic in a topic model — canonical label, aliases and optional description."""
     topic_id: str = Field(default_factory=lambda: _id("topic"))
     canonical_label: str
     aliases: list[str] = Field(default_factory=list)
@@ -134,6 +141,7 @@ class Topic(Model):
 
 
 class TopicAssignment(Model):
+    """One topic assignment — which target got which topic with score and provenance."""
     target_id: str
     topic_id: str
     source_url: str = ""
@@ -144,6 +152,7 @@ class TopicAssignment(Model):
 
 
 class TopicModelResult(Model):
+    """Complete topic-model output — list of topics, their assignments and model metadata."""
     topics: list[Topic] = Field(default_factory=list)
     assignments: list[TopicAssignment] = Field(default_factory=list)
     method: str = ""
@@ -152,6 +161,7 @@ class TopicModelResult(Model):
 
 
 class ClassificationResult(Model):
+    """One classification result — label, confidence and model provenance."""
     label: str
     source_url: str = ""
     confidence: float | None = Field(default=None, ge=0, le=1)
