@@ -520,8 +520,8 @@ def resolved_storage_backend(settings: Settings) -> str:
 
     raise ValueError(f"unsupported storage backend: {requested}")
 
-
 def record_store(settings: Settings, name: str = "analysis") -> RecordStore:
+    """Resolve and return a record store matching the configured ``storage_backend``."""
     backend = resolved_storage_backend(settings)
     if backend == "csv":
         return CsvStore(settings.data_dir / f"{name}.csv")
@@ -538,6 +538,7 @@ def record_store(settings: Settings, name: str = "analysis") -> RecordStore:
 
 
 def artifact_store(settings: Settings):
+    """Resolve and return an artifact store matching the configured ``object_backend``."""
     if settings.object_backend == "local":
         return LocalArtifactStore(settings.artifact_dir)
     if settings.object_backend == "s3":
@@ -557,6 +558,7 @@ def artifact_store(settings: Settings):
 
 
 def cache_store(settings: Settings):
+    """Resolve and return a cache store matching the configured ``cache_backend``."""
     if settings.cache_backend == "memory":
         return MemoryCache()
     if settings.cache_backend == "redis":
