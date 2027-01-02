@@ -457,3 +457,43 @@ def test_embedded_provenance_follows_execution_and_provider(tmp_path):
     assert run["requested_mode"] == "local-ollama" and run["actual_mode"] == "local-ollama"
     assert run["provider"] == "ollama"
     assert docs[0]["result"]["human_readable"]["generator"] == "local-ollama:gemma4:12b"
+
+def test_idempotency_key_tag_follows_provider(tmp_path):
+    """#1060: an Ollama Cloud run must not be filed under the Qwen key suffix."""
+    db = tmp_path / "phase_2.sqlite3"
+    _phase2(
+        db,
+        [
+            (
+                "ai26",
+                "https://x.example/1",
+                "discourse_analysis",
+                "done",
+                json.dumps(_sample_analysis()),
+                "",
+                "",
+                "2026-12-12T10:00:00Z",
+            )
+        ],
+    )
+    docs = build_documents(
+        db,
+        run_id="ai26-laptop-ollamacloud-1",
+        records=_records("https://x.example/1"),
+        model="gemma4:31b-cloud",
+        execution="ollama-cloud",
+        provider="ollama-cloud",
+        machine="laptop-wsl",
+    )
+    assert docs[0]["idempotency_key"] == "laptop-wsl-ollamacloud:https://x.example/1"
+    # The Qwen export keeps its historical key shape.
+    qwen = build_documents(
+        db,
+        run_id="ai26-noopunk-qwen-1",
+        records=_records("https://x.example/1"),
+        model="qwen3.8-flash",
+        execution="qwen-cloud",
+        provider="dashscope",
+        machine="noopunk",
+    )
+    assert qwen[0]["idempotency_key"] == "noopunk-qwen:https://x.example/1"

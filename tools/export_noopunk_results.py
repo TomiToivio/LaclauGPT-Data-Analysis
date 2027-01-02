@@ -98,8 +98,19 @@ def fingerprint(doc: Mapping[str, Any], *, envelope: str = ENVELOPE_VERSION) -> 
     return hashlib.sha256(payload).hexdigest()[:16]
 
 
-def idempotency_key(source_id: str, machine: str = MACHINE) -> str:
-    return f"{machine}-qwen:{source_id}"
+#: Short tag for the physical idempotency key, by provider. ``dashscope`` keeps
+#: the original ``qwen`` so existing rows and their keys are untouched; a run from
+#: another provider must not be filed under a Qwen name.
+_IDEMPOTENCY_TAGS = {"dashscope": "qwen", "ollama-cloud": "ollamacloud"}
+
+
+def idempotency_tag(provider: str = PROVIDER) -> str:
+    """Return the short provider tag used in ``idempotency_key``."""
+    return _IDEMPOTENCY_TAGS.get(provider, provider.replace("-", "").replace("_", ""))
+
+
+def idempotency_key(source_id: str, machine: str = MACHINE, tag: str = "qwen") -> str:
+    return f"{machine}-{tag}:{source_id}"
 
 
 def build_documents(
@@ -186,7 +197,9 @@ def build_documents(
             {
                 "project_id": project_id,
                 "run_id": run_id,
-                "idempotency_key": idempotency_key(source_url, machine),
+                "idempotency_key": idempotency_key(
+                    source_url, machine, idempotency_tag(provider)
+                ),
                 "source_url": source_url,
                 "result": result,
                 "provenance": {
