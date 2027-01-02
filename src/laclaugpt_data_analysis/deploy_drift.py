@@ -170,6 +170,7 @@ def _needs_attention(report: dict[str, Any], threshold: int) -> bool:
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """Build the CLI argument parser for the deploy drift report tool."""
     parser = argparse.ArgumentParser(
         prog="python -m laclaugpt_data_analysis.deploy_drift",
         description=(
@@ -197,6 +198,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """CLI entry-point to report deployment drift from the upstream reference."""
     args = build_parser().parse_args(argv)
     if args.strict and (args.no_fetch or args.threshold or args.reference != DEFAULT_REFERENCE):
         print(

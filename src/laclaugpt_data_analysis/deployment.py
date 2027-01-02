@@ -17,6 +17,7 @@ CLOUD_MODELS = {"clef:27b-cloud", "gemma4:31b-cloud"}
 
 @dataclass(frozen=True)
 class DeploymentProfile:
+    """Machine-specific deployment configuration: machine type, execution mode, storage backend."""
     machine: str = "laptop"
     execution: str = "cli"
     storage: str = "local"
@@ -157,6 +158,7 @@ def render_slurm(command: str, *, job_name: str = "laclaugpt-analysis") -> str:
 
 
 def render_cron(command: str, *, minute: int = 0, hour: int = 3) -> str:
+    """Render a cron entry that locks and logs the analysis pipeline command."""
     return (
         f"{minute} {hour} * * * mkdir -p data/logs data/runs && "
         f"flock -n data/runs/analysis.lock {command} >> data/logs/analysis.log 2>&1"
@@ -164,6 +166,7 @@ def render_cron(command: str, *, minute: int = 0, hour: int = 3) -> str:
 
 
 def render_systemd(command: str, *, working_directory: str | Path) -> dict[str, str]:
+    """Render a systemd unit configuration for the data analysis pipeline as a oneshot service."""
     wd = Path(working_directory)
     service = "\n".join(
         [

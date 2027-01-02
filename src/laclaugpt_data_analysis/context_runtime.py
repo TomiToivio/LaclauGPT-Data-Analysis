@@ -19,6 +19,7 @@ from .context_profiles import ContextProfile, load_context_profile
 
 @dataclass(frozen=True)
 class ContextItem:
+    """A single kinded piece of context text (tool output, file content, user message) with provenance."""
     kind: str
     text: str
     source: str
@@ -29,6 +30,7 @@ class ContextItem:
 
 @dataclass(frozen=True)
 class ContextSnapshot:
+    """A deterministic context snapshot: profile name, assembled text, hash and constituent items."""
     profile: str
     text: str
     sha256: str
