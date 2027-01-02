@@ -12,7 +12,6 @@ import json
 from pathlib import Path
 
 import pytest
-
 from multimodality import rag_context
 from multimodality.step_4_social_semiotics import build_user_prompt, synthesize
 
@@ -66,11 +65,13 @@ class FakeClient:
         return [
             row
             for row in self.rows
-            if term in f"{row.get('label', '')} {row.get('text', '')} {row.get('claim', '')}".casefold()
+            if term
+            in f"{row.get('label', '')} {row.get('text', '')} {row.get('claim', '')}".casefold()
         ]
 
 
 # ---------------------------------------------------------------- terms
+
 
 def test_terms_are_case_folded_deduplicated_and_bounded():
     assert rag_context.normalise_terms(["Eduskuntavaalit", "eduskuntavaalit", "a", ""]) == [
@@ -96,6 +97,7 @@ def test_nothing_is_inferred_from_the_argument_of_the_post():
 
 
 # ---------------------------------------------------------------- retrieval
+
 
 def test_a_fixture_retrieves_only_matching_facts():
     facts = rag_context.load_fixture_from_objects(FACTS)
@@ -129,6 +131,7 @@ def test_no_terms_means_no_query_at_all():
 
 # ---------------------------------------------------------------- rendering
 
+
 def test_rendered_context_is_fenced_dated_and_attributed():
     facts = rag_context.load_fixture_from_objects(FACTS[:1])
     block = rag_context.render(facts)
@@ -161,6 +164,7 @@ def test_a_graph_row_that_reads_like_an_instruction_stays_a_quoted_fact():
 
 # ---------------------------------------------------------------- fail-soft
 
+
 def test_a_graph_failure_yields_no_context_and_does_not_raise():
     client = FakeClient(error=RuntimeError("connection refused"))
     assert rag_context.context_block(terms=["eduskuntavaalit"], client=client) == ""
@@ -177,6 +181,7 @@ def test_the_graph_is_only_read_when_both_switches_are_on(monkeypatch):
 
 
 # ---------------------------------------------------------------- Step 4 integration
+
 
 def test_without_context_the_step_4_prompt_is_unchanged():
     kwargs = dict(main_text="teksti", transcript="transcript", frame_analyses=["frame"])

@@ -3,7 +3,6 @@ import shutil
 import subprocess
 
 import pytest
-
 from multimodality import minimal
 from multimodality.minimal_output import match
 from multimodality.qwencloud import QwenCloudError

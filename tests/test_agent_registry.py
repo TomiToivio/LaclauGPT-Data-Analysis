@@ -1,4 +1,5 @@
 """Synthetic tests for atomic dispatch routing, plus opt-in real Redis checks."""
+
 import os
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -10,17 +11,32 @@ from laclaugpt_data_analysis.agent_registry import AgentRegistry
 
 
 def request(now, task_id):
-    return Request(task_id=task_id, correlation_id=task_id, caller="research",
-                   operation="analysis.summarize", payload_ref="synthetic-ref",
-                   idempotency_key=task_id, permission_scope="private",
-                   deadline=now + timedelta(minutes=5), config_revision="1",
-                   prompt_revision="1", model_revision="1")
+    return Request(
+        task_id=task_id,
+        correlation_id=task_id,
+        caller="research",
+        operation="analysis.summarize",
+        payload_ref="synthetic-ref",
+        idempotency_key=task_id,
+        permission_scope="private",
+        deadline=now + timedelta(minutes=5),
+        config_revision="1",
+        prompt_revision="1",
+        model_revision="1",
+    )
 
 
 def worker(now, worker_id):
-    return Worker(instance_id=worker_id, boot_id="boot", heartbeat=now,
-                  state="idle", operations=["analysis.summarize"], scopes=["private"],
-                  skill_revision="1", model_revision="1")
+    return Worker(
+        instance_id=worker_id,
+        boot_id="boot",
+        heartbeat=now,
+        state="idle",
+        operations=["analysis.summarize"],
+        scopes=["private"],
+        skill_revision="1",
+        model_revision="1",
+    )
 
 
 class FakeRedis:
@@ -72,14 +88,19 @@ class RedisDispatchTests(unittest.TestCase):
         registry.heartbeat(worker(now, "test-worker"))
         try:
             with ThreadPoolExecutor(max_workers=8) as executor:
-                results = list(executor.map(
-                    lambda task_id: registry.dispatch(request(now, task_id), now), task_ids))
-            winners = [(tid, result) for tid, result in zip(task_ids, results)
-                       if result.status == "dispatched"]
+                results = list(
+                    executor.map(
+                        lambda task_id: registry.dispatch(request(now, task_id), now), task_ids
+                    )
+                )
+            winners = [
+                (tid, result)
+                for tid, result in zip(task_ids, results, strict=True)
+                if result.status == "dispatched"
+            ]
             self.assertEqual(len(winners), 1)
             tid, result = winners[0]
-            self.assertEqual(registry.dispatch(request(now, tid), now).status,
-                             "already_dispatched")
+            self.assertEqual(registry.dispatch(request(now, tid), now).status, "already_dispatched")
             self.assertEqual(client.xlen(f"{PREFIX}:test-worker:requests"), 1)
             self.assertTrue(registry.renew(tid, result, request(now, tid).deadline))
             self.assertTrue(registry.release(tid, result))
@@ -87,7 +108,9 @@ class RedisDispatchTests(unittest.TestCase):
             self.assertEqual(registry.dispatch(request(now, tid), now).status, "dispatched")
             self.assertFalse(registry.release(tid, result))
         finally:
-            client.delete(f"{PREFIX}:workers:test-worker",
-                          f"{PREFIX}:slots:test-worker:boot",
-                          f"{PREFIX}:test-worker:requests",
-                          *(registry._task_key(tid) for tid in task_ids))
+            client.delete(
+                f"{PREFIX}:workers:test-worker",
+                f"{PREFIX}:slots:test-worker:boot",
+                f"{PREFIX}:test-worker:requests",
+                *(registry._task_key(tid) for tid in task_ids),
+            )

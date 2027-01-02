@@ -30,7 +30,6 @@ from laclaugpt_data_analysis.canonical_pipeline import (
     run_canonical_pipeline,
 )
 from laclaugpt_data_analysis.llm.base import ChatRequest, LLMCallProvenance, LLMResponse
-from phase2 import projection as proj
 
 
 class SequencedProvider:
@@ -87,7 +86,9 @@ def fake_payloads():
             )
         ],
         nodal_point_candidates=[
-            DiscursiveElement(label="AI", evidence=["AI should serve democratic society."], confidence=0.7)
+            DiscursiveElement(
+                label="AI", evidence=["AI should serve democratic society."], confidence=0.7
+            )
         ],
         formation_candidates=[
             DiscursiveElement(
@@ -185,10 +186,9 @@ def test_pipeline_is_idempotent_for_identical_input_and_payloads():
     # Substantive canonical outputs are identical across re-runs.
     assert first.human_readable.summary == second.human_readable.summary
     assert first.analysis.formula_of_populism == second.analysis.formula_of_populism
-    assert [
-        formation.label
-        for formation in first.analysis.formations
-    ] == [formation.label for formation in second.analysis.formations]
+    assert [formation.label for formation in first.analysis.formations] == [
+        formation.label for formation in second.analysis.formations
+    ]
     assert list(first.intermediate.stage_outputs) == list(second.intermediate.stage_outputs)
 
 
