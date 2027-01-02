@@ -29,7 +29,8 @@ class OllamaDecisionProvider:
         parsed = urlparse(self.host)
         if parsed.scheme not in ("http", "https") or not parsed.hostname:
             raise ValueError("invalid local Ollama endpoint")
-        if parsed.hostname.endswith("ollama.com"):
+        hostname = parsed.hostname or ""
+        if hostname == "ollama.com" or hostname.endswith(".ollama.com"):
             raise ValueError("cloud decision inference is not allowed")
 
     def choose(self, state: str, instructions: str) -> dict:
