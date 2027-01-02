@@ -630,14 +630,14 @@ def write_rdna_import_script(
     The coder password is never written into the generated script: a password in a
     file outlives the run that produced it, and the file is meant to be shared with
     the researcher who opens the database. The script reads
-    ``DNA_CODER_PASSWORD`` from the environment instead, and passing a password to
+    ``RDNA_CODER_PASSWORD`` from the environment instead, and passing a password to
     this function is an error rather than a silent clear-text write
     (CodeQL py/clear-text-storage-sensitive-data).
     """
     if coder_password:
         raise ValueError(
             "coder passwords must not be written into generated scripts; "
-            "the script reads DNA_CODER_PASSWORD from the environment"
+            "set RDNA_CODER_PASSWORD in the R process instead"
         )
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -658,7 +658,7 @@ library(rDNA)
 events <- read.csv("{source}", stringsAsFactors = FALSE, encoding = "UTF-8")
 
 dna_init()
-dna_openDatabase("{database_url}", coderPassword = Sys.getenv("DNA_CODER_PASSWORD"))
+dna_openDatabase("{database_url}", coderPassword = Sys.getenv("RDNA_CODER_PASSWORD", unset = ""))
 
 # One DNA document per EP24 source record.
 documents <- unique(events[, c("document_id", "document_title", "document_source", "document_type", "date_time")])

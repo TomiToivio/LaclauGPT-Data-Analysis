@@ -60,9 +60,10 @@
         },
         {
           "source_path": "ep24_dna.py",
-          "sha256": "f87f6384eb59ad1bacda34e5312e9995367140d5bc7f6397ec9a5884cf9f6721",
+          "sha256": "d7290eb2784c635bf9dd3bdfe063d56005c5443e66086176ea7670b34dcb33e4",
           "lines": 773,
-          "upstream_sha256": "8e1654d17437d89b4523de4e50227dc68fa1c2b9ee0e83fd3f5bb8035b6aab25"
+          "upstream_sha256": "8e1654d17437d89b4523de4e50227dc68fa1c2b9ee0e83fd3f5bb8035b6aab25",
+          "local_patch": "tools/patches/rdna-runtime-credential.patch"
         },
         {
           "source_path": "ep24_entities.py",
@@ -292,8 +293,8 @@
     },
     {
       "id": "D-2",
-      "what": "ep24_dna.py: the generated rDNA import script reads DNA_CODER_PASSWORD from the environment and refuses a coder_password argument",
-      "why": "a password written into a generated script is a clear-text credential on disk (CodeQL py/clear-text-storage-sensitive-data); no caller in this repository passes one",
+      "what": "ep24_dna.py: the generated rDNA import script reads RDNA_CODER_PASSWORD from the environment and refuses a coder_password argument",
+      "why": "a password written into a generated script is a clear-text credential on disk (CodeQL py/clear-text-storage-sensitive-data); no caller in this repository passes one. The exact change is tools/patches/rdna-runtime-credential.patch, reproducible from the upstream digest.",
       "scope": "1 file (ep24_dna.py), both src/ and vendor/ copies"
     }
   ],

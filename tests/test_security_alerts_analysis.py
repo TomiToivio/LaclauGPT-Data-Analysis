@@ -7,7 +7,7 @@ Two rules, two properties:
   subdomain answer depended on where the substring sat. The guard now compares host
   labels.
 * ``py/clear-text-storage-sensitive-data`` — the generated rDNA import script embedded
-  a coder password. It now reads ``DNA_CODER_PASSWORD`` from the environment, and a
+  a coder password. It now reads ``RDNA_CODER_PASSWORD`` from the environment, and a
   password passed in is refused instead of written.
 
 All fixtures are synthetic; no corpus content, credential or host is involved.
@@ -58,7 +58,7 @@ def test_generated_rdna_script_reads_the_password_from_the_environment(tmp_path)
 
     script = dna.write_rdna_import_script(events, tmp_path / "import.R")
     text = script.read_text(encoding="utf-8")
-    assert 'Sys.getenv("DNA_CODER_PASSWORD")' in text
+    assert 'Sys.getenv("RDNA_CODER_PASSWORD", unset = "")' in text
 
 
 def test_passing_a_coder_password_is_refused_instead_of_written(tmp_path):
