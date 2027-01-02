@@ -13,7 +13,7 @@ Issue #294 still requires a fresh Analysis execution against the current Laskin/
 ## Already prepared in Git
 
 - `scripts/run_ai26_laskin.sh`: bounded, locked, incremental worker entry point with preflight support.
-- `scripts/install_ai26_laskin_cron.sh`: refreshes the frozen run, verifies a cron-equivalent cycle, installs a single tagged hourly entry, then runs preflight.
+- `scripts/install_ai26_laskin_cron.sh`: refreshes the frozen run, verifies a cron-equivalent cycle, installs a single tagged cron entry (every 10 minutes), then runs preflight.
 - `docs/AI26_LASKIN_ANALYSIS.md`: canonical operator guide.
 - Canonical Collection ingestion, retry/dead-letter behavior, Mongo durability, Redis coordination, multimodal staging and provenance.
 - AI26 runtime policy reads the configured study date boundary rather than hard-coding it.

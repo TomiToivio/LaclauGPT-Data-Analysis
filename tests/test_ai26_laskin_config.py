@@ -168,3 +168,13 @@ def test_declared_prompt_resources_resolve(prompt_ref: str) -> None:
     resource = load_prompt(prompt_id, version=version)
     assert resource.sha256
     assert resource.text.strip()
+
+def test_laskin_analysis_cron_runs_every_ten_minutes() -> None:
+    """The live Laskin cadence (owner direction, 2027-01-02) is a 10-minute drain."""
+    text = EXECUTION.read_text(encoding="utf-8")
+    assert 'cron: "*/10 * * * *"' in text
+    assert "interval_minutes: 10" in text
+    example = (ROOT / "deployment" / "ai26.laskin.cron.example").read_text(encoding="utf-8")
+    assert "*/10 * * * * /bin/bash <repo>/scripts/run_ai26_laskin.sh" in example
+    installer = (ROOT / "scripts" / "install_ai26_laskin_cron.sh").read_text(encoding="utf-8")
+    assert 'CRON_LINE="*/10 * * * *' in installer

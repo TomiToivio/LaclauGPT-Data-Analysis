@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Install/update the canonical AI26 analysis cron entry on Laskin.
 #
-# The analysis tick runs hourly at :05, staggered from the Collection jobs
-# (:10 collect, :30 media). The worker itself remains bounded and protected by
-# flock in scripts/run_ai26_laskin.sh.
+# The analysis tick runs every 10 minutes (*/10), near-real-time drain; Collection
+# and the stage watchdog run at */15. The worker itself remains bounded and
+# protected by flock in scripts/run_ai26_laskin.sh.
 #
 # Installing/updating cron is also the deployment boundary for a frozen run:
 # refresh the manifest to the current public Git revision, then prove one
@@ -19,7 +19,7 @@ PUBLIC_CODEBOOK=${LACLAUGPT_AI26_PUBLIC_CODEBOOK:-"$ROOT_DIR/codebooks/public/ai
 PRIVATE_OVERLAY=${LACLAUGPT_AI26_PRIVATE_OVERLAY:-"$PRIVATE_CONFIG_DIR/codebooks/ai26_overlay.yaml"}
 ANALYSIS_CONFIG=${LACLAUGPT_AI26_ANALYSIS_CONFIG:-"$PRIVATE_CONFIG_DIR/analysis.json"}
 CRON_TAG="# LaclauGPT AI26 analysis"
-CRON_LINE="5 * * * * LACLAUGPT_PRIVATE_ROOT=$PRIVATE_ROOT /bin/bash $ROOT_DIR/scripts/run_ai26_laskin.sh >> $LOG_FILE 2>&1 $CRON_TAG"
+CRON_LINE="*/10 * * * * LACLAUGPT_PRIVATE_ROOT=$PRIVATE_ROOT LACLAUGPT_MAX_TASKS=${LACLAUGPT_MAX_TASKS:-10} LACLAUGPT_OBJECT_STORE_REQUIRED=0 LACLAUGPT_LLM_ALLOW_QWENCLOUD=1 /bin/bash $ROOT_DIR/scripts/run_ai26_laskin.sh >> $LOG_FILE 2>&1 $CRON_TAG"
 
 fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 

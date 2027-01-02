@@ -1,7 +1,7 @@
 # AI26 analysis on Laskin
 
 Operator guide for the unattended AI26 analysis run on **Laskin**, a Linux
-server that drains the distributed analysis queue from cron once per hour.
+server that drains the distributed analysis queue from cron every ten minutes.
 
 Private settings, credentials and research data never live in this repository.
 The real machine configuration lives in the private repository; this guide
@@ -9,14 +9,16 @@ describes the public contract and the operator workflow.
 
 ```text
 Laskin
-  cron (hourly at :05)
+  cron (every 10 minutes, */10)
     └─ bounded AI26 analysis worker (claims N tasks, then exits)
           ├─ reads ready handoffs from remote MongoDB
           ├─ stages referenced multimodal objects from CSC Allas / S3
-          ├─ runs the AI26 stages on local gemma4:12b (http://127.0.0.1:11500)
+          ├─ runs the AI26 stages on Qwen Cloud qwen3.8-flash (LACLAUGPT_LLM_ALLOW_QWENCLOUD=1;
+          │     public template default: local Ollama gemma4:12b on :11500)
           └─ persists results + provenance to MongoDB
 
-Collection is staggered separately at :10 and media processing at :30.
+Collection and the stage watchdog run every 15 minutes (*/15); the pipeline check runs
+hourly at :40. The analysis tick is every 10 minutes (*/10).
 Shared services: remote MongoDB · remote Redis · CSC Allas/S3 · one ai26 namespace
 ```
 
@@ -52,16 +54,20 @@ Effective settings for this run:
 project          ai26
 machine          laskin (linux-server)
 execution        cron
-llm mode         local-ollama
-model            gemma4:12b
-endpoint         http://127.0.0.1:11500
+llm mode         qwen-cloud (private env override; template default local-ollama)
+model            qwen3.8-flash
+endpoint         Qwen Cloud OpenAI-compatible base URL (private env)
 records          mongodb      objects  s3      cache  redis
 stages           Laclau/Mouffe/Palonen + DNA statement coding + Critical AI
-cadence          hourly at :05, bounded drain
+cadence          every 10 minutes (*/10), bounded drain
 ```
 
-Cloud inference is explicitly disabled: a research run must never silently
-change inference provider mid-corpus.
+The public machine template keeps cloud disabled and `local-ollama` as its default. On
+Laskin the owner authorised `LACLAUGPT_LLM_ALLOW_QWENCLOUD=1` in the private env (Tomi,
+2026-12-08 provider contract; preferred on 2027-01-02), which switches the cycle to Qwen
+Cloud `qwen3.8-flash` and skips the Ollama preflight; the crontab line states the override
+explicitly. A research run still never changes provider mid-corpus: one provider is fixed
+for the whole cycle by the env contract.
 
 ## Expected private layout
 
@@ -281,12 +287,11 @@ Installation exits non-zero if freezing or preflight fails.
 The resulting canonical entry is:
 
 ```cron
-5 * * * * LACLAUGPT_PRIVATE_ROOT=/mnt/workspace/LaclauGPT-Private/runtime/ai26 /bin/bash /mnt/workspace/LaclauGPT-Data-Analysis/scripts/run_ai26_laskin.sh >> /mnt/workspace/LaclauGPT-Private/runtime/ai26/analysis/ai26-laskin-analysis.log 2>&1 # LaclauGPT AI26 analysis
+*/10 * * * * LACLAUGPT_PRIVATE_ROOT=/mnt/workspace/LaclauGPT-Private LACLAUGPT_MAX_TASKS=10 LACLAUGPT_OBJECT_STORE_REQUIRED=0 LACLAUGPT_LLM_ALLOW_QWENCLOUD=1 /bin/bash /mnt/workspace/LaclauGPT-Data-Analysis/scripts/run_ai26_laskin.sh >> /mnt/workspace/LaclauGPT-Private/runtime/ai26/analysis/ai26-laskin-analysis.log 2>&1 # LaclauGPT AI26 analysis
 ```
 
-This is intentionally staggered from the Collection jobs (`:10` collect,
-`:30` media). `LACLAUGPT_MAX_TASKS` bounds each cycle, and `flock` prevents
-accidental overlap.
+Collection and the stage watchdog run at `*/15`; the analysis tick runs at `*/10`.
+`LACLAUGPT_MAX_TASKS` bounds each cycle, and `flock` prevents accidental overlap.
 
 If installing manually, back up the crontab first:
 
@@ -330,7 +335,7 @@ tail -50 /mnt/workspace/LaclauGPT-Private/runtime/ai26/analysis/ai26-laskin-anal
 ```
 
 The presence of a lock file alone is not evidence of a live job; `flock`
-ownership is authoritative. Repeated exit code `3` means a previous hourly tick
+ownership is authoritative. Repeated exit code `3` means a previous tick
 is still running; inspect backlog, `LACLAUGPT_MAX_TASKS`, and the log.
 
 ## Recovery after a failed run
@@ -446,7 +451,7 @@ A periodic report document has the stable identity key:
 
 and contains `scope_key`, `window_start`, `window_end`, the complete
 `PeriodicDiscourseSummary` under `payload`, its `sha256`, and canonical
-config/codebook revisions. Re-running the hourly Laskin wrapper updates
+config/codebook revisions. Re-running the Laskin wrapper updates
 the same latest completed 24h report rather than creating duplicates.
 
 ### Periodic report operation
