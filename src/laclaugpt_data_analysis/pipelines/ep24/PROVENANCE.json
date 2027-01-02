@@ -52,9 +52,9 @@
       "sha256": "ce54e71dcc0343b8b93e7e170eb2e4164bc80c4f998473004fed2f29b55c564b"
     },
     "ep24_dna.py": {
-      "bytes": 30218,
+      "bytes": 30867,
       "dest": "src/ep24_dna.py",
-      "sha256": "8e1654d17437d89b4523de4e50227dc68fa1c2b9ee0e83fd3f5bb8035b6aab25"
+      "sha256": "f87f6384eb59ad1bacda34e5312e9995367140d5bc7f6397ec9a5884cf9f6721"
     },
     "ep24_entities.py": {
       "bytes": 43268,
@@ -461,14 +461,17 @@
   "imported_by": "tools/vendor_pipeline.py",
   "license": "See upstream repository",
   "pipeline_id": "ep24",
-  "source_ref": "db123759fe21b194275d87d6ccc3b7c4f98a2055",
-  "source_repository": "TomiToivio/LaclauGPT-Multimodal-Analysis",
-  "sync_policy": "Frozen snapshot. Upstream is not a runtime dependency. Re-import only by pinning a new SHA and recording the diff; never by pulling a branch.",
+  "security_patches": {
+    "ep24_dna.py": "2027-01-02: the generated rDNA import script reads DNA_CODER_PASSWORD from the environment, and passing coder_password is refused (CodeQL py/clear-text-storage-sensitive-data). The file therefore differs from the upstream snapshot only by this patch; both src/ and vendor/ carry it."
+  },
   "selective_vendor_ports": {
     "steps_7_8": {
+      "prompt_provenance": "After PR #485 review, local Step 7 v4 and Step 8 3.2 bump their effective prompt versions; fingerprints incorporate initial and retry system instructions, bounded num_predict ladder, think=False. These intentional local versions do not claim byte-for-byte upstream parity. AI26 Phase 1 is unaffected.",
       "reference": "47efd31fbc4f7ff88639dbf78060c807e89b7214",
-      "scope": "Selective structured-output guard port from upstream #403/#409/#410. Step 8 adapts the retry behavior to its local extraction call. Existing dependency, configuration and codebook differences are intentional.",
-      "prompt_provenance": "After PR #485 review, local Step 7 v4 and Step 8 3.2 bump their effective prompt versions; fingerprints incorporate initial and retry system instructions, bounded num_predict ladder, think=False. These intentional local versions do not claim byte-for-byte upstream parity. AI26 Phase 1 is unaffected."
+      "scope": "Selective structured-output guard port from upstream #403/#409/#410. Step 8 adapts the retry behavior to its local extraction call. Existing dependency, configuration and codebook differences are intentional."
     }
-  }
+  },
+  "source_ref": "db123759fe21b194275d87d6ccc3b7c4f98a2055",
+  "source_repository": "TomiToivio/LaclauGPT-Multimodal-Analysis",
+  "sync_policy": "Frozen snapshot. Upstream is not a runtime dependency. Re-import only by pinning a new SHA and recording the diff; never by pulling a branch."
 }
