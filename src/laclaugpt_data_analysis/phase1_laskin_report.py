@@ -223,6 +223,7 @@ def generate_latest_reports(
     run_id: str,
     now: datetime | None = None,
 ) -> dict[str, Any]:
+    """Generate and persist Phase 1 periodic reports for AI26 on the Laskin node."""
     policy = load_ai26_runtime_policy()
     if settings.project_id != policy.study_id:
         raise ValueError(
@@ -317,6 +318,7 @@ def generate_latest_reports(
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    """CLI entry-point to generate and print the latest Phase 1 Laskin report."""
     parser = argparse.ArgumentParser(description="Generate the latest AI26 Phase 1 Laskin report")
     parser.add_argument("--run-id", default=os.environ.get("LACLAUGPT_RUN_ID", ""))
     args = parser.parse_args(argv)

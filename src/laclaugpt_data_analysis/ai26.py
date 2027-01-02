@@ -455,6 +455,7 @@ def _cmd_step(args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """Construct the AI26 CLI argument parser with pipeline subcommands."""
     parser = argparse.ArgumentParser(
         prog="python -m laclaugpt_data_analysis.ai26",
         description=(
@@ -515,6 +516,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """CLI entry-point for the AI26 pipeline review tool."""
     args = build_parser().parse_args(argv)
     return int(args.func(args))
 

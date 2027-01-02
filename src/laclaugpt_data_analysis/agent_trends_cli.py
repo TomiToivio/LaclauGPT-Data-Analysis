@@ -196,6 +196,7 @@ def _cmd_report_status(args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """Construct the argument parser with trends and report-status subcommands."""
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
@@ -231,6 +232,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """CLI entry-point for deterministic trend analysis of periodic summaries."""
     parser = build_parser()
     args = parser.parse_args(argv)
     return int(args.func(args))

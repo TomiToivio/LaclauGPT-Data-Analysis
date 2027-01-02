@@ -84,6 +84,7 @@ def _csv_env(name: str, default: tuple[str, ...]) -> tuple[str, ...]:
 
 @dataclass(frozen=True)
 class Settings:
+    """Runtime configuration loaded from the user's local data/ directory."""
     project_id: str = "ai26"
     profile: str = "local"
     machine: str = "laptop"
@@ -181,10 +182,12 @@ class Settings:
 
     @property
     def remote_enabled(self) -> bool:
+        """Return True when any remote backend (MongoDB/Redis/S3) is configured."""
         return any((self.mongo_url, self.redis_url, self.s3_endpoint_url, self.s3_bucket))
 
     @property
     def distributed_namespace(self) -> ProjectNamespace:
+        """Build a ProjectNamespace from these settings' configuration for distributed routing."""
         return ProjectNamespace(
             project_id=self.project_id,
             redis_prefix=self.redis_key_prefix,
