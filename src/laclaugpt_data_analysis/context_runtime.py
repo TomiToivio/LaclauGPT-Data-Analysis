@@ -37,6 +37,7 @@ class ContextSnapshot:
 
 
 def load_text_context(path: str | Path, *, kind: str, trust: str = "context") -> ContextItem:
+    """Load a local text or JSON file and produce a hashed ContextItem."""
     source = Path(path)
     raw = source.read_text(encoding="utf-8")
     if source.suffix.casefold() == ".json":

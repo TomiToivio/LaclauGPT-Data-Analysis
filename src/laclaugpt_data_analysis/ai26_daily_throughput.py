@@ -57,6 +57,7 @@ def daily_throughput(lines, day: date, *, timezone: str) -> dict:
 
 
 def main() -> None:
+    """Parse logs and emit daily throughput metrics for AI26."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--log", type=Path, required=True)
     parser.add_argument("--day", type=date.fromisoformat, required=True)

@@ -95,6 +95,7 @@ def _protocol(args):
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    """CLI entry-point to inspect Phase 1 protocol resources (policy / prompts)."""
     parser = argparse.ArgumentParser(
         description="Inspect canonical LaclauGPT Phase 1 protocol resources"
     )

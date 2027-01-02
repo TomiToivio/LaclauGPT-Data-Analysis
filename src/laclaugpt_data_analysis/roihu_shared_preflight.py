@@ -11,6 +11,7 @@ from .storage import mongo_client, redis_client
 
 
 def main() -> int:
+    """CLI entry-point for read-only preflight validation of the shared AI26 Roihu worker."""
     settings = load_settings()
     route = os.environ.get("LACLAUGPT_AI26_LIVE_ROUTE", "legacy")
     if route not in {"", "legacy", "text", "video-first"}:

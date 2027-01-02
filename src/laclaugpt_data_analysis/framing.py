@@ -17,6 +17,7 @@ from .discourse_network.models import EvidenceSpan, ValidationStatus
 
 
 class FrameKind(StrEnum):
+    """Categories of framing elements used in AI26 analysis pipelines."""
     PROBLEM = "problem_definition"
     CAUSE = "causal_attribution"
     EVALUATION = "normative_evaluation"
@@ -27,6 +28,7 @@ class FrameKind(StrEnum):
 
 
 class FrameElement(BaseModel):
+    """Single framed element: kind + evidence quote with validation status."""
     kind: FrameKind
     text: str
     evidence: EvidenceSpan
@@ -38,12 +40,14 @@ class FrameElement(BaseModel):
 
     @model_validator(mode="after")
     def require_grounded_text(self) -> "FrameElement":
+        """Validate that every frame element text has an associated evidence quote."""
         if self.text and not self.evidence.quote:
             raise ValueError("frame elements require an evidence quote")
         return self
 
 
 class FrameProposal(BaseModel):
+    """A complete frame proposal: statement ID, kind, elements, and optional reasoning."""
     frame_id: str
     statement_id: str
     source_record_id: str | None = None
@@ -59,6 +63,7 @@ class FrameProposal(BaseModel):
 
     @model_validator(mode="after")
     def require_elements(self) -> "FrameProposal":
+        """Validate that a frame proposal contains at least one grounded element."""
         if not self.elements:
             raise ValueError("a frame proposal must contain at least one grounded element")
         return self

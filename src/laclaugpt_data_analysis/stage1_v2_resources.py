@@ -21,6 +21,7 @@ STEP_IDS = {
 def render_stage1_v2(
     step: int, *, project_description: str, additional_context: str = ""
 ) -> tuple[str, dict]:
+    """Render a Stage 1 V2 system prompt with optional additional context injection."""
     if not project_description.strip():
         raise ValueError("project description is required")
     common = load_prompt("stage1.common", version="v2")
