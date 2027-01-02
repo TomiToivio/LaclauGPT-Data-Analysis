@@ -172,7 +172,7 @@ The [public projection](src/laclaugpt_data_analysis/exports/public_jsonl.py) is 
 AI (愛) - Don't Collapse The Wave Function!
 
 Optional DNA/SNA and other advanced methods are **not** part of the default runner. Read
-[`dna_statement_coding.py`](src/laclaugpt_data_analysis/dna_statement_coding.py) and
+[`dna_statement_coding/`](src/laclaugpt_data_analysis/dna_statement_coding/) and
 [`discourse_network/network.py`](src/laclaugpt_data_analysis/discourse_network/network.py) only when
 those methods are explicitly enabled.
 
