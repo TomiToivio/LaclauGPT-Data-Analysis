@@ -140,7 +140,9 @@ class RetrievalBackend(Protocol):
     def index_records(self, records: Sequence[CanonicalRecord]) -> int: ...
     def vector_search(
         self, query: str, filters: Mapping[str, Any] | None = None, *, top_k: int = 20
-    ) -> list[RetrievalItem]: ...
+    ) -> list[RetrievalItem]:
+        """Search by embedding similarity within indexed records."""
+        ...
     def graph_search(
         self,
         query: str,
@@ -148,7 +150,9 @@ class RetrievalBackend(Protocol):
         *,
         top_k: int = 20,
         depth: int = 2,
-    ) -> list[RetrievalItem]: ...
+    ) -> list[RetrievalItem]:
+        """Search via entity-relation graphs using BFS up to *depth* hops from matched nodes."""
+        ...
     def hybrid_search(
         self,
         query: str,
@@ -156,7 +160,9 @@ class RetrievalBackend(Protocol):
         *,
         top_k: int = 20,
         depth: int = 2,
-    ) -> list[RetrievalItem]: ...
+    ) -> list[RetrievalItem]:
+        """Combine vector similarity with graph traversal into a single ranked result set."""
+        ...
     def retrieve_context(
         self,
         query: str,
@@ -165,8 +171,11 @@ class RetrievalBackend(Protocol):
         top_k: int = 20,
         depth: int = 2,
         mode: str = "hybrid",
-    ) -> RetrievalContext: ...
-    def rebuild(self, records: Iterable[CanonicalRecord]) -> int: ...
+    ) -> RetrievalContext:
+        """Primary entry point — runs a retrieval operation with full audit metadata."""
+        ...
+    def rebuild(self, records: Iterable[CanonicalRecord]) -> int:
+        """Re-index all records from scratch, replacing previous contents entirely."""
 
 
 class NullRetrievalBackend:
@@ -179,33 +188,40 @@ class NullRetrievalBackend:
     embedding_model = ""
 
     def healthcheck(self) -> bool:
+        """Always healthy — the disabled backend never fails."""
         return True
 
     def index_records(self, records: Sequence[CanonicalRecord]) -> int:
+        """No-op: ignore records and return zero since nothing is indexed."""
         del records
         return 0
 
     def vector_search(self, query: str, filters=None, *, top_k: int = 20):
+        """No-op: return an empty list regardless of query or filters."""
         del query, filters, top_k
         return []
 
     def graph_search(self, query: str, filters=None, *, top_k: int = 20, depth: int = 2):
+        """No-op: return an empty list regardless of query parameters."""
         del query, filters, top_k, depth
         return []
 
     def hybrid_search(self, query: str, filters=None, *, top_k: int = 20, depth: int = 2):
+        """No-op: return an empty list regardless of query parameters."""
         del query, filters, top_k, depth
         return []
 
     def retrieve_context(
         self, query: str, filters=None, *, top_k: int = 20, depth: int = 2, mode: str = "none"
     ) -> RetrievalContext:
+        """Return a disabled context with empty results and status="disabled"."""
         del query, top_k, depth, mode
         return _context(
             [], method="none", filters=filters or {}, embedding_model="", status="disabled"
         )
 
     def rebuild(self, records: Iterable[CanonicalRecord]) -> int:
+        """No-op: ignore all records and return zero."""
         del records
         return 0
 
