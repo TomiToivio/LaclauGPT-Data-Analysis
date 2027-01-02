@@ -1,9 +1,15 @@
 """Review-only structured projection of the Stage 2 narrative; no live writes."""
 from typing import Literal
+
 from pydantic import Field
+
 from .step_1_discourse_theory import (
-    StrictModel, InputRecord, DiscourseAnalysis, validate_analysis,
+    DiscourseAnalysis,
+    InputRecord,
+    StrictModel,
+    validate_analysis,
 )
+
 
 class DemandAssessment(StrictModel):
     demand_id: str
