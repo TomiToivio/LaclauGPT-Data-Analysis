@@ -189,10 +189,17 @@ extend-exclude = [
 select = ["E", "F", "I", "UP", "B"]
 # Keep currently valid Python 3.11 spellings stable across Ruff releases.
 # These can be removed once the minimum Python version and legacy DNA code are modernized together.
-ignore = ["E501", "UP017", "UP035", "UP037"]
+# UP038 stays ignored for the same reason and because the vendored EP24 snapshots
+# (pipelines/ep24*/src) use tuple isinstance calls and must stay byte-identical.
+ignore = ["E501", "UP017", "UP035", "UP037", "UP038"]
 
 [tool.ruff.lint.per-file-ignores]
 "src/laclaugpt_data_analysis/rag.py" = ["I001"]
+# Vendored EP24 snapshots are imported from Multimodal-Analysis and must stay
+# byte-identical to docs/EP24_SOURCE_INVENTORY.json, so their lint findings are
+# not actionable here.
+"src/laclaugpt_data_analysis/pipelines/ep24/**" = ["ALL"]
+"src/laclaugpt_data_analysis/pipelines/ep24_legacy/**" = ["ALL"]
 
 [tool.coverage.run]
 source = ["laclaugpt_data_analysis"]
