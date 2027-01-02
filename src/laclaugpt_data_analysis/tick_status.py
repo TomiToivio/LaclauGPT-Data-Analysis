@@ -100,6 +100,7 @@ def consecutive_non_success(rows: list[dict[str, Any]]) -> int:
 
 
 def summarize(path: Path | str, *, threshold: int = 3, limit: int = 50) -> dict[str, Any]:
+    """Summarize the latest tick outcomes with consecutive-failure streak and counts."""
     rows = tail(path, limit)
     streak = consecutive_non_success(rows)
     counts: dict[str, int] = {}
@@ -118,8 +119,8 @@ def summarize(path: Path | str, *, threshold: int = 3, limit: int = 50) -> dict[
 
 
 def main(argv: list[str] | None = None) -> int:
+    """CLI entry-point for tick status: record an outcome or print a summary."""
     parser = argparse.ArgumentParser(prog="laclaugpt-tick-status", description=__doc__)
-    parser.add_argument("action", choices=("record", "summary"))
     parser.add_argument("--path", type=Path, default=None)
     parser.add_argument("--outcome", choices=OUTCOMES)
     parser.add_argument("--exit-code", type=int, default=0)

@@ -68,6 +68,7 @@ def _jsonable(value: Any) -> Any:
 
 @dataclass(frozen=True)
 class EffectiveRunConfig:
+    """Resolved run configuration: project, arena, machine and execution from resolved runtime config."""
     project: str
     arena: str
     machine: str
@@ -168,6 +169,7 @@ def compose_run_config_from_files(
     execution_path: str | Path | None = None,
     overrides: Mapping[str, Any] | None = None,
 ) -> EffectiveRunConfig:
+    """Load and merge project/arena/machine/execution config files into a single EffectiveRunConfig."""
     paths = {
         "project": Path(project_path),
         "arena": Path(arena_path) if arena_path else None,
