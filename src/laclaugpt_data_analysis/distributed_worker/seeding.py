@@ -99,6 +99,96 @@ def _accepts_keyword(func: Any, name: str) -> bool:
     return any(parameter.kind is inspect.Parameter.VAR_KEYWORD for parameter in parameters.values())
 
 
+def _task_and_route(
+    binding: WorkerBinding,
+    handoff: MongoCollectionHandoff,
+    queue: TaskQueue,
+    envelope: dict[str, Any],
+) -> tuple[Any, Any]:
+    """Build the task for one handoff and resolve its modality route.
+
+    Raises KeyError, TypeError or ValueError for a handoff that cannot become a task;
+    the caller quarantines it rather than letting one malformed row stop the pass (#382).
+    """
+    task = binding.task_from_handoff(envelope)
+    if (
+        tiktok_pilot.pilot_run(getattr(task, "run_id", ""))
+        or envelope.get("collection_id") == tiktok_pilot.SAMPLE
+    ):
+        if not tiktok_pilot.pilot_run(getattr(task, "run_id", "")):
+            raise ValueError("Pilot cannot enter the normal queue")
+        record = handoff.resolve(task.record_ref)
+        if not tiktok_pilot.is_pilot(record):
+            raise ValueError("Non-pilot record in pilot queue")
+    route = None
+    if isinstance(queue, ModalityQueue):
+        try:
+            route = queue.resolve_route(task)
+        except (KeyError, TypeError, ValueError):
+            raise ValueError("invalid or unsupported canonical live record") from None
+    return task, route
+
+
+def _record_rejection(
+    rejected: list[dict[str, str]] | None,
+    envelope: dict[str, Any],
+    exc: Exception,
+    sequence: int,
+) -> None:
+    """Name one rejected handoff: append it, and log the first few individually."""
+    record = {
+        "handoff_key": str(envelope.get("handoff_key") or ""),
+        "run_id": str(envelope.get("run_id") or ""),
+        "reason": f"{type(exc).__name__}: {exc}",
+    }
+    if rejected is not None:
+        rejected.append(record)
+    if sequence <= _REJECTION_DETAIL_LIMIT:
+        logger.warning(
+            "AI26 handoff quarantined at seed: handoff_key=%s reason=%s "
+            "(it stays ready upstream and is retried next cycle)",
+            record["handoff_key"] or "<missing>",
+            record["reason"],
+        )
+
+
+def _skip_disposition(
+    handoff: MongoCollectionHandoff,
+    durable_store: DurableTaskStore,
+    task: Any,
+    *,
+    fingerprint: str,
+    counts: dict[str, Any],
+) -> str | None:
+    """Why this valid task is not published in this pass, or None when it is new work.
+
+    The disposition keys are the ones ``seed_disposition`` reads to explain an empty pass.
+    """
+    ledger = getattr(handoff, "relevance", None)
+    if getattr(handoff, "step0_required", False) and ledger is not None and ledger.excluded(task):
+        return "non_relevant"
+    if durable_store.has_result(task.idempotency_key, fingerprint):
+        return "already_analyzed"
+    deferral = getattr(durable_store, "has_capacity_deferral", None)
+    if deferral is not None and deferral(task.idempotency_key, within_minutes=backoff_minutes()):
+        return "capacity_deferred"
+    if durable_store.has_terminal_failure(task.idempotency_key):
+        rearmed = _maybe_rearm_terminal_failure_for_higher_budget(
+            durable_store, task.idempotency_key
+        )
+        if rearmed:
+            counts["rearmed"] += rearmed
+            logger.info(
+                "Automatically re-armed %s terminal truncation failure record(s) "
+                "for %s during seed after structured-output ceiling increase",
+                rearmed,
+                task.idempotency_key,
+            )
+        if durable_store.has_terminal_failure(task.idempotency_key):
+            return "terminal_failure"
+    return None
+
+
 def seed_ready_tasks(
     binding: WorkerBinding,
     handoff: MongoCollectionHandoff,
@@ -172,74 +262,18 @@ def seed_ready_tasks(
         def publish_envelope(envelope: dict[str, Any], *, backfill: bool) -> bool:
             """Publish one handoff if it is genuinely new work. Returns True when published."""
             nonlocal rejections
-            route = None
             try:
-                task = binding.task_from_handoff(envelope)
-                if (
-                    tiktok_pilot.pilot_run(getattr(task, "run_id", ""))
-                    or envelope.get("collection_id") == tiktok_pilot.SAMPLE
-                ):
-                    if not tiktok_pilot.pilot_run(getattr(task, "run_id", "")):
-                        raise ValueError("Pilot cannot enter the normal queue")
-                    record = handoff.resolve(task.record_ref)
-                    if not tiktok_pilot.is_pilot(record):
-                        raise ValueError("Non-pilot record in pilot queue")
-                if isinstance(queue, ModalityQueue):
-                    try:
-                        route = queue.resolve_route(task)
-                    except (KeyError, TypeError, ValueError):
-                        raise ValueError("invalid or unsupported canonical live record") from None
+                task, route = _task_and_route(binding, handoff, queue, envelope)
             except (KeyError, TypeError, ValueError) as exc:
                 rejections += 1
-                record = {
-                    "handoff_key": str(envelope.get("handoff_key") or ""),
-                    "run_id": str(envelope.get("run_id") or ""),
-                    "reason": f"{type(exc).__name__}: {exc}",
-                }
-                if rejected is not None:
-                    rejected.append(record)
-                if rejections <= _REJECTION_DETAIL_LIMIT:
-                    logger.warning(
-                        "AI26 handoff quarantined at seed: handoff_key=%s reason=%s "
-                        "(it stays ready upstream and is retried next cycle)",
-                        record["handoff_key"] or "<missing>",
-                        record["reason"],
-                    )
+                _record_rejection(rejected, envelope, exc, rejections)
                 return False
-            ledger = getattr(handoff, "relevance", None)
-            if (
-                getattr(handoff, "step0_required", False)
-                and ledger is not None
-                and ledger.excluded(task)
-            ):
-                counts["non_relevant"] = counts.get("non_relevant", 0) + 1
+            disposition = _skip_disposition(
+                handoff, durable_store, task, fingerprint=fingerprint, counts=counts
+            )
+            if disposition is not None:
+                counts[disposition] = counts.get(disposition, 0) + 1
                 return False
-            if durable_store.has_result(task.idempotency_key, fingerprint):
-                counts["already_analyzed"] += 1
-                return False
-            deferral = getattr(durable_store, "has_capacity_deferral", None)
-            if deferral is not None and deferral(
-                task.idempotency_key, within_minutes=backoff_minutes()
-            ):
-                # #569: the provider refused this document recently; paying the scheduler timeout again
-                # this cycle would starve every other task in the ready set.
-                counts["capacity_deferred"] += 1
-                return False
-            if durable_store.has_terminal_failure(task.idempotency_key):
-                rearmed = _maybe_rearm_terminal_failure_for_higher_budget(
-                    durable_store, task.idempotency_key
-                )
-                if rearmed:
-                    counts["rearmed"] += rearmed
-                    logger.info(
-                        "Automatically re-armed %s terminal truncation failure record(s) "
-                        "for %s during seed after structured-output ceiling increase",
-                        rearmed,
-                        task.idempotency_key,
-                    )
-                if durable_store.has_terminal_failure(task.idempotency_key):
-                    counts["terminal_failure"] += 1
-                    return False
             if isinstance(queue, ModalityQueue):
                 queue.publish_routed(task, route)
             else:
