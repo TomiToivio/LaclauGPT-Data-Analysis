@@ -38,7 +38,7 @@ A cron wrapper can therefore surface an ongoing outage without parsing English.
 - **That the provider is healthy now.** The journal records what happened when a cycle ran; it cannot see the
   GPU between cycles. A `0` exit means "the last cycle completed", not "capacity is available".
 - **How many tasks completed per day.** That is
-  [`ai26_daily_throughput`](../../src/laclaugpt_data_analysis/ai26_daily_throughput.py), which counts worker
+  [`ai26_daily_throughput`](../src/laclaugpt_data_analysis/ai26_daily_throughput.py), which counts worker
   summaries; the two answer different questions and are meant to be read together — throughput for the day's
   output, this report for why a day's output is zero.
 - **That the park should be lifted.** Per the study owner's decision of 2026-11-26 the worker keeps
