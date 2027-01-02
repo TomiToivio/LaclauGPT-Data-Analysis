@@ -52,6 +52,7 @@ def role_label(role: str) -> str:
 
 
 class Operation(StrEnum):
+    """Task operation codes for the agent transport contract."""
     RETRIEVE = "rag.retrieve"
     ANSWER = "research.answer"
     DISCOVER = "collection.discover"
@@ -63,10 +64,12 @@ class Operation(StrEnum):
 
 
 class Contract(BaseModel):
+    """Frozen base model for all agent transport contract documents."""
     model_config = ConfigDict(extra="forbid", frozen=True)
 
 
 class Request(Contract):
+    """Agent task request with idempotent deduplication, priority and ttl."""
     contract_version: Literal["ai26-agents-v1"] = VERSION
     project_id: Literal["ai26"] = "ai26"
     task_id: str = Field(pattern=r"^[a-zA-Z0-9._:-]{1,128}$")
@@ -124,6 +127,7 @@ class Request(Contract):
 
 
 class Worker(Contract):
+    """Worker registration heartbeat with instance identity, priority and claim capacity."""
     contract_version: Literal["ai26-agents-v1"] = VERSION
     project_id: Literal["ai26"] = "ai26"
     instance_id: str = Field(pattern=r"^[a-zA-Z0-9._:-]{1,128}$")
@@ -150,6 +154,7 @@ class Worker(Contract):
 
 
 class Decision(Contract):
+    """Agent dispatch decision: available/busy/offline/expired with optional worker assignment."""
     status: Literal["available", "busy", "offline", "expired"]
     worker_id: str | None = None
 
