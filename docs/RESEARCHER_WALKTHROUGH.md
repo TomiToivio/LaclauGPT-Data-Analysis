@@ -23,7 +23,7 @@ A canonical AI26 record (`src/laclaugpt_data_analysis/canonical.py`) is one docu
 ## Before step 1, if it is switched on: the relevance gate
 
 `src/laclaugpt_data_analysis/relevance_gate.py`, wired into the worker by
-`src/laclaugpt_data_analysis/distributed_worker.py`.
+`src/laclaugpt_data_analysis/distributed_worker/handler.py`.
 
 Off by default. When enabled it decides whether a collected item contains enough AI discourse to be worth the
 model passes at all. It is a gate, not an analysis: a record it refuses is not analysed, and the refusal is

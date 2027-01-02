@@ -4,6 +4,7 @@ from types import SimpleNamespace
 
 from laclaugpt_data_analysis import distributed_worker
 from laclaugpt_data_analysis.canonical_pipeline import PipelineContext
+from laclaugpt_data_analysis.distributed_worker import handler as worker_handler
 
 
 def test_handler_isolates_mutable_context_between_records(monkeypatch):
@@ -22,7 +23,7 @@ def test_handler_isolates_mutable_context_between_records(monkeypatch):
         context.project_config["nested"]["sample"] = record.source_url
         return SimpleNamespace(model_dump=lambda **_: {"source_url": record.source_url})
 
-    monkeypatch.setattr(distributed_worker, "run_canonical_pipeline", analyze)
+    monkeypatch.setattr(worker_handler, "run_canonical_pipeline", analyze)
     handler = object.__new__(distributed_worker.AI26Handler)
     handler.context = shared
     # The handler reads the record's source metadata to decide the run namespace (#650), so the

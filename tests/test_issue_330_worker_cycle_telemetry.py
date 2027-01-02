@@ -25,7 +25,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-WORKER = "src/laclaugpt_data_analysis/distributed_worker.py"
+WORKER = "src/laclaugpt_data_analysis/distributed_worker/cli.py"
 
 
 def read(relative: str) -> str:
@@ -35,7 +35,7 @@ def read(relative: str) -> str:
 def test_worker_main_installs_logging_before_running_a_cycle() -> None:
     """``main`` must configure logging at the entrypoint, not leave it to luck."""
     source = read(WORKER)
-    assert "from .debug_mode import configure_logging" in source
+    assert "from ..debug_mode import configure_logging" in source
     main_body = source.split("def main(", 1)[1]
     assert "configure_logging()" in main_body, (
         "distributed_worker.main must install the debug-mode logging handler so "

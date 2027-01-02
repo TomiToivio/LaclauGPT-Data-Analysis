@@ -37,7 +37,7 @@ def test_every_active_stage_file_named_in_the_map_exists() -> None:
         "src/laclaugpt_data_analysis/stages/postprocess.py",
         "src/laclaugpt_data_analysis/stages/graph.py",
         "src/laclaugpt_data_analysis/relevance_gate.py",
-        "src/laclaugpt_data_analysis/distributed_worker.py",
+        "src/laclaugpt_data_analysis/distributed_worker/handler.py",
     }
 
     for relative in expected:
