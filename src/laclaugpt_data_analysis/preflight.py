@@ -282,6 +282,7 @@ def preflight_report() -> dict[str, Any]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Main entry-point for the preflight validation tool."""
     argv = list(argv or [])
     strict = "--strict" in argv
     try:

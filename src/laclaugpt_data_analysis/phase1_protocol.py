@@ -343,6 +343,7 @@ def validate_codebook(codebook: Mapping[str, Any]) -> None:
 
 @dataclass(frozen=True)
 class Phase1Protocol:
+    """Analysis protocol for Phase 1: config, codebooks, schema and study metadata."""
     config: Mapping[str, Any]
     codebooks: tuple[Mapping[str, Any], ...]
     config_hash: str

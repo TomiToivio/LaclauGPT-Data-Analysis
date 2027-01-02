@@ -46,4 +46,5 @@ def role_label(role: str) -> str:
 
 
 def is_known_role(role: str) -> bool:
+    """Check whether a string maps to one of the defined agent role labels."""
     return role in AGENT_ROLE_LABELS

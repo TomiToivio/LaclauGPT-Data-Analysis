@@ -21,6 +21,7 @@ from .canonical import (
 
 
 class UnsupportedSchemaVersion(ValueError):
+    """Raised when a document references a schema version the pipeline does not support."""
     pass
 
 

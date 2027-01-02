@@ -84,6 +84,7 @@ def _posting(row, kind):
     source = source if isinstance(source, dict) else {}
 
     def first(*keys):
+        """Return the first non-empty value from a list of possible keys."""
         return next((v for k in keys if (v := _text(row.get(k.casefold())))), "")
 
     language = (

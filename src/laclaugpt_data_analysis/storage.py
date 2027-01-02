@@ -295,6 +295,7 @@ def _s3_max_attempts() -> int:
 
 
 class S3ArtifactStore:
+    """S3-backed artifact store for study outputs and analysis results."""
     def __init__(
         self,
         bucket: str,

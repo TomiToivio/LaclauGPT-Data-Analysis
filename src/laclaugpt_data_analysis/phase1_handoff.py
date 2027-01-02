@@ -39,6 +39,7 @@ def write_visualization_jsonl(
     path: str | Path,
     records: Iterable[CanonicalRecord],
 ) -> None:
+    """Write analysis results from canonical records into a flat JSONL file for visualization dashboards."""
     destination = Path(path)
     destination.parent.mkdir(parents=True, exist_ok=True)
     with destination.open("w", encoding="utf-8") as handle:

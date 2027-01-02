@@ -13,6 +13,7 @@ from .formation_vocabulary import is_countable_formation
 
 
 class DailyReport(BaseModel):
+    """Summary of daily AI26 pipeline throughput with record counts and success rates."""
     report_date: str
     title: str
     markdown: str

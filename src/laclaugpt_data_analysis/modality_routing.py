@@ -48,6 +48,7 @@ def _materialized(media: MediaReference) -> bool:
 
 @dataclass(frozen=True)
 class ModalityPlan:
+    """Routing plan for which modality (text, image, audio, video) the AI26 study needs."""
     has_text: bool
     has_image: bool
     has_video: bool

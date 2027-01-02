@@ -31,6 +31,7 @@ PHASE1_RUNTIME_VERSION = "phase1-text-v1"
 
 @dataclass(frozen=True)
 class Phase1TextConfig:
+    """Whether text/discourse analysis is enabled for the current AI26 study phase."""
     enabled: bool = False
     discourse_enabled: bool = False
     ep24_frame_analysis_enabled: bool = False

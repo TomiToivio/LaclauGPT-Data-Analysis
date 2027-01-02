@@ -72,6 +72,7 @@ class WindowStats:
 
 @dataclass(frozen=True, slots=True)
 class LabelTrend:
+    """One label's trend statistics: count changes between two snapshot periods."""
     label: str
     current_count: int
     baseline_count: int

@@ -94,7 +94,8 @@ class GeocodeResult(Model):
 class Geocoder(Protocol):
     """Protocol for location-name-to-geo-coordinate resolution services."""
 
-    def geocode(self, name: str) -> GeocodeResult | None: ...
+    def geocode(self, name: str) -> GeocodeResult | None:
+        """Look up a place name in the study's geocoding tables."""
 
 
 def _summary_event_candidates(record: CanonicalRecord) -> list[dict[str, Any]]:

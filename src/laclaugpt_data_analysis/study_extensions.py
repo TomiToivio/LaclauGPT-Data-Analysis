@@ -15,6 +15,7 @@ Verdict = Literal["yes", "no", "uncertain", "not_yet_assessed"]
 
 
 class Contract(BaseModel):
+    """Study contract specification with model, version and schema fields."""
     model_config = ConfigDict(extra="forbid", frozen=True)
 
 

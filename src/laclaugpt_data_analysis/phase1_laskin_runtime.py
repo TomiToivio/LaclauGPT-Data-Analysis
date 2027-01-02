@@ -35,6 +35,7 @@ _REPORT_DIMENSIONS = (
 
 @dataclass(frozen=True, slots=True)
 class AI26RuntimePolicy:
+    """AI26 study runtime policy: study ID, phase, project name and execution mode for local analysis."""
     study_id: str
     phase: str
     date_after: str | None
