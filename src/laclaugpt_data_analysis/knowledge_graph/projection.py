@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 from collections.abc import Mapping
+from dataclasses import dataclass
 from typing import Any, Sequence
 
 from ..canonical import CanonicalRecord
@@ -58,63 +59,65 @@ def _prov(
     )
 
 
-def project_laclau_record(
-    record: CanonicalRecord,
-    *,
-    project_id: str,
-    base_uri: str = DEFAULT_RESOURCE_BASE,
-    run_id: str | None = None,
-) -> AnalyticalGraph:
-    """Project current canonical Laclau analysis into the common graph contract."""
-    run_key = run_id or f"laclau:{record.source_url}:{record.schema_version}"
-    source_id = f"source:{record.source_url}"
-    provenance_by_id = {item.provenance_id: item for item in record.provenance}
-    graph = AnalyticalGraph(
-        project_id=project_id,
-        base_uri=base_uri,
-        metadata={"projection": "laclau", "canonical_schema_version": record.schema_version},
-    )
-    graph.nodes.append(
+@dataclass
+class _LaclauProjection:
+    """One Laclau record being projected: the record, its graph and every identifier it shares."""
+
+    record: CanonicalRecord
+    graph: AnalyticalGraph
+    project_id: str
+    base_uri: str
+    run_key: str
+    source_id: str
+    provenance_by_id: dict[str, Any]
+
+
+def _project_source_node(p: _LaclauProjection) -> None:
+    """Add the source node: the empirical anchor every Laclau claim is about."""
+    p.graph.nodes.append(
         GraphNode(
-            id=source_id,
-            uri=stable_uri(base_uri, project_id, "source", record.source_url),
+            id=p.source_id,
+            uri=stable_uri(p.base_uri, p.project_id, "source", p.record.source_url),
             kind="source",
             layer="source",
-            label=record.content.title or record.source_url,
+            label=p.record.content.title or p.record.source_url,
             assertion_kind="empirical",
             properties={
-                "platform": record.source.platform,
-                "language": record.content.language or record.source.language,
-                "region": record.source.region if hasattr(record.source, "region") else None,
-                "country": record.source.country,
-                "created_at": record.source.created_at.isoformat()
-                if record.source.created_at
+                "platform": p.record.source.platform,
+                "language": p.record.content.language or p.record.source.language,
+                "region": p.record.source.region if hasattr(p.record.source, "region") else None,
+                "country": p.record.source.country,
+                "created_at": p.record.source.created_at.isoformat()
+                if p.record.source.created_at
                 else None,
             },
             provenance=_prov(
-                source_id=source_id,
-                source_url=record.source_url,
-                run_id=run_key,
+                source_id=p.source_id,
+                source_url=p.record.source_url,
+                run_id=p.run_key,
                 provenance_id=None,
                 method="collection-source",
             ),
         )
     )
 
+
+def _project_object_nodes(p: _LaclauProjection) -> None:
+    """Add one node per analytical object, with its provenance, review state and evidence."""
     object_groups = {
-        "actor": record.analysis.entities,
-        "theme": record.analysis.themes,
-        "formation": record.analysis.formations,
-        "signifier": record.analysis.signifiers,
-        "nodal-point": record.analysis.nodal_points,
-        "floating-signifier": record.analysis.floating_signifiers,
-        "empty-signifier": record.analysis.empty_signifier_candidates,
-        "imaginary": record.analysis.imaginaries,
-        "collective-subject": record.analysis.collective_subjects,
+        "actor": p.record.analysis.entities,
+        "theme": p.record.analysis.themes,
+        "formation": p.record.analysis.formations,
+        "signifier": p.record.analysis.signifiers,
+        "nodal-point": p.record.analysis.nodal_points,
+        "floating-signifier": p.record.analysis.floating_signifiers,
+        "empty-signifier": p.record.analysis.empty_signifier_candidates,
+        "imaginary": p.record.analysis.imaginaries,
+        "collective-subject": p.record.analysis.collective_subjects,
         # Legacy view of the same objects, for records analysed before #452.
-        "other": record.analysis.them,
-        "frontier": record.analysis.frontier,
-        "affect": record.analysis.affects,
+        "other": p.record.analysis.them,
+        "frontier": p.record.analysis.frontier,
+        "affect": p.record.analysis.affects,
     }
     for kind, objects in object_groups.items():
         for obj in objects:
@@ -122,13 +125,13 @@ def project_laclau_record(
             label = getattr(obj, "label", None)
             prov_id = getattr(obj, "provenance_id", None)
             evidence_ids = list(getattr(obj, "evidence_ids", []))
-            raw_prov = provenance_by_id.get(prov_id)
+            raw_prov = p.provenance_by_id.get(prov_id)
             node_uri = (
-                canonical_actor_uri(base_uri, project_id, object_id)
+                canonical_actor_uri(p.base_uri, p.project_id, object_id)
                 if kind == "actor"
-                else canonical_concept_uri(base_uri, project_id, object_id)
+                else canonical_concept_uri(p.base_uri, p.project_id, object_id)
             )
-            graph.nodes.append(
+            p.graph.nodes.append(
                 GraphNode(
                     id=object_id,
                     uri=node_uri,
@@ -142,50 +145,52 @@ def project_laclau_record(
                         "uncertainty": getattr(obj, "uncertainty", None),
                     },
                     provenance=_prov(
-                        source_id=source_id,
-                        source_url=record.source_url,
-                        run_id=run_key,
+                        source_id=p.source_id,
+                        source_url=p.record.source_url,
+                        run_id=p.run_key,
                         provenance_id=prov_id,
                         method=raw_prov.method if raw_prov else "laclau-discourse-analysis",
                         model=raw_prov.model if raw_prov else None,
-                        codebook_refs=record.analysis.codebook_refs,
+                        codebook_refs=p.record.analysis.codebook_refs,
                         evidence_ids=evidence_ids,
                         transformation="canonical-record-to-knowledge-graph",
                     ),
                 )
             )
 
-    known_nodes = {node.id for node in graph.nodes}
+
+def _project_relations(p: _LaclauProjection, known_nodes: set[str]) -> None:
+    """Add relation edges; endpoints that name no known node get a reference placeholder first."""
     relations = (
-        list(record.analysis.relations)
-        + list(record.analysis.antagonisms)
-        + list(record.analysis.actor_entity_relations)
+        list(p.record.analysis.relations)
+        + list(p.record.analysis.antagonisms)
+        + list(p.record.analysis.actor_entity_relations)
     )
     for relation in relations:
         for endpoint in (relation.source_ref, relation.target_ref):
             if endpoint not in known_nodes:
-                graph.nodes.append(
+                p.graph.nodes.append(
                     GraphNode(
                         id=endpoint,
-                        uri=canonical_concept_uri(base_uri, project_id, endpoint),
+                        uri=canonical_concept_uri(p.base_uri, p.project_id, endpoint),
                         kind="reference",
                         layer="laclau",
                         assertion_kind="coded",
                         provenance=_prov(
-                            source_id=source_id,
-                            source_url=record.source_url,
-                            run_id=run_key,
+                            source_id=p.source_id,
+                            source_url=p.record.source_url,
+                            run_id=p.run_key,
                             provenance_id=relation.provenance_id,
                             method="laclau-reference-placeholder",
                         ),
                     )
                 )
                 known_nodes.add(endpoint)
-        raw_prov = provenance_by_id.get(relation.provenance_id)
-        graph.edges.append(
+        raw_prov = p.provenance_by_id.get(relation.provenance_id)
+        p.graph.edges.append(
             GraphEdge(
                 id=relation.relation_id,
-                uri=_edge_uri(base_uri, project_id, "laclau", relation.relation_id),
+                uri=_edge_uri(p.base_uri, p.project_id, "laclau", relation.relation_id),
                 source=relation.source_ref,
                 target=relation.target_ref,
                 kind=relation.relation_type,
@@ -193,33 +198,38 @@ def project_laclau_record(
                 assertion_kind="coded",
                 properties={"review_status": relation.review_status},
                 provenance=_prov(
-                    source_id=source_id,
-                    source_url=record.source_url,
-                    run_id=run_key,
+                    source_id=p.source_id,
+                    source_url=p.record.source_url,
+                    run_id=p.run_key,
                     provenance_id=relation.provenance_id,
                     method=raw_prov.method if raw_prov else "laclau-discourse-analysis",
                     model=raw_prov.model if raw_prov else None,
-                    codebook_refs=record.analysis.codebook_refs,
+                    codebook_refs=p.record.analysis.codebook_refs,
                     evidence_ids=relation.evidence_ids,
                     transformation="canonical-relation-to-knowledge-graph",
                 ),
             )
         )
 
-    for chain in list(record.analysis.equivalence_chains) + list(record.analysis.difference_chains):
+
+def _project_chains(p: _LaclauProjection, known_nodes: set[str]) -> None:
+    """Add equivalence and difference chains with their members and membership edges."""
+    for chain in list(p.record.analysis.equivalence_chains) + list(
+        p.record.analysis.difference_chains
+    ):
         chain_node_id = f"chain:{chain.chain_id}"
-        graph.nodes.append(
+        p.graph.nodes.append(
             GraphNode(
                 id=chain_node_id,
-                uri=stable_uri(base_uri, project_id, "chain", chain.chain_id),
+                uri=stable_uri(p.base_uri, p.project_id, "chain", chain.chain_id),
                 kind=f"{chain.chain_type}-chain",
                 layer="laclau",
                 assertion_kind="coded",
                 properties={"review_status": chain.review_status},
                 provenance=_prov(
-                    source_id=source_id,
-                    source_url=record.source_url,
-                    run_id=run_key,
+                    source_id=p.source_id,
+                    source_url=p.record.source_url,
+                    run_id=p.run_key,
                     provenance_id=chain.provenance_id,
                     method="laclau-discourse-analysis",
                     evidence_ids=chain.evidence_ids,
@@ -229,16 +239,16 @@ def project_laclau_record(
         )
         for index, member in enumerate(chain.member_refs):
             if member not in known_nodes:
-                graph.nodes.append(
+                p.graph.nodes.append(
                     GraphNode(
                         id=member,
-                        uri=canonical_concept_uri(base_uri, project_id, member),
+                        uri=canonical_concept_uri(p.base_uri, p.project_id, member),
                         kind="reference",
                         layer="laclau",
                         provenance=_prov(
-                            source_id=source_id,
-                            source_url=record.source_url,
-                            run_id=run_key,
+                            source_id=p.source_id,
+                            source_url=p.record.source_url,
+                            run_id=p.run_key,
                             provenance_id=chain.provenance_id,
                             method="laclau-reference-placeholder",
                         ),
@@ -246,10 +256,10 @@ def project_laclau_record(
                 )
                 known_nodes.add(member)
             edge_id = f"{chain.chain_id}:{index}:{member}"
-            graph.edges.append(
+            p.graph.edges.append(
                 GraphEdge(
                     id=edge_id,
-                    uri=_edge_uri(base_uri, project_id, "chain-member", edge_id),
+                    uri=_edge_uri(p.base_uri, p.project_id, "chain-member", edge_id),
                     source=chain_node_id,
                     target=member,
                     kind="has-member",
@@ -258,9 +268,9 @@ def project_laclau_record(
                     assertion_kind="coded",
                     properties={"position": index, "chain_type": chain.chain_type},
                     provenance=_prov(
-                        source_id=source_id,
-                        source_url=record.source_url,
-                        run_id=run_key,
+                        source_id=p.source_id,
+                        source_url=p.record.source_url,
+                        run_id=p.run_key,
                         provenance_id=chain.provenance_id,
                         method="laclau-discourse-analysis",
                         evidence_ids=chain.evidence_ids,
@@ -268,6 +278,37 @@ def project_laclau_record(
                     ),
                 )
             )
+
+
+def project_laclau_record(
+    record: CanonicalRecord,
+    *,
+    project_id: str,
+    base_uri: str = DEFAULT_RESOURCE_BASE,
+    run_id: str | None = None,
+) -> AnalyticalGraph:
+    """Project current canonical Laclau analysis into the common graph contract."""
+    run_key = run_id or f"laclau:{record.source_url}:{record.schema_version}"
+    source_id = f"source:{record.source_url}"
+    graph = AnalyticalGraph(
+        project_id=project_id,
+        base_uri=base_uri,
+        metadata={"projection": "laclau", "canonical_schema_version": record.schema_version},
+    )
+    p = _LaclauProjection(
+        record=record,
+        graph=graph,
+        project_id=project_id,
+        base_uri=base_uri,
+        run_key=run_key,
+        source_id=source_id,
+        provenance_by_id={item.provenance_id: item for item in record.provenance},
+    )
+    _project_source_node(p)
+    _project_object_nodes(p)
+    known_nodes = {node.id for node in graph.nodes}
+    _project_relations(p, known_nodes)
+    _project_chains(p, known_nodes)
     graph.validate_references()
     return graph
 
