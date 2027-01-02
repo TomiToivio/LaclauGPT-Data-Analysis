@@ -87,6 +87,7 @@ class Request(Contract):
 
     @model_validator(mode="after")
     def delegation_depth(self) -> Request:
+        """Validate that parent_task_id and depth agree, preventing self-delegation."""
         if bool(self.parent_task_id) != bool(self.depth):
             raise ValueError("parent and delegation depth must agree")
         if self.parent_task_id == self.task_id:
@@ -142,6 +143,7 @@ class Worker(Contract):
 
     @model_validator(mode="after")
     def valid_capacity(self) -> Worker:
+        """Ensure in-flight work does not exceed declared capacity."""
         if self.in_flight > self.capacity:
             raise ValueError("in-flight work exceeds capacity")
         return self
@@ -185,6 +187,7 @@ def choose_worker(request: Request, workers: list[Worker], now: datetime) -> Dec
 
 
 def fallback(operation: Operation, *, scheduled: bool = False) -> str:
+    """Return a human-readable fallback label for operations that cannot be dispatched right now."""
     if operation == Operation.RETRIEVE:
         return "direct_rag"
     if scheduled or operation in {Operation.DISCOVER, Operation.SUBMIT_URLS}:
@@ -193,4 +196,5 @@ def fallback(operation: Operation, *, scheduled: bool = False) -> str:
 
 
 def utcnow() -> datetime:
+    """Return the current UTC timestamp as an aware datetime."""
     return datetime.now(UTC)
