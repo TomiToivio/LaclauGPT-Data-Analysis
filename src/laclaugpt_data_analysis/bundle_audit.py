@@ -15,6 +15,42 @@ from pathlib import Path
 from typing import Any
 
 
+
+def _parse_source_records(path: Path, label: str) -> tuple[list[str], list[str]]:
+    """Read source identities from JSONL or CSV.
+
+    Returns ``(records: list[str], problems: list[str])``.
+    Skips blank lines and never propagates exception messages.
+    """
+    records: list[str] = []
+    problems: list[str] = []
+
+    try:
+        if label == "jsonl":
+            with path.open(encoding="utf-8") as handle:
+                for line in handle:
+                    if not line.strip():
+                        continue
+                    obj = json.loads(line)
+                    if not isinstance(obj, dict):
+                        raise ValueError("JSONL entry is not an object")
+                    records.append(str(obj.get("source_url") or "").strip())
+        else:
+            with path.open(encoding="utf-8-sig", newline="") as handle:
+                reader = csv.DictReader(handle)
+                if not reader.fieldnames or "source_url" not in reader.fieldnames:
+                    problems.append("csv_source_url_header_missing")
+                else:
+                    for row in reader:
+                        if None in row:
+                            problems.append("csv_row_width_mismatch")
+                        records.append(str(row.get("source_url") or "").strip())
+    except (OSError, UnicodeError, ValueError, csv.Error):
+        # No exception messages: they may contain private data.
+        problems.append(f"{label}_unreadable_or_invalid")
+
+    return records, problems
+
 def audit_research_bundle(root: str | Path, *, stem: str = "analysis") -> dict[str, Any]:
     """Check export identities, parseability and representation counts without a database.
 
@@ -34,32 +70,8 @@ def audit_research_bundle(root: str | Path, *, stem: str = "analysis") -> dict[s
             problems.append(f"{label}_missing")
             continue
         result["sha256"][label] = hashlib.sha256(path.read_bytes()).hexdigest()
-        records: list[str] = []
-        try:
-            if label == "jsonl":
-                with path.open(encoding="utf-8") as handle:
-                    for line in handle:
-                        if not line.strip():
-                            continue
-                        obj = json.loads(line)
-                        if not isinstance(obj, dict):
-                            raise ValueError("JSONL entry is not an object")
-                        records.append(str(obj.get("source_url") or "").strip())
-            else:
-                with path.open(encoding="utf-8-sig", newline="") as handle:
-                    reader = csv.DictReader(handle)
-                    if not reader.fieldnames or "source_url" not in reader.fieldnames:
-                        problems.append("csv_source_url_header_missing")
-                    else:
-                        for row in reader:
-                            if None in row:
-                                problems.append("csv_row_width_mismatch")
-                            records.append(str(row.get("source_url") or "").strip())
-        except (OSError, UnicodeError, ValueError, csv.Error):
-            # No exception messages: they may contain private data.
-            problems.append(f"{label}_unreadable_or_invalid")
-            result["counts"][label] = len(records)
-            continue
+        records, file_problems = _parse_source_records(path, label)
+        problems.extend(file_problems)
         ids[label] = records
         result["counts"][label] = len(records)
         if any(not key for key in records):
