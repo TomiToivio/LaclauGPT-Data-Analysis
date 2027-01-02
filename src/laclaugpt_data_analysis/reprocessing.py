@@ -119,6 +119,7 @@ class AtomicCheckpointWriter:
 
     @staticmethod
     def flatten(record: CanonicalRecord) -> dict[str, str]:
+        """Convert a canonical record to flattened JSON strings for storage."""
         payload = record.model_dump(mode="json")
         return {
             "source_url": record.source_url,
@@ -137,6 +138,7 @@ class AtomicCheckpointWriter:
         }
 
     def due(self, completed_count: int) -> bool:
+        """Return True when enough new records have elapsed or the time window has passed."""
         count_due = completed_count - self._last_count >= self.config.every_records
         time_due = time.monotonic() - self._last_time >= self.config.every_seconds
         return count_due or time_due
@@ -148,6 +150,7 @@ class AtomicCheckpointWriter:
         completed_count: int,
         force: bool = False,
     ) -> Path | None:
+        """Write checkpointed records to disk and upload to remote staging when due."""
         if not force and not self.due(completed_count):
             return None
         stamp = time.strftime("%Y%m%d-%H%M%S", time.gmtime())
@@ -360,6 +363,7 @@ class ReprocessingEngine:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """CLI entry-point for restricted-project reprocessing."""
     parser = argparse.ArgumentParser(prog="laclaugpt-reprocess")
     parser.add_argument("--config", required=True)
     parser.add_argument("--start", type=int, default=0)

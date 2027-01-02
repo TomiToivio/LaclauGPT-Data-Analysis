@@ -106,6 +106,7 @@ def statements_from_result(document: Mapping[str, Any]) -> list[DiscourseStateme
 
 @dataclass(slots=True)
 class SnaScan:
+    """SNA scan results: relations (replies/mentions) with record counts."""
     relations: list[SNARelation] = field(default_factory=list)
     records: int = 0
     replies: int = 0
@@ -254,6 +255,7 @@ def _timestamp(value: Any) -> datetime | None:
 
 @dataclass(slots=True)
 class ExportReport:
+    """Export summary: graph stats with invalid-statement tracking."""
     graph: AnalyticalGraph
     statements: int
     invalid_statements: int
@@ -406,6 +408,7 @@ def export(
     include_laclau: bool = True,
     run_id: str | None = None,
 ) -> dict[str, Any]:
+    """Project stored analysis into AnalyticalGraph nodes and edges for visualization."""
     documents = read_documents(
         database, limit=limit, since=since, project_id=project_id, run_id=run_id
     )
@@ -421,6 +424,7 @@ def export(
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    """CLI entry-point to publish the AI26 AnalyticalGraph (DNA and SNA layers)."""
     parser = argparse.ArgumentParser(
         description="Publish the AI26 AnalyticalGraph (DNA and SNA layers)"
     )
