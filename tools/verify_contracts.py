@@ -28,6 +28,7 @@ Usage::
     ./.venv/bin/python tools/verify_contracts.py
     ./.venv/bin/python tools/verify_contracts.py --fixture /path/to/canonical_parity_v1.json
 """
+
 from __future__ import annotations
 
 import argparse
@@ -122,9 +123,10 @@ def check_fixture_invariants(record: Any) -> None:
     moved on (update this tool) or the module's record model drifted (fix the
     model). Both should fail CI.
     """
-    _require(record.source_url == EXPECTED_SOURCE_URL, (
-        f"canonical identity changed: {record.source_url!r}"
-    ))
+    _require(
+        record.source_url == EXPECTED_SOURCE_URL,
+        (f"canonical identity changed: {record.source_url!r}"),
+    )
     _require(
         record.source_native_ids.get("legacy_document_id") == EXPECTED_LEGACY_ID,
         "legacy source identifier was dropped",
@@ -248,15 +250,11 @@ def check_storage_selector_semantics() -> None:
     # A distributed deployment that resolves to a local backend must fail closed
     # rather than silently degrade to csv.
     try:
-        resolved_storage_backend(
-            Settings(storage="distributed", storage_backend="csv")
-        )
+        resolved_storage_backend(Settings(storage="distributed", storage_backend="csv"))
     except ValueError:
         pass
     else:
-        raise CheckFailure(
-            "distributed storage must fail closed instead of degrading to csv"
-        )
+        raise CheckFailure("distributed storage must fail closed instead of degrading to csv")
 
     # mongodb without a configured endpoint must fail closed with a clear error.
     try:
@@ -265,7 +263,6 @@ def check_storage_selector_semantics() -> None:
         pass
     else:
         raise CheckFailure("mongodb selection without an endpoint must fail closed")
-
 
 
 def check_vendored_fixture_matches_collection(path: Path = DEFAULT_FIXTURE) -> None:
@@ -319,15 +316,36 @@ def main(argv: list[str] | None = None) -> int:
 
     from laclaugpt_data_analysis.interchange import record_from_json
 
-    payload = _load_fixture(args.fixture)
-    record = record_from_json(json.dumps(payload))
+    # Explain input errors before running checks that assume a complete record.
+    try:
+        payload = _load_fixture(args.fixture)
+        _require(
+            isinstance(payload.get("source_url"), str) and payload["source_url"].strip() != "",
+            "expected a non-empty source_url identifying the synthetic record",
+        )
+        record = record_from_json(json.dumps(payload))
+    except json.JSONDecodeError as exc:
+        print(f"FAIL  fixture: invalid JSON at line {exc.lineno}, column {exc.colno}")
+        return 1
+    except CheckFailure as exc:
+        print(f"FAIL  fixture: {exc}")
+        return 1
+    except (OSError, ValueError, KeyError) as exc:
+        # Validation errors may contain verbatim input. Keep records out of logs.
+        print(
+            f"FAIL  fixture: check file access, UTF-8 encoding and record fields ({type(exc).__name__})"
+        )
+        return 1
 
     checks: list[tuple[str, Any]] = [
         ("fixture invariants", lambda: check_fixture_invariants(record)),
         ("review state is not promoted", lambda: check_review_is_not_promoted(record)),
         ("schema version declared", check_schema_version_is_declared),
         ("storage selector semantics", check_storage_selector_semantics),
-        ("vendored fixture matches Collection", lambda: check_vendored_fixture_matches_collection(args.fixture)),
+        (
+            "vendored fixture matches Collection",
+            lambda: check_vendored_fixture_matches_collection(args.fixture),
+        ),
     ]
 
     failures: list[str] = []

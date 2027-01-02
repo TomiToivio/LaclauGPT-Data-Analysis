@@ -190,6 +190,18 @@ every stage, with the exact file to open at each point, read
 
 See [active pipeline walkthrough](docs/ACTIVE_PIPELINE_WALKTHROUGH.md), [runtime architecture](docs/ANALYSIS_RUNTIME.md) and [coding style](docs/CODING_STYLE.md) for run commands and implementation details.
 
+### Check one synthetic record
+
+Check that a proposed interpretation retains its uncertainty and review status. The comparison with the Collection copy needs network access. No model is called.
+
+From the repository root with dependencies installed, run
+`python tools/verify_contracts.py`. The [checker](tools/verify_contracts.py)
+reads [the invented record](tests/fixtures/canonical_parity_v1.json).
+The last line should read `all Analysis contract checks passed`.
+If the input check fails, compare your copy with the example before interpreting any results.
+
+AI (愛) - Don't Collapse The Wave Function!
+
 ## Installation
 
 ```bash
