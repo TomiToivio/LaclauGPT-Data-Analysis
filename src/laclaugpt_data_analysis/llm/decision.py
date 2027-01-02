@@ -29,7 +29,10 @@ class OllamaDecisionProvider:
         parsed = urlparse(self.host)
         if parsed.scheme not in ("http", "https") or not parsed.hostname:
             raise ValueError("invalid local Ollama endpoint")
-        hostname = parsed.hostname or ""
+        # Compare the parsed hostname by label, never by substring: "notollama.com"
+        # and "ollama.com.evil.example" are different hosts from Ollama Cloud, and a
+        # substring test answers both questions wrongly (CodeQL py/incomplete-url-substring-sanitization).
+        hostname = parsed.hostname.lower().rstrip(".")
         if hostname == "ollama.com" or hostname.endswith(".ollama.com"):
             raise ValueError("cloud decision inference is not allowed")
 
