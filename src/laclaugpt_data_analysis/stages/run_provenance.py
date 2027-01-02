@@ -6,10 +6,11 @@ import hashlib
 import json
 from typing import Any
 
+from ..canonical import CanonicalRecord
 from ..codebooks import CodebookEntry, entries_fingerprint
 from ..llm.base import LLMResponse, effective_generation_settings, generation_fingerprint
 from ..llm.structured_output import effective_structured_options
-from .audit_trail import now_iso
+from .audit_trail import append_stage, now_iso
 from .capabilities import effective_stage_set
 from .run_context import PipelineContext
 
@@ -85,6 +86,44 @@ def codebook_context_audit(
     if context.codebook_provenance:
         payload["codebook"] = dict(context.codebook_provenance)
     return payload
+
+
+def prepare_codebook_context(
+    record: CanonicalRecord, ctx: PipelineContext, entries: list[CodebookEntry]
+) -> PipelineContext:
+    """Record supplied codebook context and return the effective run context.
+
+    This is provenance preparation, not per-item selection or source evidence.
+    A supplied revision stays unchanged; direct callers without one receive the
+    content fingerprint of their entries. The audit is written even when the
+    supplied codebook is empty. The caller-owned context is not mutated.
+    """
+    revision_source = codebook_revision_source(ctx, entries)
+    if not ctx.codebook_revision and entries:
+        # The worker records the frozen revision; a direct caller does not. Record
+        # what the prompt actually received instead of an empty string, so a stored
+        # result can say which priors produced it (issue #459, item 1).
+        revision = entries_fingerprint(entries)
+        ctx = ctx.model_copy(
+            update={
+                "codebook_revision": revision,
+                "codebook_provenance": ctx.codebook_provenance
+                or {
+                    "effective": {"sha256": revision, "entry_count": len(entries)},
+                    "selection": "whole_codebook_as_context_no_per_item_selection",
+                    "source": "entries_supplied_to_prompt",
+                },
+            }
+        )
+        revision_source = "entries_content_fingerprint"
+    # Recorded unconditionally, even with no entries: "the codebook stage ran and
+    # supplied nothing" is a different fact from "the stage never ran" (#459, item 2).
+    append_stage(
+        record,
+        "phase1_codebook_context",
+        codebook_context_audit(ctx, entries, revision_source=revision_source),
+    )
+    return ctx
 
 
 def model_run_metadata(

@@ -3,8 +3,10 @@
 This is the file to read first. It says, in order, what happens to one post:
 
     source record
+      -> codebook context      (audit the supplied researcher context)
       -> preprocess            (extract ASR/OCR/frames/translations)
       -> frame analysis        (only when usable visual media exists)
+      -> source-evidence check (abstain when absent)
       -> summary               (descriptive first pass)
       -> laclau               (Laclau/Mouffe discourse analysis)
       -> postprocess           (write the canonical analysis record)
@@ -22,8 +24,10 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 from ..canonical import CanonicalRecord
-from ..codebooks import CodebookEntry, entries_fingerprint
+from ..codebooks import CodebookEntry
+from ..codebooks import entries_fingerprint as entries_fingerprint
 from ..evidence_gate import apply_evidence_gate, evidence_gate_enabled
+from ..llm.base import LLMProvider
 from ..modality_routing import (
     build_modality_plan,
     ensure_still_image_frames,
@@ -39,25 +43,26 @@ from .optional import run_optional_stages
 from .postprocess import postprocess_record
 from .preprocess import preprocess_record
 from .proposals import DiscourseProposal
+from .run_provenance import prepare_codebook_context
 from .shared import (
     GraphSink,
     PipelineContext,
     Preprocessor,
     VectorSink,
     append_stage,
-    codebook_context_audit,
-    codebook_revision_source,
     enabled,
     now_iso,
     validate_project_analysis_config,
 )
+from .shared import codebook_context_audit as codebook_context_audit
+from .shared import codebook_revision_source as codebook_revision_source
 from .summary import summarize_record
 
 
 def run_canonical_pipeline(
     record: CanonicalRecord,
     *,
-    provider,
+    provider: LLMProvider,
     context: PipelineContext | None = None,
     codebook_entries: list[CodebookEntry] | None = None,
     preprocessor: Preprocessor | None = None,
@@ -83,31 +88,7 @@ def run_canonical_pipeline(
     if ai26:
         validate_project_analysis_config(ctx)
     entries = codebook_entries or []
-    revision_source = codebook_revision_source(ctx, entries)
-    if not ctx.codebook_revision and entries:
-        # The worker records the frozen revision; a direct caller does not. Record
-        # what the prompt actually received instead of an empty string, so a stored
-        # result can say which priors produced it (issue #459, item 1).
-        revision = entries_fingerprint(entries)
-        ctx = ctx.model_copy(
-            update={
-                "codebook_revision": revision,
-                "codebook_provenance": ctx.codebook_provenance
-                or {
-                    "effective": {"sha256": revision, "entry_count": len(entries)},
-                    "selection": "whole_codebook_as_context_no_per_item_selection",
-                    "source": "entries_supplied_to_prompt",
-                },
-            }
-        )
-        revision_source = "entries_content_fingerprint"
-    # Recorded unconditionally, even with no entries: "the codebook stage ran and
-    # supplied nothing" is a different fact from "the stage never ran" (#459, item 2).
-    append_stage(
-        record,
-        "phase1_codebook_context",
-        codebook_context_audit(ctx, entries, revision_source=revision_source),
-    )
+    ctx = prepare_codebook_context(record, ctx, entries)
     record.analysis.started_at = record.analysis.started_at or datetime.now(UTC)
 
     # 1. Enrich: derived inputs (ASR, OCR, frames, translations).

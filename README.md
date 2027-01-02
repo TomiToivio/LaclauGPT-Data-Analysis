@@ -160,6 +160,10 @@ to the source. A matching quotation still leaves the interpretation open to huma
 To see which methods were requested, read [capabilities](src/laclaugpt_data_analysis/stages/capabilities.py).
 For actual attempts and model settings, follow the [audit trail](src/laclaugpt_data_analysis/stages/audit_trail.py)
 and [provenance](src/laclaugpt_data_analysis/stages/run_provenance.py).
+The runner's `prepare_codebook_context` call records the supplied codebook as researcher
+context, not source evidence: an empty entry list produces an audit, not a fabricated
+selection or revision. A supplied frozen file revision and an entries-content fingerprint
+are distinct provenance values.
 The [bundle writer](src/laclaugpt_data_analysis/exporters.py) combines complete JSONL,
 a [bounded spreadsheet view](src/laclaugpt_data_analysis/exports/research_csv.py) and
 [Markdown reports](src/laclaugpt_data_analysis/exports/reports.py).
