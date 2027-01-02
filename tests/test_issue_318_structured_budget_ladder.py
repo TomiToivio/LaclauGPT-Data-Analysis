@@ -1,4 +1,5 @@
 """Regression coverage for issue #318: bounded 16K recovery on truncation."""
+
 from __future__ import annotations
 
 import pytest
