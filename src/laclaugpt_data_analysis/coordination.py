@@ -29,6 +29,8 @@ def _revision(payload: Mapping[str, Any]) -> str:
 
 @dataclass(frozen=True, slots=True)
 class ConfigRevision:
+    """Immutable snapshot of one module's configuration with provenance and version."""
+
     project_id: str
     module: str
     revision: str
@@ -45,6 +47,7 @@ class ConfigRevision:
         payload: Mapping[str, Any],
         publisher: str,
     ) -> "ConfigRevision":
+        """Construct a ConfigRevision with an auto-computed hash over the cleaned payload."""
         clean = dict(payload)
         return cls(
             project_id=project_id,
@@ -56,6 +59,7 @@ class ConfigRevision:
         )
 
     def validate(self) -> None:
+        """Verify routing/provenance completeness and hash integrity."""
         if not self.project_id or not self.module or not self.revision or not self.publisher:
             raise ValueError("configuration revision is missing routing/provenance fields")
         if self.revision != _revision(self.payload):
@@ -63,9 +67,19 @@ class ConfigRevision:
 
 
 class ConfigStore(Protocol):
-    def publish(self, revision: ConfigRevision) -> str: ...
-    def current(self, module: str) -> ConfigRevision | None: ...
-    def get(self, module: str, revision: str) -> ConfigRevision | None: ...
+    """Interface for storing and retrieving configuration revisions."""
+
+    def publish(self, revision: ConfigRevision) -> str:
+        """Store a new revision and return its hash identifier."""
+        ...
+
+    def current(self, module: str) -> ConfigRevision | None:
+        """Return the latest revision for ``module``, or ``None`` if none exist."""
+        ...
+
+    def get(self, module: str, revision: str) -> ConfigRevision | None:
+        """Return one specific revision by ID, or ``None`` if not found."""
+        ...
 
 
 class FileConfigStore:
@@ -175,6 +189,8 @@ class RedisConfigStore:
 
 @dataclass(frozen=True, slots=True)
 class MessageEnvelope:
+    """Immutable message frame routed through the coordination bus."""
+
     project_id: str
     run_id: str
     request_id: str
@@ -205,6 +221,7 @@ class MessageEnvelope:
         payload_ref: str = "",
         body: Mapping[str, Any] | None = None,
     ) -> "MessageEnvelope":
+        """Construct a new envelope with auto-generated IDs and timestamp."""
         request_id = str(uuid.uuid4())
         return cls(
             project_id=project_id,
@@ -223,6 +240,7 @@ class MessageEnvelope:
         )
 
     def validate(self) -> None:
+        """Check required routing/provenance fields and body size limits."""
         required = (
             self.project_id,
             self.run_id,
@@ -241,6 +259,7 @@ class MessageEnvelope:
             )
 
     def to_fields(self) -> dict[str, str]:
+        """Serialize the envelope into Redis-ready string fields with canonical JSON body."""
         self.validate()
         values = asdict(self)
         body = values.pop("body")
@@ -250,6 +269,7 @@ class MessageEnvelope:
 
     @classmethod
     def from_fields(cls, fields: Mapping[str, Any]) -> "MessageEnvelope":
+        """Reconstruct an envelope from Redis field data (deserialization)."""
         message = cls(
             project_id=str(fields["project_id"]),
             run_id=str(fields["run_id"]),
@@ -270,9 +290,19 @@ class MessageEnvelope:
 
 
 class MessageBus(Protocol):
-    def publish(self, message: MessageEnvelope) -> str: ...
-    def receive(self, *, block_ms: int = 1000) -> tuple[str, MessageEnvelope] | None: ...
-    def ack(self, message_id: str) -> None: ...
+    """Interface for publishing, receiving and acknowledging messages."""
+
+    def publish(self, message: MessageEnvelope) -> str:
+        """Send a message and return its unique ID."""
+        ...
+
+    def receive(self, *, block_ms: int = 1000) -> tuple[str, MessageEnvelope] | None:
+        """Receive one pending message, or ``None`` when nothing is available."""
+        ...
+
+    def ack(self, message_id: str) -> None:
+        """Mark a received message as processed."""
+        ...
 
 
 class RedisMessageBus:
@@ -344,6 +374,8 @@ class InMemoryMessageBus:
 
 @dataclass(frozen=True, slots=True)
 class WorkerCapability:
+    """Declared hardware capabilities for one analysis worker."""
+
     worker_id: str
     module: str = "analysis"
     machine: str = "unknown"
@@ -354,6 +386,7 @@ class WorkerCapability:
     plugins: tuple[str, ...] = ()
 
     def to_metadata(self) -> dict[str, str]:
+        """Export all capability fields as string-keyed metadata for Redis."""
         return {
             "worker_id": self.worker_id,
             "module": self.module,
