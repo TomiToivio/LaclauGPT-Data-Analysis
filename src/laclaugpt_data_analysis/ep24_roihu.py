@@ -9,6 +9,7 @@ and derived representations separately, runs the descriptive Phase 1
 social-semiotic pass before discourse analysis, and never uses MongoDB, Redis,
 or cloud fallback.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -38,6 +39,7 @@ from .hungary26_roihu import (
     ollama_chat,
     sha256_file,
 )
+from .roihu_common import git_sha, sha256_text, stable_json
 from .social_semiotic import (
     MultimodalSummaryProposal,
     assert_preanalysis_boundary,
@@ -48,30 +50,48 @@ DEFAULT_MODEL = "gemma4:12b"
 DEFAULT_PRIVATE_ROOT = Path("data/private/ep24")
 PROMPT_VERSION = "ep24-phase1-multimodal-v2"
 PREANALYSIS_PROMPT_VERSION = "social-semiotic-preanalysis.v2"
-STAGES = ("normalize", "media", "representations", "preanalysis", "analysis", "phase2", "postprocess")
+STAGES = (
+    "normalize",
+    "media",
+    "representations",
+    "preanalysis",
+    "analysis",
+    "phase2",
+    "postprocess",
+)
 TEXT_FIELDS = (
-    "caption", "text", "description", "source_recording",
-    "whisper_transcript", "whisper_translated", "summary_analysis",
+    "caption",
+    "text",
+    "description",
+    "source_recording",
+    "whisper_transcript",
+    "whisper_translated",
+    "summary_analysis",
 )
 OCR_FIELDS = ("ocr_1", "ocr_2", "ocr_3", "ocr_4", "ocr_5", "ocr_6")
 MEDIA_FIELDS = (
-    "local_media_path", "media_path", "video_path", "image_path",
-    "allas_object", "allas_ref", "s3_uri", "media_ref",
+    "local_media_path",
+    "media_path",
+    "video_path",
+    "image_path",
+    "allas_object",
+    "allas_ref",
+    "s3_uri",
+    "media_ref",
 )
 URL_FIELDS = ("source_url", "url", "post_url", "video_url")
 POLITICAL_PREANALYSIS_KEYS = {
-    "empty_signifiers", "floating_signifiers", "nodal_points", "frontiers",
-    "ideology", "populism", "political_alignment", "hegemony",
-    "political_demands", "sentiment",
+    "empty_signifiers",
+    "floating_signifiers",
+    "nodal_points",
+    "frontiers",
+    "ideology",
+    "populism",
+    "political_alignment",
+    "hegemony",
+    "political_demands",
+    "sentiment",
 }
-
-
-def stable_json(value: Any) -> str:
-    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), default=str)
-
-
-def sha256_text(value: str) -> str:
-    return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
 
 def clean(value: Any) -> str:
@@ -92,13 +112,17 @@ def source_text(row: dict[str, Any]) -> str:
     return "\n".join(chunks)
 
 
-def stable_record_id(row: dict[str, Any], *, country: str, source_name: str, row_number: int) -> str:
+def stable_record_id(
+    row: dict[str, Any], *, country: str, source_name: str, row_number: int
+) -> str:
     for field in ("new_id", "video_id", "old_id", "source_url", "source_recording"):
         value = clean(row.get(field))
         if value:
             token = sha256_text(country + "|" + field + "|" + value)[:20]
             return f"ep24-{country.lower()}-{token}"
-    payload = stable_json({"country": country, "source": source_name, "row": row_number, "data": row})
+    payload = stable_json(
+        {"country": country, "source": source_name, "row": row_number, "data": row}
+    )
     return f"ep24-{country.lower()}-{sha256_text(payload)[:20]}"
 
 
@@ -129,8 +153,15 @@ def private_paths(root: str | Path) -> dict[str, Path]:
 def ensure_private_layout(root: str | Path) -> dict[str, Path]:
     paths = private_paths(root)
     required = (
-        "research_notes", "entities", "themes", "finland", "poland",
-        "common_codebook", "fi_codebook", "pl_codebook", "config",
+        "research_notes",
+        "entities",
+        "themes",
+        "finland",
+        "poland",
+        "common_codebook",
+        "fi_codebook",
+        "pl_codebook",
+        "config",
     )
     missing = [str(paths[key]) for key in required if not paths[key].exists()]
     if missing:
@@ -142,6 +173,7 @@ def ensure_private_layout(root: str | Path) -> dict[str, Path]:
 
 def load_yaml(path: Path) -> dict[str, Any]:
     import yaml
+
     return dict(yaml.safe_load(path.read_text(encoding="utf-8")) or {})
 
 
@@ -166,7 +198,11 @@ def _book_item(item: dict[str, Any], kind: str, country: str) -> dict[str, Any] 
 def load_private_codebooks(paths: dict[str, Path]) -> tuple[list[dict[str, Any]], str]:
     entries: list[dict[str, Any]] = []
     hashes: list[str] = []
-    for country, key in (("COMMON", "common_codebook"), ("FI", "fi_codebook"), ("PL", "pl_codebook")):
+    for country, key in (
+        ("COMMON", "common_codebook"),
+        ("FI", "fi_codebook"),
+        ("PL", "pl_codebook"),
+    ):
         path = paths[key]
         payload = json.loads(path.read_text(encoding="utf-8"))
         hashes.append(hashlib.sha256(path.read_bytes()).hexdigest())
@@ -175,8 +211,10 @@ def load_private_codebooks(paths: dict[str, Path]) -> tuple[list[dict[str, Any]]
             if isinstance(item, dict):
                 candidates.append((clean(item.get("kind")) or "concept", item))
         for field, kind in (
-            ("entities", "entity"), ("themes", "theme"),
-            ("signifiers", "signifier"), ("actors", "entity"),
+            ("entities", "entity"),
+            ("themes", "theme"),
+            ("signifiers", "signifier"),
+            ("actors", "entity"),
         ):
             for item in payload.get(field, []) or []:
                 candidates.append((kind, {"label": item} if isinstance(item, str) else item))
@@ -195,7 +233,9 @@ def load_private_codebooks(paths: dict[str, Path]) -> tuple[list[dict[str, Any]]
     return entries, sha256_text("|".join(hashes))
 
 
-def match_codebook(text: str, entries: list[dict[str, Any]], *, country: str) -> list[dict[str, Any]]:
+def match_codebook(
+    text: str, entries: list[dict[str, Any]], *, country: str
+) -> list[dict[str, Any]]:
     haystack = text.casefold()
     output: list[dict[str, Any]] = []
     for entry in entries:
@@ -206,10 +246,16 @@ def match_codebook(text: str, entries: list[dict[str, Any]], *, country: str) ->
             None,
         )
         if hit:
-            output.append({
-                "id": entry["id"], "kind": entry["kind"], "label": entry["label"],
-                "matched_surface": hit, "status": entry["status"], "provenance": entry["provenance"],
-            })
+            output.append(
+                {
+                    "id": entry["id"],
+                    "kind": entry["kind"],
+                    "label": entry["label"],
+                    "matched_surface": hit,
+                    "status": entry["status"],
+                    "provenance": entry["provenance"],
+                }
+            )
     return output
 
 
@@ -238,9 +284,20 @@ class EP24State:
 
     def _init(self) -> None:
         evidence_tables = (
-            "representations", "media_assets", "source_units", "alignments", "asr", "ocr",
-            "frames", "social_semiotic_preanalysis", "relations", "legacy_annotations",
-            "discourse_analysis", "postprocess", "comparative_analysis", "uncertainties",
+            "representations",
+            "media_assets",
+            "source_units",
+            "alignments",
+            "asr",
+            "ocr",
+            "frames",
+            "social_semiotic_preanalysis",
+            "relations",
+            "legacy_annotations",
+            "discourse_analysis",
+            "postprocess",
+            "comparative_analysis",
+            "uncertainties",
         )
         with self.connect() as db:
             db.executescript(
@@ -269,8 +326,15 @@ class EP24State:
                 )
 
     def upsert(
-        self, record_id: str, country: str, language: str, source_file: str, row_number: int,
-        source_fp: str, legacy_fp: str, row: dict[str, Any],
+        self,
+        record_id: str,
+        country: str,
+        language: str,
+        source_file: str,
+        row_number: int,
+        source_fp: str,
+        legacy_fp: str,
+        row: dict[str, Any],
     ) -> None:
         with self.connect() as db:
             db.execute(
@@ -279,7 +343,16 @@ class EP24State:
                 country=excluded.country,language=excluded.language,source_file=excluded.source_file,
                 row_number=excluded.row_number,source_fingerprint=excluded.source_fingerprint,
                 legacy_fingerprint=excluded.legacy_fingerprint,raw_json=excluded.raw_json""",
-                (record_id, country, language, source_file, row_number, source_fp, legacy_fp, stable_json(row)),
+                (
+                    record_id,
+                    country,
+                    language,
+                    source_file,
+                    row_number,
+                    source_fp,
+                    legacy_fp,
+                    stable_json(row),
+                ),
             )
 
     def cached(self, record_id: str, stage: str, fingerprint: str) -> dict[str, Any] | None:
@@ -289,7 +362,8 @@ class EP24State:
             ).fetchone()
         return (
             json.loads(row["payload_json"])
-            if row and row["status"] == "ok" and row["fingerprint"] == fingerprint else None
+            if row and row["status"] == "ok" and row["fingerprint"] == fingerprint
+            else None
         )
 
     def write(self, result: StageResult) -> None:
@@ -306,8 +380,14 @@ class EP24State:
                 attempt_count=excluded.attempt_count,payload_json=excluded.payload_json,
                 error=excluded.error,updated_at=excluded.updated_at""",
                 (
-                    result.record_id, result.stage, result.fingerprint, result.status, attempts,
-                    stable_json(result.payload), result.error, time.time(),
+                    result.record_id,
+                    result.stage,
+                    result.fingerprint,
+                    result.status,
+                    attempts,
+                    stable_json(result.payload),
+                    result.error,
+                    time.time(),
                 ),
             )
             if result.status != "ok":
@@ -317,17 +397,30 @@ class EP24State:
                 )
             else:
                 index = STAGES.index(result.stage)
-                for downstream in STAGES[index + 1:]:
+                for downstream in STAGES[index + 1 :]:
                     db.execute(
                         "DELETE FROM stages WHERE record_id=? AND stage=? AND fingerprint<>?",
                         (result.record_id, downstream, result.fingerprint),
                     )
 
-    def evidence(self, table: str, record_id: str, item_id: str, payload: Any, fingerprint: str) -> None:
+    def evidence(
+        self, table: str, record_id: str, item_id: str, payload: Any, fingerprint: str
+    ) -> None:
         allowed = {
-            "representations", "media_assets", "source_units", "alignments", "asr", "ocr",
-            "frames", "social_semiotic_preanalysis", "relations", "legacy_annotations",
-            "discourse_analysis", "postprocess", "comparative_analysis", "uncertainties",
+            "representations",
+            "media_assets",
+            "source_units",
+            "alignments",
+            "asr",
+            "ocr",
+            "frames",
+            "social_semiotic_preanalysis",
+            "relations",
+            "legacy_annotations",
+            "discourse_analysis",
+            "postprocess",
+            "comparative_analysis",
+            "uncertainties",
         }
         if table not in allowed:
             raise ValueError(f"unsupported evidence table: {table}")
@@ -355,12 +448,17 @@ class EP24State:
         output: list[dict[str, Any]] = []
         for rec in records:
             row = json.loads(rec["raw_json"])
-            row.update({
-                "ep24_record_id": rec["record_id"], "ep24_country": rec["country"],
-                "ep24_language": rec["language"], "ep24_source_file": rec["source_file"],
-                "ep24_source_row": rec["row_number"], "ep24_source_fingerprint": rec["source_fingerprint"],
-                "ep24_legacy_fingerprint": rec["legacy_fingerprint"],
-            })
+            row.update(
+                {
+                    "ep24_record_id": rec["record_id"],
+                    "ep24_country": rec["country"],
+                    "ep24_language": rec["language"],
+                    "ep24_source_file": rec["source_file"],
+                    "ep24_source_row": rec["row_number"],
+                    "ep24_source_fingerprint": rec["source_fingerprint"],
+                    "ep24_legacy_fingerprint": rec["legacy_fingerprint"],
+                }
+            )
             for stage in STAGES:
                 item = stage_map.get((rec["record_id"], stage))
                 row[f"ep24_{stage}_status"] = item["status"] if item else ""
@@ -403,7 +501,10 @@ def _materialize_local(source: Path, target_dir: Path, record_id: str) -> Path:
 
 
 def materialize_media(
-    *, row: dict[str, Any], record_id: str, paths: dict[str, Path],
+    *,
+    row: dict[str, Any],
+    record_id: str,
+    paths: dict[str, Path],
     config: dict[str, Any],
 ) -> dict[str, Any]:
     ref = resolve_media_ref(row, config)
@@ -416,11 +517,19 @@ def materialize_media(
         else:
             bucket = str(config.get("allas_bucket") or os.getenv("LACLAUGPT_S3_BUCKET") or "")
             if not bucket:
-                return {"coverage": "not_processed", "source_ref": ref, "local_path": "", "reason": "no Allas bucket configured"}
+                return {
+                    "coverage": "not_processed",
+                    "source_ref": ref,
+                    "local_path": "",
+                    "reason": "no Allas bucket configured",
+                }
             object_ref = normalize_object_ref(ref, bucket)
             stager = MediaStager(
-                build_store(config), paths["media"],
-                policy=StagingPolicy(max_cache_bytes=None, max_object_bytes=None, max_age_seconds=0),
+                build_store(config),
+                paths["media"],
+                policy=StagingPolicy(
+                    max_cache_bytes=None, max_object_bytes=None, max_age_seconds=0
+                ),
                 project_id="ep24",
             )
             staged = stager.stage(object_ref)
@@ -432,12 +541,18 @@ def materialize_media(
         if size <= 0:
             raise ValueError("materialized media is empty")
         return {
-            "coverage": "processed", "source_ref": ref, "local_path": str(local),
-            "byte_size": size, "sha256": sha256_file(local), "mime_type": mime,
+            "coverage": "processed",
+            "source_ref": ref,
+            "local_path": str(local),
+            "byte_size": size,
+            "sha256": sha256_file(local),
+            "mime_type": mime,
         }
     except Exception as exc:
         return {
-            "coverage": "failed", "source_ref": ref, "local_path": "",
+            "coverage": "failed",
+            "source_ref": ref,
+            "local_path": "",
             "reason": str(exc),
         }
 
@@ -446,32 +561,49 @@ def existing_representations(row: dict[str, Any], record_id: str) -> dict[str, A
     items: list[dict[str, Any]] = []
     caption = source_text(row)
     if caption:
-        items.append({
-            "representation_id": f"{record_id}:source-text", "type": "source_text",
-            "modality": "linguistic", "text": caption, "verification": "original_or_legacy_source",
-        })
+        items.append(
+            {
+                "representation_id": f"{record_id}:source-text",
+                "type": "source_text",
+                "modality": "linguistic",
+                "text": caption,
+                "verification": "original_or_legacy_source",
+            }
+        )
     for index, field in enumerate(OCR_FIELDS, start=1):
         value = clean(row.get(field))
         if value:
-            items.append({
-                "representation_id": f"{record_id}:legacy-ocr:{index}", "type": "ocr",
-                "modality": "typographic", "text": value,
-                "verification": "legacy-derived-not-reverified",
-            })
+            items.append(
+                {
+                    "representation_id": f"{record_id}:legacy-ocr:{index}",
+                    "type": "ocr",
+                    "modality": "typographic",
+                    "text": value,
+                    "verification": "legacy-derived-not-reverified",
+                }
+            )
     transcript = clean(row.get("whisper_transcript"))
     if transcript:
-        items.append({
-            "representation_id": f"{record_id}:legacy-asr", "type": "asr",
-            "modality": "auditory", "text": transcript,
-            "verification": "legacy-derived-not-reverified",
-        })
+        items.append(
+            {
+                "representation_id": f"{record_id}:legacy-asr",
+                "type": "asr",
+                "modality": "auditory",
+                "text": transcript,
+                "verification": "legacy-derived-not-reverified",
+            }
+        )
     translated = clean(row.get("whisper_translated"))
     if translated:
-        items.append({
-            "representation_id": f"{record_id}:legacy-asr-translation", "type": "translation",
-            "modality": "linguistic", "text": translated,
-            "verification": "legacy-derived-not-reverified",
-        })
+        items.append(
+            {
+                "representation_id": f"{record_id}:legacy-asr-translation",
+                "type": "translation",
+                "modality": "linguistic",
+                "text": translated,
+                "verification": "legacy-derived-not-reverified",
+            }
+        )
     return {"items": items}
 
 
@@ -483,18 +615,26 @@ def _is_video(path: Path) -> bool:
     return path.suffix.casefold() in {".mp4", ".mov", ".m4v", ".webm", ".mkv", ".avi"}
 
 
-def derive_frames(media: dict[str, Any], paths: dict[str, Path], record_id: str, config: dict[str, Any]) -> list[dict[str, Any]]:
+def derive_frames(
+    media: dict[str, Any], paths: dict[str, Path], record_id: str, config: dict[str, Any]
+) -> list[dict[str, Any]]:
     if media.get("coverage") != "processed":
         return []
     path = Path(media["local_path"])
     if _is_image(path):
-        return [{
-            "frame_id": "f1", "timestamp_seconds": 0.0, "path": str(path),
-            "sha256": media["sha256"], "source": "still_image",
-        }]
+        return [
+            {
+                "frame_id": "f1",
+                "timestamp_seconds": 0.0,
+                "path": str(path),
+                "sha256": media["sha256"],
+                "source": "still_image",
+            }
+        ]
     if _is_video(path):
         return extract_keyframes(
-            path, paths["keyframes"] / record_id,
+            path,
+            paths["keyframes"] / record_id,
             max_frames=int(config.get("max_keyframes", 3)),
         )
     return []
@@ -509,10 +649,16 @@ def maybe_transcribe_audio(media: dict[str, Any], config: dict[str, Any]) -> dic
     try:
         from faster_whisper import WhisperModel  # optional/lazy Roihu dependency
     except Exception as exc:
-        return {"coverage": "unsupported", "text": "", "reason": f"faster-whisper unavailable: {exc}"}
+        return {
+            "coverage": "unsupported",
+            "text": "",
+            "reason": f"faster-whisper unavailable: {exc}",
+        }
     try:
         model_name = str(config.get("asr_model", "large-v3-turbo"))
-        model = WhisperModel(model_name, device="cuda", compute_type=str(config.get("asr_compute_type", "float16")))
+        model = WhisperModel(
+            model_name, device="cuda", compute_type=str(config.get("asr_compute_type", "float16"))
+        )
         segments, info = model.transcribe(str(media["local_path"]), beam_size=1, vad_filter=True)
         parts: list[str] = []
         spans: list[dict[str, Any]] = []
@@ -520,12 +666,20 @@ def maybe_transcribe_audio(media: dict[str, Any], config: dict[str, Any]) -> dic
             text = clean(segment.text)
             if text:
                 parts.append(text)
-                spans.append({
-                    "segment_id": index, "start": float(segment.start), "end": float(segment.end), "text": text,
-                })
+                spans.append(
+                    {
+                        "segment_id": index,
+                        "start": float(segment.start),
+                        "end": float(segment.end),
+                        "text": text,
+                    }
+                )
         return {
-            "coverage": "processed", "text": " ".join(parts), "segments": spans,
-            "language": getattr(info, "language", ""), "model": model_name,
+            "coverage": "processed",
+            "text": " ".join(parts),
+            "segments": spans,
+            "language": getattr(info, "language", ""),
+            "model": model_name,
         }
     except Exception as exc:
         return {"coverage": "failed", "text": "", "reason": str(exc)}
@@ -551,9 +705,19 @@ when evidence is weak."""
 
 
 ANALYSIS_KEYS = (
-    "entities", "themes", "signifiers", "demands", "collective_subjects", "frontiers",
-    "affects", "chains_equivalence", "chains_difference", "nodal_point_candidates",
-    "floating_signifier_candidates", "empty_signifier_candidates", "evidence",
+    "entities",
+    "themes",
+    "signifiers",
+    "demands",
+    "collective_subjects",
+    "frontiers",
+    "affects",
+    "chains_equivalence",
+    "chains_difference",
+    "nodal_point_candidates",
+    "floating_signifier_candidates",
+    "empty_signifier_candidates",
+    "evidence",
     "uncertainty_notes",
 )
 
@@ -573,28 +737,45 @@ def parse_object(raw: str) -> dict[str, Any]:
 
 
 def run_preanalysis(
-    *, model: str, record_id: str, country: str, language: str,
-    representations: dict[str, Any], frames: list[dict[str, Any]], config: dict[str, Any],
+    *,
+    model: str,
+    record_id: str,
+    country: str,
+    language: str,
+    representations: dict[str, Any],
+    frames: list[dict[str, Any]],
+    config: dict[str, Any],
 ) -> dict[str, Any]:
     evidence: list[dict[str, Any]] = []
     for item in representations["items"]:
         modality = item["modality"]
         if modality not in {"linguistic", "visual", "auditory", "typographic", "metadata"}:
             modality = "other"
-        evidence.append({
-            "evidence_id": item["representation_id"], "modality": modality,
-            "source_ref": item["type"], "exact_text": item.get("text", ""),
-            "confidence": "medium" if item.get("verification", "").startswith("legacy") else "high",
-            "uncertainty": item.get("verification", ""),
-        })
+        evidence.append(
+            {
+                "evidence_id": item["representation_id"],
+                "modality": modality,
+                "source_ref": item["type"],
+                "exact_text": item.get("text", ""),
+                "confidence": "medium"
+                if item.get("verification", "").startswith("legacy")
+                else "high",
+                "uncertainty": item.get("verification", ""),
+            }
+        )
     frame_refs = []
     for frame in frames:
         eid = f"{record_id}:frame:{frame['frame_id']}"
-        evidence.append({
-            "evidence_id": eid, "modality": "visual", "source_ref": frame["path"],
-            "frame_id": frame["frame_id"], "timestamp_start": frame.get("timestamp_seconds", 0.0),
-            "confidence": "high",
-        })
+        evidence.append(
+            {
+                "evidence_id": eid,
+                "modality": "visual",
+                "source_ref": frame["path"],
+                "frame_id": frame["frame_id"],
+                "timestamp_start": frame.get("timestamp_seconds", 0.0),
+                "confidence": "high",
+            }
+        )
         frame_refs.append({**frame, "evidence_id": eid})
     missing = []
     present = sorted({item["modality"] for item in evidence})
@@ -610,15 +791,21 @@ def run_preanalysis(
         "modalities_missing": missing,
         "evidence": evidence,
     }
-    prompt = stable_json({
-        "record_id": record_id, "country": country,
-        "required_schema_seed": skeleton,
-        "representations": representations["items"],
-        "frames": [{k: v for k, v in frame.items() if k != "path"} for frame in frame_refs],
-    })
+    prompt = stable_json(
+        {
+            "record_id": record_id,
+            "country": country,
+            "required_schema_seed": skeleton,
+            "representations": representations["items"],
+            "frames": [{k: v for k, v in frame.items() if k != "path"} for frame in frame_refs],
+        }
+    )
     images = [frame["path"] for frame in frame_refs]
     raw = ollama_chat(
-        model=model, system=PREANALYSIS_SYSTEM, user=prompt, images=images,
+        model=model,
+        system=PREANALYSIS_SYSTEM,
+        user=prompt,
+        images=images,
         num_ctx=int(config.get("num_ctx", 32768)),
         num_predict=int(config.get("preanalysis_num_predict", 3072)),
     )
@@ -636,8 +823,12 @@ def run_preanalysis(
 
 
 def run_discourse(
-    *, model: str, country: str, preanalysis: dict[str, Any],
-    matches: list[dict[str, Any]], config: dict[str, Any],
+    *,
+    model: str,
+    country: str,
+    preanalysis: dict[str, Any],
+    matches: list[dict[str, Any]],
+    config: dict[str, Any],
 ) -> dict[str, Any]:
     if os.getenv("LLM_ALLOW_CLOUD_FALLBACK", "0") not in {"0", "false", "False", ""}:
         raise ValueError("cloud fallback forbidden")
@@ -645,12 +836,15 @@ def run_discourse(
     if host and "127.0.0.1" not in host and "localhost" not in host:
         raise ValueError("localhost Ollama required")
     raw = ollama_chat(
-        model=model, system=DISCOURSE_SYSTEM,
-        user=stable_json({
-            "country": country,
-            "phase1_social_semiotic_preanalysis": preanalysis["parsed"],
-            "researcher_grounded_codebook_matches": matches,
-        }),
+        model=model,
+        system=DISCOURSE_SYSTEM,
+        user=stable_json(
+            {
+                "country": country,
+                "phase1_social_semiotic_preanalysis": preanalysis["parsed"],
+                "researcher_grounded_codebook_matches": matches,
+            }
+        ),
         num_ctx=int(config.get("num_ctx", 32768)),
         num_predict=int(config.get("num_predict", 3072)),
     )
@@ -663,6 +857,7 @@ def run_discourse(
 
 def load_rows(path: Path) -> list[dict[str, Any]]:
     import pandas as pd
+
     frame = pd.read_csv(path, dtype=str, keep_default_na=False)
     rows = []
     for index, raw in frame.iterrows():
@@ -681,43 +876,87 @@ def select_rows(fi: list[dict[str, Any]], pl: list[dict[str, Any]], mode: str, n
 
 
 def process(
-    country: str, row: dict[str, Any], source_file: Path, state: EP24State,
-    entries: list[dict[str, Any]], model: str, book_hash: str, config_hash: str,
-    config: dict[str, Any], paths: dict[str, Path],
+    country: str,
+    row: dict[str, Any],
+    source_file: Path,
+    state: EP24State,
+    entries: list[dict[str, Any]],
+    model: str,
+    book_hash: str,
+    config_hash: str,
+    config: dict[str, Any],
+    paths: dict[str, Path],
 ) -> None:
     rownum = int(row["ep24_input_row"])
     rid = stable_record_id(row, country=country, source_name=source_file.name, row_number=rownum)
     text = source_text(row)
     source_fp = sha256_text(stable_json(row))
     legacy = {
-        "entities": [clean(row.get(key)) for key in ("entities", "spacy_entities", "new_entity") if clean(row.get(key))],
-        "themes": [clean(row.get(key)) for key in ("topics", "political_themes", "new_theme") if clean(row.get(key))],
+        "entities": [
+            clean(row.get(key))
+            for key in ("entities", "spacy_entities", "new_entity")
+            if clean(row.get(key))
+        ],
+        "themes": [
+            clean(row.get(key))
+            for key in ("topics", "political_themes", "new_theme")
+            if clean(row.get(key))
+        ],
     }
     legacy_fp = sha256_text(stable_json(legacy))
     language = clean(row.get("whisper_language")) or ("fi" if country == "FI" else "pl")
     state.upsert(rid, country, language, source_file.name, rownum, source_fp, legacy_fp, row)
-    fp = sha256_text(stable_json({
-        "source": source_fp, "model": model, "prompt": PROMPT_VERSION,
-        "codebook": book_hash, "config": config_hash,
-    }))
+    fp = sha256_text(
+        stable_json(
+            {
+                "source": source_fp,
+                "model": model,
+                "prompt": PROMPT_VERSION,
+                "codebook": book_hash,
+                "config": config_hash,
+            }
+        )
+    )
 
     normalized = {"text": text, "language": language, "country": country}
     if state.cached(rid, "normalize", fp) is None:
         state.write(StageResult(rid, "normalize", fp, "ok", normalized))
-        state.evidence("source_units", rid, "row", {
-            "source_file": source_file.name, "row_number": rownum,
-            "source_fingerprint": source_fp, "country": country, "language": language,
-        }, fp)
+        state.evidence(
+            "source_units",
+            rid,
+            "row",
+            {
+                "source_file": source_file.name,
+                "row_number": rownum,
+                "source_fingerprint": source_fp,
+                "country": country,
+                "language": language,
+            },
+            fp,
+        )
         state.evidence("legacy_annotations", rid, "legacy", legacy, fp)
 
     media = state.cached(rid, "media", fp)
     if media is None:
         media = materialize_media(row=row, record_id=rid, paths=paths, config=config)
         status = "error" if media["coverage"] == "failed" else "ok"
-        state.write(StageResult(rid, "media", fp, status, media, media.get("reason", "") if status == "error" else ""))
+        state.write(
+            StageResult(
+                rid,
+                "media",
+                fp,
+                status,
+                media,
+                media.get("reason", "") if status == "error" else "",
+            )
+        )
         state.evidence("media_assets", rid, "primary", media, fp)
         # Media failure does not abort a row if text/legacy derived evidence exists.
-        if status == "error" and not text and not any(clean(row.get(field)) for field in OCR_FIELDS):
+        if (
+            status == "error"
+            and not text
+            and not any(clean(row.get(field)) for field in OCR_FIELDS)
+        ):
             return
 
     reps = state.cached(rid, "representations", fp)
@@ -725,10 +964,16 @@ def process(
         reps = existing_representations(row, rid)
         asr = maybe_transcribe_audio(media, config)
         if asr.get("text"):
-            reps["items"].append({
-                "representation_id": f"{rid}:asr", "type": "asr", "modality": "auditory",
-                "text": asr["text"], "verification": "newly-generated", "segments": asr.get("segments", []),
-            })
+            reps["items"].append(
+                {
+                    "representation_id": f"{rid}:asr",
+                    "type": "asr",
+                    "modality": "auditory",
+                    "text": asr["text"],
+                    "verification": "newly-generated",
+                    "segments": asr.get("segments", []),
+                }
+            )
         frames = derive_frames(media, paths, rid, config)
         reps["frames"] = frames
         reps["asr_coverage"] = asr
@@ -754,11 +999,18 @@ def process(
     if preanalysis is None:
         try:
             preanalysis = run_preanalysis(
-                model=model, record_id=rid, country=country, language=language,
-                representations=reps, frames=reps.get("frames", []), config=config,
+                model=model,
+                record_id=rid,
+                country=country,
+                language=language,
+                representations=reps,
+                frames=reps.get("frames", []),
+                config=config,
             )
             state.write(StageResult(rid, "preanalysis", fp, "ok", preanalysis))
-            state.evidence("social_semiotic_preanalysis", rid, PREANALYSIS_PROMPT_VERSION, preanalysis, fp)
+            state.evidence(
+                "social_semiotic_preanalysis", rid, PREANALYSIS_PROMPT_VERSION, preanalysis, fp
+            )
             for index, relation in enumerate(preanalysis["parsed"].get("intermodal_relations", [])):
                 state.evidence("relations", rid, f"intermodal-{index}", relation, fp)
             for index, uncertainty in enumerate(preanalysis["parsed"].get("uncertainty", [])):
@@ -771,8 +1023,11 @@ def process(
     if analysis is None:
         try:
             analysis = run_discourse(
-                model=model, country=country, preanalysis=preanalysis,
-                matches=matches, config=config,
+                model=model,
+                country=country,
+                preanalysis=preanalysis,
+                matches=matches,
+                config=config,
             )
             state.write(StageResult(rid, "analysis", fp, "ok", analysis))
             state.evidence("discourse_analysis", rid, PROMPT_VERSION, analysis, fp)
@@ -784,9 +1039,15 @@ def process(
     if phase2 is None:
         try:
             statements = code_dna_statements(
-                record_id=rid, country=country, language=language, row=row,
-                preanalysis=preanalysis, analysis=analysis, matches=matches,
-                model=model, config=config,
+                record_id=rid,
+                country=country,
+                language=language,
+                row=row,
+                preanalysis=preanalysis,
+                analysis=analysis,
+                matches=matches,
+                model=model,
+                config=config,
             )
             persist_statements(state.path, rid, statements, fp, time.time())
             phase2 = {
@@ -802,7 +1063,8 @@ def process(
 
     if state.cached(rid, "postprocess", fp) is None:
         post = {
-            "legacy": legacy, "new_entities": analysis["parsed"].get("entities", []),
+            "legacy": legacy,
+            "new_entities": analysis["parsed"].get("entities", []),
             "new_themes": analysis["parsed"].get("themes", []),
             "codebook_matches": matches,
             "multimodal_coverage": {
@@ -818,6 +1080,7 @@ def process(
 
 def export(state: EP24State, paths: dict[str, Path], *, phase2_fingerprint: str) -> dict[str, str]:
     import pandas as pd
+
     rows = state.rows()
     frame = pd.DataFrame(rows)
     outputs: dict[str, str] = {}
@@ -833,12 +1096,16 @@ def export(state: EP24State, paths: dict[str, Path], *, phase2_fingerprint: str)
     failure_path = paths["data"] / "failures.csv"
     pd.DataFrame(failures).to_csv(failure_path, index=False)
     outputs["failures"] = str(failure_path)
-    comparison = [{
-        "ep24_record_id": row["ep24_record_id"], "country": row["ep24_country"],
-        "legacy_json": row.get("ep24_postprocess_json", ""),
-        "analysis_json": row.get("ep24_analysis_json", ""),
-        "preanalysis_json": row.get("ep24_preanalysis_json", ""),
-    } for row in rows]
+    comparison = [
+        {
+            "ep24_record_id": row["ep24_record_id"],
+            "country": row["ep24_country"],
+            "legacy_json": row.get("ep24_postprocess_json", ""),
+            "analysis_json": row.get("ep24_analysis_json", ""),
+            "preanalysis_json": row.get("ep24_preanalysis_json", ""),
+        }
+        for row in rows
+    ]
     comparison_path = paths["data"] / "legacy_comparison.csv"
     pd.DataFrame(comparison).to_csv(comparison_path, index=False)
     outputs["legacy_comparison"] = str(comparison_path)
@@ -858,27 +1125,31 @@ def preflight(root: str | Path, model: str):
     ensure_phase2_tables(paths["db"])
     with state.connect() as db:
         tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-    return paths, entries, book_hash, config, {
-        "private_root": str(paths["root"]), "model": model,
-        "codebook_entries": len(entries), "codebook_hash": book_hash,
-        "sqlite": str(paths["db"]), "cloud_fallback": False,
-        "phase1_multimodal_tables": sorted(tables),
-    }
-
-
-def _git_sha(path: Path) -> str:
-    try:
-        return subprocess.run(
-            ["git", "-C", str(path), "rev-parse", "HEAD"],
-            check=True, capture_output=True, text=True,
-        ).stdout.strip()
-    except Exception:
-        return "unknown"
+    return (
+        paths,
+        entries,
+        book_hash,
+        config,
+        {
+            "private_root": str(paths["root"]),
+            "model": model,
+            "codebook_entries": len(entries),
+            "codebook_hash": book_hash,
+            "sqlite": str(paths["db"]),
+            "cloud_fallback": False,
+            "phase1_multimodal_tables": sorted(tables),
+        },
+    )
 
 
 def write_validation_report(
-    *, paths: dict[str, Path], state: EP24State, mode: str, model: str,
-    selected: list[tuple[str, dict[str, Any]]], outputs: dict[str, str],
+    *,
+    paths: dict[str, Path],
+    state: EP24State,
+    mode: str,
+    model: str,
+    selected: list[tuple[str, dict[str, Any]]],
+    outputs: dict[str, str],
 ) -> Path:
     rows = state.rows()
     counts = {
@@ -892,15 +1163,27 @@ def write_validation_report(
     public_root = Path(__file__).resolve().parents[2]
     private_repo = paths["root"].parents[1]
     lines = [
-        f"# EP24 Roihu reprocessing report {job}", "",
-        f"- Mode: {mode}", f"- Model: {model}", f"- Slurm job ID: {job}",
-        f"- Public Git SHA: {_git_sha(public_root)}",
-        f"- Private Git SHA: {_git_sha(private_repo)}",
-        f"- Records selected: {len(selected)}", f"- SQLite: {paths['db']}", "",
-        "## Stage counts", "", "| Stage | OK | Error |", "| --- | ---: | ---: |",
+        f"# EP24 Roihu reprocessing report {job}",
+        "",
+        f"- Mode: {mode}",
+        f"- Model: {model}",
+        f"- Slurm job ID: {job}",
+        f"- Public Git SHA: {git_sha(public_root)}",
+        f"- Private Git SHA: {git_sha(private_repo)}",
+        f"- Records selected: {len(selected)}",
+        f"- SQLite: {paths['db']}",
+        "",
+        "## Stage counts",
+        "",
+        "| Stage | OK | Error |",
+        "| --- | ---: | ---: |",
         *[f"| {stage} | {counts[stage]['ok']} | {counts[stage]['error']} |" for stage in STAGES],
-        "", "## Outputs", "", *[f"- {name}: {path}" for name, path in sorted(outputs.items())],
-        "", "Phase 0 dependency isolation is covered by public regression tests.",
+        "",
+        "## Outputs",
+        "",
+        *[f"- {name}: {path}" for name, path in sorted(outputs.items())],
+        "",
+        "Phase 0 dependency isolation is covered by public regression tests.",
         "No sensitive source text is reproduced in this report.",
     ]
     target = paths["outputs"] / f"roihu-reprocess-{job}.md"
@@ -910,8 +1193,16 @@ def write_validation_report(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=("preflight", "smoke", "pilot", "full", "resume"), nargs="?", default="pilot")
-    parser.add_argument("--private-root", default=os.getenv("LACLAUGPT_EP24_PRIVATE_ROOT", str(DEFAULT_PRIVATE_ROOT)))
+    parser.add_argument(
+        "mode",
+        choices=("preflight", "smoke", "pilot", "full", "resume"),
+        nargs="?",
+        default="pilot",
+    )
+    parser.add_argument(
+        "--private-root",
+        default=os.getenv("LACLAUGPT_EP24_PRIVATE_ROOT", str(DEFAULT_PRIVATE_ROOT)),
+    )
     parser.add_argument("--model", default=os.getenv("EP24_ANALYSIS_MODEL", DEFAULT_MODEL))
     args = parser.parse_args(argv)
 
@@ -922,30 +1213,62 @@ def main(argv: list[str] | None = None) -> int:
 
     state = EP24State(paths["db"])
     selected = select_rows(
-        load_rows(paths["finland"]), load_rows(paths["poland"]),
-        args.mode, int(config.get("pilot_size", 20)),
+        load_rows(paths["finland"]),
+        load_rows(paths["poland"]),
+        args.mode,
+        int(config.get("pilot_size", 20)),
     )
     config_hash = sha256_text(stable_json(config))
-    state.metadata("run", {
-        "mode": args.mode, "model": args.model, "prompt": PROMPT_VERSION,
-        "preanalysis_prompt": PREANALYSIS_PROMPT_VERSION, "phase2_prompt": PHASE2_PROMPT_VERSION, "codebook": book_hash,
-        "config": config_hash, "record_count": len(selected),
-    })
+    state.metadata(
+        "run",
+        {
+            "mode": args.mode,
+            "model": args.model,
+            "prompt": PROMPT_VERSION,
+            "preanalysis_prompt": PREANALYSIS_PROMPT_VERSION,
+            "phase2_prompt": PHASE2_PROMPT_VERSION,
+            "codebook": book_hash,
+            "config": config_hash,
+            "record_count": len(selected),
+        },
+    )
     for country, row in selected:
         process(
-            country, row, paths["finland"] if country == "FI" else paths["poland"],
-            state, entries, args.model, book_hash, config_hash, config, paths,
+            country,
+            row,
+            paths["finland"] if country == "FI" else paths["poland"],
+            state,
+            entries,
+            args.model,
+            book_hash,
+            config_hash,
+            config,
+            paths,
         )
-    phase2_fingerprint = sha256_text(stable_json({
-        "model": args.model, "codebook": book_hash, "config": config_hash,
-        "phase2_prompt": PHASE2_PROMPT_VERSION,
-    }))
+    phase2_fingerprint = sha256_text(
+        stable_json(
+            {
+                "model": args.model,
+                "codebook": book_hash,
+                "config": config_hash,
+                "phase2_prompt": PHASE2_PROMPT_VERSION,
+            }
+        )
+    )
     outputs = export(state, paths, phase2_fingerprint=phase2_fingerprint)
     validation = write_validation_report(
-        paths=paths, state=state, mode=args.mode, model=args.model,
-        selected=selected, outputs=outputs,
+        paths=paths,
+        state=state,
+        mode=args.mode,
+        model=args.model,
+        selected=selected,
+        outputs=outputs,
     )
-    print(json.dumps({**report, "mode": args.mode, "outputs": outputs, "report": str(validation)}, indent=2))
+    print(
+        json.dumps(
+            {**report, "mode": args.mode, "outputs": outputs, "report": str(validation)}, indent=2
+        )
+    )
     return 0
 
 

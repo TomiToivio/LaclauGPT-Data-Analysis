@@ -6,6 +6,7 @@ NetworkX projections and an RDF research graph while preserving stage/provenance
 
 Real source rows and outputs stay under the private Hungary26 runtime root.
 """
+
 from __future__ import annotations
 
 import csv
@@ -28,6 +29,7 @@ from .discourse_network.network import (
     dna_binary_actor_concept,
     dna_concept_projection,
 )
+from .roihu_common import stable_json
 
 DNA_PROMPT_VERSION = "hungary26-dna-v1"
 DNA_SYSTEM = """Code evidence-linked Discourse Network Analysis statements for Hungary26.
@@ -38,10 +40,6 @@ Use only claims attributable to the source actor. Prefer proposition-like concep
 Do not infer ideology, party alignment, equivalence, antagonism or stance from identity.
 Evidence must be copied from the supplied caption or clearly marked multimodal evidence.
 If no defensible statement exists, return an empty list."""
-
-
-def stable_json(value: Any) -> str:
-    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), default=str)
 
 
 def _stable_id(prefix: str, value: str) -> str:
@@ -184,9 +182,7 @@ def code_row_to_statements(
                 confidence=confidence_value,
                 codebook_version=codebook_version,
                 validation_status=(
-                    ValidationStatus.PROVISIONAL
-                    if span.exact
-                    else ValidationStatus.NEEDS_REVIEW
+                    ValidationStatus.PROVISIONAL if span.exact else ValidationStatus.NEEDS_REVIEW
                 ),
                 abstained=status != AgreementStatus.CODED,
                 abstention_reason=str(candidate.get("uncertainty_reason") or "") or None,
@@ -367,6 +363,7 @@ def _build_graphs(
             )
     return node_rows, edge_rows, metrics, outputs
 
+
 def _write_rdf(
     *,
     phase1_rows: list[dict[str, Any]],
@@ -410,9 +407,7 @@ def _write_rdf(
         ):
             if row.get(f"{stage}_status") != "ok":
                 continue
-            analysis = rdflib.URIRef(
-                f"https://w3id.org/laclaugpt/hungary26/{stage}/{record_id}"
-            )
+            analysis = rdflib.URIRef(f"https://w3id.org/laclaugpt/hungary26/{stage}/{record_id}")
             graph.add((analysis, RDF.type, rdf_type))
             graph.add((analysis, LG.layer, rdflib.Literal(layer)))
             graph.add((analysis, PROV.wasDerivedFrom, source))
@@ -421,7 +416,9 @@ def _write_rdf(
     for statement in statements:
         sid = rdflib.URIRef(f"https://w3id.org/laclaugpt/hungary26/dna/{statement.statement_id}")
         actor = rdflib.URIRef(f"https://w3id.org/laclaugpt/hungary26/actor/{statement.actor_id}")
-        concept = rdflib.URIRef(f"https://w3id.org/laclaugpt/hungary26/concept/{statement.concept_id}")
+        concept = rdflib.URIRef(
+            f"https://w3id.org/laclaugpt/hungary26/concept/{statement.concept_id}"
+        )
         source = rdflib.URIRef(
             f"https://w3id.org/laclaugpt/hungary26/source/{statement.source_record_id}"
         )
@@ -473,6 +470,7 @@ def _write_rdf(
         "valid": valid and {"source", "laclau", "dna", "sna"}.issubset(set(layers)),
     }
 
+
 def _persist_sqlite(
     db_path: Path,
     *,
@@ -519,10 +517,7 @@ def _persist_sqlite(
         )
         db.executemany(
             "INSERT OR REPLACE INTO sna_metrics VALUES (?, ?, ?)",
-            [
-                (str(row["graph"]), str(row["node_id"]), stable_json(row))
-                for row in metrics
-            ],
+            [(str(row["graph"]), str(row["node_id"]), stable_json(row)) for row in metrics],
         )
         db.execute(
             "INSERT OR REPLACE INTO rdf_exports VALUES (?, ?)",
@@ -601,9 +596,7 @@ def run_phase2(
         }[key]
         _write_csv(target, payload)
 
-    node_rows, edge_rows, metrics, graph_outputs = _build_graphs(
-        statements, graphs_dir=graphs_dir
-    )
+    node_rows, edge_rows, metrics, graph_outputs = _build_graphs(statements, graphs_dir=graphs_dir)
     _write_csv(data_dir / "sna_nodes.csv", node_rows)
     _write_csv(data_dir / "sna_edges.csv", edge_rows)
     _write_csv(data_dir / "sna_metrics.csv", metrics)
