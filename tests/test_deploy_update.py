@@ -28,6 +28,7 @@ from laclaugpt_data_analysis.deploy_update import (
     AHEAD,
     CURRENT,
     DIRTY,
+    FF_FAILED,
     LOCKED,
     NOT_A_REPO,
     UPDATED,
@@ -112,6 +113,38 @@ def test_a_dirty_tree_is_refused_and_left_alone(repos: tuple[Path, Path, Path]) 
     assert decision.reason == DIRTY
     assert head(work) == before
     assert (work / "file.txt").read_text(encoding="utf-8") == "uncommitted work\n"
+
+
+def test_untracked_files_do_not_block_a_fast_forward(repos: tuple[Path, Path, Path]) -> None:
+    _, work, other = repos
+    advance(other)
+    before = head(work)
+    (work / "scratch.bak").write_text("leftover\n", encoding="utf-8")
+
+    decision = fast_forward_checkout(work)
+
+    assert decision.reason == UPDATED
+    assert decision.updated is True and decision.ok
+    assert decision.behind == 1 and decision.ahead == 0
+    assert head(work) != before
+    assert head(work) == git(work, "rev-parse", "origin/main").stdout.strip()
+    assert (work / "scratch.bak").read_text(encoding="utf-8") == "leftover\n"
+
+
+def test_untracked_file_in_the_way_of_the_incoming_change_refuses_the_update(
+    repos: tuple[Path, Path, Path],
+) -> None:
+    _, work, other = repos
+    advance(other, name="new.txt", text="incoming\n")
+    before = head(work)
+    (work / "new.txt").write_text("local untracked\n", encoding="utf-8")
+
+    decision = fast_forward_checkout(work)
+
+    assert decision.reason.startswith(FF_FAILED)
+    assert decision.updated is False and not decision.ok
+    assert head(work) == before
+    assert (work / "new.txt").read_text(encoding="utf-8") == "local untracked\n"
 
 
 def test_a_local_commit_ahead_is_refused(repos: tuple[Path, Path, Path]) -> None:
