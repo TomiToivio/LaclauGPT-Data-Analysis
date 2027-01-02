@@ -162,6 +162,7 @@ title, so it cannot drift from what the file says about itself. Start with
 - [Legacy `puhti_summary.py` prompts](legacy_ep24_prompts/puhti_summary_prompt.md)
 ## Cross-cutting notes
 - [Repository map: paths and responsibilities](REPOSITORY_MAP.md)
+- [Code and Markdown inventory and per-file documentation triage](CODE_AND_MARKDOWN_INVENTORY.md)
 - [Repository navigation for human maintainers](REPOSITORY_GUIDE.md)
 - [LaclauGPT Coding Style](CODING_STYLE.md)
 ---
