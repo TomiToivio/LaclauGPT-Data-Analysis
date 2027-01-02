@@ -96,6 +96,7 @@ class Finding:
 
     @property
     def key(self) -> str:
+        """Short dedup key ``stage:reason`` for tracking alert state across runs."""
         return f"{self.stage}:{self.reason}"
 
 
@@ -106,7 +107,7 @@ def assess_collection(
     stale_hours: float = DEFAULT_STALE_HOURS,
     threshold: int = DEFAULT_FAILURE_THRESHOLD,
 ) -> list[Finding]:
-    """Judge the collection stage from its health file."""
+    """Judge the collection stage from its health file — flags missing, consecutive failures, never succeeded, or stale."""
     if payload is None:
         return [
             Finding("collection", "missing", "no health file: the stage has never recorded a tick")
@@ -191,6 +192,7 @@ def collect_findings(
     stale_hours: float = DEFAULT_STALE_HOURS,
     threshold: int = DEFAULT_FAILURE_THRESHOLD,
 ) -> list[Finding]:
+    """Read both health files and return all findings for collection + analysis stages."""
     moment = now or _now()
     return [
         *assess_collection(
@@ -203,6 +205,7 @@ def collect_findings(
 
 
 def format_message(findings: list[Finding], *, now: datetime) -> str:
+    """Build a Telegram-friendly alert message listing all current findings with timestamps."""
     lines = [f"AI26 production ALERT ({now.isoformat(timespec='seconds')})"]
     for finding in findings:
         lines.append(f"- {finding.stage}: {finding.reason} — {finding.detail}")
@@ -239,6 +242,7 @@ def _save_state(path: Path, active: list[str]) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """CLI watchdog — collect findings from both health files, deduplicate against state file, send Telegram alerts."""
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0] or None)
     parser.add_argument("--collection-health", type=Path, required=True)
     parser.add_argument("--analysis-alert", type=Path, required=True)
