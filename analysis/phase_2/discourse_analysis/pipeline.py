@@ -27,7 +27,11 @@ def run_phase_2(
     try:
         result = step_1_discourse_analysis.run(item, analyze=analyze, structured=structured)
     except Exception as exc:  # noqa: BLE001 - persist the failure for retry
-        result = StepResult(status=StepStatus.FAILED, error=type(exc).__name__)
+        # Keep the adapter's message, as phase 1 does: the analytics adapter raises
+        # readable diagnostics for a cut reply ("Model response truncated at
+        # max_tokens=...") and for an empty one, and the class alone replaced them
+        # with a bare "ValueError" that no operator could act on.
+        result = StepResult(status=StepStatus.FAILED, error=f"{type(exc).__name__}: {exc}")
     store.save(item, result, updated_at=(now or _now)())
     return result
 

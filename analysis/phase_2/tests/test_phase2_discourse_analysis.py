@@ -100,6 +100,22 @@ def test_an_empty_model_reply_is_a_failure(tmp_path) -> None:
     assert "empty" in result.error
 
 
+def test_a_failed_model_call_keeps_its_diagnostic_message(tmp_path) -> None:
+    class TruncatingModel:
+        def __call__(self, prompt: str, evidence: str) -> str:
+            raise ValueError(
+                "Model response truncated at max_tokens=16384 (finish_reason=length); "
+                "raise LACLAUGPT_PHASE1_MAX_TOKENS (or LACLAUGPT_MAX_TOKENS) or use a non-thinking model."
+            )
+
+    result = run_phase_2(
+        item(), DiscourseStore(tmp_path / "phase2.sqlite3"), analyze=TruncatingModel()
+    )
+    assert result.status == "failed"
+    assert result.error.startswith("ValueError: ")
+    assert "truncated at max_tokens=16384" in result.error
+
+
 def test_a_phase1_result_without_an_analysis_is_skipped(tmp_path) -> None:
     handoff = Phase1Handoff(source_id="s1", project_id="ai26", text="source only")
     result = run_phase_2(handoff, DiscourseStore(tmp_path / "phase2.sqlite3"), analyze=Recorder())
