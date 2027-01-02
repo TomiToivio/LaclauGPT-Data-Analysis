@@ -78,9 +78,11 @@ class ReviewItem:
     stratum: str = ""
 
     def reviewable(self) -> bool:
+        """Whether this item has enough content for a human-style review."""
         return bool(self.evidence_refs) and bool(self.question.strip())
 
     def unreviewable_reason(self) -> str:
+        """One-word reason why this item cannot be reviewed, or empty string if reviewable."""
         if not self.question.strip():
             return "no_question"
         if not self.evidence_refs:
@@ -180,6 +182,7 @@ def worksheet_rows(items: Sequence[ReviewItem], *, seed: int = 20261130) -> list
 
 
 def worksheet_csv(rows: Sequence[Mapping[str, str]]) -> str:
+    """Serialize blind-score rows as RFC-4180 CSV with header row."""
     if not rows:
         return ""
     buffer = io.StringIO()
@@ -223,6 +226,8 @@ def worksheet_markdown(rows: Sequence[Mapping[str, str]], *, manifest: Mapping[s
 
 @dataclass(slots=True)
 class ReviewScore:
+    """One agent's scored review of a single blind item across all evaluation dimensions."""
+
     blind_id: str
     reviewer: str
     scores: dict[str, int]
@@ -450,10 +455,12 @@ class ReviewRepository:
         self.collection = collection
 
     def ensure_indexes(self) -> None:
+        """Create unique and compound indexes needed for idempotent saves."""
         self.collection.create_index("review_id", unique=True)
         self.collection.create_index([("project_id", 1), ("sample.seed", 1)])
 
     def save(self, record: Mapping[str, Any]) -> dict[str, Any]:
+        """Upsert a review record, preserving the original ``created_at`` on retry."""
         if str(record.get("project_id") or "") != "ai26":
             raise ValueError("review records must explicitly be AI26")
         document = dict(record)
@@ -472,4 +479,5 @@ class ReviewRepository:
         return {**document, "created_at": created_at} if created_at else document
 
     def get(self, identifier: str) -> dict[str, Any] | None:
+        """Fetch one review record by ID, or ``None`` if not found."""
         return self.collection.find_one({"project_id": "ai26", "review_id": identifier})
