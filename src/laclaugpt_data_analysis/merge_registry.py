@@ -75,6 +75,8 @@ class RegistryUnavailable(RuntimeError):
 
 @dataclass(frozen=True)
 class RegistryEntry:
+    """One label-merge decision — how a corpus alias maps to its canonical form."""
+
     category: str
     alias: str
     canonical: str
@@ -93,9 +95,15 @@ class RegistryEntry:
 
     @property
     def specificity(self) -> int:
+        """Count of scope dimensions present (country, language, source).
+
+        Higher specificity means a more targeted registry entry that can override
+        broader entries in conflict resolution.
+        """
         return sum(1 for part in (self.country, self.language, self.source) if part)
 
     def matches_scope(self, *, country: str, language: str, source: str) -> bool:
+        """Whether this entry's scope filters match the given parameters."""
         for wanted, given in (
             (self.country, country),
             (self.language, language),
@@ -107,6 +115,7 @@ class RegistryEntry:
 
     @classmethod
     def from_json(cls, payload: Mapping[str, Any]) -> RegistryEntry:
+        """Construct a RegistryEntry from a JSON dict, expanding nested scope into fields."""
         scope = payload.get("scope") or {}
         if not isinstance(scope, Mapping):
             raise RegistryUnavailable(f"scope is not an object on alias {payload.get('alias')!r}")
@@ -163,9 +172,11 @@ class Resolution:
 
     @property
     def applies(self) -> bool:
+        """Whether the registry says to replace raw_label with canonical_label."""
         return self.status in SETTLED_STATUSES and self.canonical_label != self.raw_label
 
     def as_metadata(self) -> dict[str, str]:
+        """Stable key-value pairs for provenance inclusion on a coded object."""
         return {
             "registry_sha256": self.registry_sha256,
             "registry_status": self.status,
@@ -208,6 +219,13 @@ class MergeRegistry:
 
     @classmethod
     def load(cls, path: str | Path, *, expected_sha256: str | None = None) -> MergeRegistry:
+        """Load and validate a JSONL merge registry from the filesystem.
+
+        Checks file existence, SHA-256 digest against ``expected_sha256``, parses
+        each line as JSON, constructs RegistryEntry objects, and rejects any lines
+        with validation problems. A missing or corrupt file raises
+        :class:`RegistryUnavailable`.
+        """
         target = Path(path)
         if not target.exists():
             raise RegistryUnavailable(f"merge registry not found: {target}")
@@ -266,6 +284,13 @@ class MergeRegistry:
         source: str = "",
         polarity: str = "",
     ) -> Resolution:
+        """Resolve which canonical label a raw label should map to.
+
+        Filters in-force entries by category and alias, applies scope matching for
+        country/language/source, resolves revision conflicts (highest revision wins),
+        and produces a :class:`Resolution` that callers check with ``.applies`` before
+        rewriting labels.
+        """
         if category not in CATEGORIES:
             raise ValueError(f"unknown category {category!r}")
         folded = (alias or "").strip().casefold()
