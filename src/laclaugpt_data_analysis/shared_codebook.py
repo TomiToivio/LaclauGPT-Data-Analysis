@@ -35,6 +35,8 @@ class SharedCodebookError(ValueError):
 
 @dataclass(frozen=True)
 class SignEntry:
+    """One sign from the shared Phase 1 codebook — id, bilingual labels, definitions and signifier groups."""
+
     id: str
     labels: dict[str, str] = field(default_factory=dict)
     definitions: dict[str, str] = field(default_factory=dict)
@@ -42,9 +44,11 @@ class SignEntry:
     signifiers: dict[str, list[str]] = field(default_factory=dict)
 
     def label(self, language: str = "en") -> str:
+        """Return the sign's English (or specified-language) label, falling back to ``id``."""
         return self.labels.get(language) or self.labels.get("en") or self.id
 
     def definition(self, language: str = "en") -> str:
+        """Return the sign's definition in the requested language, empty string if missing."""
         return self.definitions.get(language) or self.definitions.get("en") or ""
 
     def forms(self, language: str | None = None) -> list[tuple[str, str]]:
@@ -60,6 +64,8 @@ class SignEntry:
 
 @dataclass(frozen=True)
 class SharedCodebook:
+    """A versioned shared codebook — ids, arena restrictions and lookup by sign entry id."""
+
     codebook_id: str
     version: str
     format_version: str
@@ -68,12 +74,14 @@ class SharedCodebook:
     entries: tuple[SignEntry, ...] = ()
 
     def by_id(self, entry_id: str) -> SignEntry | None:
+        """Look up a sign entry by its stable id in this codebook."""
         for entry in self.entries:
             if entry.id == entry_id:
                 return entry
         return None
 
     def arena_active(self, arena: str | None) -> bool:
+        """Check whether the given arena is active in this codebook (respects pause_other_arenas)."""
         if not self.arenas or not self.pause_other_arenas:
             return True
         return bool(arena) and str(arena) in self.arenas
@@ -81,6 +89,7 @@ class SharedCodebook:
 
 @dataclass(frozen=True)
 class SignMatch:
+    """One matched signifier — which entry, which form, char-span, group and provenance."""
     entry_id: str
     matched_form: str
     start: int
@@ -132,6 +141,7 @@ def _labels(block: Any, key: str) -> tuple[str, str, str]:
 
 
 def load_shared_codebook(path: str | Path) -> SharedCodebook:
+    """Load and validate a version 1 shared codebook from YAML — enforces format_version, ids and no dupes."""
     data = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
     if not isinstance(data, dict):
         raise SharedCodebookError("shared codebook must be a mapping")
@@ -248,6 +258,7 @@ def phase1_entries(book: SharedCodebook, *, language: str = "en") -> list[dict[s
 
 
 def main(argv: list[str] | None = None) -> int:
+    """CLI — scan shared-codebook signifiers in text, or print Phase 1 entry conversion."""
     parser = argparse.ArgumentParser(
         description="Find shared-codebook signifiers in a text (#222)."
     )
