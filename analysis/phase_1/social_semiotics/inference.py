@@ -30,6 +30,7 @@ import base64
 import json
 import mimetypes
 import os
+import time
 from pathlib import Path
 from typing import Callable
 from urllib.error import HTTPError
@@ -82,6 +83,13 @@ DEFAULT_MAX_TOKENS = 4096
 #: reject the request, and a clear error here beats a 413 after a long upload.
 DEFAULT_MAX_MEDIA_BYTES = 20 * 1024 * 1024
 
+#: QwenCloud/DashScope occasionally answers an inline base64 image with a transient HTTP 400 whose body says
+#: "Download multimodal file timed out"; the same request succeeds when retried (issue #1044). The body is
+#: read only to classify the error — it is never put in the exception message, which could echo corpus text.
+RETRYABLE_HTTP_BODY = "Download multimodal file timed out"
+HTTP_RETRY_ATTEMPTS = 3
+HTTP_RETRY_BACKOFF_SECONDS = (1.5, 4.0)
+
 
 def _data_url(path: str, media_kind: str) -> str:
     mime = mimetypes.guess_type(path)[0] or ("image/jpeg" if media_kind == "image" else "video/mp4")
@@ -100,6 +108,8 @@ def analyze_endpoint(
     timeout: int = DEFAULT_TIMEOUT_SECONDS,
     max_tokens: int = DEFAULT_MAX_TOKENS,
     max_media_bytes: int = DEFAULT_MAX_MEDIA_BYTES,
+    retry_attempts: int = HTTP_RETRY_ATTEMPTS,
+    retry_backoff_seconds: tuple[float, ...] = HTTP_RETRY_BACKOFF_SECONDS,
 ) -> str:
     """Call only the configured endpoint; never fall back to another provider.
 
@@ -150,17 +160,32 @@ def analyze_endpoint(
         data=json.dumps(payload).encode(),
         headers={"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"},
     )
-    try:
-        with urlopen(request, timeout=timeout) as response:  # noqa: S310 - explicit user endpoint
-            body = json.load(response)
-    except HTTPError as exc:
-        # The status and reason are diagnosis; the response body is not, because a provider may echo the
-        # prompt back in it, and a prompt contains corpus text. "HTTP 401 Unauthorized" is the whole fix.
-        raise RuntimeError(f"Model endpoint failed: HTTP {exc.code} {exc.reason}") from None
-    except (OSError, ValueError) as exc:
-        # A connection error's message carries the host and port ("[Errno 111] Connection refused"), which is
-        # how an operator learns the endpoint is down rather than slow. No response body reaches this branch.
-        raise RuntimeError(f"Model endpoint failed: {type(exc).__name__}: {exc}") from None
+    attempt = 0
+    while True:
+        attempt += 1
+        try:
+            with urlopen(request, timeout=timeout) as response:  # noqa: S310 - explicit user endpoint
+                body = json.load(response)
+            break
+        except HTTPError as exc:
+            # The status and reason are diagnosis; the response body is not, because a provider may echo the
+            # prompt back in it, and a prompt contains corpus text. "HTTP 401 Unauthorized" is the whole fix.
+            # The one exception is classification (issue #1044): QwenCloud answers an inline base64 image with
+            # a transient 400 "Download multimodal file timed out", and retrying the same request succeeds.
+            transient = False
+            if exc.code == 400:
+                try:
+                    transient = RETRYABLE_HTTP_BODY in exc.read(4096).decode("utf-8", "replace")
+                except OSError:
+                    transient = False
+            if transient and attempt < retry_attempts:
+                time.sleep(retry_backoff_seconds[min(attempt - 1, len(retry_backoff_seconds) - 1)])
+                continue
+            raise RuntimeError(f"Model endpoint failed: HTTP {exc.code} {exc.reason}") from None
+        except (OSError, ValueError) as exc:
+            # A connection error's message carries the host and port ("[Errno 111] Connection refused"), which is
+            # how an operator learns the endpoint is down rather than slow. No response body reaches this branch.
+            raise RuntimeError(f"Model endpoint failed: {type(exc).__name__}: {exc}") from None
 
     choices = body.get("choices") if isinstance(body, dict) else None
     if not choices:
