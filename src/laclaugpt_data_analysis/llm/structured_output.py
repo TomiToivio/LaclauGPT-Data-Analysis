@@ -33,7 +33,7 @@ T = TypeVar("T", bound=BaseModel)
 
 STRUCTURED_NUM_PREDICT = 4096
 STRUCTURED_NUM_CTX = 16384
-MAX_STRUCTURED_NUM_PREDICT = 16384
+MAX_STRUCTURED_NUM_PREDICT = 32768
 
 STRUCTURED_NUM_PREDICT_ENV = "LACLAUGPT_STRUCTURED_NUM_PREDICT"
 STRUCTURED_NUM_CTX_ENV = "LACLAUGPT_STRUCTURED_NUM_CTX"
@@ -332,10 +332,12 @@ def chat_structured(
 ) -> tuple[T, LLMResponse]:
     """Structured output with bounded validation retry and truncation escalation.
 
-    The default output ladder is 4096 -> 8192 -> 16384 tokens. A length stop
-    widens only the output budget and grows num_ctx to at least twice that
-    budget. The ladder is bounded within one call, so an exhausted document is
-    still terminalized by the worker instead of poisoning later hourly cycles.
+    The default output ladder is 4096 -> 8192 -> 16384 -> 32768 tokens. A length
+    stop widens only the output budget and grows num_ctx to at least twice that
+    budget. The ceiling is 32768 because AI26 discourse analyses kept hitting a
+    length stop at 16384 (110 exhausted calls in the Laskin log by 2027-01-02).
+    The ladder is bounded within one call, so an exhausted document is still
+    terminalized by the worker instead of poisoning later hourly cycles.
 
     Runtime overrides:
     LACLAUGPT_STRUCTURED_NUM_PREDICT,

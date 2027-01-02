@@ -3,6 +3,7 @@
 No EP24 code is imported: the tests exercise AI26's actual provider-neutral
 structured-output boundary with a synthetic provider and no private data.
 """
+
 from __future__ import annotations
 
 import json
@@ -51,8 +52,11 @@ class _Sequence:
 
 def _call(provider: _Sequence):
     return chat_structured(
-        provider, _RequiredClaim, model="synthetic",
-        system_prompt="Test only", user_prompt="Synthetic source",
+        provider,
+        _RequiredClaim,
+        model="synthetic",
+        system_prompt="Test only",
+        user_prompt="Synthetic source",
     )
 
 
@@ -69,13 +73,11 @@ def test_length_stop_escalates_even_when_partial_json_looks_parseable() -> None:
 
 
 def test_exhausted_length_stop_is_not_misclassified_as_schema_error() -> None:
-    provider = _Sequence(*[
-        _response('{"claim":"partial"', truncated=True) for _ in range(3)
-    ])
+    provider = _Sequence(*[_response('{"claim":"partial"', truncated=True) for _ in range(4)])
     with pytest.raises(LLMTruncationError) as captured:
         _call(provider)
     assert captured.value.finish_reason == "length"
-    assert provider.budgets == [4096, 8192, 16384]
+    assert provider.budgets == [4096, 8192, 16384, 32768]
 
 
 def test_complete_but_schema_invalid_json_is_not_a_length_stop() -> None:
