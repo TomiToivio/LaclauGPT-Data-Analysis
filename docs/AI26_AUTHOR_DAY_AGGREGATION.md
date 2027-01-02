@@ -12,7 +12,7 @@ Raw collection is untouched. Every post stays individually and losslessly stored
 
 ## What it does
 
-`src/laclaugpt_data_analysis/author_day.py` groups records by:
+`src/laclaugpt_data_analysis/author_day/` groups records by:
 
 ```
 project_id + platform + the platform's own stable account id + calendar day
@@ -180,7 +180,7 @@ eligibility, and any aggregate-level decision must cite contributing `post_id`s 
 ## Revision currency and post spans (#594)
 
 Two of the four items left open on the issue are repository-side, and are now implemented in
-`author_day.py`:
+`author_day/`:
 
 * **Currency is enforced at the write.** `version`/`supersedes` made history readable but let two workers both
   write the next version, and let a reader take whichever revision it saw first. `next_revision()` returns a
