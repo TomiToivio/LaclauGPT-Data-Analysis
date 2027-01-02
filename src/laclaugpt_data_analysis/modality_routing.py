@@ -64,20 +64,24 @@ class ModalityPlan:
 
     @property
     def has_visual_media(self) -> bool:
+        """True when the record has images, video, or frame references."""
         return self.has_image or self.has_video or self.has_frames
 
     @property
     def needs_frame_analysis(self) -> bool:
+        """True when frames are present alongside other visual media."""
         # Still images may be represented by a canonical frame; videos require
         # extracted frames before frame analysis can run.
         return self.has_frames and self.has_visual_media
 
     @property
     def needs_asr(self) -> bool:
+        """True when audio or video material is available for ASR transcription."""
         return self.has_audio or self.has_video
 
     @property
     def is_text_only(self) -> bool:
+        """True when the record contains only text (no visual media, audio, transcripts, or OCR)."""
         return self.has_text and not (
             self.has_visual_media or self.has_audio or self.has_transcript or self.has_ocr
         )
@@ -136,6 +140,7 @@ def ensure_still_image_frames(record: CanonicalRecord) -> CanonicalRecord:
 
 
 def build_modality_plan(record: CanonicalRecord) -> ModalityPlan:
+    """Analyse a record's media capabilities and return the modality plan for downstream pipeline stages."""
     images = videos = audio = 0
     materialized_images = materialized_videos = materialized_audio = 0
 

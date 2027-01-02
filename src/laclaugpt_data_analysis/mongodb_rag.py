@@ -76,6 +76,7 @@ class MongoRetrievalBackend:
         self.edges.create_index([("source", 1), ("target", 1), ("relation_type", 1)], name="edge")
 
     def healthcheck(self) -> bool:
+        """Ping the MongoDB deployment and return ``True`` on success, ``False`` on any error."""
         try:
             self.database.command("ping")
             return True
@@ -121,6 +122,7 @@ class MongoRetrievalBackend:
             return False
 
     def index_records(self, records: Sequence[CanonicalRecord]) -> int:
+        """Embed and upsert canonical records into MongoDB with vector indexes when available."""
         now = datetime.now(UTC).isoformat()
         count = 0
         for record in records:
@@ -218,6 +220,7 @@ class MongoRetrievalBackend:
         )
 
     def vector_search(self, query: str, filters=None, *, top_k: int = 20) -> list[RetrievalItem]:
+        """Search using a configured embedding model — native ``$vectorSearch`` when available."""
         if not self.embedding_provider:
             raise RuntimeError("vector retrieval requires a configured embedding model")
         vector = self.embedding_provider.embed([query])[0]
@@ -279,6 +282,7 @@ class MongoRetrievalBackend:
     def graph_search(
         self, query: str, filters=None, *, top_k: int = 20, depth: int = 2
     ) -> list[RetrievalItem]:
+        """Text-match search over ``records`` with bounded BFS expansion through the edge collection."""
         match = self._filter(filters)
         terms = [term.casefold() for term in query.split() if len(term) >= 3][:12]
         candidates = list(self.records.find(match).limit(max(100, top_k * 10)))
@@ -303,6 +307,7 @@ class MongoRetrievalBackend:
     def hybrid_search(
         self, query: str, filters=None, *, top_k: int = 20, depth: int = 2
     ) -> list[RetrievalItem]:
+        """Union of vector-search and text-match results with deduplication."""
         vector = self.vector_search(query, filters, top_k=top_k)
         graph = self.graph_search(query, filters, top_k=top_k, depth=depth)
         merged: dict[str, RetrievalItem] = {item.canonical_id: item for item in vector}
@@ -323,6 +328,7 @@ class MongoRetrievalBackend:
     def retrieve_context(
         self, query: str, filters=None, *, top_k: int = 20, depth: int = 2, mode: str = "hybrid"
     ) -> RetrievalContext:
+        """Preferred retrieval entry point — delegates to hybrid/vector/graph search by mode."""
         normalized = mode.casefold()
         if normalized not in RAG_MODES:
             raise ValueError(f"unsupported RAG mode: {mode}")

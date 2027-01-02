@@ -12,10 +12,12 @@ MODEL = "d3:4b"
 
 
 def rubric():
+    """Load the step-0 relevance rubric prompt (revision-keyed, ``ai26.relevance:v1``)."""
     return load_prompt("ai26.relevance", version="v1")
 
 
 def decision_key(task):
+    """Build the unique lookup key for a relevance decision (project + idempotency + rubric + model)."""
     return {
         "project_id": task.project_id,
         "handoff_key": task.idempotency_key,
@@ -25,6 +27,7 @@ def decision_key(task):
 
 
 def classify(record, provider):
+    """Run relevance classification on a single record using the step-0 rubric with overlapping text chunks."""
     prompt = rubric()
     source = record.source
     # Only explicit producer-supplied affiliation is used, not assumed from a username.
@@ -101,13 +104,16 @@ class RelevanceLedger:
         )
 
     def get(self, task):
+        """Look up a previously stored relevance decision by task identity."""
         return self.collection.find_one(decision_key(task))
 
     def excluded(self, task):
+        """Return ``True`` if the stored decision marks the task as non-relevant."""
         row = self.get(task)
         return bool(row and row["label"] == "non_relevant")
 
     def decide(self, task, record, provider):
+        """Compute relevance for a task (idempotent via ``$setOnInsert`` upsert)."""
         key = decision_key(task)
         saved = self.get(task)
         if saved is not None:

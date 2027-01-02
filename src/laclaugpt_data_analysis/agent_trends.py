@@ -49,18 +49,22 @@ class WindowStats:
 
     @property
     def days(self) -> float:
+        """Return the window length in fractional days, floored to a tiny positive floor."""
         return max(
             (_aware(self.window_end) - _aware(self.window_start)).total_seconds() / 86_400, 1e-9
         )
 
     @property
     def per_day(self) -> float:
+        """Return the record density (records-per-day) over the analysis window."""
         return self.record_count / self.days
 
     def share(self, label: str) -> float:
+        """Return the proportion of records in this window that carry a specific label."""
         return self.label_counts.get(label, 0) / self.record_count if self.record_count else 0.0
 
     def top_source_share(self) -> float:
+        """Return the share of records contributed by a single dominant source platform."""
         if not self.source_counts or not self.record_count:
             return 0.0
         return max(self.source_counts.values()) / self.record_count
@@ -103,6 +107,7 @@ class TrendComparison:
     warnings: tuple[str, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialise the trend analysis for JSON output or API responses."""
         return {
             "verdict": self.verdict,
             "windows": {
