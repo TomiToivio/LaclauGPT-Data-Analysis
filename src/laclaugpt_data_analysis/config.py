@@ -219,6 +219,7 @@ class Settings:
 
 
 def load_settings() -> Settings:
+    """Load runtime settings from environment variables with sensible defaults."""
     collection_data = _env("COLLECTION_DATA_DIR")
     scratch = _env("SCRATCH_DIR")
     settings = Settings(
@@ -226,14 +227,19 @@ def load_settings() -> Settings:
         profile=_env("PROFILE", "local") or "local",
         machine=_env("MACHINE", "laptop") or "laptop",
         execution=_env("EXECUTION", "cli") or "cli",
-        storage=_env("STORAGE", "local") or "local",
-        llm_mode=_env("LLM_MODE", "local-ollama") or "local-ollama",
+        # ── Core identity & defaults ─────────────────────────────────
+    storage=_env("STORAGE", "local") or "local",
+        
+    # ── LLM runtime configuration ────────────────────────────────
+    llm_mode=_env("LLM_MODE", "local-ollama") or "local-ollama",
         llm_model=_env("LLM_MODEL", "gemma4:e4b") or "gemma4:e4b",
         step0_model=_env("STEP0_MODEL", "") or "",
         llm_endpoint=_env("LLM_ENDPOINT", "http://127.0.0.1:11434") or "http://127.0.0.1:11434",
         cloud_allowed=_bool_env("CLOUD_ALLOWED", False),
         caller=_env("CALLER", "human-cli") or "human-cli",
-        storage_backend=_env("STORAGE_BACKEND", "auto") or "auto",
+        
+    # ── Data & storage backends ──────────────────────────────────
+    storage_backend=_env("STORAGE_BACKEND", "auto") or "auto",
         data_backend=_env("DATA_BACKEND", "csv") or "csv",
         database_url=_env("DATABASE_URL", "sqlite:///./data/database/analysis.sqlite3")
         or "sqlite:///./data/database/analysis.sqlite3",

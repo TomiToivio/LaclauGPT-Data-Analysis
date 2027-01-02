@@ -155,6 +155,15 @@ def analyze_endpoint(
     if model.casefold().startswith("qwen"):
         enabled = os.environ.get("LACLAUGPT_QWEN_ENABLE_THINKING", "0").strip().lower()
         payload["enable_thinking"] = enabled in {"1", "true", "yes", "on"}
+    # Local Ollama thinking models (gemma4:e2b/e4b) put their reasoning in a separate
+    # `reasoning` field that still consumes max_tokens through the OpenAI-compat /v1
+    # endpoint: measured 2026-12-21, gemma4:e2b returned content='' and
+    # finish_reason=length at max_tokens=16384, which phase 2 records as a truncation
+    # ValueError. `reasoning_effort: "none"` disables it and returns the written answer.
+    # Opt-in so remote OpenAI-compatible providers see no unexpected field.
+    reasoning_effort = os.environ.get("LACLAUGPT_LLM_REASONING_EFFORT", "").strip().lower()
+    if reasoning_effort:
+        payload["reasoning_effort"] = reasoning_effort
     request = Request(
         base_url.rstrip("/") + "/chat/completions",
         data=json.dumps(payload).encode(),
