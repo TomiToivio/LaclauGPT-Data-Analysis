@@ -924,6 +924,7 @@ def process(
         )
     )
 
+    # ── Stage 1: Normalise source text & language ───────────────────
     normalized = {"text": text, "language": language, "country": country}
     if state.cached(rid, "normalize", fp) is None:
         state.write(StageResult(rid, "normalize", fp, "ok", normalized))
@@ -942,6 +943,7 @@ def process(
         )
         state.evidence("legacy_annotations", rid, "legacy", legacy, fp)
 
+    # ── Stage 2: Materialise & normalise media ──────────────────────
     media = state.cached(rid, "media", fp)
     if media is None:
         media = materialize_media(row=row, record_id=rid, paths=paths, config=config)
@@ -965,6 +967,7 @@ def process(
         ):
             return
 
+    # ── Representations ──────────────────────────────────────────────
     reps = state.cached(rid, "representations", fp)
     if reps is None:
         reps = existing_representations(row, rid)
@@ -997,6 +1000,7 @@ def process(
         if asr.get("coverage") not in {"processed", "not_provided"}:
             state.evidence("uncertainties", rid, "asr-coverage", asr, fp)
 
+    # ── Codebook matching & social-semiotic preanalysis ──────────────
     matches = match_codebook(
         "\n".join([item.get("text", "") for item in reps["items"]]), entries, country=country
     )
@@ -1025,6 +1029,7 @@ def process(
             state.write(StageResult(rid, "preanalysis", fp, "error", {}, str(exc)))
             return
 
+    # ── Discourse / political-themes analysis ────────────────────────
     analysis = state.cached(rid, "analysis", fp)
     if analysis is None:
         try:
@@ -1041,6 +1046,7 @@ def process(
             state.write(StageResult(rid, "analysis", fp, "error", {}, str(exc)))
             return
 
+    # ── Phase 2: DNA statements, SNA & RDF ──────────────────────────
     phase2 = state.cached(rid, "phase2", fp)
     if phase2 is None:
         try:
