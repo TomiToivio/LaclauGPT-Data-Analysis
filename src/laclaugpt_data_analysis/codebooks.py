@@ -45,11 +45,13 @@ class Codebook(BaseModel):
     sections: dict[str, Any] = Field(default_factory=dict)
 
     def fingerprint(self) -> str:
+        """Compute a SHA-256 digest over the fully serialised, sorted-codebook JSON payload."""
         payload = self.model_dump(mode="json", exclude_none=False)
         raw = json.dumps(payload, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
         return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
     def provenance_snapshot(self) -> dict[str, Any]:
+        """Return a compact dict with codebook identifiers, fingerprint and entry count."""
         return {
             "codebook_id": self.codebook_id,
             "version": self.version,
@@ -88,6 +90,7 @@ def entries_fingerprint(entries: Iterable[CodebookEntry]) -> str:
 
 
 def stable_codebook_id(entry: CodebookEntry) -> str:
+    """Derive a deterministic memory-key from a codebook entry's kind and label."""
     if entry.kind not in KINDS:
         raise ValueError(f"unsupported memory kind: {entry.kind}")
     digest = hashlib.sha256(f"{entry.kind}:{entry.label.casefold().strip()}".encode()).hexdigest()[
@@ -109,6 +112,7 @@ def _read_payload(path: Path) -> dict[str, Any]:
 
 
 def validate_codebook(codebook: Codebook) -> list[str]:
+    """Check for duplicate entries, unsupported kinds and missing required sections. Returns warnings."""
     warnings: list[str] = []
     labels: set[tuple[str, str]] = set()
     for entry in codebook.entries:
@@ -127,6 +131,7 @@ def validate_codebook(codebook: Codebook) -> list[str]:
 
 
 def load_codebook(path: str | Path, *, strict: bool = True) -> Codebook:
+    """Load and validate a JSON/YAML codebook file from disk."""
     source = Path(path)
     try:
         codebook = Codebook.model_validate(_read_payload(source))
@@ -194,6 +199,7 @@ def merge_codebooks(codebooks: Iterable[Codebook], *, codebook_id: str = "effect
 def select_codebooks(
     paths: Iterable[str | Path], *, project: str | None = None, arena: str | None = None
 ) -> list[Codebook]:
+    """Load codebooks from disk and filter by optional project/arena constraints."""
     selected: list[Codebook] = []
     for path in paths:
         book = load_codebook(path)
@@ -206,6 +212,7 @@ def select_codebooks(
 
 
 def seed_memory(codebook: Codebook, store) -> list[str]:
+    """Populate a memory store with all entries from one validated codebook."""
     ids: list[str] = []
     for entry in codebook.entries:
         obj_id = stable_codebook_id(entry)
