@@ -1,4 +1,4 @@
-"""EP24 Phase 2 DNA/SNA/RDF extension."""
+"""EP24 Phase 2 DNA/SNA/RDF extension — discourse-network analysis, social network metrics and RDF exports."""
 
 from __future__ import annotations
 
@@ -28,14 +28,17 @@ co-occurrence. Use uncoded when agreement/disagreement is not explicit."""
 
 
 def _stable(value: Any) -> str:
+    """Deterministic JSON canonicalisation — fixed separators, sorted keys, ascii-safe."""
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), default=str)
 
 
 def _slug(value: str) -> str:
+    """SHA-256 prefix (20 hex chars) for generating short unique identifiers."""
     return hashlib.sha256(value.encode("utf-8")).hexdigest()[:20]
 
 
 def _parse_object(raw: str) -> dict[str, Any]:
+    """Parse and validate an LLM-generated JSON object from a fenced or raw text response."""
     text = raw.strip()
     fence = chr(96) * 3
     if text.startswith(fence):
@@ -50,6 +53,7 @@ def _parse_object(raw: str) -> dict[str, Any]:
 
 
 def _canonical_lookup(matches: list[dict[str, Any]], kind: str, label: str) -> str:
+    """Find a matching canonical entity/concept ID from preanalysis matches."""
     folded = label.casefold().strip()
     wanted = {"entity", "actor"} if kind == "actor" else {"theme", "signifier", "concept"}
     for item in matches:
@@ -73,6 +77,13 @@ def code_dna_statements(
     model: str,
     config: dict[str, Any],
 ) -> list[dict[str, Any]]:
+    """Run Phase 2 DNA (discourse-network-analysis) over one record via Ollama and return statements.
+
+    Calls the local LLM with the Constitution prompt, preanalysis, discourse analysis output,
+    and codebook match results. Parses JSON output into structured statement rows with actor,
+    concept, stance, evidence IDs, confidence scores and provenance metadata. Uses
+    _canonical_lookup to normalise actor/concept names against known entities.
+    """
     source_url = next(
         (
             str(row.get(k) or "").strip()
@@ -145,6 +156,7 @@ def code_dna_statements(
 
 
 def ensure_phase2_tables(db_path: str | Path) -> None:
+    """Create or verify the six Phase 2 SQLite tables (dna_statements, dna_projections, sna_graphs, etc.)."""
     with sqlite3.connect(db_path) as db:
         for table in (
             "dna_statements",
@@ -167,6 +179,7 @@ def persist_statements(
     fingerprint: str,
     created_at: float,
 ) -> None:
+    """Insert DNA statements into SQLite, deleting prior statements for the same record first."""
     ensure_phase2_tables(db_path)
     with sqlite3.connect(db_path) as db:
         db.execute("DELETE FROM dna_statements WHERE record_id=?", (record_id,))
@@ -178,6 +191,7 @@ def persist_statements(
 
 
 def load_statements(db_path: str | Path) -> list[dict[str, Any]]:
+    """Load all DNA statements from the SQLite database ordered by record and item ID."""
     ensure_phase2_tables(db_path)
     with sqlite3.connect(db_path) as db:
         rows = db.execute(
@@ -277,6 +291,14 @@ def _metrics(graph):
 def export_phase2(
     db_path: str | Path, paths: dict[str, Path], *, fingerprint: str
 ) -> dict[str, str]:
+    """Export Phase 2 DNA statements as CSVs, GraphML/GEXF networks and RDF/TTL.
+
+    Splits statements by country (FI, PL, combined), writes actor-concept matrices and
+    pair projections, generates NetworkX graphs in two formats with SNA metrics (degree,
+    betweenness, closeness, PageRank, connected components), and serialises all data into
+    an RDF graph using the LaclauGPT namespace with PROV-O provenance links. Returns a map
+    of output labels to absolute file paths. Validates the TTL file by re-parsing it.
+    """
     statements = load_statements(db_path)
     data = Path(paths["data"])
     graphs_dir = Path(paths.get("graphs") or (Path(paths["root"]) / "graphs"))
