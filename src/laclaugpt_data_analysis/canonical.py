@@ -161,6 +161,7 @@ class SourceLocation(Model):
 
 
 class SourceSection(Model):
+    """Provenance fields for the original source: platform, author, collection metadata."""
     platform: str = ""
     source_type: str = ""
     author: str = ""
@@ -299,6 +300,7 @@ class RelationChain(Model):
 
 
 class AnalysisSection(Model):
+    """Discourse analysis results: entities, themes, relations, populist indices and legacy codes."""
     status: str = "collection-only"
     started_at: datetime | None = None
     completed_at: datetime | None = None
@@ -370,6 +372,7 @@ class ReviewSection(Model):
 
 
 class CanonicalRecord(Model):
+    """Four-layer LaclauGPT record: raw capture, source provenance, analysis, and research review."""
     schema_version: str = SCHEMA_VERSION
     source_url: str
     source_native_ids: dict[str, str] = Field(default_factory=dict)
@@ -436,6 +439,7 @@ class CanonicalRecord(Model):
         model_version: str | None = None,
         metadata: dict[str, Any] | None = None,
     ) -> Provenance:
+        """Append an analysis-stage provenance event to the record's provenance list."""
         event = Provenance(
             method=method,
             model=model,

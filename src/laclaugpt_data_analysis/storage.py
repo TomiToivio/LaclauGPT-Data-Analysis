@@ -26,6 +26,7 @@ Record = dict[str, Any]
 
 
 class RecordStore(Protocol):
+    """Protocol for record store backends: CSV, local JSON, MongoDB."""
     def read(self) -> list[Record]: ...
 
     def write(self, rows: Iterable[Mapping[str, Any]]) -> None: ...
@@ -102,6 +103,7 @@ class SqliteStore:
 
 
 class MongoStore:
+    """MongoDB-backed record store for the AI26 pipeline with project-scoped collections."""
     def __init__(
         self,
         url: str,
@@ -204,6 +206,7 @@ class MongoStore:
 
 
 class LocalArtifactStore:
+    """Local filesystem store for human-readable reports and analysis artefacts."""
     def __init__(self, root: str | Path):
         self.root = Path(root)
 
