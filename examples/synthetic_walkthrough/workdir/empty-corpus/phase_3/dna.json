@@ -1,0 +1,19 @@
+{
+  "nodes": [
+    {
+      "id": "artificial intelligence",
+      "documents": 0
+    },
+    {
+      "id": "efficiency",
+      "documents": 0
+    }
+  ],
+  "edges": [],
+  "declared_signifiers": [
+    "artificial intelligence",
+    "efficiency"
+  ],
+  "field": "phase_2",
+  "documents": 0
+}
