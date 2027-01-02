@@ -25,6 +25,12 @@ from .research_record import ensure_research_layers
 
 
 class EvidenceLinkedCandidate(BaseModel):
+    """A candidate entity/term with linked evidence strings and an optional confidence score.
+
+    Used as a child field inside ClassificationResult, Topic, or AnalysisProposal
+    where each candidate represents one item from a discourse analysis pass.
+    """
+
     label: str
     evidence: list[str] = Field(default_factory=list)
     confidence: float | None = Field(default=None, ge=0, le=1)
@@ -32,6 +38,8 @@ class EvidenceLinkedCandidate(BaseModel):
 
 
 class RelationProposal(BaseModel):
+    """A single proposed relation between two discourse elements, with supporting evidence."""
+
     relation_type: str
     source: str
     target: str
@@ -39,13 +47,21 @@ class RelationProposal(BaseModel):
 
 
 class ChainProposal(BaseModel):
+    """A proposed equivalence or difference chain linking multiple discourse elements."""
+
     chain_type: Literal["equivalence", "difference"]
     members: list[str] = Field(default_factory=list)
     evidence: list[str] = Field(default_factory=list)
 
 
 class AnalysisProposal(BaseModel):
-    """Backend-neutral output surface retaining useful legacy analytical vocabulary."""
+    """Backend-neutral output surface retaining useful legacy analytical vocabulary.
+
+    This model carries the full set of fields that downstream code expects from
+    an analysis step — entities, classifications, topics, themes, sentiments,
+    stances, formations, signifiers, and nodal points.  It is the JSON serialised
+    contract between the LLM call and the research-record insertion layer.
+    """
 
     summary: str = ""
     entities: list[str] = Field(default_factory=list)

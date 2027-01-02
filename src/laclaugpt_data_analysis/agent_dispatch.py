@@ -19,6 +19,13 @@ _FALLBACK_STATUS: dict[str, DispatchStatus] = {
 
 @dataclass(frozen=True)
 class Dispatch:
+    """Status of an AI task dispatch decision (Hermes agent or local fallback).
+
+    The :attr:`dispatched` property provides a convenient boolean shortcut for
+    checking whether the request was sent to a Hermes worker rather than
+    handled locally.
+    """
+
     status: DispatchStatus
     reason: str
     worker_id: str | None = None
