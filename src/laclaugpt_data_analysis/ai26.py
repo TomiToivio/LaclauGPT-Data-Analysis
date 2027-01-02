@@ -223,6 +223,29 @@ def _cmd_render_prompt(args: argparse.Namespace) -> int:
     return 0
 
 
+def _check_prompt_resources(
+    identifier: str,
+    prompt_stage: str | None,
+    errors: list[str],
+) -> None:
+    """Validate that every prompt resource for *prompt_stage* exists locally.
+
+    Returns early with no error if *prompt_stage* is ``None`` or missing.
+    """
+    from laclaugpt_data_analysis.stages.prompt_map import prompt_ids_for_stage
+    
+    if not prompt_stage:
+        return
+    try:
+        prompt_ids = prompt_ids_for_stage("ai26", prompt_stage)
+    except ValueError:
+        errors.append(f"{identifier}: unmapped AI26 prompt stage {prompt_stage}")
+        return
+    for prompt_id in prompt_ids:
+        if not prompt_files(prompt_id):
+            errors.append(f"{identifier}: missing prompt resource {prompt_id}")
+
+
 def validate_stage_registry(registry: dict[str, Any]) -> list[str]:
     """Check the declared stage map against modules and versioned prompt resources.
 
@@ -271,15 +294,7 @@ def validate_stage_registry(registry: dict[str, Any]) -> list[str]:
                 elif module != identifier:
                     errors.append(f"{identifier}: canonical module id mismatch")
             prompt_stage = stage.get("prompt_stage")
-            if prompt_stage:
-                try:
-                    prompt_ids = prompt_ids_for_stage("ai26", prompt_stage)
-                except ValueError:
-                    errors.append(f"{identifier}: unmapped AI26 prompt stage {prompt_stage}")
-                else:
-                    for prompt_id in prompt_ids:
-                        if not prompt_files(prompt_id):
-                            errors.append(f"{identifier}: missing prompt resource {prompt_id}")
+            _check_prompt_resources(identifier, prompt_stage, errors)
     if not canonical:
         errors.append("canonical stage group is empty")
     return errors
