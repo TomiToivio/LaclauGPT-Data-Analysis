@@ -26,6 +26,7 @@ StageName = Literal["frame", "summary", "discourse", "validation", "document"]
 
 
 class StageContextPolicy(BaseModel):
+    """Which context sources to include per analysis stage and RAG tuning parameters."""
     use_project_background: bool = True
     use_theory: bool = True
     use_codebook: bool = True
@@ -38,6 +39,7 @@ class StageContextPolicy(BaseModel):
 
 
 class AnalysisContextPolicy(BaseModel):
+    """Top-level analysis context policy: profile, path references and per-stage stage policies."""
     profile: str = "high_accuracy"
     project_background_path: str | None = None
     theory_path: str | None = None

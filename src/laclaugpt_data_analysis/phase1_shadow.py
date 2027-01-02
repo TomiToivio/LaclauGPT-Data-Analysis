@@ -20,6 +20,7 @@ from .interchange import from_phase0_mongo_document, record_to_json
 
 @dataclass(frozen=True)
 class ShadowDiagnostic:
+    """One Phase 1 shadow record diagnostic: index, source URL and error message for inspection."""
     index: int
     source_url: str | None
     document_id: str | None
@@ -95,10 +96,10 @@ def _read_phase0_jsonl(path: Path) -> list[dict[str, Any]]:
 
 
 def main() -> None:
+    """Read-only Phase 0 to canonical Phase 1 shadow export CLI."""
     parser = argparse.ArgumentParser(
         description="Read-only Phase 0 to canonical Phase 1 shadow export"
     )
-    parser.add_argument("input", type=Path, help="JSONL containing copied Phase 0 documents")
     parser.add_argument(
         "--output",
         type=Path,
