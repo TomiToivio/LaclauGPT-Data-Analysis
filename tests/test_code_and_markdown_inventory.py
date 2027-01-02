@@ -21,11 +21,7 @@ def test_inventory_rows_name_existing_files_and_known_triage() -> None:
     missing = [match.group(1) for match in parsed if not (ROOT / match.group(1)).exists()]
     assert not missing, f"inventory names absent files: {missing}"
 
-    unknown = [
-        match.group(1)
-        for match in parsed
-        if not match.group(2).startswith(TRIAGE_PREFIXES)
-    ]
+    unknown = [match.group(1) for match in parsed if not match.group(2).startswith(TRIAGE_PREFIXES)]
     assert not unknown, f"inventory triage value is not Keep/Retain/Candidate: {unknown}"
 
     maintained = sorted(
