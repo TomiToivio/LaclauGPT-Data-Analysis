@@ -4,6 +4,7 @@ The numbered analysis scripts remain simple and legacy-compatible. This wrapper
 owns country ordering, partial-pipeline eligibility, small durable batches,
 checkpointing, atomic Mongo claims and optional Redis coordination.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -36,10 +37,12 @@ def countries() -> list[str]:
     if explicit:
         raw = [x.strip().casefold() for x in explicit.split(",") if x.strip()]
     else:
-        root = Path(os.getenv(
-            "LACLAUGPT_EP24_INPUT_ROOT",
-            "/scratch/project_XXXXXXX/LaclauGPT-Private/analysis/ep24_reprocess/data/to_reprocess",
-        ))
+        root = Path(
+            os.getenv(
+                "LACLAUGPT_EP24_INPUT_ROOT",
+                "/scratch/project_XXXXXXX/LaclauGPT-Private/analysis/ep24_reprocess/data/to_reprocess",
+            )
+        )
         raw = [p.stem.removeprefix("ep24_").casefold() for p in root.glob("ep24_*.csv")]
     return sorted(
         set(raw),
@@ -108,6 +111,7 @@ def claim_batch(
         # A MongoDB ping can succeed even when this identity has no collection
         # write privileges. Explain the failed permission without logging the URI.
         from pymongo.errors import OperationFailure
+
         if isinstance(exc, OperationFailure) and exc.code == 13:
             raise RuntimeError(
                 "EP24 MongoDB write authorization failed for "
@@ -160,8 +164,9 @@ def valid_media_identity(doc: dict) -> bool:
     return bool(video_id.strip() and filename.strip())
 
 
-def exclude_unidentifiable_media(storage: MongoStorage, claimed: list[dict],
-                                 *, run_id: str, country: str) -> list[dict]:
+def exclude_unidentifiable_media(
+    storage: MongoStorage, claimed: list[dict], *, run_id: str, country: str
+) -> list[dict]:
     """Move unprocessable records out of the active dataframe without losing audit data.
 
     Exclusion happens before stage subprocess/persistence so claim identity
@@ -187,11 +192,13 @@ def exclude_unidentifiable_media(storage: MongoStorage, claimed: list[dict],
             "excluded_at": datetime.now(timezone.utc).isoformat(),
         }
         excluded.replace_one({"_storage_id": identity}, audit, upsert=True)
-        removed = source.delete_one({
-            "_id": doc["_id"],
-            f"{status_path(1)}.run_id": run_id,
-            f"{status_path(1)}.status": "claimed",
-        })
+        removed = source.delete_one(
+            {
+                "_id": doc["_id"],
+                f"{status_path(1)}.run_id": run_id,
+                f"{status_path(1)}.status": "claimed",
+            }
+        )
         if removed.deleted_count != 1:
             raise RuntimeError(
                 f"Could not remove excluded record {identity!r} from active dataframe"
@@ -199,8 +206,11 @@ def exclude_unidentifiable_media(storage: MongoStorage, claimed: list[dict],
         LOG.warning(
             "STEP_1_EXCLUDED_INVALID_MEDIA country=%s storage_id=%s "
             "video_id=%r allas_filename=%r audit_collection=%s",
-            country, identity, doc.get("video_id", ""),
-            doc.get("allas_filename", ""), storage.collection_name("dataframe_excluded"),
+            country,
+            identity,
+            doc.get("video_id", ""),
+            doc.get("allas_filename", ""),
+            storage.collection_name("dataframe_excluded"),
         )
     return retained
 
@@ -237,8 +247,14 @@ def persist_batch(
 
     collection = storage.db[storage.collection_name("dataframe")]
     completed_at = datetime.now(timezone.utc).isoformat()
-    status_fields = {1: "preprocess_status", 2: "frame_analysis_status",
-                     3: "vllm_video_status", 6: "laclau_status", 7: "dna_status", 8: "sna_status"}
+    status_fields = {
+        1: "preprocess_status",
+        2: "frame_analysis_status",
+        3: "vllm_video_status",
+        6: "laclau_status",
+        7: "dna_status",
+        8: "sna_status",
+    }
     result_field = status_fields.get(step)
     failures = 0
     for _, row in output.iterrows():
@@ -260,14 +276,33 @@ def persist_batch(
             fields[f"{status_path(step)}.error_type"] = "StageRowFailed"
         collection.update_one({"_storage_id": rid}, {"$set": fields}, upsert=False)
     if failures:
-        bad = output.loc[~output[result_field].astype(str).str.strip().str.lower().isin(accepted)] if result_field else output.iloc[0:0]
-        detail_columns = [col for col in ("_storage_id", "video_id", result_field,
-                          "preprocess_note", "frame_analysis_error", "vllm_video_error",
-                          "dna_error", "sna_error") if col and col in bad.columns]
+        bad = (
+            output.loc[~output[result_field].astype(str).str.strip().str.lower().isin(accepted)]
+            if result_field
+            else output.iloc[0:0]
+        )
+        detail_columns = [
+            col
+            for col in (
+                "_storage_id",
+                "video_id",
+                result_field,
+                "preprocess_note",
+                "frame_analysis_error",
+                "vllm_video_error",
+                "dna_error",
+                "sna_error",
+            )
+            if col and col in bad.columns
+        ]
         # Preserve a durable failure report instead of relying on the
         # temporary per-batch CSV (deleted by TemporaryDirectory on exit).
-        report_dir = Path(os.getenv("LACLAUGPT_EP24_OUTPUT_ROOT",
-            "/scratch/project_XXXXXXX/LaclauGPT-Private/analysis/ep24_reprocess/outputs"))
+        report_dir = Path(
+            os.getenv(
+                "LACLAUGPT_EP24_OUTPUT_ROOT",
+                "/scratch/project_XXXXXXX/LaclauGPT-Private/analysis/ep24_reprocess/outputs",
+            )
+        )
         report_country = os.getenv("LACLAUGPT_COUNTRY", "unknown").strip().casefold()
         report = report_dir / report_country / f"step_{step:02d}_failed_batch.csv"
         report.parent.mkdir(parents=True, exist_ok=True)
@@ -276,10 +311,15 @@ def persist_batch(
         LOG.error(
             "STEP_ROW_FAILURES step=%d failures=%d total=%d failed_rows=%s; "
             "inspect step_%02d_failed_batch.csv under country output and retry with --retry-errors",
-            step, failures, len(output),
-            bad[detail_columns].head(10).to_dict(orient="records"), step,
+            step,
+            failures,
+            len(output),
+            bad[detail_columns].head(10).to_dict(orient="records"),
+            step,
         )
-        raise RuntimeError(f"Step {step}: {failures}/{len(output)} rows failed; kept as retryable Mongo errors")
+        raise RuntimeError(
+            f"Step {step}: {failures}/{len(output)} rows failed; kept as retryable Mongo errors"
+        )
 
 
 def mark_claimed_error(storage: MongoStorage, step: int, run_id: str, exc: Exception) -> None:
@@ -322,9 +362,7 @@ def run_legacy_batch(
 
     country_root = output_root / country
     country_root.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(
-        prefix=f"ep24_s{step}_{country}_", dir=country_root
-    ) as tmpdir:
+    with tempfile.TemporaryDirectory(prefix=f"ep24_s{step}_{country}_", dir=country_root) as tmpdir:
         input_csv = Path(tmpdir) / "input.csv"
         output_csv = Path(tmpdir) / "output.csv"
         before.to_csv(input_csv, index=False, encoding="utf-8")
@@ -346,11 +384,14 @@ def run_legacy_batch(
         )
         LOG.info("stage_subprocess_start step=%d country=%s rows=%d", step, country, len(before))
         result = subprocess.run([sys.executable, "-u", str(script)], env=env, check=False)
-        LOG.info("stage_subprocess_end step=%d country=%s returncode=%d", step, country, result.returncode)
+        LOG.info(
+            "stage_subprocess_end step=%d country=%s returncode=%d",
+            step,
+            country,
+            result.returncode,
+        )
         if result.returncode != 0:
-            raise RuntimeError(
-                f"step {step} command failed with exit code {result.returncode}"
-            )
+            raise RuntimeError(f"step {step} command failed with exit code {result.returncode}")
 
         actual_output = output_csv if output_csv.exists() else input_csv
         after = pd.read_csv(actual_output, dtype=str, keep_default_na=False)
@@ -371,6 +412,12 @@ def run_country(
     dry_run: bool,
     requeue_failed_results: bool = False,
 ) -> int:
+    """Execute one pipeline stage for a single EP24 country.
+
+    Sets up MongoDB/Redis connections, runs the study-specific script,
+    and optionally requeues failures for retry. Returns zero on success,
+    non-zero on failure.
+    """
     old_country = os.environ.get("LACLAUGPT_COUNTRY")
     os.environ["LACLAUGPT_COUNTRY"] = country
     storage = MongoStorage(StorageConfig.from_env())
@@ -423,14 +470,18 @@ def run_country(
                     )
                     if not ok:
                         result = collection.update_one(
-                            {"_storage_id": doc["_storage_id"],
-                             f"{status_path(step)}.status": "complete"},
-                            {"$set": {
-                                f"{status_path(step)}.status": "error",
-                                f"{status_path(step)}.error_type": "HistoricalDegenerateVideo",
-                                "vllm_video_status": "error",
-                                "vllm_video_error": reason,
-                            }},
+                            {
+                                "_storage_id": doc["_storage_id"],
+                                f"{status_path(step)}.status": "complete",
+                            },
+                            {
+                                "$set": {
+                                    f"{status_path(step)}.status": "error",
+                                    f"{status_path(step)}.error_type": "HistoricalDegenerateVideo",
+                                    "vllm_video_status": "error",
+                                    "vllm_video_error": reason,
+                                }
+                            },
                         )
                         repaired += result.modified_count
                 LOG.warning("Requeued %d historical degenerate Step 3 analyses", repaired)
@@ -441,11 +492,19 @@ def run_country(
             if historical is not None:
                 result = collection.update_many(
                     historical,
-                    {"$set": {f"{status_path(step)}.status": "error",
-                              f"{status_path(step)}.error_type": reason}},
+                    {
+                        "$set": {
+                            f"{status_path(step)}.status": "error",
+                            f"{status_path(step)}.error_type": reason,
+                        }
+                    },
                 )
-                LOG.warning("Requeued %d historical Step %d failures in %s",
-                            result.modified_count, step, storage.collection_name("dataframe"))
+                LOG.warning(
+                    "Requeued %d historical Step %d failures in %s",
+                    result.modified_count,
+                    step,
+                    storage.collection_name("dataframe"),
+                )
             retry_errors = True
 
         if force:
@@ -490,22 +549,34 @@ def run_country(
                     for state in ("complete", "claimed", "error", "pending", "retry")
                 }
                 unstarted = collection.count_documents({stage_key: {"$exists": False}})
-                upstream = (collection.count_documents(
-                    {f"{status_path(step - 1)}.status": "complete"}
-                ) if step > 1 else total_rows)
+                upstream = (
+                    collection.count_documents({f"{status_path(step - 1)}.status": "complete"})
+                    if step > 1
+                    else total_rows
+                )
                 ready_query = eligible_query(step, retry_errors=True, force=True)
                 ready_total = collection.count_documents(ready_query)
                 remaining_upstream = max(0, total_rows - upstream)
-                if total_rows > 0 and ready_total == stage_counts["complete"] and not (
-                    stage_counts["error"] or stage_counts["claimed"]
-                    or stage_counts["pending"] or stage_counts["retry"]
+                if (
+                    total_rows > 0
+                    and ready_total == stage_counts["complete"]
+                    and not (
+                        stage_counts["error"]
+                        or stage_counts["claimed"]
+                        or stage_counts["pending"]
+                        or stage_counts["retry"]
+                    )
                 ):
                     LOG.info(
                         "STAGE_COMPLETE country=%s step=%d upstream_complete=%d "
                         "stage_complete=%d awaiting_upstream=%d total=%d; "
                         "nothing eligible to retry",
-                        country, step, upstream, stage_counts["complete"],
-                        remaining_upstream, total_rows,
+                        country,
+                        step,
+                        upstream,
+                        stage_counts["complete"],
+                        remaining_upstream,
+                        total_rows,
                     )
                 else:
                     LOG.warning(
@@ -514,15 +585,23 @@ def run_country(
                         "ready_input=%d awaiting_upstream=%d stage_not_started=%d "
                         "stage_counts=%s retry_errors=%s. "
                         "Check upstream stage completion and eligibility filters.",
-                        country, step, storage.config.mongo_database,
-                        storage.collection_name("dataframe"), total_rows, upstream,
-                        ready_total, remaining_upstream, unstarted, stage_counts,
+                        country,
+                        step,
+                        storage.config.mongo_database,
+                        storage.collection_name("dataframe"),
+                        total_rows,
+                        upstream,
+                        ready_total,
+                        remaining_upstream,
+                        unstarted,
+                        stage_counts,
                         retry_errors,
                     )
                 if total_rows == 0:
                     try:
                         alternatives = [
-                            name for name in collection.database.list_collection_names()
+                            name
+                            for name in collection.database.list_collection_names()
                             if name.endswith(f"_{country}_dataframe")
                             and name != storage.collection_name("dataframe")
                         ]
@@ -535,9 +614,11 @@ def run_country(
                         "dataset=%s other_country_collections=%s. "
                         "Run Step 0 WITHOUT --dry-run against the same private "
                         ".env, and check inserted count before resubmitting.",
-                        step, storage.config.mongo_database,
+                        step,
+                        storage.config.mongo_database,
                         storage.collection_name("dataframe"),
-                        storage.config.dataset, alternatives,
+                        storage.config.dataset,
+                        alternatives,
                     )
                 if step == 9 and upstream == 0:
                     raise RuntimeError(
@@ -550,7 +631,9 @@ def run_country(
                 if total_rows == 0 and step == 1 and excluded_this_run:
                     LOG.info(
                         "country=%s step=1 excluded=%d invalid media rows; "
-                        "active dataframe now empty", country, excluded_this_run,
+                        "active dataframe now empty",
+                        country,
+                        excluded_this_run,
                     )
                     break
                 if total_rows == 0:
@@ -573,7 +656,8 @@ def run_country(
                 if not claimed:
                     LOG.info(
                         "country=%s step=1 batch contained only excluded invalid media; "
-                        "continuing to next eligible batch", country,
+                        "continuing to next eligible batch",
+                        country,
                     )
                     continue
 
@@ -609,8 +693,11 @@ def run_country(
                 if after is not None:
                     try:
                         from ep24_result_reporting import report_stage_rows
+
                         report_stage_rows(
-                            step, country, after,
+                            step,
+                            country,
+                            after,
                             output_root / country / f"step_{step:02d}_failed_batch.csv",
                         )
                     except Exception:
@@ -637,9 +724,12 @@ def run_country(
             )
             try:
                 from ep24_result_reporting import report_stage_rows
+
                 report_stage_rows(step, country, after, checkpoint)
             except Exception:
-                LOG.exception("analysis result reporting failed after durable checkpoint; data is safe")
+                LOG.exception(
+                    "analysis result reporting failed after durable checkpoint; data is safe"
+                )
             LOG.info(
                 "country=%s step=%d durable_batch=%d cumulative=%d backup=%s sha256=%s",
                 country,

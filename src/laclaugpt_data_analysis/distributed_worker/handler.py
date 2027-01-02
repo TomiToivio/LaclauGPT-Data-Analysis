@@ -220,6 +220,12 @@ class AI26TaskWorker(TaskWorker):
     """Task worker with explicit retry requeue so attempt counters actually advance."""
 
     def run_once(self, *, reclaim_idle_ms: int | None = None) -> str:
+        """Execute one processing turn: reclaim work, run steps, record results.
+
+        Returns the current task queue state as a compact string (queue depth
+        snapshot). Tracks infrastructure failures in `_infrastructure_refunds`
+        for audit (#414).
+        """
         #: Per-run refund ledger for infrastructure failures (#414). Created lazily so the worker keeps
         #: its existing construction contract; one worker process is one run.
         if not hasattr(self, "_infrastructure_refunds"):

@@ -39,6 +39,12 @@ def process(
     config: dict[str, Any],
     paths: dict[str, Path],
 ) -> None:
+    """Process one EP24 input row through all pipeline stages.
+
+    Runs normalisation → media materialisation → representation derivation →
+    social-semiotic preanalysis → discourse analysis → Phase 2 SNA/RDF.
+    Each stage produces a StageResult written via ``state.write()``.
+    """
     rownum = int(row["ep24_input_row"])
     rid = stable_record_id(row, country=country, source_name=source_file.name, row_number=rownum)
     text = source_text(row)

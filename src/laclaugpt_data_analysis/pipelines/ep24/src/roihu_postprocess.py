@@ -27,14 +27,14 @@ from laclaugpt_quality import (
 )
 from roihu_storage import MongoStorage, StorageConfig
 
-os.makedirs('./logs', exist_ok=True)
+os.makedirs("./logs", exist_ok=True)
 
 logger = logging.getLogger(__name__)
 logging.basicConfig(
     handlers=[
         RotatingFileHandler(
-            './logs/postprocess.log',
-            encoding='utf-8',
+            "./logs/postprocess.log",
+            encoding="utf-8",
             maxBytes=1000000,
             backupCount=5,
         )
@@ -82,7 +82,9 @@ PROMPT_EXCLUDE_COLUMNS = {
 }
 
 
-def select_step5_checkpoint(before: pd.DataFrame, after: pd.DataFrame, *, orchestrated: bool) -> tuple[pd.DataFrame, pd.DataFrame]:
+def select_step5_checkpoint(
+    before: pd.DataFrame, after: pd.DataFrame, *, orchestrated: bool
+) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Preserve Mongo claim IDs; retain the historical OK-only CSV export."""
     if orchestrated:
         return before, after
@@ -164,15 +166,13 @@ def _country_code(row: pd.Series, language: str | None = None) -> str:
     raw = str(row.get("country", "") or os.getenv("LACLAUGPT_COUNTRY", "")).strip()
     if raw.upper() in COUNTRY_PROFILES:
         return raw.upper()
-    by_name = {
-        str(meta["country"]).casefold(): code
-        for code, meta in COUNTRY_PROFILES.items()
-    }
+    by_name = {str(meta["country"]).casefold(): code for code, meta in COUNTRY_PROFILES.items()}
     if raw.casefold() in by_name:
         return by_name[raw.casefold()]
     if language:
         matches = [
-            code for code, meta in COUNTRY_PROFILES.items()
+            code
+            for code, meta in COUNTRY_PROFILES.items()
             if language in meta.get("languages", []) and language != "en"
         ]
         if len(matches) == 1:
@@ -213,7 +213,7 @@ def _patch_mongo_dataframe(frame: pd.DataFrame, *, fields: tuple[str, ...], stag
 
 
 def get_system_prompt():
-    return '''### **System Prompt**
+    return """### **System Prompt**
 
 **Role**:
 - You are presented a previously generated analysis of a political video.
@@ -233,7 +233,7 @@ def get_system_prompt():
 - Value of `themes`, `entities`, `positive`, `neutral` and `negative` must be a JSON array of strings.
 - Value of `video_status` must be string `OK`, `REPROCESS` or `DELETE`.
 - Do not include introductions, markdown fences, comments, or extra fields.
-'''
+"""
 
 
 def get_response(user_prompt, system_prompt):
@@ -289,13 +289,13 @@ def get_response(user_prompt, system_prompt):
 
 def source_filename(language):
     """Find the previous pipeline stage while retaining legacy compatibility."""
-    pipeline_file = f'./csv/tiktok_{language}.csv'
-    legacy_file = f'ep24_{language}.csv'
+    pipeline_file = f"./csv/tiktok_{language}.csv"
+    legacy_file = f"ep24_{language}.csv"
 
     if os.path.exists(pipeline_file):
         return pipeline_file
     if os.path.exists(legacy_file):
-        logger.warning('Using legacy input path %s', legacy_file)
+        logger.warning("Using legacy input path %s", legacy_file)
         return legacy_file
 
     return None
@@ -303,10 +303,10 @@ def source_filename(language):
 
 def ensure_video_filename(df):
     """Compatibility cache key derived from canonical EP24 identity."""
-    if 'video_filename' in df.columns:
+    if "video_filename" in df.columns:
         return df
-    df['video_filename'] = [
-        ep24_value(row, 'allas_filename') or stable_source_id(row) or str(index)
+    df["video_filename"] = [
+        ep24_value(row, "allas_filename") or stable_source_id(row) or str(index)
         for index, row in df.iterrows()
     ]
     return df
@@ -329,6 +329,11 @@ def _existing_list(value):
 
 
 def analyze_responses(language=None):
+    """Run Step 4 (post-processing / response analysis) on EP24 data for one language.
+
+    Loads cumulative input CSV, runs the LLM analysis via Ollama, and writes
+    results back to a derived output CSV. Respects LACLAUGPT_MAX_ROWS cap.
+    """
     started = time.monotonic()
     filename = os.getenv("LACLAUGPT_INPUT_CSV") or source_filename(language)
     if filename is None or not Path(filename).exists():
@@ -351,8 +356,7 @@ def analyze_responses(language=None):
     # immutable upstream state and is checked by write_cumulative_csv().
     before = df.drop(
         columns=[
-            column for column in (*OUTPUT_COLUMNS, *ENRICHMENT_COLUMNS)
-            if column in df.columns
+            column for column in (*OUTPUT_COLUMNS, *ENRICHMENT_COLUMNS) if column in df.columns
         ],
         errors="ignore",
     ).copy(deep=True)
@@ -373,15 +377,14 @@ def analyze_responses(language=None):
             "processing_status_reason",
         ),
     )
-    df["processing_status"] = df["processing_status"].map(lambda value: normalize_status(value or "OK"))
+    df["processing_status"] = df["processing_status"].map(
+        lambda value: normalize_status(value or "OK")
+    )
 
     from ep24_stage_contract import STAGE_CONTRACT
 
     expected_prior = [
-        column
-        for stage in STAGE_CONTRACT
-        if stage.number <= 4
-        for column in stage.appends
+        column for stage in STAGE_CONTRACT if stage.number <= 4 for column in stage.appends
     ]
     missing_prior = [column for column in expected_prior if column not in df.columns]
     config = StorageConfig.from_env()
@@ -459,7 +462,13 @@ def analyze_responses(language=None):
         df.at[index, "processing_status"] = merged_status
         df.at[index, "processing_status_reason"] = merged_reason
         if normalize_status(prior_status or "OK") != merged_status:
-            logger.info("[QUALITY] %s %s -> %s: %s", source_id, normalize_status(prior_status or "OK"), merged_status, merged_reason)
+            logger.info(
+                "[QUALITY] %s %s -> %s: %s",
+                source_id,
+                normalize_status(prior_status or "OK"),
+                merged_status,
+                merged_reason,
+            )
 
         # Issue #21: entities/themes are authoritative human annotations.
         # Machine extraction is additive and must never overwrite or extend them.
@@ -476,13 +485,24 @@ def analyze_responses(language=None):
             df.at[index, column] = json.dumps(list(dict.fromkeys(combined)), ensure_ascii=False)
 
         df.at[index, "postprocess_summary_md"] = (
-            "**Machine entities:** " + str(df.at[index, "postprocess_entities"]) + "\n\n"
-            + "**Machine themes:** " + str(df.at[index, "postprocess_themes"]) + "\n\n"
-            + "**Human entities:** " + str(df.at[index, "entities"]) + "\n\n"
-            + "**Human themes:** " + str(df.at[index, "themes"]) + "\n\n"
-            + "**Sentiment targets:** positive=" + str(df.at[index, "positive"])
-            + "; neutral=" + str(df.at[index, "neutral"])
-            + "; negative=" + str(df.at[index, "negative"])
+            "**Machine entities:** "
+            + str(df.at[index, "postprocess_entities"])
+            + "\n\n"
+            + "**Machine themes:** "
+            + str(df.at[index, "postprocess_themes"])
+            + "\n\n"
+            + "**Human entities:** "
+            + str(df.at[index, "entities"])
+            + "\n\n"
+            + "**Human themes:** "
+            + str(df.at[index, "themes"])
+            + "\n\n"
+            + "**Sentiment targets:** positive="
+            + str(df.at[index, "positive"])
+            + "; neutral="
+            + str(df.at[index, "neutral"])
+            + "; negative="
+            + str(df.at[index, "negative"])
         )
         stats["processed"] += 1
         logger.info(
@@ -527,7 +547,12 @@ def analyze_responses(language=None):
     df = checkpoint
     logger.info(
         "[QUALITY] routing OK=%d REPROCESS=%d DELETE=%d reprocess=%s delete_audit=%s local_files_deleted=%d",
-        len(ok_df), len(reprocess_df), len(delete_df), reprocess_path, delete_audit_path, deleted_local_files,
+        len(ok_df),
+        len(reprocess_df),
+        len(delete_df),
+        reprocess_path,
+        delete_audit_path,
+        deleted_local_files,
     )
     logger.info("local_checkpoint output=%s rows=%d", output, len(df))
 
@@ -545,9 +570,7 @@ def analyze_responses(language=None):
 
         country = _country_code(df.iloc[0] if len(df) else pd.Series(dtype=str), language)
         private_root = Path(os.getenv("LACLAUGPT_MULTIMODAL_PRIVATE_ROOT", "."))
-        memory = EP24Memory(
-            os.getenv("LACLAUGPT_MEMORY_DB", "./database/ep24_memory.sqlite3")
-        )
+        memory = EP24Memory(os.getenv("LACLAUGPT_MEMORY_DB", "./database/ep24_memory.sqlite3"))
         report = enrich_file(
             Path(output),
             country=country,
@@ -565,7 +588,7 @@ def analyze_responses(language=None):
         # Verify enrichment was additive relative to the Step-5 checkpoint.
         for column in df.columns:
             # CSV has no native missing-value type: both None/NaN and ""\n            # serialize to an empty field. Compare their on-disk equivalents.\n            if normalized[column].fillna("").astype(str).tolist() != df[column].fillna("").astype(str).tolist():
-                raise AssertionError(f"normalization mutated raw Step-5 field: {column}")
+            raise AssertionError(f"normalization mutated raw Step-5 field: {column}")
         df = normalized
         try:
             normalized_fields = tuple(
@@ -617,12 +640,11 @@ def analyze_responses(language=None):
     )
 
 
+languages = ["fi", "sv", "pl", "pt", "de", "es", "hu", "hr", "fr", "bg", "en"]
 
-languages = ['fi', 'sv', 'pl', 'pt', 'de', 'es', 'hu', 'hr', 'fr', 'bg', 'en']
 
-
-if __name__ == '__main__':
-    if os.getenv('LACLAUGPT_INPUT_CSV'):
+if __name__ == "__main__":
+    if os.getenv("LACLAUGPT_INPUT_CSV"):
         analyze_responses(None)
     else:
         for language in languages:

@@ -522,6 +522,12 @@ def process_record(
     codebook_hash: str,
     config_hash: str,
 ) -> None:
+    """Process one workbook record through all Hungary26 Roihu pipeline stages.
+
+    Handles normalisation, media materialisation, representation derivation,
+    social-semiotic preanalysis, discourse analysis, and Phase 2 SNA/RDF —
+    all local to CSC Roihu without cloud fallback.
+    """
     state.upsert_record(record)
     fp = runtime_fingerprint(
         record=record,
