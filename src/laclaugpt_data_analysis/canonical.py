@@ -40,6 +40,14 @@ ReviewStatus = Literal["PROVISIONAL", "ACCEPTED", "REJECTED", "REVISED", "CANONI
 
 
 class RawCaptureSection(Model):
+    """First layer of the four-layer record: exact raw capture from the collector.
+
+    Holds a reference, payload, checksum and optional metadata for whatever
+    the collector fetched — text, JSON feed entry, or a binary blob.  The
+    ``preserved`` property is a quick guard that downstream code uses to skip
+    records whose raw data arrived empty.
+    """
+
     ref: str | None = None
     payload: Any | None = None
     checksum: str | None = None
@@ -64,6 +72,14 @@ class IntermediateSection(Model):
 
 
 class HumanReadableSection(Model):
+    """Fourth layer of the four-layer record: deterministic human-readable summary.
+
+    Populated at the end of a pipeline run.  The ``markdown`` field carries
+    formatted text, ``summary`` is a prose overview, and ``sections`` is an
+    arbitrary dict keyed by section name for plugin authors who want to insert
+    structured sub-sections into the report without parsing it.
+    """
+
     summary: str = ""
     markdown: str = ""
     generated_at: str | None = None
@@ -72,6 +88,14 @@ class HumanReadableSection(Model):
 
 
 class MediaReference(Model):
+    """A media object referenced by content — image, video, or audio file.
+
+    Carries a kind label (``"image"``, ``"video"``, etc.), a MIME type hint,
+    an external URL or local path, and optional provenance metadata.  The
+    frame and transcript layers reference objects via their ``id`` field rather
+    than duplicating the full reference.
+    """
+
     kind: str = ""
     media_type: str = ""
     ref: str = ""
@@ -84,6 +108,8 @@ class MediaReference(Model):
 
 
 class Transcript(Model):
+    """A single transcript segment — e.g. one Whisper or ASR chunk for a video."""
+
     id: str
     text: str
     language: str | None = None
@@ -95,6 +121,8 @@ class Transcript(Model):
 
 
 class OcrObservation(Model):
+    """One OCR-detected text region on a video frame, with bounding box and confidence."""
+
     id: str
     text: str
     frame_ref: str | None = None
@@ -105,6 +133,8 @@ class OcrObservation(Model):
 
 
 class FrameReference(Model):
+    """One video frame with its timestamp, optional media reference and a human label."""
+
     id: str
     timestamp_seconds: float = Field(ge=0)
     media_ref: str | None = None
@@ -182,6 +212,8 @@ class SourceSection(Model):
 
 
 class ContentSection(Model):
+    """Third layer of the four-layer record: the actual content — text, transcripts, frames, media."""
+
     text: str = ""
     title: str | None = None
     language: str | None = None
@@ -194,6 +226,8 @@ class ContentSection(Model):
 
 
 class Evidence(Model):
+    """One piece of evidence attached to a coded object — quote, URL, or frame reference."""
+
     evidence_id: str
     kind: str
     source_url: str
@@ -208,6 +242,8 @@ class Evidence(Model):
 
 
 class Entity(Model):
+    """One identified entity (person, organisation, place) with labels, aliases and evidence."""
+
     entity_id: str
     label: str
     entity_type: str | None = None
@@ -218,6 +254,14 @@ class Entity(Model):
 
 
 class DiscourseObject(Model):
+    """A generic discourse unit — term, theme, sentiment, stance, formation or signifier.
+
+    This is the catch-all model for anything a discourse-analysis stage proposes
+    about the content: themes, demands, signifiers, floating signifiers, nodal
+    points, empty signifier candidates, etc.  Each one carries its own evidence,
+    confidence and review status.
+    """
+
     object_id: str
     label: str
     kind: str
@@ -231,6 +275,8 @@ class DiscourseObject(Model):
 
 
 class Relation(Model):
+    """A directed relation between two coded objects with a type label and evidence."""
+
     relation_id: str
     relation_type: str
     source_ref: str
@@ -312,6 +358,8 @@ class AnalysisSection(Model):
 
 
 class ReviewSection(Model):
+    """Final layer of the four-layer record: researcher review and corrections."""
+
     status: ReviewStatus | None = None
     reviewer: str | None = None
     reviewed_at: datetime | None = None

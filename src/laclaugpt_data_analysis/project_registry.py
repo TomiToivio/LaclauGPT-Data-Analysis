@@ -86,21 +86,29 @@ class ProjectProfile:
     #: Convenience accessors. They never invent a value: an absent key is None.
     @property
     def window(self) -> dict[str, Any] | None:
+        """The dataset time window for this project (start/end dates).
+
+        Returns a shallow copy of the ``dataset.window`` dict from the YAML
+        file when present; ``None`` when not configured.
+        """
         value = self.raw.get("dataset", {}).get("window")
         return dict(value) if isinstance(value, dict) else None
 
     @property
     def languages(self) -> list[str]:
+        """The ISO-language codes this project analyses (e.g. ``["fi", "en"]``)."""
         value = self.raw.get("dataset", {}).get("languages") or []
         return [str(item) for item in value]
 
     @property
     def contexts(self) -> dict[str, str]:
+        """Mapping of context-name to label (e.g. ``{"finland": "Finland")``)."""
         value = self.raw.get("contexts") or {}
         return {str(k): str(v) for k, v in value.items()}
 
     @property
     def codebook(self) -> dict[str, Any]:
+        """The project's codebook definition — classification vocabulary and rules."""
         value = self.raw.get("codebook") or {}
         return dict(value) if isinstance(value, dict) else {}
 
@@ -341,6 +349,7 @@ def schedulable(project_id: str, *, projects_dir: Path | None = None) -> Project
 
 
 def project_ids(*, projects_dir: Path | None = None) -> list[str]:
+    """Return the IDs of all registered projects (active and inactive)."""
     return [profile.id for profile in list_projects(projects_dir=projects_dir)]
 
 
