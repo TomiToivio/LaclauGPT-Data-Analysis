@@ -165,8 +165,8 @@ revising. All candidate decisions remain with Tomi.
 | `docs/README.md` | Documentation index | 176 | Keep |
 | `docs/REDIS_COORDINATION.md` | Redis coordination for distributed analysis | 117 | Keep |
 | `docs/REDIS_TASK_WORKER.md` | Optional Redis analysis task worker | 67 | Keep |
-| `docs/REPOSITORY_GUIDE.md` | Repository navigation for human maintainers | 81 | Candidate: review as Repository guide group |
-| `docs/REPOSITORY_MAP.md` | Repository map | 97 | Candidate: review as Repository guide group |
+| `docs/REPOSITORY_GUIDE.md` | Repository navigation for human maintainers | 8 | Retain (redirect; merged into REPOSITORY_MAP.md) |
+| `docs/REPOSITORY_MAP.md` | Repository map | 159 | Keep (consolidated repository map) |
 | `docs/RESEARCHER_WALKTHROUGH.md` | One AI26 record through the analysis | 121 | Keep |
 | `docs/RESTRICTED_ROIHU_REPROCESSING.md` | Restricted-project reprocessing on CSC Roihu | 170 | Keep |
 | `docs/ROIHU_EP24_MODELS.md` | AI26 on CSC Roihu using the EP24 model profile (#642) | 90 | Keep |
