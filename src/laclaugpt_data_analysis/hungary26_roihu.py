@@ -7,10 +7,10 @@ actual image bytes/paths to local Ollama, and exports researcher-readable CSVs.
 
 MongoDB and Redis are deliberately not part of this runtime.
 """
+
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import os
 import sqlite3
@@ -23,6 +23,7 @@ from typing import Any, Iterable
 from .checksums import sha256_file
 from .hungary26 import WorkbookRecord, deterministic_pilot, load_hungary26_workbook
 from .hungary26_phase2 import run_phase2
+from .roihu_common import git_sha, sha256_text, stable_json
 from .staging import MediaStager, StagingPolicy
 from .storage import S3ArtifactStore
 
@@ -31,24 +32,21 @@ DEFAULT_PRIVATE_ROOT = Path("data/private/hungary26")
 STAGES = ("download", "frames", "asr", "ocr", "vision", "summary", "discourse")
 
 
-def stable_json(value: Any) -> str:
-    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), default=str)
-
-
-def sha256_text(value: str) -> str:
-    return hashlib.sha256(value.encode("utf-8")).hexdigest()
-
-
-def runtime_fingerprint(*, record: WorkbookRecord, model: str, prompt_version: str,
-                        codebook_hash: str, config_hash: str) -> str:
-    return sha256_text(stable_json({
-        "source": record.exact_fingerprint,
-        "media_ref": record.media_ref,
-        "model": model,
-        "prompt_version": prompt_version,
-        "codebook_hash": codebook_hash,
-        "config_hash": config_hash,
-    }))
+def runtime_fingerprint(
+    *, record: WorkbookRecord, model: str, prompt_version: str, codebook_hash: str, config_hash: str
+) -> str:
+    return sha256_text(
+        stable_json(
+            {
+                "source": record.exact_fingerprint,
+                "media_ref": record.media_ref,
+                "model": model,
+                "prompt_version": prompt_version,
+                "codebook_hash": codebook_hash,
+                "config_hash": config_hash,
+            }
+        )
+    )
 
 
 @dataclass(frozen=True)
@@ -152,9 +150,16 @@ class Hungary26State:
                     raw_json=excluded.raw_json
                 """,
                 (
-                    record.document_id, record.platform, record.source_url, record.post_id,
-                    record.media_id, record.workbook, record.sheet, record.row_number,
-                    record.exact_fingerprint, stable_json(record.to_dict()),
+                    record.document_id,
+                    record.platform,
+                    record.source_url,
+                    record.post_id,
+                    record.media_id,
+                    record.workbook,
+                    record.sheet,
+                    record.row_number,
+                    record.exact_fingerprint,
+                    stable_json(record.to_dict()),
                 ),
             )
 
@@ -190,13 +195,19 @@ class Hungary26State:
                     updated_at=excluded.updated_at
                 """,
                 (
-                    result.document_id, result.stage, result.fingerprint, result.status,
-                    attempts, stable_json(result.payload), result.error, time.time(),
+                    result.document_id,
+                    result.stage,
+                    result.fingerprint,
+                    result.status,
+                    attempts,
+                    stable_json(result.payload),
+                    result.error,
+                    time.time(),
                 ),
             )
             if result.status == "ok":
                 index = STAGES.index(result.stage)
-                for downstream in STAGES[index + 1:]:
+                for downstream in STAGES[index + 1 :]:
                     db.execute(
                         "DELETE FROM stages WHERE document_id=? AND stage=? AND fingerprint<>?",
                         (result.document_id, downstream, result.fingerprint),
@@ -220,8 +231,12 @@ class Hungary26State:
         kind: str = "",
     ) -> None:
         allowed = {
-            "representations", "asr", "ocr", "frames",
-            "social_semiotic_preanalysis", "laclau_analysis",
+            "representations",
+            "asr",
+            "ocr",
+            "frames",
+            "social_semiotic_preanalysis",
+            "laclau_analysis",
         }
         if table not in allowed:
             raise ValueError(f"unsupported Hungary26 evidence table: {table}")
@@ -305,16 +320,22 @@ def load_records(paths: dict[str, Path]) -> list[WorkbookRecord]:
 
 def _config(path: Path) -> dict[str, Any]:
     import yaml
+
     return dict(yaml.safe_load(path.read_text(encoding="utf-8")) or {})
 
 
 def build_store(config: dict[str, Any]) -> S3ArtifactStore:
     bucket = str(config.get("allas_bucket") or os.getenv("LACLAUGPT_S3_BUCKET") or "")
     if not bucket:
-        raise ValueError("Hungary26 Allas bucket is required in private config or LACLAUGPT_S3_BUCKET")
+        raise ValueError(
+            "Hungary26 Allas bucket is required in private config or LACLAUGPT_S3_BUCKET"
+        )
     return S3ArtifactStore(
         bucket=bucket,
-        endpoint_url=str(config.get("allas_endpoint") or os.getenv("LACLAUGPT_S3_ENDPOINT_URL") or "") or None,
+        endpoint_url=str(
+            config.get("allas_endpoint") or os.getenv("LACLAUGPT_S3_ENDPOINT_URL") or ""
+        )
+        or None,
         region=str(config.get("allas_region") or os.getenv("LACLAUGPT_S3_REGION") or "") or None,
         prefix=str(config.get("allas_prefix") or ""),
         signature_version=str(config.get("allas_signature_version") or "s3"),
@@ -331,13 +352,25 @@ def normalize_object_ref(media_ref: str, bucket: str) -> str:
     return f"s3://{bucket}/{ref.lstrip('/')}"
 
 
-def extract_keyframes(video: Path, target_dir: Path, *, max_frames: int = 3) -> list[dict[str, Any]]:
+def extract_keyframes(
+    video: Path, target_dir: Path, *, max_frames: int = 3
+) -> list[dict[str, Any]]:
     """Extract deterministic evenly-spaced frames without importing OpenCV."""
     target_dir.mkdir(parents=True, exist_ok=True)
     probe = subprocess.run(
-        ["ffprobe", "-v", "error", "-show_entries", "format=duration",
-         "-of", "default=noprint_wrappers=1:nokey=1", str(video)],
-        check=True, capture_output=True, text=True,
+        [
+            "ffprobe",
+            "-v",
+            "error",
+            "-show_entries",
+            "format=duration",
+            "-of",
+            "default=noprint_wrappers=1:nokey=1",
+            str(video),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
     )
     duration = max(float(probe.stdout.strip() or "0"), 0.0)
     if duration <= 0:
@@ -349,17 +382,32 @@ def extract_keyframes(video: Path, target_dir: Path, *, max_frames: int = 3) -> 
     for i, timestamp in enumerate(timestamps, start=1):
         target = target_dir / f"frame_{i:02d}.jpg"
         subprocess.run(
-            ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
-             "-ss", f"{timestamp:.3f}", "-i", str(video), "-frames:v", "1",
-             "-q:v", "2", str(target)],
+            [
+                "ffmpeg",
+                "-hide_banner",
+                "-loglevel",
+                "error",
+                "-y",
+                "-ss",
+                f"{timestamp:.3f}",
+                "-i",
+                str(video),
+                "-frames:v",
+                "1",
+                "-q:v",
+                "2",
+                str(target),
+            ],
             check=True,
         )
-        frames.append({
-            "frame_id": f"f{i}",
-            "timestamp_seconds": round(timestamp, 3),
-            "path": str(target),
-            "sha256": sha256_file(target),
-        })
+        frames.append(
+            {
+                "frame_id": f"f{i}",
+                "timestamp_seconds": round(timestamp, 3),
+                "path": str(target),
+                "sha256": sha256_file(target),
+            }
+        )
     return frames
 
 
@@ -407,12 +455,19 @@ def maybe_transcribe_audio(media_path: Path, config: dict[str, Any]) -> dict[str
         return {"coverage": "failed", "text": "", "reason": str(exc)}
 
 
-def ollama_chat(*, model: str, system: str, user: str,
-                images: Iterable[str] = (), num_ctx: int = 32768,
-                num_predict: int = 2048) -> str:
+def ollama_chat(
+    *,
+    model: str,
+    system: str,
+    user: str,
+    images: Iterable[str] = (),
+    num_ctx: int = 32768,
+    num_predict: int = 2048,
+) -> str:
     if model != DEFAULT_MODEL and not os.getenv("LACLAUGPT_HUNGARY26_ALLOW_MODEL_OVERRIDE"):
         raise ValueError(f"Hungary26 Roihu test requires {DEFAULT_MODEL}; got {model}")
     import ollama
+
     message: dict[str, Any] = {"role": "user", "content": user}
     image_list = [str(Path(path)) for path in images]
     if image_list:
@@ -457,18 +512,30 @@ def _parse_object(raw: str) -> dict[str, Any]:
     return parsed
 
 
-def process_record(record: WorkbookRecord, *, state: Hungary26State, paths: dict[str, Path],
-                   config: dict[str, Any], model: str, codebook_hash: str,
-                   config_hash: str) -> None:
+def process_record(
+    record: WorkbookRecord,
+    *,
+    state: Hungary26State,
+    paths: dict[str, Path],
+    config: dict[str, Any],
+    model: str,
+    codebook_hash: str,
+    config_hash: str,
+) -> None:
     state.upsert_record(record)
     fp = runtime_fingerprint(
-        record=record, model=model, prompt_version="hungary26-roihu-v1",
-        codebook_hash=codebook_hash, config_hash=config_hash,
+        record=record,
+        model=model,
+        prompt_version="hungary26-roihu-v1",
+        codebook_hash=codebook_hash,
+        config_hash=config_hash,
     )
     bucket = str(config.get("allas_bucket") or os.getenv("LACLAUGPT_S3_BUCKET") or "")
     object_ref = normalize_object_ref(record.media_ref, bucket)
     if not object_ref:
-        state.write_stage(StageResult(record.document_id, "download", fp, "error", {}, "missing media_ref"))
+        state.write_stage(
+            StageResult(record.document_id, "download", fp, "error", {}, "missing media_ref")
+        )
         return
 
     download = state.cached(record.document_id, "download", fp)
@@ -478,7 +545,9 @@ def process_record(record: WorkbookRecord, *, state: Hungary26State, paths: dict
             stager = MediaStager(
                 store,
                 paths["media"],
-                policy=StagingPolicy(max_cache_bytes=None, max_object_bytes=None, max_age_seconds=0),
+                policy=StagingPolicy(
+                    max_cache_bytes=None, max_object_bytes=None, max_age_seconds=0
+                ),
                 project_id="hungary26",
             )
             staged = stager.stage(object_ref)
@@ -492,7 +561,9 @@ def process_record(record: WorkbookRecord, *, state: Hungary26State, paths: dict
             }
             state.write_stage(StageResult(record.document_id, "download", fp, "ok", download))
         except Exception as exc:
-            state.write_stage(StageResult(record.document_id, "download", fp, "error", {}, str(exc)))
+            state.write_stage(
+                StageResult(record.document_id, "download", fp, "error", {}, str(exc))
+            )
             return
 
     frames_payload = state.cached(record.document_id, "frames", fp)
@@ -506,9 +577,7 @@ def process_record(record: WorkbookRecord, *, state: Hungary26State, paths: dict
             frames_payload = {"frames": frames}
             state.write_stage(StageResult(record.document_id, "frames", fp, "ok", frames_payload))
             for frame in frames:
-                state.write_evidence(
-                    "frames", record.document_id, frame["frame_id"], frame
-                )
+                state.write_evidence("frames", record.document_id, frame["frame_id"], frame)
         except Exception as exc:
             state.write_stage(StageResult(record.document_id, "frames", fp, "error", {}, str(exc)))
             return
@@ -521,7 +590,9 @@ def process_record(record: WorkbookRecord, *, state: Hungary26State, paths: dict
                 record.document_id,
                 "asr",
                 fp,
-                "ok" if asr.get("coverage") in {"processed", "not_processed", "unsupported"} else "error",
+                "ok"
+                if asr.get("coverage") in {"processed", "not_processed", "unsupported"}
+                else "error",
                 asr,
                 "" if asr.get("coverage") != "failed" else str(asr.get("reason") or "ASR failed"),
             )
@@ -589,7 +660,9 @@ def process_record(record: WorkbookRecord, *, state: Hungary26State, paths: dict
                     images=[frame["path"]],
                     num_predict=int(config.get("vision_num_predict", 768)),
                 )
-                observations.append({**frame, "analysis": text, "evidence_type": "direct_image_pixels"})
+                observations.append(
+                    {**frame, "analysis": text, "evidence_type": "direct_image_pixels"}
+                )
             vision = {"observations": observations}
             state.write_stage(StageResult(record.document_id, "vision", fp, "ok", vision))
         except Exception as exc:
@@ -599,15 +672,19 @@ def process_record(record: WorkbookRecord, *, state: Hungary26State, paths: dict
     summary = state.cached(record.document_id, "summary", fp)
     if not summary:
         try:
-            prompt = stable_json({
-                "caption_hu": record.caption,
-                "asr": asr,
-                "ocr": ocr,
-                "visual_observations": vision["observations"],
-                "source_provenance": {
-                    "workbook": record.workbook, "sheet": record.sheet, "row": record.row_number,
-                },
-            })
+            prompt = stable_json(
+                {
+                    "caption_hu": record.caption,
+                    "asr": asr,
+                    "ocr": ocr,
+                    "visual_observations": vision["observations"],
+                    "source_provenance": {
+                        "workbook": record.workbook,
+                        "sheet": record.sheet,
+                        "row": record.row_number,
+                    },
+                }
+            )
             raw = ollama_chat(model=model, system=SUMMARY_SYSTEM, user=prompt)
             summary = {"raw": raw, "parsed": _parse_object(raw)}
             state.write_stage(StageResult(record.document_id, "summary", fp, "ok", summary))
@@ -629,25 +706,28 @@ def process_record(record: WorkbookRecord, *, state: Hungary26State, paths: dict
 
     if not state.cached(record.document_id, "discourse", fp):
         try:
-            prompt = stable_json({
-                "caption_hu": record.caption,
-                "asr_evidence": asr,
-                "ocr_evidence": ocr,
-                "multimodal_summary": summary["parsed"],
-                "visual_evidence": vision["observations"],
-            })
+            prompt = stable_json(
+                {
+                    "caption_hu": record.caption,
+                    "asr_evidence": asr,
+                    "ocr_evidence": ocr,
+                    "multimodal_summary": summary["parsed"],
+                    "visual_evidence": vision["observations"],
+                }
+            )
             raw = ollama_chat(model=model, system=DISCOURSE_SYSTEM, user=prompt)
             discourse = {"raw": raw, "parsed": _parse_object(raw)}
             state.write_stage(StageResult(record.document_id, "discourse", fp, "ok", discourse))
-            state.write_evidence(
-                "laclau_analysis", record.document_id, "discourse", discourse
-            )
+            state.write_evidence("laclau_analysis", record.document_id, "discourse", discourse)
         except Exception as exc:
-            state.write_stage(StageResult(record.document_id, "discourse", fp, "error", {}, str(exc)))
+            state.write_stage(
+                StageResult(record.document_id, "discourse", fp, "error", {}, str(exc))
+            )
 
 
 def export_csvs(state: Hungary26State, paths: dict[str, Path]) -> dict[str, str]:
     import pandas as pd
+
     rows = state.rows()
     frame = pd.DataFrame(rows)
     targets: dict[str, str] = {}
@@ -658,8 +738,12 @@ def export_csvs(state: Hungary26State, paths: dict[str, Path]) -> dict[str, str]
     combined = paths["data"] / "combined.csv"
     frame.to_csv(combined, index=False)
     targets["combined"] = str(combined)
-    failure_cols = [col for col in frame.columns if col.endswith("_status") or col.endswith("_error")]
-    failures = frame[frame[[c for c in failure_cols if c.endswith("_status")]].eq("error").any(axis=1)]
+    failure_cols = [
+        col for col in frame.columns if col.endswith("_status") or col.endswith("_error")
+    ]
+    failures = frame[
+        frame[[c for c in failure_cols if c.endswith("_status")]].eq("error").any(axis=1)
+    ]
     failure_target = paths["data"] / "failures.csv"
     failures.to_csv(failure_target, index=False)
     targets["failures"] = str(failure_target)
@@ -695,13 +779,13 @@ def preflight(root: Path, model: str) -> dict[str, Any]:
         import networkx  # noqa: F401
         import rdflib  # noqa: F401
     except ImportError as exc:
-        raise RuntimeError(
-            "Hungary26 Phase 2 Roihu venv requires networkx and rdflib"
-        ) from exc
+        raise RuntimeError("Hungary26 Phase 2 Roihu venv requires networkx and rdflib") from exc
     codebook_hash = sha256_file(paths["codebook"])
     config_hash = sha256_file(paths["config"])
     state = Hungary26State(paths["db"])
-    state.write_metadata("preflight", {"model": model, "codebook_hash": codebook_hash, "config_hash": config_hash})
+    state.write_metadata(
+        "preflight", {"model": model, "codebook_hash": codebook_hash, "config_hash": config_hash}
+    )
     return {
         "ok": True,
         "private_root": str(root),
@@ -710,18 +794,6 @@ def preflight(root: Path, model: str) -> dict[str, Any]:
         "codebook_hash": codebook_hash,
         "config_hash": config_hash,
     }
-
-
-def _git_sha(path: Path) -> str:
-    try:
-        return subprocess.run(
-            ["git", "-C", str(path), "rev-parse", "HEAD"],
-            check=True,
-            capture_output=True,
-            text=True,
-        ).stdout.strip()
-    except Exception:
-        return "unknown"
 
 
 def write_validation_report(
@@ -750,8 +822,8 @@ def write_validation_report(
         f"- Mode: {mode}",
         f"- Model: {model}",
         f"- Slurm job ID: {job_id}",
-        f"- Public Git SHA: {_git_sha(public_root)}",
-        f"- Private Git SHA: {_git_sha(private_repo)}",
+        f"- Public Git SHA: {git_sha(public_root)}",
+        f"- Private Git SHA: {git_sha(private_repo)}",
         f"- SQLite: {paths['db']}",
         f"- Records selected: {len(selected)}",
         "",
@@ -759,10 +831,7 @@ def write_validation_report(
         "",
         "| Stage | OK | Error |",
         "| --- | ---: | ---: |",
-        *[
-            f"| {stage} | {counts[stage]['ok']} | {counts[stage]['error']} |"
-            for stage in STAGES
-        ],
+        *[f"| {stage} | {counts[stage]['ok']} | {counts[stage]['error']} |" for stage in STAGES],
         "",
         "## CSV outputs",
         "",
@@ -796,8 +865,17 @@ def write_validation_report(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="laclaugpt-hungary26-roihu")
-    parser.add_argument("mode", choices=("preflight", "smoke", "pilot", "full", "resume"), nargs="?", default="smoke")
-    parser.add_argument("--private-root", type=Path, default=Path(os.getenv("LACLAUGPT_HUNGARY26_PRIVATE_ROOT", str(DEFAULT_PRIVATE_ROOT))))
+    parser.add_argument(
+        "mode",
+        choices=("preflight", "smoke", "pilot", "full", "resume"),
+        nargs="?",
+        default="smoke",
+    )
+    parser.add_argument(
+        "--private-root",
+        type=Path,
+        default=Path(os.getenv("LACLAUGPT_HUNGARY26_PRIVATE_ROOT", str(DEFAULT_PRIVATE_ROOT))),
+    )
     parser.add_argument("--model", default=os.getenv("OLLAMA_MODEL", DEFAULT_MODEL))
     args = parser.parse_args(argv)
 
@@ -814,17 +892,25 @@ def main(argv: list[str] | None = None) -> int:
     codebook_hash = sha256_file(paths["codebook"])
     config_hash = sha256_text(stable_json(config))
 
-    state.write_metadata("run", {
-        "mode": args.mode,
-        "model": DEFAULT_MODEL,
-        "record_count": len(records),
-        "codebook_hash": codebook_hash,
-        "config_hash": config_hash,
-    })
+    state.write_metadata(
+        "run",
+        {
+            "mode": args.mode,
+            "model": DEFAULT_MODEL,
+            "record_count": len(records),
+            "codebook_hash": codebook_hash,
+            "config_hash": config_hash,
+        },
+    )
     for record in records:
         process_record(
-            record, state=state, paths=paths, config=config, model=DEFAULT_MODEL,
-            codebook_hash=codebook_hash, config_hash=config_hash,
+            record,
+            state=state,
+            paths=paths,
+            config=config,
+            model=DEFAULT_MODEL,
+            codebook_hash=codebook_hash,
+            config_hash=config_hash,
         )
 
     csvs = export_csvs(state, paths)
