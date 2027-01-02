@@ -47,6 +47,7 @@ return 1
 
 @dataclass(frozen=True)
 class Dispatch:
+    """Atomic dispatch result: status code and optional assigned worker ID."""
     status: str
     worker_id: str | None = None
     boot_id: str | None = None
@@ -54,10 +55,12 @@ class Dispatch:
 
 
 class AgentRegistry:
+    """Redis-backed atomic dispatch and heartbeat tracker for the Hermes agent pool."""
     def __init__(self, redis_client):
         self.redis = redis_client
 
     def heartbeat(self, worker: Worker):
+        """Publish a TTL'd heartbeat for a registered worker instance."""
         self.redis.set(
             f"{PREFIX}:workers:{worker.instance_id}",
             worker.model_dump_json(),
@@ -78,9 +81,11 @@ class AgentRegistry:
         return result
 
     def workers(self):
+        """Return all workers from the latest Redis snapshot (heartbeat not expired)."""
         return [worker for worker, _ in self._snapshots()]
 
     def select(self, request, now):
+        """Pick the best available worker for a dispatch request using the contract strategy."""
         return choose_worker(request, self.workers(), now)
 
     @staticmethod

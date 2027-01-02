@@ -29,6 +29,12 @@ from .schema_version import normalize_schema_version
 
 
 def record_from_flat_row(row: Mapping[str, Any]) -> CanonicalRecord:
+    """Convert a historical researcher dataframe row (flat columns) into one CanonicalRecord.
+    
+    When the row has legacy fields like whisper_transcript/summary_analysis/frame_1/ocr_1
+    without a top-level ``source``, dispatches to :func:`from_ep24_legacy`; otherwise builds
+    from flat key-value pairs with nested JSON deserialization.
+    """
     # Historical researcher dataframes do not contain nested canonical JSON.
     if not _scalar(row.get("source")) and any(
         _scalar(row.get(key))
