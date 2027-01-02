@@ -16,7 +16,6 @@ from pathlib import Path
 from typing import Any
 
 
-
 def _parse_source_records(path: Path, label: str) -> tuple[list[str], list[str]]:
     """Read source identities from JSONL or CSV.
 
@@ -51,6 +50,7 @@ def _parse_source_records(path: Path, label: str) -> tuple[list[str], list[str]]
         problems.append(f"{label}_unreadable_or_invalid")
 
     return records, problems
+
 
 def audit_research_bundle(root: str | Path, *, stem: str = "analysis") -> dict[str, Any]:
     """Check export identities, parseability and representation counts without a database.
@@ -99,6 +99,7 @@ def audit_research_bundle(root: str | Path, *, stem: str = "analysis") -> dict[s
 def main(argv: list[str] | None = None) -> int:
     """CLI entry-point to audit a researcher bundle directory against the canonical schema."""
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("root", type=Path, help="Directory containing a researcher bundle")
     parser.add_argument("--stem", default="analysis")
     args = parser.parse_args(argv)
     report = audit_research_bundle(args.root, stem=args.stem)

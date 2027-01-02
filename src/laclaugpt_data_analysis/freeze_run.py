@@ -195,6 +195,7 @@ def _parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     """CLI to freeze a study run in place and copy artefacts."""
     args = _parser().parse_args(argv)
+    root = Path(args.private_root)
     root.mkdir(parents=True, exist_ok=True)
 
     # Keep every written artifact below the declared private root.

@@ -239,6 +239,7 @@ def _write_items(path: Path, items: list[dict[str, Any]]) -> None:
 def main(argv: list[str] | None = None) -> int:
     """Record agent study items and upload a coverage report."""
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, default=None, help="items JSON to write")
     parser.add_argument("--limit", type=int, default=3, help="maximum items to emit")
     parser.add_argument("--scan", type=int, default=800, help="records to inspect")
     parser.add_argument("--collection", default=DEFAULT_COLLECTION)
