@@ -102,6 +102,8 @@ def _near_duplicate_key(row: dict[str, Any]) -> str:
 
 @dataclass(frozen=True)
 class WorkbookRecord:
+    """One row from a Hungary26 Instagram/TikTok workbook — normalized fields with fingerprinting."""
+
     document_id: str
     media_id: str
     platform: str
@@ -121,6 +123,7 @@ class WorkbookRecord:
     raw_fields: dict[str, Any]
 
     def to_dict(self) -> dict[str, Any]:
+        """Convert to the standard analysis format with country=HU, language=hu and provenance metadata."""
         return {
             "document_id": self.document_id,
             "media_id": self.media_id,
@@ -212,6 +215,7 @@ def load_hungary26_workbook(path: str | Path, *, platform: str) -> list[Workbook
 
 
 def private_runtime_preflight(root: str | Path) -> dict[str, Any]:
+    """Validate that all required Hungary26 private files exist (workbooks, codebook, config)."""
     base = Path(root)
     missing = [rel for rel in REQUIRED_PRIVATE_FILES if not (base / rel).exists()]
     if missing:
@@ -225,6 +229,7 @@ def private_runtime_preflight(root: str | Path) -> dict[str, Any]:
 
 
 def audit_records(records: Iterable[WorkbookRecord]) -> dict[str, Any]:
+    """Generate a full audit report — counts, deduplication groups, missing fields and schema checks."""
     items = list(records)
     ids = Counter(item.document_id for item in items)
     exact = defaultdict(list)
@@ -297,6 +302,7 @@ def load_private_hungary26_codebook(path: str | Path) -> Codebook:
 
 
 def codebook_collisions(book: Codebook) -> list[dict[str, Any]]:
+    """Find case-insensitive surface-form conflicts between labels and aliases."""
     index: dict[str, set[str]] = defaultdict(set)
     for entry in book.entries:
         for surface in [entry.label, *entry.aliases]:
@@ -311,12 +317,14 @@ def codebook_collisions(book: Codebook) -> list[dict[str, Any]]:
 
 
 def build_effective_codebook(*, public_path: str | Path, private_path: str | Path) -> Codebook:
+    """Merge the public LaclauGPT Phase 1 codebook with the private Hungary26 codebook into one effective codebook."""
     public = load_codebook(public_path)
     private = load_private_hungary26_codebook(private_path)
     return merge_codebooks([public, private], codebook_id="hungary26-effective")
 
 
 def write_manifest(records: Iterable[WorkbookRecord], output: str | Path) -> Path:
+    """Write a NDJSON manifest — one JSON object per line with all workbook fields and provenance."""
     target = Path(output)
     target.parent.mkdir(parents=True, exist_ok=True)
     with target.open("w", encoding="utf-8") as handle:
@@ -350,6 +358,7 @@ def _markdown_audit(report: dict[str, Any]) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """CLI entry point — subcommands: preflight, normalize, audit, pilot, manifest."""
     parser = argparse.ArgumentParser(prog="laclaugpt-hungary26")
     sub = parser.add_subparsers(dest="command", required=True)
 
