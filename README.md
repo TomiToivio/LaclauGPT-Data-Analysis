@@ -183,6 +183,30 @@ every stage, with the exact file to open at each point, read
 
 See [active pipeline walkthrough](docs/ACTIVE_PIPELINE_WALKTHROUGH.md), [runtime architecture](docs/ANALYSIS_RUNTIME.md) and [coding style](docs/CODING_STYLE.md) for run commands and implementation details.
 
+### Choose a record format
+
+Import readers and writers from [interchange](src/laclaugpt_data_analysis/interchange.py).
+For repeated observations of the same URL, choose a format that keeps each observation.
+
+| Format | Entry points | What survives a round trip |
+| --- | --- | --- |
+| [JSON Lines](src/laclaugpt_data_analysis/record_io/json_lines.py) | `write_jsonl`, `read_jsonl` | Complete records in input order, including repeated URLs |
+| [CSV](src/laclaugpt_data_analysis/record_io/csv_files.py) | `write_csv`, `read_csv` | Every row in input order. The reader rejoins long cells from numbered columns such as `content__part2`. |
+| [SQLite](src/laclaugpt_data_analysis/record_io/sqlite.py) | `write_sqlite`, `read_sqlite` | The last record written for each URL, sorted by URL on read |
+| [MongoDB documents](src/laclaugpt_data_analysis/record_io/mongo.py) | `to_mongo_document`, `from_mongo_document` | Source identity and record fields. The database key `_id` stays local. |
+
+The [research bundle CSV](src/laclaugpt_data_analysis/exports/research_csv.py) is a
+spreadsheet view. It marks oversized cells as truncated. Use the paired JSONL for complete values.
+
+For incoming material, start with the adapter for [collection handoffs](src/laclaugpt_data_analysis/record_io/collection.py),
+[earlier analysis documents](src/laclaugpt_data_analysis/record_io/phase0.py),
+[scraped items](src/laclaugpt_data_analysis/record_io/cyborg_anthropology.py) or
+[historical spreadsheet rows](src/laclaugpt_data_analysis/record_io/legacy_rows.py).
+The [missing-value rules](src/laclaugpt_data_analysis/record_io/missing_values.py)
+explain how blank cells and placeholders are handled.
+
+AI (愛) - Don't Collapse The Wave Function!
+
 ## Installation
 
 ```bash

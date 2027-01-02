@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 
 from ..canonical import CanonicalRecord
-from ..interchange import record_to_flat_row
+from ..record_io.flat_rows import RECORD_COLUMNS, record_to_flat_row
 
 # Python's default csv.reader refuses a field longer than 131072 characters.
 # Keep well below that threshold, even after CSV quoting. This is a bounded
@@ -47,13 +47,11 @@ def _bounded_csv_cell(value: str, *, column: str) -> str:
 
 def _write_research_csv(records: list[CanonicalRecord], path: Path) -> None:
     """Write an importable, bounded projection; never modify canonical records."""
-    from ..interchange import NESTED_COLUMNS
-    from ..research_record import LEGACY_RESEARCH_COLUMNS
-
-    fields = ["schema_version", "source_url", *NESTED_COLUMNS, *LEGACY_RESEARCH_COLUMNS]
     with path.open("w", encoding="utf-8", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=fields)
+        writer = csv.DictWriter(handle, fieldnames=RECORD_COLUMNS)
         writer.writeheader()
         for record in records:
             row = record_to_flat_row(record)
-            writer.writerow({key: _bounded_csv_cell(row[key], column=key) for key in fields})
+            writer.writerow(
+                {key: _bounded_csv_cell(row[key], column=key) for key in RECORD_COLUMNS}
+            )
