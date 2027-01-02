@@ -225,6 +225,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Fast-forward the AI26 analysis checkout when that is provably safe (#564, #674)"
     )
+    parser.add_argument("--path", required=True, type=Path)
     parser.add_argument("--branch", default="main")
     parser.add_argument("--lock-file", type=Path, default=None)
     parser.add_argument("--no-fetch", action="store_true")

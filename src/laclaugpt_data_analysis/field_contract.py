@@ -227,6 +227,7 @@ def describe() -> str:
 
 def main() -> int:
     """Validate field contract data against the study extension schema."""
+    import sys
 
     sys.stdout.write(describe())
     report = contract()

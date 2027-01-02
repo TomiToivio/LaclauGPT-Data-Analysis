@@ -99,6 +99,7 @@ def audit_research_bundle(root: str | Path, *, stem: str = "analysis") -> dict[s
 def main(argv: list[str] | None = None) -> int:
     """CLI entry-point to audit a researcher bundle directory against the canonical schema."""
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("root", type=Path, help="Directory containing a researcher bundle")
     parser.add_argument("--stem", default="analysis")
     args = parser.parse_args(argv)
     report = audit_research_bundle(args.root, stem=args.stem)
