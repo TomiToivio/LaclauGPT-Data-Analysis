@@ -1,197 +1,20 @@
-"""Generic preprocess -> analysis plugins -> postprocess runtime.
+"""Preprocess -> analysis plugins -> postprocess runtime over one record or a corpus."""
 
-The core deliberately knows nothing about Laclau, populism, framing, sentiment, or any
-other substantive method. First-party and external methods implement the same versioned
-plugin contract. Redis/distributed workers may wrap this runtime, but deployment remains
-separate from the Collection and Visualization modules.
-"""
 from __future__ import annotations
 
-import hashlib
-import json
-from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from importlib.metadata import entry_points
-from typing import Any, Callable, Iterable, Literal, Mapping, Protocol, Sequence
+from typing import Any, Iterable, Mapping, Sequence
 
-from .canonical import CanonicalRecord
-
-PluginScope = Literal["record", "corpus"]
-InterpretationMode = Literal[
-    "exploratory_instrumentalist",
-    "measurement",
-    "theoretical_interpretive",
-]
-
-
-def _stable_hash(value: Mapping[str, Any]) -> str:
-    payload = json.dumps(dict(value), ensure_ascii=False, sort_keys=True, default=str)
-    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
-
-
-@dataclass(frozen=True, slots=True)
-class PluginSpec:
-    """Versioned capability contract for one analytical method.
-
-    ``name``/``version`` identify the software plugin. ``method_id`` and
-    ``method_version`` identify the stable cross-repository research method. This
-    distinction lets implementations evolve without silently changing the meaning of
-    legacy AC/DT results.
-
-    ``prompt_ids`` declares stable first-party/external prompt resources used by an
-    LLM-assisted plugin. Prompt-free statistical/network plugins leave it empty.
-    """
-
-    name: str
-    version: str
-    scope: PluginScope = "record"
-    requires: frozenset[str] = frozenset()
-    produces: frozenset[str] = frozenset()
-    dependencies: tuple[str, ...] = ()
-    deterministic: bool = False
-    model_dependencies: tuple[str, ...] = ()
-    prompt_ids: tuple[str, ...] = ()
-    config_schema_version: str = "1"
-    method_id: str | None = None
-    method_version: str | None = None
-    interpretation_mode: InterpretationMode = "exploratory_instrumentalist"
-
-    @property
-    def stable_method_id(self) -> str:
-        return self.method_id or self.name
-
-    @property
-    def stable_method_version(self) -> str:
-        return self.method_version or self.version
-
-    def validate(self) -> None:
-        if not self.name.strip() or not self.version.strip():
-            raise ValueError("plugin name/version must not be empty")
-        if self.scope not in {"record", "corpus"}:
-            raise ValueError(f"unsupported plugin scope: {self.scope}")
-        if self.name in self.dependencies:
-            raise ValueError("plugin cannot depend on itself")
-        if any(not prompt_id.strip() for prompt_id in self.prompt_ids):
-            raise ValueError("plugin prompt IDs must not be empty")
-        if self.interpretation_mode not in {
-            "exploratory_instrumentalist",
-            "measurement",
-            "theoretical_interpretive",
-        }:
-            raise ValueError(f"unsupported interpretation mode: {self.interpretation_mode}")
-        if not self.stable_method_id.strip() or not self.stable_method_version.strip():
-            raise ValueError("stable method id/version must not be empty")
-
-
-@dataclass(slots=True)
-class PluginContext:
-    project_id: str = "default"
-    run_id: str = ""
-    worker_id: str = ""
-    config_revision: str = ""
-    codebook_revision: str = ""
-    metadata: dict[str, Any] = field(default_factory=dict)
-
-
-class AnalysisPlugin(Protocol):
-    spec: PluginSpec
-
-    def process(
-        self,
-        record: CanonicalRecord,
-        context: PluginContext,
-        config: Mapping[str, Any],
-    ) -> Mapping[str, Any]: ...
-
-
-class CorpusAnalysisPlugin(Protocol):
-    spec: PluginSpec
-
-    def process_corpus(
-        self,
-        records: Sequence[CanonicalRecord],
-        context: PluginContext,
-        config: Mapping[str, Any],
-    ) -> Mapping[str, Any]: ...
-
-
-@dataclass(frozen=True, slots=True)
-class PluginSelection:
-    name: str
-    config: dict[str, Any] = field(default_factory=dict)
-    enabled: bool = True
-
-
-@dataclass(slots=True)
-class PipelineResult:
-    records: list[CanonicalRecord]
-    sidecars: dict[str, Any] = field(default_factory=dict)
-    failures: list[dict[str, Any]] = field(default_factory=list)
-
-    def flat_rows(self) -> list[dict[str, Any]]:
-        """Stable, dataframe-friendly projection without flattening plugin internals."""
-        rows: list[dict[str, Any]] = []
-        for record in self.records:
-            rows.append(
-                {
-                    "schema_version": record.schema_version,
-                    "source_url": record.source_url,
-                    "platform": record.source.platform,
-                    "source_type": record.source.source_type,
-                    "author": record.source.author,
-                    "created_at": record.source.created_at,
-                    "text": record.content.text,
-                    "analysis_status": record.analysis.status,
-                    "plugin_results": json.dumps(
-                        record.analysis.plugin_results,
-                        ensure_ascii=False,
-                        sort_keys=True,
-                        default=str,
-                    ),
-                    "plugin_failures": json.dumps(
-                        record.analysis.plugin_failures,
-                        ensure_ascii=False,
-                        sort_keys=True,
-                        default=str,
-                    ),
-                    "human_summary": record.human_readable.summary,
-                }
-            )
-        return rows
-
-
-class PluginRegistry:
-    """First-party/external registry with optional Python entry-point discovery."""
-
-    ENTRY_POINT_GROUP = "laclaugpt.analysis_plugins"
-
-    def __init__(self) -> None:
-        self._plugins: dict[str, AnalysisPlugin | CorpusAnalysisPlugin] = {}
-
-    def register(self, plugin: AnalysisPlugin | CorpusAnalysisPlugin) -> None:
-        plugin.spec.validate()
-        if plugin.spec.name in self._plugins:
-            raise ValueError(f"analysis plugin already registered: {plugin.spec.name}")
-        self._plugins[plugin.spec.name] = plugin
-
-    def get(self, name: str) -> AnalysisPlugin | CorpusAnalysisPlugin:
-        try:
-            return self._plugins[name]
-        except KeyError as exc:
-            raise KeyError(f"analysis plugin not registered: {name}") from exc
-
-    def names(self) -> tuple[str, ...]:
-        return tuple(sorted(self._plugins))
-
-    def discover(self) -> None:
-        """Load external plugins using the standard ``laclaugpt.analysis_plugins`` group."""
-        discovered = entry_points()
-        selected = discovered.select(group=self.ENTRY_POINT_GROUP)
-        for point in selected:
-            plugin = point.load()
-            if isinstance(plugin, type):
-                plugin = plugin()
-            self.register(plugin)
+from ..canonical import CanonicalRecord
+from .contracts import (
+    AnalysisPlugin,
+    CorpusAnalysisPlugin,
+    PipelineResult,
+    PluginContext,
+    PluginSelection,
+    _stable_hash,
+)
+from .registry import PluginRegistry
 
 
 class Preprocessor:
@@ -238,7 +61,9 @@ class Preprocessor:
 class Postprocessor:
     """Stable output validation/projection independent of which plugins ran."""
 
-    def process(self, records: Sequence[CanonicalRecord], *, sidecars: Mapping[str, Any]) -> PipelineResult:
+    def process(
+        self, records: Sequence[CanonicalRecord], *, sidecars: Mapping[str, Any]
+    ) -> PipelineResult:
         output: list[CanonicalRecord] = []
         for record in records:
             validated = CanonicalRecord.model_validate(record.model_dump(mode="python"))
@@ -294,7 +119,9 @@ class AnalysisPipeline:
         method_id = plugin.spec.stable_method_id
         method_version = plugin.spec.stable_method_version
         validation_status = (
-            "not_validated" if plugin.spec.interpretation_mode == "measurement" else "not_applicable"
+            "not_validated"
+            if plugin.spec.interpretation_mode == "measurement"
+            else "not_applicable"
         )
         return {
             # Shared AC/DT result contract.
@@ -339,10 +166,14 @@ class AnalysisPipeline:
         }
 
     @staticmethod
-    def _missing_capabilities(plugin: AnalysisPlugin | CorpusAnalysisPlugin, available: set[str]) -> set[str]:
+    def _missing_capabilities(
+        plugin: AnalysisPlugin | CorpusAnalysisPlugin, available: set[str]
+    ) -> set[str]:
         return set(plugin.spec.requires) - available
 
-    def run_record(self, record: CanonicalRecord, context: PluginContext | None = None) -> PipelineResult:
+    def run_record(
+        self, record: CanonicalRecord, context: PluginContext | None = None
+    ) -> PipelineResult:
         context = context or PluginContext()
         current, capabilities = self.preprocessor.process(record)
         original_identity = current.source_url
@@ -404,7 +235,9 @@ class AnalysisPipeline:
                     raise
 
             if current.source_url != original_identity:
-                raise ValueError(f"plugin {plugin.spec.name} attempted to replace canonical source identity")
+                raise ValueError(
+                    f"plugin {plugin.spec.name} attempted to replace canonical source identity"
+                )
 
         result = self.postprocessor.process([current], sidecars={})
         result.failures.extend(failures)
@@ -484,43 +317,3 @@ class AnalysisPipeline:
         final = self.postprocessor.process(processed, sidecars=sidecars)
         final.failures.extend(failures)
         return final
-
-
-class LegacyLaclauPlugin:
-    """Adapter making the existing canonical Laclau workflow a normal plugin.
-
-    ``executor`` is intentionally injected so the core remains model/provider agnostic.
-    Existing callers can wrap ``run_canonical_pipeline`` with their provider/context and
-    return a CanonicalRecord; this adapter namespaces that analysis as plugin output.
-    """
-
-    spec = PluginSpec(
-        name="laclau",
-        version="1.0",
-        method_id="laclau_discourse_analysis",
-        method_version="1.0",
-        interpretation_mode="theoretical_interpretive",
-        scope="record",
-        requires=frozenset({"text"}),
-        produces=frozenset({"laclau"}),
-        deterministic=False,
-        prompt_ids=(
-            "laclau.system:v1",
-            "laclau.frame_analysis:v1",
-            "laclau.summary_analysis:v1",
-            "laclau.discourse_analysis:v1",
-        ),
-    )
-
-    def __init__(self, executor: Callable[[CanonicalRecord, Mapping[str, Any]], CanonicalRecord]):
-        self.executor = executor
-
-    def process(
-        self,
-        record: CanonicalRecord,
-        context: PluginContext,
-        config: Mapping[str, Any],
-    ) -> Mapping[str, Any]:
-        del context
-        analyzed = self.executor(record.model_copy(deep=True), config)
-        return analyzed.analysis.model_dump(mode="json", exclude={"plugin_results", "plugin_failures"})
