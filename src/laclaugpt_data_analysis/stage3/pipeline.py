@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from .assemblage.build import build_assemblage_graph
+from .atomic_io import atomic_write_text
 from .config import Stage3Config
 from .export.portable import export_graph
 from .knot.from_analyses import build_knot
@@ -35,15 +36,8 @@ class Stage3Result:
     export_manifest: dict[str, Any] | None
 
 
-def _atomic_text(path: Path, text: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(path.name + ".tmp")
-    temporary.write_text(text, encoding="utf-8")
-    temporary.replace(path)
-
-
 def _atomic_jsonl(path: Path, records: tuple[dict[str, Any], ...]) -> None:
-    _atomic_text(
+    atomic_write_text(
         path,
         "\n".join(
             json.dumps(record, ensure_ascii=False, sort_keys=True, default=str)
@@ -119,7 +113,7 @@ def run(
     destination = Path(output_dir)
     destination.mkdir(parents=True, exist_ok=True)
     _atomic_jsonl(destination / "normalized_records.jsonl", normalized.records)
-    _atomic_text(
+    atomic_write_text(
         destination / "knot.json",
         json.dumps(knot.model_dump(mode="json"), ensure_ascii=False, sort_keys=True, indent=2)
         + "\n",
@@ -132,7 +126,7 @@ def run(
             formats=(config.graph.export,),
             run_id=config.output_run_id,
         )
-    _atomic_text(
+    atomic_write_text(
         destination / "normalization.json",
         json.dumps(
             {
@@ -146,7 +140,7 @@ def run(
         )
         + "\n",
     )
-    _atomic_text(
+    atomic_write_text(
         destination / "rag.json",
         json.dumps(
             {"enabled": config.rag.enabled, "mode": config.rag.mode, "status": rag_status},

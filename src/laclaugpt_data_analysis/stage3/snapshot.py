@@ -9,6 +9,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Iterable
 
+from .atomic_io import atomic_write_text
+
 STAGE3_VERSION = "0.1.0"
 
 
@@ -93,13 +95,6 @@ def load_snapshot(
     )
 
 
-def _atomic_write(path: Path, text: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(path.name + ".tmp")
-    temporary.write_text(text, encoding="utf-8")
-    temporary.replace(path)
-
-
 def write_manifest(
     snapshot: Stage3Snapshot,
     output_dir: str | Path,
@@ -130,5 +125,7 @@ def write_manifest(
             )
         if existing.get("input_digest") == snapshot.digest:
             return path
-    _atomic_write(path, json.dumps(payload, ensure_ascii=False, sort_keys=True, indent=2) + "\n")
+    atomic_write_text(
+        path, json.dumps(payload, ensure_ascii=False, sort_keys=True, indent=2) + "\n"
+    )
     return path

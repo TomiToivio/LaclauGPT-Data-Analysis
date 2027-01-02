@@ -4,9 +4,9 @@ This module operationalises Critical AI Studies as a provisional qualitative cod
 layer. It reuses the canonical prompt envelope, provider abstraction, canonical
 Evidence model and model-run provenance rather than creating a parallel framework.
 """
+
 from __future__ import annotations
 
-import hashlib
 import json
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, Literal
@@ -19,6 +19,7 @@ from .context_envelope import PromptEnvelope, build_prompt_envelope
 from .llm.structured_output import chat_structured
 from .prompt_library import load_prompt, prompt_provenance
 from .social_semiotic import TaxonomyToleranceMixin
+from .stages.run_provenance import project_config_sha256
 
 if TYPE_CHECKING:
     from .canonical_pipeline import PipelineContext
@@ -94,15 +95,13 @@ class CriticalAIFinding(TaxonomyToleranceMixin):
     dimension: CriticalAIDimension
     claim: str
     status: FindingStatus = "tentative"
-    scope: Literal["source", "actor", "organisation", "system", "discourse", "assemblage"] = (
-        Field(
-            default="source",
-            description=(
-                "Analytical level of the claim. Use one of source, actor, organisation, "
-                "system, discourse or assemblage. This is not the AI object type: values "
-                "such as governance_arrangement, governance or institution are invalid here."
-            ),
-        )
+    scope: Literal["source", "actor", "organisation", "system", "discourse", "assemblage"] = Field(
+        default="source",
+        description=(
+            "Analytical level of the claim. Use one of source, actor, organisation, "
+            "system, discourse or assemblage. This is not the AI object type: values "
+            "such as governance_arrangement, governance or institution are invalid here."
+        ),
     )
     actors: list[str] = Field(default_factory=list)
     affected_groups: list[str] = Field(default_factory=list)
@@ -205,7 +204,9 @@ def _build_envelope(
         task=task,
         project_context=context.project_context,
         source_context=context.source_context,
-        situational_context=(context.situational_context if config.include_periodic_context else ""),
+        situational_context=(
+            context.situational_context if config.include_periodic_context else ""
+        ),
         memory_context="\n".join(
             part for part in (context.memory_context, format_codebook_context(entries)) if part
         ),
@@ -222,13 +223,6 @@ def _append_stage(record: CanonicalRecord, payload: dict[str, Any]) -> None:
     history = existing if isinstance(existing, list) else ([] if existing is None else [existing])
     history.append(payload)
     record.intermediate.stage_outputs["critical_ai_analysis"] = history
-
-
-def _project_config_sha256(context: "PipelineContext") -> str:
-    if not context.project_config:
-        return ""
-    payload = json.dumps(context.project_config, ensure_ascii=False, sort_keys=True, default=str)
-    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
 def _link_source_evidence(record: CanonicalRecord, analysis: CriticalAIAnalysis) -> None:
@@ -311,7 +305,7 @@ def run_optional_critical_ai(
         "codebook_revision": context.codebook_revision,
         "context_revision": context.context_revision,
         "project_config_revision": context.project_config_revision,
-        "project_config_sha256": _project_config_sha256(context),
+        "project_config_sha256": project_config_sha256(context),
         "critical_ai_schema_version": analysis.schema_version,
         "evidence_mode": config.evidence_mode,
         **prompt_meta,

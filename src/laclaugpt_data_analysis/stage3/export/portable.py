@@ -9,13 +9,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from ...knowledge_graph import AnalyticalGraph
-
-
-def _atomic_text(path: Path, text: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(path.name + ".tmp")
-    temporary.write_text(text, encoding="utf-8")
-    temporary.replace(path)
+from ..atomic_io import atomic_write_text
 
 
 def _cell(value: Any) -> Any:
@@ -58,7 +52,7 @@ def export_graph(
     written: dict[str, str] = {}
     if "json" in selected:
         path = destination / "analytical_graph.json"
-        _atomic_text(path, encoded)
+        atomic_write_text(path, encoded)
         written["json"] = str(path)
     if "csv" in selected:
         nodes_path = destination / "nodes.csv"
@@ -107,7 +101,7 @@ def export_graph(
         "graph_digest": "sha256:" + hashlib.sha256(encoded.encode("utf-8")).hexdigest(),
         "files": written,
     }
-    _atomic_text(
+    atomic_write_text(
         destination / "graph_manifest.json",
         json.dumps(manifest, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
     )
