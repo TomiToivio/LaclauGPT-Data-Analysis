@@ -42,7 +42,11 @@ def fixture() -> CanonicalRecord:
             "language": "fi",
             "created_at": datetime(2026, 9, 17, tzinfo=UTC),
         },
-        content={"title": "Vapaus ja tekoäly", "text": "Ada yhdistää vapauden avoimuuteen.", "language": "fi"},
+        content={
+            "title": "Vapaus ja tekoäly",
+            "text": "Ada yhdistää vapauden avoimuuteen.",
+            "language": "fi",
+        },
         legacy={"private_note": "DO_NOT_PUBLISH_NOTE"},
     )
     provenance = Provenance(
@@ -132,25 +136,49 @@ def enabled_config(**rdf_overrides):
 
 def test_rdf_omitted_and_disabled_are_noops_without_importing_rdflib(monkeypatch):
     record = fixture()
-    import laclaugpt_data_analysis.rdf as rdf_module
+    from laclaugpt_data_analysis.rdf import config, graphrag, materialize, stores, validation
 
-    monkeypatch.setattr(rdf_module, "_require_rdflib", lambda: (_ for _ in ()).throw(AssertionError("must not import RDF")))
+    def _forbidden_rdflib():
+        raise AssertionError("must not import RDF")
+
+    for module in (config, graphrag, materialize, stores, validation):
+        monkeypatch.setattr(module, "_require_rdflib", _forbidden_rdflib)
     assert rdf_config({}).enabled is False
     assert run_optional_rdf_postprocess(record, project_config={}) is record
-    assert run_optional_rdf_postprocess(record, project_config={"analysis": {"rdf": {"enabled": False}}}) is record
+    assert (
+        run_optional_rdf_postprocess(
+            record, project_config={"analysis": {"rdf": {"enabled": False}}}
+        )
+        is record
+    )
     assert "rdf" not in record.analysis.plugin_results
 
 
 def test_graphrag_requires_both_feature_flags():
-    assert graphrag_enabled({"analysis": {"rdf": {"enabled": False, "graphrag": {"enabled": True}}}}) is False
-    assert graphrag_enabled({"analysis": {"rdf": {"enabled": True, "graphrag": {"enabled": False}}}}) is False
-    assert graphrag_enabled({"analysis": {"rdf": {"enabled": True, "graphrag": {"enabled": True}}}}) is True
+    assert (
+        graphrag_enabled({"analysis": {"rdf": {"enabled": False, "graphrag": {"enabled": True}}}})
+        is False
+    )
+    assert (
+        graphrag_enabled({"analysis": {"rdf": {"enabled": True, "graphrag": {"enabled": False}}}})
+        is False
+    )
+    assert (
+        graphrag_enabled({"analysis": {"rdf": {"enabled": True, "graphrag": {"enabled": True}}}})
+        is True
+    )
 
 
 def test_deterministic_project_scoped_uri():
-    left = stable_uri("https://w3id.org/laclaugpt/resource", "AI26", "source", "https://example.org/x")
-    right = stable_uri("https://w3id.org/laclaugpt/resource", "AI26", "source", "https://example.org/x")
-    other = stable_uri("https://w3id.org/laclaugpt/resource", "EP24", "source", "https://example.org/x")
+    left = stable_uri(
+        "https://w3id.org/laclaugpt/resource", "AI26", "source", "https://example.org/x"
+    )
+    right = stable_uri(
+        "https://w3id.org/laclaugpt/resource", "AI26", "source", "https://example.org/x"
+    )
+    other = stable_uri(
+        "https://w3id.org/laclaugpt/resource", "EP24", "source", "https://example.org/x"
+    )
     assert left == right
     assert "/AI26/source/" in left
     assert left != other
@@ -222,7 +250,9 @@ def test_mocked_sparql_adapter_applies_limit(monkeypatch):
 
 def test_bounded_project_scoped_graphrag_returns_audit_provenance():
     dataset = materialize_record(fixture(), project_id="AI26")
-    context = retrieve_subgraph(dataset, project_id="AI26", seed="freedom", max_nodes=6, max_edges=5)
+    context = retrieve_subgraph(
+        dataset, project_id="AI26", seed="freedom", max_nodes=6, max_edges=5
+    )
     assert context.provenance["project_id"] == "AI26"
     assert context.provenance["max_edges"] == 5
     assert len(context.graph_paths) <= 5
@@ -241,10 +271,15 @@ def test_enabled_postprocess_records_projection_and_serializations():
 
 
 def test_optional_failure_isolated_but_required_failure_raises(monkeypatch):
-    import laclaugpt_data_analysis.rdf as rdf_module
+    from laclaugpt_data_analysis.rdf import graphrag
 
-    monkeypatch.setattr(rdf_module, "materialize_record", lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("synthetic failure")))
-    optional = run_optional_rdf_postprocess(fixture(), project_config=enabled_config(required=False))
+    def _failing_materialize(*args, **kwargs):
+        raise RuntimeError("synthetic failure")
+
+    monkeypatch.setattr(graphrag, "materialize_record", _failing_materialize)
+    optional = run_optional_rdf_postprocess(
+        fixture(), project_config=enabled_config(required=False)
+    )
     assert optional.analysis.plugin_failures["rdf"]["error"] == "RuntimeError"
     assert optional.analysis.plugin_failures["rdf"]["required"] is False
 
