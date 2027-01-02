@@ -95,6 +95,7 @@ def _freeze(value: Any) -> Any:
 
 
 def canonical_json(value: Any) -> str:
+    """Serialise a value to deterministic JSON for fingerprinting."""
     return json.dumps(
         _jsonable(value),
         ensure_ascii=False,
@@ -105,6 +106,7 @@ def canonical_json(value: Any) -> str:
 
 
 def fingerprint(value: Any) -> str:
+    """SHA-256 hex digest of the canonical JSON serialisation of a value."""
     return hashlib.sha256(canonical_json(value).encode("utf-8")).hexdigest()
 
 
@@ -137,6 +139,11 @@ def load_mapping(path: Any) -> dict[str, Any]:
 
 
 def deep_merge(base: Mapping[str, Any], *overlays: Mapping[str, Any]) -> dict[str, Any]:
+    """Deep-merge zero or more overlay mappings into a copy of ``base``.
+    
+    Returns a new dict; the inputs are never mutated. Shallow keys in overlays 
+    replace shallow keys in base (or earlier overlays); nested dicts are merged recursively.
+    """
     merged = copy.deepcopy(dict(base))
     for overlay in overlays:
         _merge_into(merged, overlay)
@@ -178,6 +185,7 @@ def _redact_url(value: str) -> str:
 
 
 def redact(value: Any) -> Any:
+    """Recursively redact secrets from nested mappings, lists and URLs."""
     if isinstance(value, Mapping):
         out: dict[str, Any] = {}
         for key, item in value.items():
@@ -204,6 +212,12 @@ def _validate_id(value: Any, location: str) -> str:
 
 
 def validate_config(config: Mapping[str, Any], *, strict: bool = True) -> None:
+    """Validate that ``config`` contains every required top-level key.
+    
+    Raises :class:`ProtocolValidationError` when keys are missing or any entry
+    has an invalid state/provenance value. The strict flag gates the section
+    presence check (non-strict skips sections).
+    """
     missing = sorted(_REQUIRED_CONFIG_KEYS - set(config))
     if missing:
         raise ProtocolValidationError(f"Phase 1 config missing keys: {', '.join(missing)}")
@@ -257,6 +271,7 @@ def _iter_entries(codebook: Mapping[str, Any]):
 
 
 def validate_codebook(codebook: Mapping[str, Any]) -> None:
+    """Validate codebook structure: schema version, required sections and provenance values."""
     if str(codebook.get("schema_version")) != SCHEMA_VERSION:
         raise ProtocolValidationError(
             f"unsupported codebook schema_version={codebook.get('schema_version')!r}; "
@@ -335,9 +350,11 @@ class Phase1Protocol:
 
     @property
     def study_id(self) -> str:
+        """The study identifier extracted from the validated configuration."""
         return str(self.config["study_id"])
 
     def provenance(self) -> dict[str, Any]:
+        """Summary dictionary for inclusion in stage record provenance fields."""
         prompts = _jsonable(self.config.get("prompts", {}))
         models = _jsonable(self.config.get("models", {}))
         execution = self.config.get("execution", {})
@@ -354,6 +371,7 @@ class Phase1Protocol:
         }
 
     def redacted_config(self) -> dict[str, Any]:
+        """Configuration with all secret keys replaced — safe for public provenance."""
         return redact(self.config)
 
     def stale_against(
@@ -362,6 +380,7 @@ class Phase1Protocol:
         config_revision: str = "",
         codebook_revision: str = "",
     ) -> bool:
+        """Whether the protocol is older than the given revision hashes."""
         return bool(
             (config_revision and config_revision != self.config_hash)
             or (codebook_revision and codebook_revision != self.codebook_hash)
@@ -378,6 +397,11 @@ def compose_protocol(
     execution_overlay: Mapping[str, Any] | None = None,
     strict: bool = True,
 ) -> Phase1Protocol:
+    """Build a validated Phase 1 protocol from defaults, profile, codebooks and overlays.
+    
+    Layers are merged in order (defaults → profile → private → machine → execution),
+    then validated. Returns an immutable snapshot hashable for provenance tracking.
+    """
     config = deep_merge(
         defaults,
         profile,
@@ -411,6 +435,7 @@ def compose_protocol_from_files(
     execution_overlay_path: Any | None = None,
     strict: bool = True,
 ) -> Phase1Protocol:
+    """Compose a protocol by loading YAML/JSON files from the filesystem."""
     return compose_protocol(
         defaults=load_mapping(defaults_path),
         profile=load_mapping(profile_path),
