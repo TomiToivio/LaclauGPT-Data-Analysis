@@ -160,3 +160,17 @@ class TestThePipelineDocIsNotStale:
         doc = (REPO / "docs" / "DATA_ANALYSIS_PIPELINE.md").read_text(encoding="utf-8")
         for expected in ("step 1", "step 2", "step 3", "step 4", "step 5", "step 6"):
             assert expected in doc, expected
+
+
+class TestEveryMapRowDocumentsItsDataFlow:
+    """#1001: a researcher must see what each step consumes and produces, not only where it lives."""
+
+    def test_every_row_has_inputs_and_outputs(self):
+        for row in steps_map.build_rows():
+            assert str(row["inputs"]).strip(), f"{row['label']} has no inputs"
+            assert str(row["outputs"]).strip(), f"{row['label']} has no outputs"
+
+    def test_the_readme_table_has_inputs_and_outputs_columns(self):
+        block = README.split(steps_map.BEGIN, 1)[1].split(steps_map.END, 1)[0]
+        header = block.strip().splitlines()[0]
+        assert "| Inputs | Outputs |" in header

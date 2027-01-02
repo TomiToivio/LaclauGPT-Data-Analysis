@@ -36,12 +36,16 @@ STEPS = (
             ("src/laclaugpt_data_analysis/distributed_worker.py", "distributed_worker.py"),
         ),
         "; worker wiring in ",
+        "the collected record and its trusted provenance",
+        "a `relevance` block and a handoff decision",
     ),
     (
         "1. preprocess",
         "Extract the material needed for analysis: text, transcript, OCR, frames, translations",
         (("src/laclaugpt_data_analysis/stages/preprocess.py", "stages/preprocess.py"),),
         "",
+        "the canonical record: text, transcript, OCR, frames, translations",
+        "derived representations added; the original text is kept",
     ),
     (
         "2. frame / visual",
@@ -51,42 +55,56 @@ STEPS = (
             ("src/laclaugpt_data_analysis/stages/ai26_visual.py", "stages/ai26_visual.py"),
         ),
         " and ",
+        "usable still images or video frames",
+        "per-frame descriptions with prompt and model provenance",
     ),
     (
         "2b. whole-video evidence (optional, media only)",
         "Read a whole video when the record carries one; text-only records record it as not_applicable",
         (("src/laclaugpt_data_analysis/stages/video.py", "stages/video.py"),),
         "",
+        "a video reference (media records only)",
+        "a temporal proposal, or `not_applicable`",
     ),
     (
         "3. summary",
         "Write the descriptive first pass the theory stage will consume",
         (("src/laclaugpt_data_analysis/stages/summary.py", "stages/summary.py"),),
         "",
+        "the cleaned text, plus media observations when enabled",
+        "the descriptive summary stored on the record",
     ),
     (
         "4. Laclau",
         "Analyse articulation: demands, nodal points, signifiers, subjects, frontiers",
         (("src/laclaugpt_data_analysis/stages/laclau.py", "stages/laclau.py"),),
         "",
+        "the summary and the source text",
+        "a discourse proposal: demands, nodal points, signifiers, subjects, frontiers",
     ),
     (
         "5. postprocess",
         "Validate and write the canonical, evidence-linked analysis record",
         (("src/laclaugpt_data_analysis/stages/postprocess.py", "stages/postprocess.py"),),
         "",
+        "the summary and the discourse proposal",
+        "the canonical `analysis` record; every object is PROVISIONAL",
     ),
     (
         "5b. evidence integrity",
         "Check that every quotation the analysis cites exists in the source text, and flag or drop what does not",
         (("src/laclaugpt_data_analysis/stages/evidence.py", "stages/evidence.py"),),
         "",
+        "the quoted spans and the source text",
+        "evidence ids; unlocatable quotations are flagged or dropped",
     ),
     (
         "6. discourse graph",
         "Project the result for export, dashboard and optional graph sinks",
         (("src/laclaugpt_data_analysis/stages/graph.py", "stages/graph.py"),),
         "",
+        "the canonical `analysis` record",
+        "the per-record evidence graph for export and the dashboard",
     ),
 )
 
@@ -114,23 +132,38 @@ def _public_functions(path: Path) -> list[str]:
 def build_rows() -> list[dict[str, object]]:
     """One row per active stage, with the files it owns proven to exist."""
     rows: list[dict[str, object]] = []
-    for label, purpose, files, joiner in STEPS:
+    for label, purpose, files, joiner, inputs, outputs in STEPS:
         for repo_path, _shown in files:
             if not (REPO / repo_path).is_file():
                 raise SystemExit(f"step {label!r} names a file that does not exist: {repo_path}")
-        rows.append({"label": label, "purpose": purpose, "files": files, "joiner": joiner})
+        rows.append(
+            {
+                "label": label,
+                "purpose": purpose,
+                "files": files,
+                "joiner": joiner,
+                "inputs": inputs,
+                "outputs": outputs,
+            }
+        )
     return rows
 
 
 def render() -> str:
     """The README table, built from the rows above."""
-    lines = ["| Step | What happens to one record | Main Python file |", "| --- | --- | --- |"]
+    lines = [
+        "| Step | What happens to one record | Inputs | Outputs | Main Python file |",
+        "| --- | --- | --- | --- | --- |",
+    ]
     for row in build_rows():
         links = []
         for repo_path, shown in row["files"]:  # type: ignore[union-attr]
             links.append(f"[`{shown}`]({repo_path})")
         joiner = row["joiner"] or "; "
-        lines.append(f"| {row['label']} | {row['purpose']} | {joiner.join(links)} |")
+        lines.append(
+            f"| {row['label']} | {row['purpose']} | {row['inputs']} | {row['outputs']} "
+            f"| {joiner.join(links)} |"
+        )
     return "\n".join(lines)
 
 
