@@ -32,6 +32,7 @@ Outputs
 * stage output `discourse_analysis` with proposal + prompt provenance + model-run
   metadata, recorded before postprocess reads anything from it.
 """
+
 from __future__ import annotations
 
 from typing import Any

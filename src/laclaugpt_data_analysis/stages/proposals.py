@@ -15,6 +15,7 @@ where the schema asks for a list. Coercing a single value into a one-element
 list is a mechanical tolerance, not a loosening of the method: it never invents
 content, it only accepts a differently-shaped rendering of the same answer.
 """
+
 from __future__ import annotations
 
 from typing import Any, Literal
@@ -122,9 +123,9 @@ class DiscursiveElement(BaseModel):
     confidence: float = Field(default=0.0, ge=0, le=1)
     uncertainty: str = ""
     scope: Literal["democratic", "popular", "not_decidable"] | None = None
-    satisfaction: Literal[
-        "satisfied", "partially_satisfied", "refused", "pending", "not_recorded"
-    ] | None = None
+    satisfaction: (
+        Literal["satisfied", "partially_satisfied", "refused", "pending", "not_recorded"] | None
+    ) = None
     satisfaction_source: Literal["observed", "claimed"] | None = None
     in_chain: bool | None = None
     addressee: str | None = None

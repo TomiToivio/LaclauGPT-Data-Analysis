@@ -30,7 +30,7 @@ def _share_changes(current, baseline):
         rows = []
         for label in sorted(now.keys() | previous.keys()):
             shares = []
-            for metrics, window in zip(periods, (current, baseline)):
+            for metrics, window in zip(periods, (current, baseline), strict=True):
                 denominator = window["analyzed_denominator"]
                 metric = metrics.get(label)
                 share = metric["document_frequency"] / denominator if metric and denominator else None

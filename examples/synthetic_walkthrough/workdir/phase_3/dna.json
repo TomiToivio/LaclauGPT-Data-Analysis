@@ -1,0 +1,29 @@
+{
+  "nodes": [
+    {
+      "id": "artificial intelligence",
+      "documents": 2
+    },
+    {
+      "id": "efficiency",
+      "documents": 2
+    }
+  ],
+  "edges": [
+    {
+      "source": "artificial intelligence",
+      "target": "efficiency",
+      "weight": 2,
+      "documents": [
+        "synthetic-complete",
+        "synthetic-missing-title"
+      ]
+    }
+  ],
+  "declared_signifiers": [
+    "artificial intelligence",
+    "efficiency"
+  ],
+  "field": "phase_2",
+  "documents": 2
+}
