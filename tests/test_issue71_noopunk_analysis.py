@@ -96,25 +96,26 @@ def test_artifact_machine_template_names_the_node_and_its_class(tmp_path=None) -
 
 """See the module docstring for what each group guards."""
 
-"""NooPunk must not become an unattended analysis node."""
+"""NooPunk's schedule is its user systemd timer, not a crontab layer."""
 
 def test_schedule_no_execution_layer_exists_for_noopunk(tmp_path=None) -> None:
     schedules = [p.name for p in EXECUTION_DIR.glob("*noopunk*")]
     assert schedules == [], (
-        f"a NooPunk execution/schedule layer appeared: {schedules}; "
-        "analysis on this node is user-activated, not periodic"
+        f"a NooPunk crontab execution layer appeared: {schedules}; "
+        "the NooPunk timer (noopunk-ai26-analysis.timer) owns the 10-minute schedule"
     )
 
 def test_schedule_machine_config_declares_cron_disabled(tmp_path=None) -> None:
     text = _text(NOOPUNK_MACHINE)
     assert re.search(r"^\s*cron:\s*false", text, re.MULTILINE), (
-        "the NooPunk machine layer must declare cron: false"
+        "the NooPunk machine layer must declare cron: false (no crontab; timer owns it)"
     )
 
-def test_schedule_runbook_states_there_is_no_cron_entry(tmp_path=None) -> None:
+def test_schedule_runbook_states_the_ten_minute_timer(tmp_path=None) -> None:
     text = " ".join(_text(NOOPUNK_RUNBOOK).split()).lower()
-    assert "no cron entry" in text
-    assert "user activated" in text or "user-activated" in text
+    assert "noopunk-ai26-analysis.timer" in text
+    assert "every 10 minutes" in text
+    assert "never local ollama" in text
 
 def test_schedule_script_has_no_scheduler_or_loop(tmp_path=None) -> None:
     """A bounded batch, not a perpetual worker."""
@@ -255,11 +256,10 @@ def test_runbook_runbook_documents_dry_run_and_bounded_batch(tmp_path=None) -> N
     assert "--dry-run" in text
     assert "--max-tasks" in text
 
-def test_runbook_runbook_states_that_laskin_stays_the_always_on_node(tmp_path=None) -> None:
+def test_runbook_runbook_states_the_schedule_and_laskin_role(tmp_path=None) -> None:
     text = " ".join(_text(NOOPUNK_RUNBOOK).split()).lower()
     assert "laskin" in text and "always-on" in text
-    assert "noopunk does not run analysis by default" in text or \
-        "does not run analysis by" in text
+    assert "scheduled every 10 minutes" in text
 
 def test_runbook_runbook_keeps_secrets_out(tmp_path=None) -> None:
     text = _text(NOOPUNK_RUNBOOK)
