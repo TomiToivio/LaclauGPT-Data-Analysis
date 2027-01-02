@@ -146,8 +146,12 @@ def fast_forward_checkout(
     on_expected = branch == expected_branch
 
     # The tree is checked before anything else touches it: a dirty tree is the one state where a
-    # switch could carry uncommitted work onto another branch.
-    if _git(root, "status", "--porcelain").stdout.strip():
+    # switch could carry uncommitted work onto another branch. Untracked paths are not uncommitted
+    # work in that sense: a stray .bak or scratch directory in the checkout must not hold the
+    # deployment back (2027-01-02: two untracked paths blocked the Laskin hourly cycle as
+    # preflight_rejected while the checkout was four commits behind). A merge that would overwrite
+    # an untracked path still fails at the ff step (FF_FAILED) and leaves the file alone.
+    if _git(root, "status", "--porcelain", "--untracked-files=no").stdout.strip():
         return UpdateDecision(DIRTY, False, before, "")
 
     if fetch:
