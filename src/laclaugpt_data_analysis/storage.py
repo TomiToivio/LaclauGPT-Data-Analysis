@@ -151,22 +151,46 @@ class MongoStore:
                 }
             # Stage results are independently owned. Update each named stage atomically
             # so a partial write cannot erase sibling stages or intermediate evidence.
-            intermediate = payload.get("intermediate")
-            if isinstance(intermediate, Mapping) and isinstance(intermediate.get("stage_outputs"), Mapping):
-                del payload["intermediate"]
-                for name, value in intermediate.items():
-                    if "." in name or name.startswith("$") or not name:
-                        raise ValueError("invalid intermediate field name")
-                    if name != "stage_outputs":
-                        payload[f"intermediate.{name}"] = value
-                        continue
-                    for stage, output in value.items():
-                        if not stage or "." in stage or stage.startswith("$"):
-                            raise ValueError("invalid stage output name")
-                        payload[f"intermediate.stage_outputs.{stage}"] = output
+            self._extract_intermediate_fields(payload)
             self.collection.update_one(identity, {"$set": payload}, upsert=True)
 
 
+    def _validate_field_name(self, name: str) -> None:
+        """Raise ValueError when *name* is illegal as a MongoDB field."""
+        if "." in name or name.startswith("$") or not name:
+            raise ValueError("invalid intermediate field name")
+
+    def _apply_intermediate_entry(self, payload: dict[str, Any], name: str, value: Any) -> None:
+        """Expand a single intermediate entry into dotted-field paths.
+
+        Top-level intermediate keys (except ``stage_outputs``) are spread
+        under ``intermediate.<name>``; ``stage_outputs`` entries become
+        ``intermediate.stage_outputs.<stage>`` with full validation.
+        """
+        if name != "stage_outputs":
+            self._validate_field_name(name)
+            payload[f"intermediate." + name] = value
+            return
+        if isinstance(value, Mapping):
+            for stage, output in value.items():
+                if not stage or "." in stage or stage.startswith("$"):
+                    raise ValueError("invalid stage output name")
+                payload[f"intermediate.stage_outputs." + stage] = output
+
+    def _extract_intermediate_fields(self, payload: dict[str, Any]) -> None:
+        """Spread all intermediate sub-fields under their dotted keys.
+
+        Called after removing ``"intermediate"`` from *payload*; mutates
+        *payload* in-place.
+        """
+        intermediate = payload.get("intermediate")
+        if not isinstance(intermediate, Mapping):
+            return
+        if "stage_outputs" not in intermediate:
+            return
+        del payload["intermediate"]
+        for name, value in intermediate.items():
+            self._apply_intermediate_entry(payload, name, value)
 class LocalArtifactStore:
     def __init__(self, root: str | Path):
         self.root = Path(root)
