@@ -334,88 +334,92 @@ class AI26TaskWorker(TaskWorker):
             self.queue.ack(claimed.message_id)
             return "completed" if inserted else "duplicate"
         except Exception as exc:
-            self.last_failure_class = type(exc).__name__
-            failure = describe_failure(exc, stage=getattr(task, "task_type", ""))
-            error = format_failure(failure)
-            infrastructure = is_infrastructure_failure(exc)
-            # One classifier for the whole pipeline: the narrow substring missed `scheduler:`,
-            # `model not loaded` and the 503 forms the same outage takes (#569).
-            self.last_provider_capacity_failure = is_capacity_unavailable(exc)
-            self.last_capacity_reason = capacity_reason(exc) or ""
-            # A second length stop has already exhausted the structured call's
-            # escalation. Replaying the same immutable task cannot help; require
-            # explicit re-arm after changing the prompt/model/configuration.
-            # An upstream 5xx is different: it is evidence about the provider, not
-            # about the document, so it never spends the document's attempts (#414).
-            terminal = isinstance(exc, LLMTruncationError) or (
-                not infrastructure and task.attempt >= self.max_attempts
-            )
-            diagnostics = {
-                **_failure_diagnostics(exc),
-                # Structure that survives even when the provider returned no body at all:
-                # without a reason code a 502 and a schema rejection look identical (#359).
-                "error_class": failure["error_class"],
-                "reason_code": failure["reason_code"],
-                "stage": failure["stage"],
-            }
-            if failure.get("max_tokens") is not None:
-                diagnostics["max_tokens"] = failure["max_tokens"]
-            if failure.get("response_chars") is not None:
-                diagnostics.setdefault("response_chars", failure["response_chars"])
-            if infrastructure:
-                diagnostics = {**diagnostics, "infrastructure": True}
-            capacity = is_capacity_unavailable(exc)
-            if capacity:
-                # #569: the endpoint says it has no GPU. Re-publishing cannot help inside this cycle --
-                # it would pay the scheduler timeout again -- and the document has done nothing wrong, so
-                # the failure is marked and the task is left for a later seed pass, which defers it by
-                # `backoff_minutes()` before trying again.
-                diagnostics = {**diagnostics, "infrastructure": True, CAPACITY_FAILURE_FIELD: True}
-            self.durable_store.write_failure(
-                task,
-                error,
-                self.provenance,
-                diagnostics=diagnostics,
-                terminal=terminal,
-            )
-            if terminal:
-                self.queue.dead_letter(task, error)
-                self.queue.ack(claimed.message_id)
-                return "dead-letter"
-            if capacity:
-                # Recorded on the failure so a later *cycle* can defer the task; the streak below only
-                # reorders work inside one cycle.
-                diagnostics = {**diagnostics, "infrastructure": True, CAPACITY_FAILURE_FIELD: True}
-            if self.last_provider_capacity_failure:
-                # Capacity failures are not document failures. Move to the stream tail
-                # immediately, preserving the attempt and publishing before acknowledgement.
-                self.queue.publish(task)
-                self.queue.ack(claimed.message_id)
-                return "retry"
-            if infrastructure:
-                refunded = self._infrastructure_refunds.get(task.idempotency_key, 0)
-                if refunded >= INFRASTRUCTURE_REFUND_LIMIT:
-                    # The provider is not coming back inside this cycle. Drop the
-                    # message without spending an attempt: the handoff is still
-                    # ready, so the next seed cycle publishes the task again.
-                    logger.warning(
-                        "provider failure left %s for the next seed cycle after %s refunds",
-                        task.idempotency_key,
-                        refunded,
-                    )
-                    self.queue.ack(claimed.message_id)
-                    return "retry"
-                self._infrastructure_refunds[task.idempotency_key] = refunded + 1
-                retry_task = replace(task)
-                retry_task.validate()
-                self.queue.publish(retry_task)
+            return self._handle_failure(task, claimed, exc)
+
+    def _handle_failure(self, task: TaskEnvelope, claimed: Any, exc: Exception) -> str:
+        """Classify one failure, persist it, and decide between dead-letter and retry."""
+        self.last_failure_class = type(exc).__name__
+        failure = describe_failure(exc, stage=getattr(task, "task_type", ""))
+        error = format_failure(failure)
+        infrastructure = is_infrastructure_failure(exc)
+        # One classifier for the whole pipeline: the narrow substring missed `scheduler:`,
+        # `model not loaded` and the 503 forms the same outage takes (#569).
+        self.last_provider_capacity_failure = is_capacity_unavailable(exc)
+        self.last_capacity_reason = capacity_reason(exc) or ""
+        # A second length stop has already exhausted the structured call's
+        # escalation. Replaying the same immutable task cannot help; require
+        # explicit re-arm after changing the prompt/model/configuration.
+        # An upstream 5xx is different: it is evidence about the provider, not
+        # about the document, so it never spends the document's attempts (#414).
+        terminal = isinstance(exc, LLMTruncationError) or (
+            not infrastructure and task.attempt >= self.max_attempts
+        )
+        diagnostics = {
+            **_failure_diagnostics(exc),
+            # Structure that survives even when the provider returned no body at all:
+            # without a reason code a 502 and a schema rejection look identical (#359).
+            "error_class": failure["error_class"],
+            "reason_code": failure["reason_code"],
+            "stage": failure["stage"],
+        }
+        if failure.get("max_tokens") is not None:
+            diagnostics["max_tokens"] = failure["max_tokens"]
+        if failure.get("response_chars") is not None:
+            diagnostics.setdefault("response_chars", failure["response_chars"])
+        if infrastructure:
+            diagnostics = {**diagnostics, "infrastructure": True}
+        capacity = is_capacity_unavailable(exc)
+        if capacity:
+            # #569: the endpoint says it has no GPU. Re-publishing cannot help inside this cycle --
+            # it would pay the scheduler timeout again -- and the document has done nothing wrong, so
+            # the failure is marked and the task is left for a later seed pass, which defers it by
+            # `backoff_minutes()` before trying again.
+            diagnostics = {**diagnostics, "infrastructure": True, CAPACITY_FAILURE_FIELD: True}
+        self.durable_store.write_failure(
+            task,
+            error,
+            self.provenance,
+            diagnostics=diagnostics,
+            terminal=terminal,
+        )
+        if terminal:
+            self.queue.dead_letter(task, error)
+            self.queue.ack(claimed.message_id)
+            return "dead-letter"
+        if capacity:
+            # Recorded on the failure so a later *cycle* can defer the task; the streak below only
+            # reorders work inside one cycle.
+            diagnostics = {**diagnostics, "infrastructure": True, CAPACITY_FAILURE_FIELD: True}
+        if self.last_provider_capacity_failure:
+            # Capacity failures are not document failures. Move to the stream tail
+            # immediately, preserving the attempt and publishing before acknowledgement.
+            self.queue.publish(task)
+            self.queue.ack(claimed.message_id)
+            return "retry"
+        if infrastructure:
+            refunded = self._infrastructure_refunds.get(task.idempotency_key, 0)
+            if refunded >= INFRASTRUCTURE_REFUND_LIMIT:
+                # The provider is not coming back inside this cycle. Drop the
+                # message without spending an attempt: the handoff is still
+                # ready, so the next seed cycle publishes the task again.
+                logger.warning(
+                    "provider failure left %s for the next seed cycle after %s refunds",
+                    task.idempotency_key,
+                    refunded,
+                )
                 self.queue.ack(claimed.message_id)
                 return "retry"
-            retry_task = replace(task, attempt=task.attempt + 1)
+            self._infrastructure_refunds[task.idempotency_key] = refunded + 1
+            retry_task = replace(task)
             retry_task.validate()
             self.queue.publish(retry_task)
             self.queue.ack(claimed.message_id)
             return "retry"
+        retry_task = replace(task, attempt=task.attempt + 1)
+        retry_task.validate()
+        self.queue.publish(retry_task)
+        self.queue.ack(claimed.message_id)
+        return "retry"
 
 
 #: Failures that say something about the provider, not about the document (#414). An upstream 5xx is
