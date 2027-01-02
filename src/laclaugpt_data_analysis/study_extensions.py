@@ -19,11 +19,14 @@ class Contract(BaseModel):
 
 
 def fingerprint(value: BaseModel) -> str:
+    """SHA-256 hash of a frozen Contract's canonical JSON for deduplication."""
     payload = json.dumps(value.model_dump(mode="json"), sort_keys=True, ensure_ascii=False)
     return hashlib.sha256(payload.encode()).hexdigest()
 
 
 class CoreRun(Contract):
+    """Immutable provenance of one core prompt execution — hashed for dedup and reuse."""
+
     source_url: str = Field(min_length=1)
     source_revision: str = Field(min_length=1)
     schema_version: str = Field(min_length=1)
@@ -34,10 +37,13 @@ class CoreRun(Contract):
     run_id: str = Field(min_length=1)
 
     def reusable_for(self, other: CoreRun) -> bool:
+        """Whether two runs are identical in every way except the generated run_id."""
         return self.model_dump(exclude={"run_id"}) == other.model_dump(exclude={"run_id"})
 
 
 class ContextEntry(Contract):
+    """One verified (or not) piece of context attached to an actor, topic or event."""
+
     subject_id: str = Field(min_length=1)
     role: str = Field(min_length=1)
     source_locator: str = Field(min_length=1)
@@ -55,6 +61,8 @@ class ContextEntry(Contract):
 
 
 class ContextSnapshot(Contract):
+    """Time-stamped collection of context entries available for a study question."""
+
     as_of: AwareDatetime
     entries: tuple[ContextEntry, ...] = Field(max_length=20)
 
@@ -71,6 +79,7 @@ class ContextSnapshot(Contract):
 
 
 def snapshot(entries: tuple[ContextEntry, ...], as_of: datetime) -> ContextSnapshot:
+    """Filter entries available at ``as_of`` and return a validated snapshot."""
     if as_of.utcoffset() is None:
         raise ValueError("as_of must be timezone aware")
     eligible = tuple(
@@ -84,6 +93,8 @@ def snapshot(entries: tuple[ContextEntry, ...], as_of: datetime) -> ContextSnaps
 
 
 class Provenance(Contract):
+    """Source of the prompt and model used for one generation."""
+
     provider: str = Field(min_length=1)
     model: str = Field(min_length=1)
     prompt_id: str = Field(min_length=1)
@@ -93,6 +104,8 @@ class Provenance(Contract):
 
 
 class RelevanceProposal(Contract):
+    """One agent's verdict on whether a source URL is relevant to a study question."""
+
     source_url: str = Field(min_length=1)
     source_revision: str = Field(min_length=1)
     study_id: str
@@ -115,6 +128,8 @@ class RelevanceProposal(Contract):
 
 
 class QuestionDefinition(Contract):
+    """A study question with fixed wording, stage assignment and answer type."""
+
     study_id: str
     question_id: str = Field(min_length=1)
     version: str = Field(min_length=1)
@@ -125,6 +140,8 @@ class QuestionDefinition(Contract):
 
 
 class QuestionAnswer(Contract):
+    """One agent's response to a study question with answer, evidence and provenance."""
+
     core: CoreRun
     question: QuestionDefinition
     context_snapshot_id: str = Field(min_length=1)
@@ -147,5 +164,6 @@ class QuestionAnswer(Contract):
 
 
 def check_evidence(ids: tuple[str, ...], source_evidence: dict[str, str]) -> None:
+    """Verify every evidence id exists and is non-empty in the source dictionary."""
     if any(not source_evidence.get(item, "").strip() for item in ids):
         raise ValueError("unknown or empty source evidence; context is not evidence")
