@@ -1,4 +1,5 @@
 """Readable SNA graph construction and temporal slicing."""
+
 from __future__ import annotations
 
 from collections.abc import Iterable
@@ -124,7 +125,11 @@ def temporal_slices(
             (
                 start,
                 end,
-                [edge for edge in rows if edge.timestamp is not None and start <= edge.timestamp < end],
+                [
+                    edge
+                    for edge in rows
+                    if edge.timestamp is not None and start <= edge.timestamp < end
+                ],
             )
         )
     return result

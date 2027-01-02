@@ -1,4 +1,5 @@
 """Declarative context/memory profiles for analysis stages."""
+
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass

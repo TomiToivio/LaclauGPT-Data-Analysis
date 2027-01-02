@@ -48,7 +48,9 @@ def _sources_block(item: SourceItem, previous: dict, media: dict[str, str]) -> s
     return "\n".join(lines)
 
 
-def run(item: SourceItem, previous: dict, *, analyze: Analyze, structured: bool = False) -> StepResult:
+def run(
+    item: SourceItem, previous: dict, *, analyze: Analyze, structured: bool = False
+) -> StepResult:
     """Produce the human-readable social-semiotic analysis."""
     text = str(previous.get("text") or "").strip()
     transcript = str(previous.get("transcript") or "").strip()

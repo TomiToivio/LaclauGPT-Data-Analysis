@@ -4,6 +4,7 @@ Reads the hand-maintained AI26 source list, attaches canonical actor/source
 metadata, applies optional category filters and upserts all records into the
 same project MongoDB corpus. Arenas/formations remain metadata only.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -111,7 +112,9 @@ def _entry_summary(entry: Any) -> str:
         value = content[0].get("value")
         if value:
             return _strip_html(_text(value))
-    return _strip_html(_text(entry.get("summary") or entry.get("description") or entry.get("title")))
+    return _strip_html(
+        _text(entry.get("summary") or entry.get("description") or entry.get("title"))
+    )
 
 
 def _entry_categories(entry: Any) -> list[str]:
@@ -128,7 +131,10 @@ def _entry_author(entry: Any) -> str:
 
 
 def _published(entry: Any) -> str:
-    return _text(entry.get("published") or entry.get("updated")) or datetime.now(timezone.utc).isoformat()
+    return (
+        _text(entry.get("published") or entry.get("updated"))
+        or datetime.now(timezone.utc).isoformat()
+    )
 
 
 def _matches_filters(source: dict[str, Any], entry: Any) -> bool:

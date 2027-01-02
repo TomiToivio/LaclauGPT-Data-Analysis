@@ -248,7 +248,9 @@ def build_user_prompt(
     if metadata not in (None, {}):
         sections.append(f"METADATA\n{render_metadata(metadata)}")
     if transcript:
-        sections.append(transcript if minimal.profile() else f"TIMESTAMPED TRANSCRIPT\n{transcript}")
+        sections.append(
+            transcript if minimal.profile() else f"TIMESTAMPED TRANSCRIPT\n{transcript}"
+        )
     if video_analysis:
         sections.append(f"CHRONOLOGICAL VIDEO ANALYSIS\n{video_analysis}")
     frames = [f for f in (frame_analyses or []) if f]
@@ -305,7 +307,9 @@ def resolve_context(args: Any, metadata: Any) -> tuple[str, dict[str, Any]]:
             )
             block = context_graph.render_context(result)
         else:
-            fixture = rag_context.load_fixture(args.context_fixture) if args.context_fixture else None
+            fixture = (
+                rag_context.load_fixture(args.context_fixture) if args.context_fixture else None
+            )
             client = rag_context.client_from_env() if args.context_graph else None
             if args.context_graph and client is None:
                 return "", {"status": "disabled", "facts": [], "block": ""}
@@ -315,11 +319,19 @@ def resolve_context(args: Any, metadata: Any) -> tuple[str, dict[str, Any]]:
             )
             facts = rag_context.retrieve(terms, client=client, fixture=fixture)
             block = rag_context.render(facts)
-            result = {"status": "ok" if block else "empty", "backend": "graph" if client else "fixture"}
+            result = {
+                "status": "ok" if block else "empty",
+                "backend": "graph" if client else "fixture",
+            }
         return block, {**result, "block": block}
     except Exception as exc:  # noqa: BLE001 - optional context must not block baseline
         LOG.warning("Optional context unavailable (%s); continuing baseline", type(exc).__name__)
-        return "", {"status": "unavailable", "facts": [], "block": "", "error_type": type(exc).__name__}
+        return "", {
+            "status": "unavailable",
+            "facts": [],
+            "block": "",
+            "error_type": type(exc).__name__,
+        }
 
 
 def _run_dataset_mode(args: Any) -> int:
@@ -341,7 +353,7 @@ def _run_dataset_mode(args: Any) -> int:
         source_id = str(row.get("source_id") or "unknown")
         post_dir = posts_dir / source_id.replace("/", "_")
         if minimal.profile() and minimal.blocked(post_dir):
-            return source_id, {"skipped":"policy"}, None, {"status":"skipped:policy"}
+            return source_id, {"skipped": "policy"}, None, {"status": "skipped:policy"}
         if not post_dir.is_dir():
             return source_id, {"skipped": "no post dir"}, None, {"status": "skipped:no-post-dir"}
 
@@ -383,7 +395,14 @@ def _run_dataset_mode(args: Any) -> int:
             {"status": "ok", "output": str(out_doc)},
         )
 
-    summary = run_step("4", rows, process, save=not args.no_save, allow_cloud=args.allow_cloud, gate_cloud=not minimal.profile() or minimal.cloud())
+    summary = run_step(
+        "4",
+        rows,
+        process,
+        save=not args.no_save,
+        allow_cloud=args.allow_cloud,
+        gate_cloud=not minimal.profile() or minimal.cloud(),
+    )
     return 0 if summary["failed"] == 0 else 1
 
 

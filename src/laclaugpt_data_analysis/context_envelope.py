@@ -13,6 +13,7 @@ the log *before* the call. All eight section headers are always emitted, so the 
 contract does not change; only the amount of each layer that fits does. Set
 ``LACLAUGPT_PROMPT_BUDGET_CHARS=0`` to disable the guard.
 """
+
 from __future__ import annotations
 
 import json
@@ -65,8 +66,7 @@ class PromptEnvelope(BaseModel):
 
     def _fragments(self) -> list[tuple[str, str, ContextFragment]]:
         return [
-            (name, header, getattr(self, name))
-            for name, header, _priority, _cap in SECTION_PLAN
+            (name, header, getattr(self, name)) for name, header, _priority, _cap in SECTION_PLAN
         ]
 
     def _sections(self) -> list[Section]:
@@ -131,13 +131,18 @@ def source_item_text(record: CanonicalRecord) -> str:
     if is_parliamentary_speech(record.source.model_dump()):
         # Raw captures may contain a second person's procedural utterance.
         # Keep only the authored text and its translation in the evidence block.
-        return _json({
-            "source_url": record.source_url,
-            "source_native_ids": record.source_native_ids,
-            "content": {"text": record.content.text, "translated_text": record.content.translated_text,
-                        "language": record.content.language},
-            "speaker": record.source.author or record.source.author_fullname,
-        })
+        return _json(
+            {
+                "source_url": record.source_url,
+                "source_native_ids": record.source_native_ids,
+                "content": {
+                    "text": record.content.text,
+                    "translated_text": record.content.translated_text,
+                    "language": record.content.language,
+                },
+                "speaker": record.source.author or record.source.author_fullname,
+            }
+        )
     source = record.source.model_dump(mode="json", exclude_none=False)
     content = record.content.model_dump(mode="json", exclude_none=False)
     raw_capture = record.raw_capture.model_dump(mode="json", exclude_none=False)
@@ -201,8 +206,10 @@ def build_prompt_envelope(
 
         rule = load_prompt("parliamentary.evidence", version="v1")
         task = rule.text + "\n\n" + task
-        source_context = source_context + "\n\nInstitutional context (NOT source evidence):\n" + _json(
-            parliamentary_context(record)
+        source_context = (
+            source_context
+            + "\n\nInstitutional context (NOT source evidence):\n"
+            + _json(parliamentary_context(record))
         )
         provenance["task"] = [*provenance.get("task", []), f"{rule.ref}:{rule.sha256}"]
     return PromptEnvelope(

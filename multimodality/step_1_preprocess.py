@@ -313,12 +313,24 @@ def preprocess_one(
     if minimal.profile():
         target = minimal.frame_path(output)
         attachments = [
-            p for p in attachments if p != target and p != output
-            and p.name not in {"video-analysis.md", "frame-analysis.md", "social-semiotics.md",
-                               "CLOUD_GATED.txt", "metadata.json", "postprocessed.json"}
+            p
+            for p in attachments
+            if p != target
+            and p != output
+            and p.name
+            not in {
+                "video-analysis.md",
+                "frame-analysis.md",
+                "social-semiotics.md",
+                "CLOUD_GATED.txt",
+                "metadata.json",
+                "postprocessed.json",
+            }
         ]
         videos = [p for p in attachments if kind_of(p) == "video"]
-        if minimal.text_only() and any(kind_of(p) in {"audio","video","image"} for p in attachments):
+        if minimal.text_only() and any(
+            kind_of(p) in {"audio", "video", "image"} for p in attachments
+        ):
             return {**results, "skipped": "multimodal", "output": None}
         if videos:
             results["frame"] = minimal.extract(videos[0], output)
@@ -580,7 +592,9 @@ def run_dataset(
                 output=document,
                 metadata=metadata,
                 main_text=main_text,
-                transcribe=(None if main_text else minimal.whisper_local) if minimal.profile() else transcription_fn,
+                transcribe=(None if main_text else minimal.whisper_local)
+                if minimal.profile()
+                else transcription_fn,
             )
             if result.get("skipped"):
                 summary["skipped_media"] = summary.get("skipped_media", 0) + 1
@@ -707,7 +721,11 @@ def main(argv: list[str] | None = None) -> int:
         for source in args.media:
             print(
                 "Transcript:\n"
-                + json.dumps((minimal.whisper_local if minimal.profile() else transcribe_media_any)(source), ensure_ascii=False, indent=2)
+                + json.dumps(
+                    (minimal.whisper_local if minimal.profile() else transcribe_media_any)(source),
+                    ensure_ascii=False,
+                    indent=2,
+                )
             )
         return 0
 

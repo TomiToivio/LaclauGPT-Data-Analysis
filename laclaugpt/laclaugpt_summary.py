@@ -1,4 +1,5 @@
 """Phase 0 AI26 text summary stage."""
+
 from __future__ import annotations
 
 import json
@@ -81,9 +82,7 @@ def summarize_record(record: dict[str, Any], normalized_text: str) -> tuple[str,
     max_chars = _runtime_int("LACLAUGPT_SUMMARY_MAX_CHARS", DEFAULT_SUMMARY_MAX_CHARS)
     num_ctx = _runtime_int("LACLAUGPT_SUMMARY_NUM_CTX", DEFAULT_SUMMARY_NUM_CTX)
     num_predict = _runtime_int("LACLAUGPT_SUMMARY_NUM_PREDICT", DEFAULT_SUMMARY_NUM_PREDICT)
-    empty_retries = _runtime_int(
-        "LACLAUGPT_SUMMARY_EMPTY_RETRIES", DEFAULT_SUMMARY_EMPTY_RETRIES
-    )
+    empty_retries = _runtime_int("LACLAUGPT_SUMMARY_EMPTY_RETRIES", DEFAULT_SUMMARY_EMPTY_RETRIES)
     if empty_retries < 0:
         raise ValueError("LACLAUGPT_SUMMARY_EMPTY_RETRIES must be >= 0")
 
@@ -157,8 +156,7 @@ def summarize_record(record: dict[str, Any], normalized_text: str) -> tuple[str,
     if not isinstance(parsed, dict):
         label = request_metadata["document_id"]
         raise SummaryParseError(
-            "Summary JSON must be an object for "
-            f"{label}; got {type(parsed).__name__}",
+            f"Summary JSON must be an object for {label}; got {type(parsed).__name__}",
             raw_response=raw,
             metadata=request_metadata,
         )

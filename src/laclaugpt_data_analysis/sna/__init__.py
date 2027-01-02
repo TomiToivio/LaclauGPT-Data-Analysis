@@ -4,6 +4,7 @@ NetworkX is the reference compatibility layer. The module computes conventional
 network-science measures and deliberately does not rename them as theoretical
 constructs such as "network power".
 """
+
 from .graph import (
     CommunicationMode,
     CommunicatorType,

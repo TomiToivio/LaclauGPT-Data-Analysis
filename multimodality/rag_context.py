@@ -239,7 +239,13 @@ def retrieve(
 
     for fact in candidates:
         key = (fact.label.casefold(), (fact.claim or fact.text).casefold(), fact.source_url)
-        if key in seen or not fact.source_url or not fact.authority or not fact.retrieved_at or not fact.as_line():
+        if (
+            key in seen
+            or not fact.source_url
+            or not fact.authority
+            or not fact.retrieved_at
+            or not fact.as_line()
+        ):
             continue
         seen.add(key)
         found.append(fact)
@@ -258,9 +264,7 @@ def context_block(
 ) -> str:
     """Fail-soft wrapper: any problem yields ``""``, never a raised step failure."""
     try:
-        facts = retrieve(
-            terms, client=client, fixture=fixture, max_facts=max_facts
-        )
+        facts = retrieve(terms, client=client, fixture=fixture, max_facts=max_facts)
     except Exception as exc:  # noqa: BLE001 - context is optional; the step is not
         LOG.warning("RAG context unavailable (%s); continuing without it", type(exc).__name__)
         return ""
@@ -300,4 +304,3 @@ class ResolvedContext:
     @property
     def enabled(self) -> bool:
         return bool(self.block)
-

@@ -1,4 +1,5 @@
 """CLI for validating, rendering and fingerprinting Phase 1 research protocols."""
+
 from __future__ import annotations
 
 import argparse

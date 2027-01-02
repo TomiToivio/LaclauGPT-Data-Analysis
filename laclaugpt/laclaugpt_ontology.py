@@ -1,4 +1,5 @@
 """Minimal RDF/JSON-LD export for Phase 0 Laclaudian discourse analysis."""
+
 from __future__ import annotations
 
 import re
@@ -105,8 +106,16 @@ def build_jsonld(record: dict[str, Any], discourse: dict[str, Any]) -> dict[str,
         for raw in _items(discourse.get(field)):
             if not isinstance(raw, dict):
                 continue
-            subject = _label(raw.get("subject") or raw.get("actor") or raw.get("us") or raw.get("source"))
-            obj = _label(raw.get("object") or raw.get("signifier") or raw.get("frontier") or raw.get("affect") or raw.get("target"))
+            subject = _label(
+                raw.get("subject") or raw.get("actor") or raw.get("us") or raw.get("source")
+            )
+            obj = _label(
+                raw.get("object")
+                or raw.get("signifier")
+                or raw.get("frontier")
+                or raw.get("affect")
+                or raw.get("target")
+            )
             if not subject or not obj:
                 continue
             assertion_index += 1
@@ -167,7 +176,9 @@ def to_turtle(jsonld: dict[str, Any]) -> str:
                 elif isinstance(item, (int, float)):
                     rendered.append(str(item))
                 elif item is not None:
-                    escaped = str(item).replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
+                    escaped = (
+                        str(item).replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
+                    )
                     rendered.append(f'"{escaped}"')
             if rendered:
                 predicates.append(f"{pred} " + ", ".join(rendered))

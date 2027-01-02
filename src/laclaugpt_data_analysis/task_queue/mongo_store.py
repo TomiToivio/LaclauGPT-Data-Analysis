@@ -176,7 +176,10 @@ class MongoTaskStore:
             {"_id": 1, "idempotency_key": 1, "generation_fingerprint": 1},
         )
         superseded_id = None
-        if current is not None and str(current.get("idempotency_key") or "") != task.idempotency_key:
+        if (
+            current is not None
+            and str(current.get("idempotency_key") or "") != task.idempotency_key
+        ):
             if not result_supersedes_fingerprint(current, fingerprint):
                 return False
             superseded_id = current["_id"]
@@ -237,7 +240,9 @@ class MongoTaskStore:
         }
         if run_id is not None:
             query["run_id"] = run_id
-        cursor = self.results.find(query, projection).sort([("created_at", -1), ("_id", -1)]).limit(1)
+        cursor = (
+            self.results.find(query, projection).sort([("created_at", -1), ("_id", -1)]).limit(1)
+        )
         rows = list(cursor)
         return rows[0] if rows else None
 
@@ -321,9 +326,7 @@ class MongoTaskStore:
             if dry_run:
                 continue
             keeper = group["ids"][0]
-            self.results.update_many(
-                {"_id": {"$in": surplus}}, {"$set": {"superseded_by": keeper}}
-            )
+            self.results.update_many({"_id": {"$in": surplus}}, {"$set": {"superseded_by": keeper}})
         stats["dry_run"] = 1 if dry_run else 0
         return stats
 

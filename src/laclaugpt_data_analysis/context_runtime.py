@@ -4,6 +4,7 @@ The runtime never performs network access itself. Callers provide already-loaded
 or retrieved context records, making the module deterministic in CI and usable
 without memory/RAG services.
 """
+
 from __future__ import annotations
 
 import hashlib

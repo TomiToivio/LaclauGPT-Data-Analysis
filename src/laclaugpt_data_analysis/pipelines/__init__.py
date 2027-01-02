@@ -3,6 +3,7 @@
 Importing a pipeline implementation is not the same as selecting it: the registry decides which one
 runs, and `get_pipeline` refuses to guess.
 """
+
 from .registry import (
     PIPELINES,
     PipelineSpec,

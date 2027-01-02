@@ -4,6 +4,7 @@ Retrieval is intentionally used for synthesis/discourse stages, not deterministi
 preprocessing or frame-level source description. Retrieved material is context, never
 source evidence. Any retrieval/index failure is recorded and ordinary analysis proceeds.
 """
+
 from __future__ import annotations
 
 from datetime import UTC, datetime
@@ -27,7 +28,9 @@ from .codebooks import CodebookEntry
 from .rag import RetrievalBackend, failed_context, record_filters
 
 
-def _context_with_rag(base: PipelineContext, rendered: str, audit: dict[str, Any]) -> PipelineContext:
+def _context_with_rag(
+    base: PipelineContext, rendered: str, audit: dict[str, Any]
+) -> PipelineContext:
     provenance = {key: list(values) for key, values in base.provenance.items()}
     request_id = str(audit.get("request_id") or "")
     selected = [str(value) for value in audit.get("selected_canonical_ids") or []]
@@ -84,7 +87,9 @@ def run_rag_pipeline(
         filters = record_filters(record, dataset=project_profile)
         # Never retrieve the current source as its own memory item.
         filters.pop("source", None)
-        query = (record.content.translated_text or record.content.text or record.content.title or "").strip()
+        query = (
+            record.content.translated_text or record.content.text or record.content.title or ""
+        ).strip()
         if query:
             try:
                 retrieved = rag_backend.retrieve_context(

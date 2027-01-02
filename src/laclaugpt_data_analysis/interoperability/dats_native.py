@@ -13,6 +13,7 @@ Verified against uhh-lt/dats v1.11.1 export schemas:
 Unsupported DATS-only objects remain outside the canonical model rather than being
 fabricated as network relations.
 """
+
 from __future__ import annotations
 
 import ast
@@ -144,6 +145,7 @@ def load_dats_export(path: str | Path) -> dict[str, Any]:
     source = Path(path)
     tables: dict[str, str] = {}
     if source.suffix.casefold() == ".zip":
+
         def collect_zip(archive: zipfile.ZipFile, prefix: str = "") -> None:
             for member in archive.namelist():
                 name = f"{prefix}{member}"
@@ -154,6 +156,7 @@ def load_dats_export(path: str | Path) -> dict[str, Any]:
                     nested = io.BytesIO(archive.read(member))
                     with zipfile.ZipFile(nested) as child:
                         collect_zip(child, prefix=f"{name}!/")
+
         with zipfile.ZipFile(source) as archive:
             collect_zip(archive)
     else:
@@ -269,30 +272,58 @@ def export_dats_csv_tables(project: DatsProject) -> dict[str, str]:
     return {
         "document_export_data.csv": _csv(
             [
-                "filename", "name", "doctype", "status", "folder_name",
-                "folder_parent_name", "tags", "word_frequencies", "metadata",
-                "content", "html", "raw_html", "token_starts", "token_ends",
-                "sentence_starts", "sentence_ends", "token_time_starts",
-                "token_time_ends", "document_embedding", "image_embedding",
+                "filename",
+                "name",
+                "doctype",
+                "status",
+                "folder_name",
+                "folder_parent_name",
+                "tags",
+                "word_frequencies",
+                "metadata",
+                "content",
+                "html",
+                "raw_html",
+                "token_starts",
+                "token_ends",
+                "sentence_starts",
+                "sentence_ends",
+                "token_time_starts",
+                "token_time_ends",
+                "document_embedding",
+                "image_embedding",
                 "sentence_embeddings",
             ],
             documents,
         ),
-        "all_codes.csv": _csv(
-            ["code_name", "description", "color", "parent_code_name"], codes
-        ),
+        "all_codes.csv": _csv(["code_name", "description", "color", "parent_code_name"], codes),
         "all_span_annotations.csv": _csv(
             [
-                "uuid", "sdoc_name", "user_email", "code_name", "text",
-                "text_begin_char", "text_end_char", "text_begin_token",
-                "text_end_token", "user_first_name", "user_last_name",
+                "uuid",
+                "sdoc_name",
+                "user_email",
+                "code_name",
+                "text",
+                "text_begin_char",
+                "text_end_char",
+                "text_begin_token",
+                "text_end_token",
+                "user_first_name",
+                "user_last_name",
             ],
             annotations,
         ),
         "all_memos.csv": _csv(
             [
-                "uuid", "user_email", "favorited_by", "title", "icon", "content",
-                "content_json", "attached_type", "attached_to",
+                "uuid",
+                "user_email",
+                "favorited_by",
+                "title",
+                "icon",
+                "content",
+                "content_json",
+                "attached_type",
+                "attached_to",
             ],
             memos,
         ),

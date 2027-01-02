@@ -4,6 +4,7 @@ Heavy libraries are imported lazily so ordinary LaclauGPT execution does not req
 NetworkX, pandas or PyArrow. Exchange metadata is explicit because a graph or table
 without construction semantics is not a scientifically interpretable result.
 """
+
 from __future__ import annotations
 
 import json
@@ -151,12 +152,16 @@ def write_graphml(
     nx.write_graphml(graph, Path(path))
 
 
-def read_graphml(path: str | Path) -> tuple[list[dict[str, Any]], list[dict[str, Any]], GraphProjection]:
+def read_graphml(
+    path: str | Path,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], GraphProjection]:
     """Read GraphML and require LaclauGPT construction semantics to be present."""
     try:
         import networkx as nx
     except ImportError as exc:  # pragma: no cover - optional dependency
-        raise RuntimeError("GraphML exchange requires the 'analysis' optional dependencies") from exc
+        raise RuntimeError(
+            "GraphML exchange requires the 'analysis' optional dependencies"
+        ) from exc
 
     graph = nx.read_graphml(Path(path), force_multigraph=True)
     return _read_networkx_exchange_graph(graph, "GraphML")
@@ -176,7 +181,9 @@ def write_gexf(
     nx.write_gexf(graph, Path(path))
 
 
-def read_gexf(path: str | Path) -> tuple[list[dict[str, Any]], list[dict[str, Any]], GraphProjection]:
+def read_gexf(
+    path: str | Path,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], GraphProjection]:
     """Read GEXF and require LaclauGPT construction semantics to be present."""
     try:
         import networkx as nx

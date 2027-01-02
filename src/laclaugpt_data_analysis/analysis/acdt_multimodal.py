@@ -1,4 +1,5 @@
 """Compatibility adapter for timecoded multimodal rhetoric-performative analysis."""
+
 from __future__ import annotations
 
 from typing import Any, Mapping

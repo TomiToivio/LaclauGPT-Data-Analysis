@@ -5,6 +5,7 @@ retrieval backends and memory items. It applies one stage policy, excludes the c
 record from retrieved memory, selects historical summaries by corpus time, and returns
 both the typed AnalysisContextBundle and the existing PipelineContext adapter.
 """
+
 from __future__ import annotations
 
 from datetime import UTC, datetime
@@ -264,9 +265,7 @@ def assemble_analysis_context(
     rag_text = ""
     rag_provenance: dict[str, Any] = {}
     if rag_items:
-        rag_text, rag_provenance = _bounded_items(
-            rag_items, profile=active.profile, kind="rag"
-        )
+        rag_text, rag_provenance = _bounded_items(rag_items, profile=active.profile, kind="rag")
 
     bundle = build_analysis_context_bundle(
         record,
@@ -295,14 +294,10 @@ def assemble_analysis_context(
     )
     adapter = PipelineContext(
         project_context="\n\n".join(
-            value
-            for value in (bundle.project_background.text, bundle.theory_context.text)
-            if value
+            value for value in (bundle.project_background.text, bundle.theory_context.text) if value
         ),
         source_context="\n\n".join(
-            value
-            for value in (bundle.source_profile.text, bundle.codebook_context.text)
-            if value
+            value for value in (bundle.source_profile.text, bundle.codebook_context.text) if value
         ),
         situational_context=bundle.situational_summary.text,
         memory_context=bundle.memory_context.text,

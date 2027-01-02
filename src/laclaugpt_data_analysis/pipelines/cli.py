@@ -1,4 +1,5 @@
 """`laclaugpt-analysis pipelines ...` — list and inspect selectable pipelines (#399)."""
+
 from __future__ import annotations
 
 import argparse
@@ -25,7 +26,9 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         for spec in specs:
             print(f"{spec.pipeline_id:12s} {spec.label}")
-            print(f"{'':12s} source: {spec.source_repository} @ {spec.source_ref} ({spec.source_sha[:12]})")
+            print(
+                f"{'':12s} source: {spec.source_repository} @ {spec.source_ref} ({spec.source_sha[:12]})"
+            )
             print(f"{'':12s} stages: {', '.join(spec.stages)}")
         return 0
 

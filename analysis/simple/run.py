@@ -22,8 +22,15 @@ import json
 import pathlib
 import sys
 
-from . import llm, phase1_social_semiotics, phase2_discourse
-from . import phase3_controversy, phase3_dna, phase3_rdf, phase3_sna
+from . import (
+    llm,
+    phase1_social_semiotics,
+    phase2_discourse,
+    phase3_controversy,
+    phase3_dna,
+    phase3_rdf,
+    phase3_sna,
+)
 
 OPTIONAL = ("dna", "sna", "controversy", "rdf")
 
@@ -113,13 +120,15 @@ def main(argv=None):
         optional = {key: results[key] for key in OPTIONAL if key in results}
         (out / "phase3.json").write_text(_json(optional), encoding="utf-8")
     if "rdf" in results:
-        (out / "graph.nt").write_text(phase3_rdf.to_ntriples(results["rdf"]["triples"]), encoding="utf-8")
+        (out / "graph.nt").write_text(
+            phase3_rdf.to_ntriples(results["rdf"]["triples"]), encoding="utf-8"
+        )
 
-    print("records: %d" % len(records))
-    print("phase 1: %d   phase 2: %d" % (len(results["phase1"]), len(results["phase2"])))
+    print(f"records: {len(records)}")
+    print(f"phase 1: {len(results['phase1'])}   phase 2: {len(results['phase2'])}")
     for key in OPTIONAL:
         if key in results:
-            print("phase 3 %-11s: %s" % (key, _count(results[key])))
+            print(f"phase 3 {key:<11s}: {_count(results[key])}")
     print("written to: " + str(out))
     return 0
 
@@ -127,7 +136,7 @@ def main(argv=None):
 def _count(value):
     """A one-line count of whatever a phase-3 method produced."""
     if isinstance(value, dict):
-        return ", ".join("%d %s" % (len(v), k) for k, v in value.items() if isinstance(v, list))
+        return ", ".join(f"{len(v)} {k}" for k, v in value.items() if isinstance(v, list))
     return str(value)
 
 

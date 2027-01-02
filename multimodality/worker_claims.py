@@ -3,6 +3,7 @@
 This is execution infrastructure only. It never marks the Analysis module ready,
 exports records, launches models or changes scientific results.
 """
+
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
@@ -71,27 +72,36 @@ def claim(
         "source_processing_ready": False,
         "source_processing_exported": False,
         "$and": [
-            {"$or": [
-                {"stage1_execution.attempts": {"$exists": False}},
-                {"stage1_execution.attempts": {"$lt": max_attempts}},
-            ]},
-            {"$or": [
-                {"stage1_execution.state": {"$exists": False}},
-                {"stage1_execution.state": "failed"},
-                {"stage1_execution.state": "running",
-                 "stage1_execution.expires_at": {"$lte": timestamp}},
-            ]},
+            {
+                "$or": [
+                    {"stage1_execution.attempts": {"$exists": False}},
+                    {"stage1_execution.attempts": {"$lt": max_attempts}},
+                ]
+            },
+            {
+                "$or": [
+                    {"stage1_execution.state": {"$exists": False}},
+                    {"stage1_execution.state": "failed"},
+                    {
+                        "stage1_execution.state": "running",
+                        "stage1_execution.expires_at": {"$lte": timestamp},
+                    },
+                ]
+            },
         ],
     }
     result = collection.update_one(
         query,
-        {"$set": {
-            "stage1_execution.state": "running",
-            "stage1_execution.profile": profile,
-            "stage1_execution.token": token,
-            "stage1_execution.expires_at": timestamp + timedelta(seconds=lease_seconds),
-            "stage1_execution.started_at": timestamp,
-        }, "$inc": {"stage1_execution.attempts": 1}},
+        {
+            "$set": {
+                "stage1_execution.state": "running",
+                "stage1_execution.profile": profile,
+                "stage1_execution.token": token,
+                "stage1_execution.expires_at": timestamp + timedelta(seconds=lease_seconds),
+                "stage1_execution.started_at": timestamp,
+            },
+            "$inc": {"stage1_execution.attempts": 1},
+        },
     )
     return token if result.modified_count == 1 else None
 
@@ -128,9 +138,12 @@ def finish(
         values["analysis_results.multimodality"] = result
     updated = collection.update_one(
         query,
-        {"$set": values, "$unset": {
-            "stage1_execution.token": "",
-            "stage1_execution.expires_at": "",
-        }},
+        {
+            "$set": values,
+            "$unset": {
+                "stage1_execution.token": "",
+                "stage1_execution.expires_at": "",
+            },
+        },
     )
     return updated.modified_count == 1

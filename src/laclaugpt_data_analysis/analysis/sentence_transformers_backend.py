@@ -1,4 +1,5 @@
 """SentenceTransformers backend ported from the public LaclauGPT core."""
+
 from __future__ import annotations
 
 import math
@@ -16,6 +17,7 @@ _ENGINES: dict[str, Any] = {}
 def is_available() -> bool:
     try:
         import sentence_transformers  # noqa: F401
+
         return True
     except ImportError:
         return False
@@ -26,6 +28,7 @@ def _engine(model: str):
         raise BackendUnavailable("sentence-transformers is not installed")
     if model not in _ENGINES:
         from sentence_transformers import SentenceTransformer
+
         _ENGINES[model] = SentenceTransformer(model)
     return _ENGINES[model]
 
@@ -33,6 +36,7 @@ def _engine(model: str):
 def _version() -> str:
     try:
         import importlib.metadata
+
         return importlib.metadata.version("sentence-transformers")
     except Exception:
         return ""

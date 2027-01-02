@@ -11,6 +11,7 @@ three things needed by the restricted EP24 reruns:
 Private entity/theme mappings and research notes are loaded only at runtime and are never
 written back to the repository.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -27,29 +28,95 @@ from .research_record import legacy_projection
 # Keep this separate from the broader generic LEGACY_RESEARCH_COLUMNS contract because
 # the old EP24 dashboard code expects these names and ordering.
 EP24_LEGACY_COLUMNS: tuple[str, ...] = (
-    "country", "author_username", "account_type", "source_type", "source_recording",
-    "video_filename", "video_file", "whisper_transcript", "whisper_language",
-    "whisper_translated", "ocr_1", "frame_1", "summary_analysis", "entities", "topics",
-    "positive", "neutral", "negative", "recording_date", "day_number", "political_themes",
-    "formula_of_populism_analysis", "formula_of_populism_us", "formula_of_populism_frontier",
-    "formula_of_populism_us_elements", "formula_of_populism_frontier_elements",
-    "formula_of_populism_us_affects", "formula_of_populism_frontier_affects", "video_id",
-    "sequence_number", "recording_datetime", "political_preference", "allas_filename",
-    "lda_topic", "lda_minor_topics", "lda_topic_words", "lda_minor_topic", "lda_15_topic",
-    "lda_15_minor_topic", "lda_15_topic_words", "lda_40_topic", "lda_40_minor_topic",
-    "lda_40_topic_words", "lda_country_topic", "lda_country_minor_topic",
-    "lda_country_topic_words", "manifestoberta_predicted_class", "manifestoberta_probabilities",
-    "corrected_date", "original_date", "corresponding_date", "split_number", "new_entity",
-    "new_theme", "frames", "ocr_2", "ocr_3", "ocr_4", "ocr_5", "ocr_6", "frame_2",
-    "frame_3", "frame_4", "frame_5", "frame_6", "video_duration", "profile_name",
-    "daily_file_number", "new_id", "new_filename", "old_id", "puhti_filename",
-    "spacy_entities", "us", "them",
+    "country",
+    "author_username",
+    "account_type",
+    "source_type",
+    "source_recording",
+    "video_filename",
+    "video_file",
+    "whisper_transcript",
+    "whisper_language",
+    "whisper_translated",
+    "ocr_1",
+    "frame_1",
+    "summary_analysis",
+    "entities",
+    "topics",
+    "positive",
+    "neutral",
+    "negative",
+    "recording_date",
+    "day_number",
+    "political_themes",
+    "formula_of_populism_analysis",
+    "formula_of_populism_us",
+    "formula_of_populism_frontier",
+    "formula_of_populism_us_elements",
+    "formula_of_populism_frontier_elements",
+    "formula_of_populism_us_affects",
+    "formula_of_populism_frontier_affects",
+    "video_id",
+    "sequence_number",
+    "recording_datetime",
+    "political_preference",
+    "allas_filename",
+    "lda_topic",
+    "lda_minor_topics",
+    "lda_topic_words",
+    "lda_minor_topic",
+    "lda_15_topic",
+    "lda_15_minor_topic",
+    "lda_15_topic_words",
+    "lda_40_topic",
+    "lda_40_minor_topic",
+    "lda_40_topic_words",
+    "lda_country_topic",
+    "lda_country_minor_topic",
+    "lda_country_topic_words",
+    "manifestoberta_predicted_class",
+    "manifestoberta_probabilities",
+    "corrected_date",
+    "original_date",
+    "corresponding_date",
+    "split_number",
+    "new_entity",
+    "new_theme",
+    "frames",
+    "ocr_2",
+    "ocr_3",
+    "ocr_4",
+    "ocr_5",
+    "ocr_6",
+    "frame_2",
+    "frame_3",
+    "frame_4",
+    "frame_5",
+    "frame_6",
+    "video_duration",
+    "profile_name",
+    "daily_file_number",
+    "new_id",
+    "new_filename",
+    "old_id",
+    "puhti_filename",
+    "spacy_entities",
+    "us",
+    "them",
 )
 
 EP24_MODERN_COLUMNS: tuple[str, ...] = (
-    "canonical_schema_version", "human_summary", "human_readable_markdown",
-    "canonical_json", "intermediate_json", "analysis_json", "evidence_json",
-    "codebook_refs_json", "model_runs_json", "uncertainty_json", "abstentions_json",
+    "canonical_schema_version",
+    "human_summary",
+    "human_readable_markdown",
+    "canonical_json",
+    "intermediate_json",
+    "analysis_json",
+    "evidence_json",
+    "codebook_refs_json",
+    "model_runs_json",
+    "uncertainty_json",
+    "abstentions_json",
     "review_json",
 )
 
@@ -133,9 +200,7 @@ def load_private_ep24_human_codebook(path: str | Path) -> Codebook:
     )
 
 
-def build_effective_ep24_codebook(
-    *, public_path: str | Path, private_path: str | Path
-) -> Codebook:
+def build_effective_ep24_codebook(*, public_path: str | Path, private_path: str | Path) -> Codebook:
     """Merge public EP24 methodology with the private country researcher layer."""
     public = load_codebook(public_path)
     private = load_private_ep24_human_codebook(private_path)
@@ -163,7 +228,10 @@ def project_ep24_dashboard_row(record: CanonicalRecord) -> dict[str, str]:
     fabricated merely to fill an old column.
     """
     projected = legacy_projection(record)
-    row = {name: str(projected.get(name, record.legacy.get(name, "")) or "") for name in EP24_LEGACY_COLUMNS}
+    row = {
+        name: str(projected.get(name, record.legacy.get(name, "")) or "")
+        for name in EP24_LEGACY_COLUMNS
+    }
 
     # The exact historical dataframes had four additional Formula-of-Populism
     # decomposition columns that the generic projector predates. Populate them only when
@@ -184,7 +252,9 @@ def project_ep24_dashboard_row(record: CanonicalRecord) -> dict[str, str]:
     for index, item in enumerate(record.intermediate.frame_analysis[:6], start=1):
         key = f"frame_{index}"
         if not row[key] and isinstance(item, dict):
-            row[key] = str(item.get("analysis") or item.get("description") or item.get("text") or "")
+            row[key] = str(
+                item.get("analysis") or item.get("description") or item.get("text") or ""
+            )
 
     payload = record.model_dump(mode="json")
     row.update(

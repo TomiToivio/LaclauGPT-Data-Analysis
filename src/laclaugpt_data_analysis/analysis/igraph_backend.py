@@ -1,4 +1,5 @@
 """Thin optional igraph/Leiden backend for descriptive network analysis."""
+
 from __future__ import annotations
 
 from typing import Any

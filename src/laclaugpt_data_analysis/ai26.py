@@ -22,6 +22,7 @@ Usage::
     python -m laclaugpt_data_analysis.ai26 render-prompt --stage discourse --show --profile ai26
     python -m laclaugpt_data_analysis.ai26 contract --project-config config/projects/ai26.yaml
 """
+
 from __future__ import annotations
 
 import argparse
@@ -77,9 +78,7 @@ PHASE_STATUS: dict[str, str] = {stage["id"]: stage["phase_status"] for stage in 
 LOGICAL_STEPS: tuple[int, ...] = tuple(range(10))
 
 #: Steps that are explicitly experimental Phase 2 and must never block Phase 1.
-PHASE_2_STEPS: tuple[str, ...] = tuple(
-    stage["id"] for stage in _REGISTRY.get("phase_2_stages", [])
-)
+PHASE_2_STEPS: tuple[str, ...] = tuple(stage["id"] for stage in _REGISTRY.get("phase_2_stages", []))
 
 _REGISTRY_BY_ID: dict[str, dict[str, Any]] = {stage["id"]: stage for stage in _ALL_STAGES}
 
@@ -273,8 +272,10 @@ def validate_stage_registry(registry: dict[str, Any]) -> list[str]:
                 errors.append(f"{identifier}: duplicate stage id")
             seen.add(identifier)
             order = stage.get("reading_order")
-            if not isinstance(order, list) or not order or any(
-                type(number) is not int or number not in LOGICAL_STEPS for number in order
+            if (
+                not isinstance(order, list)
+                or not order
+                or any(type(number) is not int or number not in LOGICAL_STEPS for number in order)
             ):
                 errors.append(f"{identifier}: invalid logical reading order")
             phase = stage.get("phase_status", "")
@@ -371,11 +372,12 @@ def _cmd_status(args: argparse.Namespace) -> int:
         f"  steps     {len(CANONICAL_STEPS)} canonical; Phase 2 separate: "
         f"{', '.join(payload['phase2_steps'])}"
     )
-    print(f"  registry  {payload['stage_registry']['path']} (v{payload['stage_registry']['version']})")
+    print(
+        f"  registry  {payload['stage_registry']['path']} (v{payload['stage_registry']['version']})"
+    )
     print()
     print("Run `ai26 stages` for the map, `ai26 render-prompt --stage <s>` to review a prompt.")
     return 0
-
 
 
 def _cmd_step(args: argparse.Namespace) -> int:
@@ -384,10 +386,7 @@ def _cmd_step(args: argparse.Namespace) -> int:
     A dry-run is intentionally a contract inspection, not a simulation of execution.
     Some logical numbers map to multiple modules, or no executable module at all.
     """
-    matches = [
-        stage for stage in _ALL_STAGES
-        if args.number in stage.get("reading_order", [])
-    ]
+    matches = [stage for stage in _ALL_STAGES if args.number in stage.get("reading_order", [])]
     if not matches and args.number not in LOGICAL_STEPS:
         print(f"error: unknown logical AI26 step {args.number}", file=sys.stderr)
         return 2
@@ -503,8 +502,12 @@ def build_parser() -> argparse.ArgumentParser:
     step.add_argument("--project", choices=("ai26",), default="ai26")
     step.add_argument("--machine", choices=("laskin",), default="laskin")
     step.add_argument("--limit", type=int, default=10)
-    step.add_argument("--dry-run", action="store_true", required=True,
-                      help="mandatory safety flag: contract inspection, not execution")
+    step.add_argument(
+        "--dry-run",
+        action="store_true",
+        required=True,
+        help="mandatory safety flag: contract inspection, not execution",
+    )
     step.add_argument("--json", action="store_true")
     step.set_defaults(func=_cmd_step)
 

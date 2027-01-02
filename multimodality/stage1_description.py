@@ -85,8 +85,12 @@ def validate_description(
     evidence = {e.id: e for e in base.evidence if e.kind != "frame_request"}
     ids = {x.id for x in [*base.assets, *base.evidence, *base.observations, *base.readings]}
     for item in [
-        *result.signifiers, *result.actors, *result.actions, *result.persons,
-        *result.affects, *result.sentiments,
+        *result.signifiers,
+        *result.actors,
+        *result.actions,
+        *result.persons,
+        *result.affects,
+        *result.sentiments,
     ]:
         if not item.id.strip() or item.id in ids:
             raise ValueError("duplicate or empty extraction ID")

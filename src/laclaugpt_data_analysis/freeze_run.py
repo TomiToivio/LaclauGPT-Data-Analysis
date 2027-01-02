@@ -22,6 +22,7 @@ Usage:
       --private-overlay /path/to/private_overlay.yaml \\
       --analysis-config /path/to/analysis.json
 """
+
 from __future__ import annotations  # noqa: I001
 
 import argparse
@@ -167,9 +168,7 @@ def write_run_manifest(
         "source_tree_sha256": source_tree_sha256(),
     }
     manifest_path = root / "run-manifest.json"
-    manifest_path.write_text(
-        json.dumps(manifest, indent=2, sort_keys=True), encoding="utf-8"
-    )
+    manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True), encoding="utf-8")
     return manifest
 
 
@@ -199,8 +198,8 @@ def main(argv: list[str] | None = None) -> int:
     root.mkdir(parents=True, exist_ok=True)
 
     # Keep every written artifact below the declared private root.
-    codebook_output = Path(args.codebook_output) if args.codebook_output else (
-        root / "codebook.json"
+    codebook_output = (
+        Path(args.codebook_output) if args.codebook_output else (root / "codebook.json")
     )
     _inside(root, codebook_output)
 

@@ -68,8 +68,12 @@ class ComparativeEnrichment(Strict):
 
     @model_validator(mode="after")
     def check_internal_links(self):
-        rows = [*self.manifesto_topics, *self.topics, *self.signifying_forms,
-                *self.sentiment_comparisons]
+        rows = [
+            *self.manifesto_topics,
+            *self.topics,
+            *self.signifying_forms,
+            *self.sentiment_comparisons,
+        ]
         if len({row.id for row in rows}) != len(rows):
             raise ValueError("duplicate annotation ID")
         known = {row.id for row in self.manifesto_topics}
@@ -78,12 +82,22 @@ class ComparativeEnrichment(Strict):
         return self
 
 
-def validate_enrichment(payload: dict, *, evidence_ids: set[str],
-                        approved_candidate_ids: set[str], target_ids: set[str],
-                        speaker_ids: set[str], segment_ids: set[str]) -> ComparativeEnrichment:
+def validate_enrichment(
+    payload: dict,
+    *,
+    evidence_ids: set[str],
+    approved_candidate_ids: set[str],
+    target_ids: set[str],
+    speaker_ids: set[str],
+    segment_ids: set[str],
+) -> ComparativeEnrichment:
     result = ComparativeEnrichment.model_validate(payload)
-    for row in [*result.manifesto_topics, *result.topics, *result.signifying_forms,
-                *result.sentiment_comparisons]:
+    for row in [
+        *result.manifesto_topics,
+        *result.topics,
+        *result.signifying_forms,
+        *result.sentiment_comparisons,
+    ]:
         if not set(row.evidence_ids) <= evidence_ids:
             raise ValueError("unknown evidence")
     for row in [*result.topics, *result.signifying_forms]:

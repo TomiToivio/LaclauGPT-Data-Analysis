@@ -1,4 +1,5 @@
 """Typed multimodal evidence models with explicit provenance."""
+
 from __future__ import annotations
 
 from typing import Any

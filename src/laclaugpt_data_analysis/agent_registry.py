@@ -1,4 +1,5 @@
 """Redis liveness and atomic reference-only dispatch for the optional Hermes pool."""
+
 from dataclasses import dataclass
 from uuid import uuid4
 
@@ -59,7 +60,8 @@ class AgentRegistry:
     def heartbeat(self, worker: Worker):
         self.redis.set(
             f"{PREFIX}:workers:{worker.instance_id}",
-            worker.model_dump_json(), ex=HEARTBEAT_TTL,
+            worker.model_dump_json(),
+            ex=HEARTBEAT_TTL,
         )
 
     def _snapshots(self):
@@ -112,14 +114,19 @@ class AgentRegistry:
             remaining.remove(worker)
             token = uuid4().hex
             outcome = self.redis.eval(
-                _RESERVE, 4,
+                _RESERVE,
+                4,
                 f"{PREFIX}:workers:{worker.instance_id}",
                 self._task_key(request.task_id),
                 self._slots(worker.instance_id, worker.boot_id),
                 f"{PREFIX}:{worker.instance_id}:requests",
-                raw[worker.instance_id], HEARTBEAT_TTL,
-                request.deadline.timestamp(), worker.capacity - worker.in_flight,
-                request.task_id, token, worker.boot_id,
+                raw[worker.instance_id],
+                HEARTBEAT_TTL,
+                request.deadline.timestamp(),
+                worker.capacity - worker.in_flight,
+                request.task_id,
+                token,
+                worker.boot_id,
             )
             if outcome == 1:
                 return Dispatch("dispatched", worker.instance_id, worker.boot_id, token)
@@ -131,17 +138,28 @@ class AgentRegistry:
         """Refresh a reservation while its durable worker lease remains valid."""
         if not all((dispatch.worker_id, dispatch.boot_id, dispatch.reservation)):
             return False
-        return bool(self.redis.eval(
-            _RENEW, 2, self._task_key(task_id),
-            self._slots(dispatch.worker_id, dispatch.boot_id), dispatch.reservation,
-            HEARTBEAT_TTL, deadline.timestamp(),
-        ))
+        return bool(
+            self.redis.eval(
+                _RENEW,
+                2,
+                self._task_key(task_id),
+                self._slots(dispatch.worker_id, dispatch.boot_id),
+                dispatch.reservation,
+                HEARTBEAT_TTL,
+                deadline.timestamp(),
+            )
+        )
 
     def release(self, task_id, dispatch):
         """Release only the exact reservation, after durable completion/failure."""
         if not all((dispatch.worker_id, dispatch.boot_id, dispatch.reservation)):
             return False
-        return bool(self.redis.eval(
-            _RELEASE, 2, self._task_key(task_id),
-            self._slots(dispatch.worker_id, dispatch.boot_id), dispatch.reservation,
-        ))
+        return bool(
+            self.redis.eval(
+                _RELEASE,
+                2,
+                self._task_key(task_id),
+                self._slots(dispatch.worker_id, dispatch.boot_id),
+                dispatch.reservation,
+            )
+        )

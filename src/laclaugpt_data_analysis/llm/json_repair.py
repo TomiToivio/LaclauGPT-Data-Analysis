@@ -28,6 +28,7 @@ escapes, nested containers, empty strings and lists) are returned **byte-identic
 Set ``LACLAUGPT_JSON_REPAIR=0`` to disable the repair; the strict parse then fails as
 before, which is the pre-#343 behaviour.
 """
+
 from __future__ import annotations
 
 import json
@@ -119,7 +120,7 @@ def _repair_skeleton(text: str) -> str:
             out.append(":")
             i += 2
             continue
-        if ch in '{}[]:,':
+        if ch in "{}[]:,":
             out.append(ch)
             i += 1
             continue
@@ -194,7 +195,7 @@ def _drop_trailing_commas(text: str) -> str:
             inside_string = True
             out.append(ch)
             continue
-        if ch == "," and text[index + 1:].lstrip()[:1] in ("}", "]"):
+        if ch == "," and text[index + 1 :].lstrip()[:1] in ("}", "]"):
             continue
         out.append(ch)
     return "".join(out)

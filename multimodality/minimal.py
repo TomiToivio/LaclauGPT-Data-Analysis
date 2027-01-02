@@ -96,13 +96,10 @@ def whisper_model(name):
 
 def whisper_local(path):
     try:
-        result = whisper_model(os.getenv("MSS_WHISPER", "small")).transcribe(
-            str(path), fp16=False
-        )
+        result = whisper_model(os.getenv("MSS_WHISPER", "small")).transcribe(str(path), fp16=False)
         return {
             "transcripts": "\n".join(
-                f"[{s['start']:.2f}-{s['end']:.2f}s] {s['text']}"
-                for s in result["segments"]
+                f"[{s['start']:.2f}-{s['end']:.2f}s] {s['text']}" for s in result["segments"]
             )
         }
     except (ImportError, OSError, RuntimeError, ValueError) as exc:
@@ -168,9 +165,7 @@ def complete(step, default, system, user, model=None, media=None):
             )
             response.raise_for_status()
             result = response.json()
-            answer = (result["choices"][0] if service == "vllm" else result)["message"][
-                "content"
-            ]
+            answer = (result["choices"][0] if service == "vllm" else result)["message"]["content"]
             if not isinstance(answer, str) or not answer.strip():
                 raise ValueError("empty")
             return answer

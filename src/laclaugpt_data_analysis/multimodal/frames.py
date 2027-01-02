@@ -1,4 +1,5 @@
 """Frame sampling policy independent of OpenCV or any media backend."""
+
 from __future__ import annotations
 
 

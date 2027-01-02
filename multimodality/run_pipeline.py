@@ -3,6 +3,7 @@
 No downloading, production queue mutation or automatic cloud fallback.
 The local approval manifest binds a Mongo source URL to an authorized file.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -22,8 +23,13 @@ if __package__ in (None, ""):
 from multimodality.storage import MongoStore, SqliteStore, export_csv
 
 ROOT = Path(__file__).resolve().parents[1]
-STEPS = ("step_1_preprocess", "step_2_video_analysis", "step_3_frame_analysis",
-         "step_4_social_semiotics", "step_5_postprocess")
+STEPS = (
+    "step_1_preprocess",
+    "step_2_video_analysis",
+    "step_3_frame_analysis",
+    "step_4_social_semiotics",
+    "step_5_postprocess",
+)
 STAMP = re.compile(r"\b(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,3}))?\b")
 
 
@@ -35,8 +41,12 @@ def eligible(record: dict[str, Any], project: str) -> bool:
     source = record.get("source") or {}
     platform = record.get("source_type") or source.get("platform")
     actual_project = record.get("source_project") or record.get("project_id")
-    return (str(actual_project).lower() == project and str(platform).lower() == "tiktok"
-            and isinstance(record.get("source_url"), str) and bool(record["source_url"]))
+    return (
+        str(actual_project).lower() == project
+        and str(platform).lower() == "tiktok"
+        and isinstance(record.get("source_url"), str)
+        and bool(record["source_url"])
+    )
 
 
 def timestamps(markdown: str, duration: float) -> list[float]:
@@ -60,11 +70,15 @@ def probe_video(path: Path) -> float:
         raise ValueError("approved video file unavailable")
     result = subprocess.run(
         ["ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", str(path)],
-        capture_output=True, check=True, timeout=30,
+        capture_output=True,
+        check=True,
+        timeout=30,
     )
     data = json.loads(result.stdout)
-    if not any(s.get("codec_type") == "video" and not s.get("disposition", {}).get("attached_pic")
-               for s in data["streams"]):
+    if not any(
+        s.get("codec_type") == "video" and not s.get("disposition", {}).get("attached_pic")
+        for s in data["streams"]
+    ):
         raise ValueError("no video stream")
     duration = float(data["format"]["duration"])
     if not 0 < duration < float("inf"):
@@ -72,8 +86,9 @@ def probe_video(path: Path) -> float:
     return duration
 
 
-def run_step(number: int, arguments: list[str], output: Path, folder: Path,
-             level: str, timeout: int) -> None:
+def run_step(
+    number: int, arguments: list[str], output: Path, folder: Path, level: str, timeout: int
+) -> None:
     started = time.monotonic()
     output.unlink(missing_ok=True)
     print(f"step={number} start", flush=True)
@@ -82,13 +97,26 @@ def run_step(number: int, arguments: list[str], output: Path, folder: Path,
         env = os.environ.copy()
         env["LACLAUGPT_SOCIAL_SEMIOTICS_OUT"] = str(folder)
         subprocess.run(
-            [sys.executable, "-u", str(ROOT / "multimodality" / (STEPS[number-1] + ".py")),
-             *arguments, "--output", str(output), "--log-level", level],
-            stdout=log, stderr=subprocess.STDOUT, env=env, cwd=ROOT, timeout=timeout, check=True,
+            [
+                sys.executable,
+                "-u",
+                str(ROOT / "multimodality" / (STEPS[number - 1] + ".py")),
+                *arguments,
+                "--output",
+                str(output),
+                "--log-level",
+                level,
+            ],
+            stdout=log,
+            stderr=subprocess.STDOUT,
+            env=env,
+            cwd=ROOT,
+            timeout=timeout,
+            check=True,
         )
     if not output.is_file() or not output.stat().st_size:
         raise RuntimeError(f"step {number} did not produce output")
-    print(f"step={number} ok seconds={time.monotonic()-started:.1f}", flush=True)
+    print(f"step={number} ok seconds={time.monotonic() - started:.1f}", flush=True)
 
 
 def process(record: dict[str, Any], video: Path, folder: Path, args: argparse.Namespace) -> dict:
@@ -98,12 +126,22 @@ def process(record: dict[str, Any], video: Path, folder: Path, args: argparse.Na
     if not isinstance(text, str):
         raise ValueError("source text must be a string")
     metadata = folder / "metadata.json"
-    metadata.write_text(json.dumps({"source_project": args.project, "source_type": "tiktok",
-                                    "source_url": record["source_url"]}), encoding="utf-8")
+    metadata.write_text(
+        json.dumps(
+            {
+                "source_project": args.project,
+                "source_type": "tiktok",
+                "source_url": record["source_url"],
+            }
+        ),
+        encoding="utf-8",
+    )
     outputs = [folder / f"step_{n}.md" for n in range(1, 5)] + [folder / "step_5.json"]
     common = ["--metadata", str(metadata), "--text", text]
+
     def step(n: int, flags: list[str]) -> None:
-        run_step(n, flags, outputs[n-1], folder, args.log_level, args.timeout)
+        run_step(n, flags, outputs[n - 1], folder, args.log_level, args.timeout)
+
     step(1, ["--input", str(video), *common])
     if "_transcription error:" in outputs[0].read_text(encoding="utf-8"):
         raise RuntimeError("step 1 transcription failed; inspect private log")
@@ -115,31 +153,69 @@ def process(record: dict[str, Any], video: Path, folder: Path, args: argparse.Na
     for i, stamp in enumerate(stamps):
         frame = folder / f"frame_{i:02}.jpg"
         frame.unlink(missing_ok=True)
-        subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-ss", str(stamp), "-i",
-                        str(video), "-frames:v", "1", "-y", str(frame)],
-                       capture_output=True, check=True, timeout=60)
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-nostdin",
+                "-v",
+                "error",
+                "-ss",
+                str(stamp),
+                "-i",
+                str(video),
+                "-frames:v",
+                "1",
+                "-y",
+                str(frame),
+            ],
+            capture_output=True,
+            check=True,
+            timeout=60,
+        )
         if not frame.is_file() or not frame.stat().st_size:
             raise RuntimeError("frame extraction failed")
         frame_flags.extend(["--image", str(frame), "--timestamp", f"{stamp:.3f}s (requested seek)"])
     step(3, [*frame_flags, "--metadata", str(metadata), "--no-save"])
-    step(4, [*common, "--transcript", str(outputs[0]), "--video-analysis", str(outputs[1]),
-             "--frame-analysis", str(outputs[2]), "--no-save"])
+    step(
+        4,
+        [
+            *common,
+            "--transcript",
+            str(outputs[0]),
+            "--video-analysis",
+            str(outputs[1]),
+            "--frame-analysis",
+            str(outputs[2]),
+            "--no-save",
+        ],
+    )
     step(5, ["--analysis", str(outputs[3]), "--no-save"])
     structured = json.loads(outputs[4].read_text(encoding="utf-8"))
     if not isinstance(structured, dict) or not structured:
         raise ValueError("step 5 output is not a nonempty JSON object")
-    return {"source_url": record["source_url"], "project": args.project,
-            "provider": "qwen-cloud", "keyframe_requested_seconds": stamps,
-            "step_documents": [p.read_text(encoding="utf-8") for p in outputs[:4]],
-            "structured": structured, "status": "needs_human_review"}
+    return {
+        "source_url": record["source_url"],
+        "project": args.project,
+        "provider": "qwen-cloud",
+        "keyframe_requested_seconds": stamps,
+        "step_documents": [p.read_text(encoding="utf-8") for p in outputs[:4]],
+        "structured": structured,
+        "status": "needs_human_review",
+    }
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--project", choices=("ai26", "fi27"), required=True)
-    parser.add_argument("--collection", required=True, help="Existing authorized Mongo input collection")
-    parser.add_argument("--approved-videos", type=Path, required=True,
-                        help="Private JSON object mapping source URL to approved local video file")
+    parser.add_argument(
+        "--collection", required=True, help="Existing authorized Mongo input collection"
+    )
+    parser.add_argument(
+        "--approved-videos",
+        type=Path,
+        required=True,
+        help="Private JSON object mapping source URL to approved local video file",
+    )
     parser.add_argument("--source-url")
     parser.add_argument("--limit", type=int, default=3)
     parser.add_argument("--allow-cloud", action="store_true")
@@ -197,7 +273,10 @@ def main(argv: list[str] | None = None) -> int:
             except Exception as exc:
                 failed += 1
                 # Do not publish exception messages that can contain credentials or source data.
-                print(f"record={key[:12]} failed={type(exc).__name__}; inspect private logs", flush=True)
+                print(
+                    f"record={key[:12]} failed={type(exc).__name__}; inspect private logs",
+                    flush=True,
+                )
     finally:
         store.close()
     print(f"selected={selected} completed={completed} failed={failed}", flush=True)

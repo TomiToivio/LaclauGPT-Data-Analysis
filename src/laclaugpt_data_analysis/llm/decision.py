@@ -12,8 +12,12 @@ from .base import TransientProviderError
 
 class OllamaDecisionProvider:
     def __init__(
-        self, host: str = "", *, model: str = "d3:4b",
-        allow_cloud: bool = False, criteria: dict[str, str] | None = None,
+        self,
+        host: str = "",
+        *,
+        model: str = "d3:4b",
+        allow_cloud: bool = False,
+        criteria: dict[str, str] | None = None,
     ) -> None:
         self.model = model
         self.cloud = model.endswith("-cloud") or model.endswith(":cloud")
@@ -34,7 +38,9 @@ class OllamaDecisionProvider:
         # substring test answers both questions wrongly (CodeQL py/incomplete-url-substring-sanitization).
         # IDNA form first, so a full-width or punycode spelling of the same name is
         # judged as that name; then case-fold and drop the trailing root dot.
-        hostname = (parsed.hostname or "").rstrip(".").encode("idna").decode("ascii").lower().rstrip(".")
+        hostname = (
+            (parsed.hostname or "").rstrip(".").encode("idna").decode("ascii").lower().rstrip(".")
+        )
         if hostname == "ollama.com" or hostname.endswith(".ollama.com"):
             raise ValueError("cloud decision inference is not allowed")
 

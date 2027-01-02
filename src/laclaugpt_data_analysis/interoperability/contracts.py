@@ -4,6 +4,7 @@ External formats are adapters around the canonical LaclauGPT record. Imported
 results remain descriptive/namespaced and machine proposals remain provisional
 until explicit human review.
 """
+
 from __future__ import annotations
 
 import csv
@@ -260,9 +261,7 @@ def export_dats_project(project: DatsProject) -> dict[str, Any]:
             }
         )
 
-    evidence = {
-        ev.evidence_id: ev for record in project.documents for ev in record.evidence
-    }
+    evidence = {ev.evidence_id: ev for record in project.documents for ev in record.evidence}
     annotations = []
     for ann in project.annotations:
         ev = evidence.get(ann.evidence_id)
@@ -280,7 +279,8 @@ def export_dats_project(project: DatsProject) -> dict[str, Any]:
                 "producer_version": ann.producer.version,
                 "review_status": ann.review_status,
                 "confidence": ann.confidence,
-                "provisional_ai": ann.producer.type == "model" and ann.review_status == "PROVISIONAL",
+                "provisional_ai": ann.producer.type == "model"
+                and ann.review_status == "PROVISIONAL",
                 "metadata": ann.metadata,
             }
         )

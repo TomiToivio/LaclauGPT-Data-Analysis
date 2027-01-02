@@ -3,6 +3,7 @@
 Nothing in this module mutates MongoDB or imports the Phase 0 queue/orchestrator.
 It exists so Phase 1 can be exercised safely beside the stable Phase 0 runtime.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -89,9 +90,7 @@ def export_phase0_shadow_jsonl(
 
 def _read_phase0_jsonl(path: Path) -> list[dict[str, Any]]:
     return [
-        json.loads(line)
-        for line in path.read_text(encoding="utf-8").splitlines()
-        if line.strip()
+        json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()
     ]
 
 

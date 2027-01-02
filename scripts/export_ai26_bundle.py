@@ -61,7 +61,6 @@ def list_runs(settings) -> list[dict[str, object]]:
     ]
 
 
-
 def dedupe_by_source_url(records):
     """Collapse only identical repeated records, never distinct analyses (#488).
 
@@ -78,7 +77,9 @@ def dedupe_by_source_url(records):
             raise ValueError("bundle source identity missing")
         if key in seen:
             if seen[key] != record:
-                raise ValueError("conflicting analyses share a source identity; refuse arbitrary deduplication")
+                raise ValueError(
+                    "conflicting analyses share a source identity; refuse arbitrary deduplication"
+                )
             collapsed += 1
             continue
         seen[key] = record
@@ -92,7 +93,10 @@ def _deployed_sha() -> str:
     try:
         return subprocess.run(
             ["git", "rev-parse", "HEAD"],
-            capture_output=True, text=True, timeout=30, check=False,
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
         ).stdout.strip()
     except (OSError, subprocess.SubprocessError):
         return ""
@@ -107,8 +111,12 @@ def _sha256(path: Path) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--list-runs", action="store_true", help="print run ids and record counts, then exit")
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument(
+        "--list-runs", action="store_true", help="print run ids and record counts, then exit"
+    )
     parser.add_argument("--run-id", help="the run to export")
     parser.add_argument("--output-root", type=Path, help="bundle directory to write")
     parser.add_argument("--stem", default="analysis", help="bundle stem (bundle_audit --stem)")
@@ -125,8 +133,16 @@ def main(argv: list[str] | None = None) -> int:
     records = load_analysis_records(settings, run_id=args.run_id, strict_identity=True)
     completed = [r for r in records if getattr(r.analysis, "status", "") == COMPLETED]
     if not completed:
-        print(json.dumps({"run_id": args.run_id, "status": "no_completed_records",
-                          "records_seen": len(records)}, indent=2))
+        print(
+            json.dumps(
+                {
+                    "run_id": args.run_id,
+                    "status": "no_completed_records",
+                    "records_seen": len(records),
+                },
+                indent=2,
+            )
+        )
         return 2
     completed, collapsed, no_native_id = dedupe_by_source_url(completed)
     if args.limit:
@@ -139,17 +155,22 @@ def main(argv: list[str] | None = None) -> int:
         for p in paths.values()
         if isinstance(p, Path) and p.is_file()
     }
-    print(json.dumps({
-        "run_id": args.run_id,
-        "exported_at_utc": datetime.now(UTC).isoformat(timespec="seconds"),
-        "deployed_sha": _deployed_sha(),
-        "records_exported": len(completed),
-        "duplicates_collapsed": collapsed,
-        "records_without_native_id": no_native_id,
-        "records_seen_in_run": len(records),
-        "output_root": str(args.output_root),
-        "artifacts": artifacts,
-    }, indent=2))
+    print(
+        json.dumps(
+            {
+                "run_id": args.run_id,
+                "exported_at_utc": datetime.now(UTC).isoformat(timespec="seconds"),
+                "deployed_sha": _deployed_sha(),
+                "records_exported": len(completed),
+                "duplicates_collapsed": collapsed,
+                "records_without_native_id": no_native_id,
+                "records_seen_in_run": len(records),
+                "output_root": str(args.output_root),
+                "artifacts": artifacts,
+            },
+            indent=2,
+        )
+    )
     return 0
 
 

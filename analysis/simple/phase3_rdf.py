@@ -64,7 +64,9 @@ def entities(results):
     for actor in results.get("controversy", {}).get("actors", []):
         found.append(("controversy", actor.get("name", ""), ""))
 
-    return [(phase, str(label).strip(), source) for phase, label, source in found if str(label).strip()]
+    return [
+        (phase, str(label).strip(), source) for phase, label, source in found if str(label).strip()
+    ]
 
 
 def triples(results):
@@ -112,4 +114,4 @@ def literal(text):
 
 def to_ntriples(graph):
     """Render triples as one line per statement."""
-    return "\n".join("<%s> <%s> %s ." % (s, p, o) for s, p, o in graph) + "\n"
+    return "\n".join(f"<{s}> <{p}> {o} ." for s, p, o in graph) + "\n"

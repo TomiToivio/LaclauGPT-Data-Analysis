@@ -103,9 +103,7 @@ def postprocess(
     """
     prompt = system_prompt if system_prompt is not None else load_system_prompt()
     resolved_model = (
-        model
-        or os_getenv("LACLAUGPT_QWENCLOUD_POSTPROCESS_MODEL")
-        or DEFAULT_POSTPROCESS_MODEL
+        model or os_getenv("LACLAUGPT_QWENCLOUD_POSTPROCESS_MODEL") or DEFAULT_POSTPROCESS_MODEL
     )
     user_prompt = build_user_prompt(analysis)
     if minimal.profile():
@@ -119,7 +117,9 @@ def postprocess(
         if manifest is None:
             schema_text = json.dumps(Extraction.model_json_schema())
             try:
-                return finish(parse_json(request(prompt, analysis + "\nSchema: " + schema_text)), analysis)
+                return finish(
+                    parse_json(request(prompt, analysis + "\nSchema: " + schema_text)), analysis
+                )
             except ValueError as exc:
                 raise QwenCloudError("Invalid minimal extraction") from exc
         prompt = "Serialize only supported observations and social_semiotic readings. Follow the trusted manifest schema."
@@ -144,11 +144,13 @@ def postprocess(
             "Put unsupported statements in unmapped. Schema:\n"
             + json.dumps(schema, ensure_ascii=False)
         )
-        parsed = parse_json(request(prompt, user_prompt) if minimal.profile() else analyser(prompt, user_prompt, model=resolved_model))
+        parsed = parse_json(
+            request(prompt, user_prompt)
+            if minimal.profile()
+            else analyser(prompt, user_prompt, model=resolved_model)
+        )
         if set(parsed) != keys:
-            raise QwenCloudError(
-                "Step 5 structured output has unexpected or missing fields"
-            )
+            raise QwenCloudError("Step 5 structured output has unexpected or missing fields")
         try:
             validated = validate_handoff(
                 {
@@ -206,9 +208,7 @@ def _run_dataset_mode(args: Any) -> int:
 
     dataset = Path(args.dataset)
     if not dataset.is_file():
-        print(
-            f"Step 4 results CSV not found: {dataset}; run step_4_social_semiotics.py first."
-        )
+        print(f"Step 4 results CSV not found: {dataset}; run step_4_social_semiotics.py first.")
         return 1
     posts_dir = Path(args.posts_dir or (dataset.resolve().parent / "dataset"))
 
@@ -223,7 +223,7 @@ def _run_dataset_mode(args: Any) -> int:
         source_id = str(row.get("source_id") or "unknown")
         post_dir = posts_dir / source_id.replace("/", "_")
         if minimal.profile() and minimal.blocked(post_dir):
-            return source_id, {"skipped":"policy"}, None, {"status":"skipped:policy"}
+            return source_id, {"skipped": "policy"}, None, {"status": "skipped:policy"}
         if not post_dir.is_dir():
             return (
                 source_id,
@@ -264,7 +264,12 @@ def _run_dataset_mode(args: Any) -> int:
         )
 
     summary = run_step(
-        "5", rows, process, save=not args.no_save, allow_cloud=args.allow_cloud, gate_cloud=not minimal.profile() or minimal.cloud()
+        "5",
+        rows,
+        process,
+        save=not args.no_save,
+        allow_cloud=args.allow_cloud,
+        gate_cloud=not minimal.profile() or minimal.cloud(),
     )
     return 0 if summary["failed"] == 0 else 1
 
@@ -274,9 +279,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--manifest", type=Path, help="Trusted assets/evidence JSON for enriched output"
     )
-    parser.add_argument(
-        "--analysis", help="Path to the readable analysis (Step 4 output)"
-    )
+    parser.add_argument("--analysis", help="Path to the readable analysis (Step 4 output)")
     parser.add_argument(
         "--output", default="postprocessed.json", help="Output structured JSON path"
     )
@@ -320,9 +323,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.dataset or not args.analysis:
         if args.manifest:
-            parser.error(
-                "--manifest requires --analysis; dataset mode reads each post manifest"
-            )
+            parser.error("--manifest requires --analysis; dataset mode reads each post manifest")
         if not args.dataset:
             from multimodality.storage import out_dir
 
@@ -336,11 +337,7 @@ def main(argv: list[str] | None = None) -> int:
     analysis = analysis_path.read_text(encoding="utf-8")
 
     try:
-        manifest = (
-            json.loads(args.manifest.read_text(encoding="utf-8"))
-            if args.manifest
-            else None
-        )
+        manifest = json.loads(args.manifest.read_text(encoding="utf-8")) if args.manifest else None
         structured = postprocess(analysis, model=args.model, manifest=manifest)
     except (QwenCloudError, OSError, ValueError) as exc:
         print(f"Step 5 failed: {exc}", file=sys.stderr)

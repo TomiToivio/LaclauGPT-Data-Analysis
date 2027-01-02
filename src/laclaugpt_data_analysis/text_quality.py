@@ -19,6 +19,7 @@ The evidence-offset interaction is the reason this is a classifier first: if the
 reads a stripped body, its quotations come from that body and must be validated against
 it, not against the raw capture.
 """
+
 from __future__ import annotations
 
 import html
@@ -27,8 +28,12 @@ from dataclasses import dataclass
 
 _TAG = re.compile(r"<[a-zA-Z/!][^>]{0,300}>")
 _SCRIPT_OR_STYLE = re.compile(r"<(script|style)\b[^>]*>.*?</\1>", re.IGNORECASE | re.DOTALL)
-_CSS_DECLARATION = re.compile(r"--[a-zA-Z-]+\s*:|[a-zA-Z-]+\s*:\s*(?:#[0-9a-fA-F]{3,8}|rgba?\(|\d+px)")
-_JS_TOKENS = re.compile(r"\bfunction\s*\(|=>\s*\{|window\.[A-Za-z_]+|\bvar\s+[A-Za-z_$]|!function\(")
+_CSS_DECLARATION = re.compile(
+    r"--[a-zA-Z-]+\s*:|[a-zA-Z-]+\s*:\s*(?:#[0-9a-fA-F]{3,8}|rgba?\(|\d+px)"
+)
+_JS_TOKENS = re.compile(
+    r"\bfunction\s*\(|=>\s*\{|window\.[A-Za-z_]+|\bvar\s+[A-Za-z_$]|!function\("
+)
 _JSON_LD = re.compile(r'"@(?:context|type)"\s*:')
 _WHITESPACE = re.compile(r"\s+")
 
