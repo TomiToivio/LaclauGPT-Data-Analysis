@@ -353,6 +353,14 @@ if [[ "${LACLAUGPT_LLM_ALLOW_QWENCLOUD:-0}" == "1" ]]; then
   fi
   # The Qwen label must name the Qwen model, never the local Ollama pin.
   export LACLAUGPT_LLM_MODEL="${LACLAUGPT_QWENCLOUD_MODEL:-qwen3.8-flash}"
+  # Qwen Cloud is the most verbose model on this leg: at the default 4096-token first
+  # structured budget about a third of the calls stop at finish_reason=length and the
+  # ladder retries the same call at 8192 (34 first-call truncations in the 2027-01-02
+  # log, median 41.5 s of a wasted call each in the 2027-01-02 provider comparison).
+  # Start the ladder at 8192 for this leg only; the ceiling stays 16384 and an explicit
+  # LACLAUGPT_STRUCTURED_NUM_PREDICT still wins (exported before this branch or in
+  # qwencloud.env).
+  export LACLAUGPT_STRUCTURED_NUM_PREDICT="${LACLAUGPT_STRUCTURED_NUM_PREDICT:-8192}"
 fi
 # Cloud inference is never silently enabled for a research run (unless Qwen Cloud override).
 if [[ "${LACLAUGPT_LLM_ALLOW_QWENCLOUD:-0}" == "1" ]]; then
