@@ -59,52 +59,48 @@ from .shared import codebook_revision_source as codebook_revision_source
 from .summary import summarize_record
 
 
-def _project_and_persist(
-    record: CanonicalRecord,
-    *,
-    project_profile: str,
-    graph_sink: GraphSink | None,
-    vector_sink: VectorSink | None,
-    require_resolving_evidence: bool | None,
-) -> None:
-    """Gate, project and persist one analysed record.
-
-    The evidence gate (#460) runs before projection so the graph, the sinks and the stored record
-    all see the same set of coded items; it is off unless asked for.
-    """
-    # 6. Project and persist.
-    #    The evidence gate runs before projection so that the graph, the sinks and the stored
-    #    record all see the same set of coded items (#460). It is off unless asked for: turning it
-    #    on changes what the instrument emits, which is a decision recorded in
-    #    docs/AI26_OPEN_DECISIONS.md, not a default.
-    if evidence_gate_enabled(require_resolving_evidence):
-        gate_report = apply_evidence_gate(record)
-        append_stage(record, "evidence_gate", {"created_at": now_iso(), **gate_report})
-    graph = build_discourse_graph(record)
-    append_stage(record, "discourse_graph", graph)
-    if graph_sink:
-        graph_sink.write_graph(record.source_url, graph)
-    if vector_sink:
-        vector_sink.upsert(
-            record.source_url,
-            record.human_readable.markdown or record.content.text,
-            {"source_url": record.source_url, "project_profile": project_profile},
-        )
-
-
-def _route_and_analyze_frames(
+def run_canonical_pipeline(
     record: CanonicalRecord,
     *,
     provider: LLMProvider,
-    ctx: PipelineContext,
-    entries: list[CodebookEntry],
-    model: str,
-    prompt_version: str,
-    project_profile: str,
-    allow_cloud_fallback: bool | None,
-    ai26: bool,
-) -> None:
-    """Decide the modality route from the materialised record and run the frame stage when needed."""
+    context: PipelineContext | None = None,
+    codebook_entries: list[CodebookEntry] | None = None,
+    preprocessor: Preprocessor | None = None,
+    graph_sink: GraphSink | None = None,
+    vector_sink: VectorSink | None = None,
+    model: str = "auto",
+    project_profile: str = "generic",
+    prompt_version: str = "canonical-pipeline-v1",
+    allow_cloud_fallback: bool | None = None,
+    require_resolving_evidence: bool | None = None,
+) -> CanonicalRecord:
+    """Run the default analysis pipeline on one canonical record in place.
+
+    `require_resolving_evidence` switches the evidence gate (#460): when true, a coded object or
+    relation is stored only if one of its evidence spans resolves in the source text. `None` reads
+    `LACLAUGPT_AI26_REQUIRE_EVIDENCE`, and the gate is off when that is unset.
+    """
+    from ..tiktok_pilot import check_record
+
+    check_record(record)
+    ctx = context or PipelineContext()
+    ai26 = project_profile.casefold() == "ai26"
+    if ai26:
+        validate_project_analysis_config(ctx)
+    entries = codebook_entries or []
+    ctx = prepare_codebook_context(record, ctx, entries)
+    record.analysis.started_at = record.analysis.started_at or datetime.now(UTC)
+
+    # 1. Enrich: derived inputs (ASR, OCR, frames, translations).
+    from .video import media_enabled
+
+    # AI26 only extracts media when explicitly enabled. Other profiles retain
+    # their existing preprocessor behavior.
+    if ai26 and not media_enabled(ctx):
+        preprocess_record(record)
+    else:
+        preprocess_record(record, preprocessor=preprocessor)
+
     # 2. Decide modality routing from what the record actually carries. Frames are
     #    materialised first so a video-only record can still reach the visual path.
     if ai26:
@@ -154,60 +150,6 @@ def _route_and_analyze_frames(
             },
         )
 
-
-def run_canonical_pipeline(
-    record: CanonicalRecord,
-    *,
-    provider: LLMProvider,
-    context: PipelineContext | None = None,
-    codebook_entries: list[CodebookEntry] | None = None,
-    preprocessor: Preprocessor | None = None,
-    graph_sink: GraphSink | None = None,
-    vector_sink: VectorSink | None = None,
-    model: str = "auto",
-    project_profile: str = "generic",
-    prompt_version: str = "canonical-pipeline-v1",
-    allow_cloud_fallback: bool | None = None,
-    require_resolving_evidence: bool | None = None,
-) -> CanonicalRecord:
-    """Run the default analysis pipeline on one canonical record in place.
-
-    `require_resolving_evidence` switches the evidence gate (#460): when true, a coded object or
-    relation is stored only if one of its evidence spans resolves in the source text. `None` reads
-    `LACLAUGPT_AI26_REQUIRE_EVIDENCE`, and the gate is off when that is unset.
-    """
-    from ..tiktok_pilot import check_record
-
-    check_record(record)
-    ctx = context or PipelineContext()
-    ai26 = project_profile.casefold() == "ai26"
-    if ai26:
-        validate_project_analysis_config(ctx)
-    entries = codebook_entries or []
-    ctx = prepare_codebook_context(record, ctx, entries)
-    record.analysis.started_at = record.analysis.started_at or datetime.now(UTC)
-
-    # 1. Enrich: derived inputs (ASR, OCR, frames, translations).
-    from .video import media_enabled
-
-    # AI26 only extracts media when explicitly enabled. Other profiles retain
-    # their existing preprocessor behavior.
-    if ai26 and not media_enabled(ctx):
-        preprocess_record(record)
-    else:
-        preprocess_record(record, preprocessor=preprocessor)
-
-    _route_and_analyze_frames(
-        record,
-        provider=provider,
-        ctx=ctx,
-        entries=entries,
-        model=model,
-        prompt_version=prompt_version,
-        project_profile=project_profile,
-        allow_cloud_fallback=allow_cloud_fallback,
-        ai26=ai26,
-    )
     # 3. Descriptive pass over the whole item, then 4. the theory stage.
     #    Evidence-first gate: an item with no materialised text, transcript, OCR or
     #    frame description is abstained before the model is asked at all (#451).
@@ -264,13 +206,24 @@ def run_canonical_pipeline(
         allow_cloud_fallback=allow_cloud_fallback,
     )
 
-    _project_and_persist(
-        record,
-        project_profile=project_profile,
-        graph_sink=graph_sink,
-        vector_sink=vector_sink,
-        require_resolving_evidence=require_resolving_evidence,
-    )
+    # 6. Project and persist.
+    #    The evidence gate runs before projection so that the graph, the sinks and the stored
+    #    record all see the same set of coded items (#460). It is off unless asked for: turning it
+    #    on changes what the instrument emits, which is a decision recorded in
+    #    docs/AI26_OPEN_DECISIONS.md, not a default.
+    if evidence_gate_enabled(require_resolving_evidence):
+        gate_report = apply_evidence_gate(record)
+        append_stage(record, "evidence_gate", {"created_at": now_iso(), **gate_report})
+    graph = build_discourse_graph(record)
+    append_stage(record, "discourse_graph", graph)
+    if graph_sink:
+        graph_sink.write_graph(record.source_url, graph)
+    if vector_sink:
+        vector_sink.upsert(
+            record.source_url,
+            record.human_readable.markdown or record.content.text,
+            {"source_url": record.source_url, "project_profile": project_profile},
+        )
     return record
 
 
