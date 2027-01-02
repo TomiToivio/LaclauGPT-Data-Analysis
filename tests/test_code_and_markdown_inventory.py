@@ -33,7 +33,8 @@ def test_inventory_rows_name_existing_files_and_known_triage() -> None:
     )
     listed = {match.group(1) for match in parsed}
     assert listed == set(maintained), (
-        f"inventory is out of sync with maintained docs: missing {sorted(set(maintained) - listed)}, "
+        "inventory is out of sync with maintained docs: "
+        f"missing {sorted(set(maintained) - listed)}, "
         f"extra {sorted(listed - set(maintained))}"
     )
 
