@@ -41,7 +41,23 @@ Large media remain external objects referenced by URI/path/checksum. Multimodal 
 
 ## Backend rules
 
-`src/laclaugpt_data_analysis/interchange.py` is the storage-neutral boundary.
+`src/laclaugpt_data_analysis/interchange.py` is the storage-neutral boundary and the stable
+public surface. Its implementation is split in two (issue #1005): `interchange_formats` holds the
+file containers (JSONL, wide CSV, SQLite), and `interchange_adapters` holds the source shapes
+(Mongo documents, Collection payloads, CyborgAnthropology rows, EP24 legacy rows). Import from
+`interchange`; do not import the submodules directly.
+
+### Choosing a container
+
+- **JSONL** — lossless, one canonical record per line. Use it for pipelines, replay and diffs;
+  the whole record survives, including nested sections.
+- **SQLite** — lossless and queryable, keyed by `source_url`, upserting on repeat reads. Use it
+  for local work over a corpus.
+- **CSV** — the canonical columns *plus* the EP24/dashboard-compatible wide projection in one
+  file, with long values continued in `<field>__partN` columns. Use it to hand a researcher a
+  spreadsheet; it is wide, not lossless-pretty.
+- **Bounded research view** — the legacy projection alone. Convenient, not lossless, never the
+  archival copy.
 
 - JSON/JSONL is the reference nested wire representation.
 - CSV uses exactly two scalar identity/version columns plus deterministic JSON encoding for nested canonical sections. Python `repr` is never used for nested values.
