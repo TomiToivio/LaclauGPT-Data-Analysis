@@ -32,7 +32,9 @@ class OllamaDecisionProvider:
         # Compare the parsed hostname by label, never by substring: "notollama.com"
         # and "ollama.com.evil.example" are different hosts from Ollama Cloud, and a
         # substring test answers both questions wrongly (CodeQL py/incomplete-url-substring-sanitization).
-        hostname = parsed.hostname.lower().rstrip(".")
+        # IDNA form first, so a full-width or punycode spelling of the same name is
+        # judged as that name; then case-fold and drop the trailing root dot.
+        hostname = (parsed.hostname or "").rstrip(".").encode("idna").decode("ascii").lower().rstrip(".")
         if hostname == "ollama.com" or hostname.endswith(".ollama.com"):
             raise ValueError("cloud decision inference is not allowed")
 
