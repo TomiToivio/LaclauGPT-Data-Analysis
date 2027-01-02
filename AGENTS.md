@@ -314,6 +314,33 @@ When Collection and Analysis run on the same host, use the configured `collectio
 
 Follow [CODING_STYLE.md](CODING_STYLE.md). The numbered `laclaugpt/step_*.py` files are the visible scientific surface; shared infrastructure may be factored out, but research logic, theory choices, inputs/outputs and pipeline order must remain easy for a human researcher to inspect. `LaclauGPT-Multimodal-Analysis` is the architectural/code-style reference for future AI26 modernization once its Roihu EP24 pipeline is verified.
 
+## Agent coding standards for the analysis pipeline (issue #1001)
+
+These conventions apply to future changes to the analysis pipeline and the code around it. Existing
+directives above and below remain in force; where the two differ for new pipeline code, this section is
+the standard the refactoring is checked against.
+
+- **One analysis step per Python file.** Group related steps by phase or method. Use descriptive
+  snake_case names such as `normalize_text.py` and `extract_entities.py`. Keep execution order visible
+  in a short pipeline function. Keep step-specific helpers beside their step and extract shared code
+  only when it has a clear purpose.
+- **Make the research logic easy to read.** Separate analysis from file access, configuration and CLI
+  handling. Prefer small functions, explicit inputs and return values, meaningful names and
+  straightforward control flow. Remove verified dead code, duplication and unnecessary abstractions.
+- **Follow Python best practices.** Follow PEP 8, PEP 257 and the repository's Python 3.11 and Ruff
+  settings. Type public functions, avoid import-time side effects, catch specific exceptions and
+  provide actionable errors. Never silently discard records.
+- **Write for researchers.** Start each step with a plain-language docstring explaining its research
+  purpose, inputs, outputs and assumptions. Comment why choices such as thresholds, exclusions,
+  missing-value handling or normalization matter for interpretation. Define unfamiliar abbreviations.
+  Avoid comments that merely repeat the syntax.
+- **Preserve reproducibility.** Keep public imports, CLI commands, defaults, schemas and analytical
+  results stable. Record proposed methodological changes separately. Leave vendored snapshots
+  untouched. Use only synthetic fixtures and public documentation.
+
+The README step map (`tools/steps_map.py --write`, checked by `--check`) carries the execution order,
+purpose, inputs, outputs and source file of every active step; keep it in sync when a step changes.
+
 ## Python architecture
 
 - use `src/laclaugpt_data_analysis/`
