@@ -28,6 +28,8 @@ def _sha256(text: str) -> str:
 
 @dataclass(frozen=True, slots=True)
 class RenderedPrompt:
+    """One prompt after template rendering with its SHA-256 hash and variable list."""
+
     text: str
     sha256: str
     variables: tuple[str, ...]
@@ -54,6 +56,7 @@ class PromptStack:
     task: PromptMessage
 
     def as_messages(self) -> list[dict[str, str]]:
+        """Convert the three messages into the standard role/content format for LLM APIs."""
         return [
             {"role": self.system.role, "content": self.system.text},
             {"role": self.context.role, "content": self.context.text},
@@ -61,6 +64,7 @@ class PromptStack:
         ]
 
     def provenance(self) -> dict[str, Any]:
+        """Stable provenance metadata across all three messages in the stack."""
         return {
             "architecture": "constitution-context-task",
             "messages": [
@@ -78,6 +82,8 @@ class PromptStack:
 
 @dataclass(frozen=True, slots=True)
 class PromptResource:
+    """One versioned prompt text file loaded from the packaging resources."""
+
     id: str
     version: str
     text: str
@@ -86,10 +92,12 @@ class PromptResource:
 
     @property
     def ref(self) -> str:
+        """Short identifier ``id:version`` for human-readable referencing."""
         return f"{self.id}:{self.version}"
 
     @property
     def required_variables(self) -> tuple[str, ...]:
+        """Extract all format-string placeholders that must be supplied at render time."""
         names: list[str] = []
         for _, field_name, _, _ in string.Formatter().parse(self.text):
             if field_name and field_name not in names:
@@ -97,6 +105,7 @@ class PromptResource:
         return tuple(names)
 
     def render(self, **values: Any) -> RenderedPrompt:
+        """Fill the prompt's placeholders with values and return a hashed rendering."""
         missing = [name for name in self.required_variables if name not in values]
         if missing:
             raise PromptRenderError(f"prompt {self.ref} requires variables: {', '.join(missing)}")
@@ -104,6 +113,7 @@ class PromptResource:
         return RenderedPrompt(text=text, sha256=_sha256(text), variables=self.required_variables)
 
     def provenance(self) -> dict[str, str]:
+        """Stable metadata dict for reproducibility — includes versioned SHA-256 and path."""
         return {
             "prompt_id": self.id,
             "prompt_version": self.version,
@@ -116,6 +126,8 @@ class PromptResource:
 
 
 class PromptLibrary:
+    """Load versioned prompt resources from the packaged ``prompts/`` directory."""
+
     def __init__(self, root: Traversable | None = None) -> None:
         self.root = root or resources.files("laclaugpt_data_analysis").joinpath("prompts")
 
@@ -129,6 +141,7 @@ class PromptLibrary:
         return "/".join((*parts[:-1], f"{parts[-1]}_{version}.md"))
 
     def load(self, prompt_id: str, *, version: str = "v1") -> PromptResource:
+        """Read one prompt file from disk and return it with computed SHA-256."""
         relative = self._relative_path(prompt_id, version)
         target = self.root.joinpath(*relative.split("/"))
         if not target.is_file():
@@ -140,6 +153,7 @@ class PromptLibrary:
 
 
 def load_prompt(prompt_id: str, *, version: str = "v1") -> PromptResource:
+    """Convenience wrapper — loads one prompt using the default library root."""
     return PromptLibrary().load(prompt_id, version=version)
 
 
@@ -181,7 +195,7 @@ def assemble_prompt_stack(
     context_values: dict[str, Any] | None = None,
     task_values: dict[str, Any] | None = None,
 ) -> PromptStack:
-    """Assemble Constitution -> Research Context -> Current Task messages."""
+    """Assemble Constitution -> Research Context -> Current Task messages with variable rendering."""
     return PromptStack(
         system=_render_message(system_prompt, role="system", values=system_values),
         context=_render_message(context_prompt, role="user", values=context_values),
@@ -193,6 +207,7 @@ def prompt_provenance(
     *resources_: PromptResource,
     rendered: RenderedPrompt | None = None,
 ) -> dict[str, Any]:
+    """Build a stable provenance record for one or more prompt resources (with optional rendering hash)."""
     payload: dict[str, Any] = {
         "prompt_resources": [resource.provenance() for resource in resources_]
     }
