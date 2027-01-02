@@ -76,6 +76,7 @@ class RetrievalAudit:
     warning: str = ""
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize the audit trail for JSON persistence and dashboard queries."""
         return {
             "request_id": self.request_id,
             "method": self.method,
@@ -106,6 +107,11 @@ class RetrievalContext:
     audit: RetrievalAudit
 
     def render(self, *, max_chars: int = 16_000) -> str:
+        """Format the retrieved context into a prompt-ready string with [RAG source=id] headers.
+
+        Truncates silently at ``max_chars`` so the model never exceeds its budget while the full
+        selection stays accessible in ``audit.selected_canonical_ids`` and ``items``.
+        """
         chunks, used = [], 0
         for item in self.items:
             header = (
@@ -213,7 +219,9 @@ class EmbeddingProvider(Protocol):
 
     model: str
 
-    def embed(self, texts: Sequence[str]) -> list[list[float]]: ...
+    def embed(self, texts: Sequence[str]) -> list[list[float]]:
+        """Convert a sequence of texts into float vectors."""
+        ...
 
 
 class OllamaEmbeddingProvider:
@@ -231,6 +239,7 @@ class OllamaEmbeddingProvider:
         self.base_url, self.model, self.timeout = base_url.rstrip("/"), model, timeout
 
     def embed(self, texts: Sequence[str]) -> list[list[float]]:
+        """Send ``texts`` to Ollama /api/embed, validate response count, return vectors."""
         payload = json.dumps({"model": self.model, "input": list(texts)}).encode("utf-8")
         request = urllib.request.Request(
             f"{self.base_url}/api/embed",
@@ -346,6 +355,7 @@ class Neo4jRetrievalBackend:
         self.vector_index = vector_index
 
     def healthcheck(self) -> bool:
+        """Check whether the Neo4j driver can reach the database."""
         try:
             self.driver.verify_connectivity()
             return True
@@ -377,6 +387,7 @@ class Neo4jRetrievalBackend:
             return [dict(row) for row in session.run(cypher, dict(params))]
 
     def index_records(self, records: Sequence[CanonicalRecord]) -> int:
+        """Create or replace RAG nodes (text + embedding + metadata) for each record."""
         count = 0
         for record in records:
             text, metadata = self._record_text(record), self._metadata(record)
@@ -445,6 +456,7 @@ class Neo4jRetrievalBackend:
         )
 
     def vector_search(self, query: str, filters=None, *, top_k: int = 20) -> list[RetrievalItem]:
+        """Vector-similarity search against Neo4j vector index with optional metadata filters."""
         if not self.embedding_provider:
             raise RuntimeError("vector retrieval requires a configured embedding model")
         filters = dict(filters or {})
@@ -466,6 +478,7 @@ class Neo4jRetrievalBackend:
     def graph_search(
         self, query: str, filters=None, *, top_k: int = 20, depth: int = 2
     ) -> list[RetrievalItem]:
+        """Full-text keyword search using Neo4j text index with metadata filters and graph expansion."""
         filters = dict(filters or {})
         clause, params = self._filter_clause(filters)
         terms = [t.casefold() for t in query.split() if len(t) >= 3][:12]
@@ -488,6 +501,7 @@ class Neo4jRetrievalBackend:
     def hybrid_search(
         self, query: str, filters=None, *, top_k: int = 20, depth: int = 2
     ) -> list[RetrievalItem]:
+        """Combine vector-similarity and graph expansion results with score-based dedup."""
         merged = {
             item.canonical_id: item for item in self.vector_search(query, filters, top_k=top_k)
         }
@@ -512,6 +526,7 @@ class Neo4jRetrievalBackend:
     def retrieve_context(
         self, query: str, filters=None, *, top_k: int = 20, depth: int = 2, mode: str = "hybrid"
     ) -> RetrievalContext:
+        """Fetch retrieved context using the specified RAG mode (vector/graph/hybrid)."""
         normalized = mode.casefold()
         filters = dict(filters or {})
         if normalized not in RAG_MODES:
@@ -536,6 +551,7 @@ class Neo4jRetrievalBackend:
         )
 
     def rebuild(self, records: Iterable[CanonicalRecord]) -> int:
+        """Delete all RAG-managed nodes and re-index the full record set."""
         self._run("MATCH (n) WHERE n.rag_managed = true DETACH DELETE n", {})
         return self.index_records(list(records))
 
