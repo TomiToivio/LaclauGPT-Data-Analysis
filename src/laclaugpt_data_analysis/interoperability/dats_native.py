@@ -173,14 +173,9 @@ def _csv(fieldnames: list[str], rows: list[dict[str, Any]]) -> str:
     return buffer.getvalue()
 
 
-def export_dats_csv_tables(project: DatsProject) -> dict[str, str]:
-    """Export real DATS-compatible CSV tables for the mappable research objects.
-
-    The output is designed for DATS's individual CSV import surfaces. Provenance,
-    confidence, review state, entities and network semantics remain in LaclauGPT
-    because DATS's CSV schemas do not have fields for them.
-    """
-    documents = []
+def _build_document_rows(project: DatsProject) -> tuple[list[dict[str, str]], dict[str, str]]:
+    """Build document rows and filename lookup for DATS CSV export."""
+    documents: list[dict[str, str]] = []
     document_name: dict[str, str] = {}
     for index, record in enumerate(project.documents, start=1):
         filename = record.source_native_ids.get("dats_document_id") or f"document_{index}.txt"
@@ -210,12 +205,22 @@ def export_dats_csv_tables(project: DatsProject) -> dict[str, str]:
                 "sentence_embeddings": repr([]),
             }
         )
+    return documents, document_name
 
+
+def _build_codes_rows(
+    project: DatsProject,
+) -> tuple[list[dict[str, str]], dict[str, str]]:
+    """Build code rows and dats-id mapping for DATS CSV export."""
+    codes: list[dict[str, str]] = []
     external_code: dict[str, str] = {}
-    codes = []
     for code in project.codes:
-        dats_id = next((ref.id for ref in code.external_ids if ref.system == "dats"), code.code_id)
+        dats_id = next(
+            (ref.id for ref in code.external_ids if ref.system == "dats"),
+            code.code_id,
+        )
         external_code[code.code_id] = dats_id
+
     for code in project.codes:
         codes.append(
             {
@@ -225,9 +230,17 @@ def export_dats_csv_tables(project: DatsProject) -> dict[str, str]:
                 "parent_code_name": external_code.get(code.parent_id or "", code.parent_id or ""),
             }
         )
+    return codes, external_code
 
+
+def _build_annotations_rows(
+    project: DatsProject,
+    document_name: dict[str, str],
+    external_code: dict[str, str],
+) -> list[dict[str, str]]:
+    """Build annotation rows for DATS CSV export."""
     evidence = {ev.evidence_id: ev for record in project.documents for ev in record.evidence}
-    annotations = []
+    annotations: list[dict[str, str]] = []
     for annotation in project.annotations:
         ev = evidence.get(annotation.evidence_id)
         if ev is None or ev.start_offset is None or ev.end_offset is None:
@@ -251,10 +264,17 @@ def export_dats_csv_tables(project: DatsProject) -> dict[str, str]:
                 "user_last_name": "",
             }
         )
+    return annotations
 
-    memos = []
+
+def _build_memo_rows(project: DatsProject) -> list[dict[str, str]]:
+    """Build memo rows for DATS CSV export."""
+    memos: list[dict[str, str]] = []
     for note in project.notes:
-        dats_id = next((ref.id for ref in note.external_ids if ref.system == "dats"), note.note_id)
+        dats_id = next(
+            (ref.id for ref in note.external_ids if ref.system == "dats"),
+            note.note_id,
+        )
         memos.append(
             {
                 "uuid": dats_id,
@@ -268,6 +288,20 @@ def export_dats_csv_tables(project: DatsProject) -> dict[str, str]:
                 "attached_to": "project",
             }
         )
+    return memos
+
+
+def export_dats_csv_tables(project: DatsProject) -> dict[str, str]:
+    """Export real DATS-compatible CSV tables for the mappable research objects.
+
+    The output is designed for DATS's individual CSV import surfaces. Provenance,
+    confidence, review state, entities and network semantics remain in LaclauGPT
+    because DATS's CSV schemas do not have fields for them.
+    """
+    doc_rows, document_name = _build_document_rows(project)
+    code_rows, external_code = _build_codes_rows(project)
+    annot_rows = _build_annotations_rows(project, document_name, external_code)
+    memo_rows = _build_memo_rows(project)
 
     return {
         "document_export_data.csv": _csv(
@@ -294,9 +328,12 @@ def export_dats_csv_tables(project: DatsProject) -> dict[str, str]:
                 "image_embedding",
                 "sentence_embeddings",
             ],
-            documents,
+            doc_rows,
         ),
-        "all_codes.csv": _csv(["code_name", "description", "color", "parent_code_name"], codes),
+        "all_codes.csv": _csv(
+            ["code_name", "description", "color", "parent_code_name"],
+            code_rows,
+        ),
         "all_span_annotations.csv": _csv(
             [
                 "uuid",
@@ -311,7 +348,7 @@ def export_dats_csv_tables(project: DatsProject) -> dict[str, str]:
                 "user_first_name",
                 "user_last_name",
             ],
-            annotations,
+            annot_rows,
         ),
         "all_memos.csv": _csv(
             [
@@ -325,6 +362,6 @@ def export_dats_csv_tables(project: DatsProject) -> dict[str, str]:
                 "attached_type",
                 "attached_to",
             ],
-            memos,
+            memo_rows,
         ),
     }
