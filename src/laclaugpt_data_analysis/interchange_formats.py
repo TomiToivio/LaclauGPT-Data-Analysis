@@ -177,6 +177,7 @@ def write_sqlite(path: str | Path, records: Iterable[CanonicalRecord]) -> None:
 
 
 def read_sqlite(path: str | Path) -> list[CanonicalRecord]:
+    """Load all CanonicalRecords stored in a SQLite JSONL table."""
     source = Path(path)
     if not source.exists():
         return []

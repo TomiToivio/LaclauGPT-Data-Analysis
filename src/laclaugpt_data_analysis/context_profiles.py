@@ -10,6 +10,7 @@ PROFILE_NAMES = ("fast_local", "balanced", "high_accuracy", "validation")
 
 @dataclass(frozen=True)
 class ContextProfile:
+    """A frozen configuration that controls which context blocks are injected into prompt packets."""
     name: str
     description: str = ""
     context_memory: bool = True
@@ -27,6 +28,7 @@ class ContextProfile:
     fail_on_missing_codebook: bool = False
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialise the frozen dataclass into a plain Python dict."""
         return asdict(self)
 
 
@@ -82,6 +84,7 @@ _BUNDLED = {
 
 
 def load_context_profile(name: str) -> ContextProfile:
+    """Load one of the four bundled context profiles by name."""
     try:
         return _BUNDLED[name]
     except KeyError as exc:
@@ -89,4 +92,5 @@ def load_context_profile(name: str) -> ContextProfile:
 
 
 def available_context_profiles() -> list[str]:
+    """Return the sorted list of available profile names."""
     return sorted(_BUNDLED)

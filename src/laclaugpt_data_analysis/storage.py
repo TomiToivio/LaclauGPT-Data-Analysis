@@ -74,6 +74,7 @@ class SqliteStore:
         self.table = table
 
     def read(self) -> list[Record]:
+        """Load all records from the SQLite table, returning an empty list when the file/table is missing."""
         if not self.path.exists():
             return []
         with sqlite3.connect(self.path) as connection:
@@ -87,6 +88,7 @@ class SqliteStore:
         return [json.loads(row["payload"]) for row in rows]
 
     def write(self, rows: Iterable[Mapping[str, Any]]) -> None:
+        """Truncate and overwrite the table with the provided records."""
         self.path.parent.mkdir(parents=True, exist_ok=True)
         payloads = [(json.dumps(dict(row), ensure_ascii=False, default=str),) for row in rows]
         with sqlite3.connect(self.path) as connection:
@@ -336,6 +338,7 @@ class S3ArtifactStore:
         return f"{self.prefix}/{clean}" if self.prefix else clean
 
     def put_text(self, key: str, value: str) -> None:
+        """Upload a UTF-8 text string as an S3 object with ``text/plain`` content type."""
         self.client.put_object(
             Bucket=self.bucket,
             Key=self._key(key),
@@ -344,6 +347,7 @@ class S3ArtifactStore:
         )
 
     def get_text(self, key: str) -> str:
+        """Download and decode a UTF-8 text S3 object."""
         return (
             self.client.get_object(Bucket=self.bucket, Key=self._key(key))["Body"]
             .read()
