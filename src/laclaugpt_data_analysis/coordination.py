@@ -97,6 +97,7 @@ class FileConfigStore:
         return self.root / self.project_id / module / "current.json"
 
     def publish(self, revision: ConfigRevision) -> str:
+        """Write a validated configuration revision as a JSON file and update the current pointer."""
         revision.validate()
         if revision.project_id != self.project_id:
             raise ValueError("configuration project_id does not match store project")
@@ -120,9 +121,15 @@ class FileConfigStore:
         return revision
 
     def current(self, module: str) -> ConfigRevision | None:
+        """Load the latest configuration snapshot for *module*.
+
+        Returns the most recent ``current.json`` or ``None`` if no configuration
+        exists yet.
+        """
         return self._load(self._current_path(module))
 
     def get(self, module: str, revision: str) -> ConfigRevision | None:
+        """Load a specific named revision of *module* by its SHA-256 digest."""
         return self._load(self._path(module, revision))
 
 
@@ -153,6 +160,7 @@ class RedisConfigStore:
         return revision
 
     def publish(self, revision: ConfigRevision) -> str:
+        """Atomically publish a validated configuration revision — snapshot first, then Redis."""
         revision.validate()
         if revision.project_id != self.namespace.project_id:
             raise ValueError("configuration project_id does not match namespace")
@@ -179,10 +187,12 @@ class RedisConfigStore:
         return revision.revision
 
     def current(self, module: str) -> ConfigRevision | None:
+        """Load the latest configuration for *module* — checks Redis first, falls back to file snapshots."""
         value = self._decode(self.client.get(self.namespace.settings_key(module, "current")))
         return value or self.snapshots.current(module)
 
     def get(self, module: str, revision: str) -> ConfigRevision | None:
+        """Load a specific named revision — checks Redis first, falls back to file snapshots."""
         value = self._decode(self.client.get(self.namespace.settings_key(module, revision)))
         return value or self.snapshots.get(module, revision)
 
@@ -329,9 +339,11 @@ class RedisMessageBus:
                 raise
 
     def publish(self, message: MessageEnvelope) -> str:
+        """Publish one message to the Redis Streams topic for *service*."""
         return str(self.client.xadd(self.stream, message.to_fields()))
 
     def receive(self, *, block_ms: int = 1000) -> tuple[str, MessageEnvelope] | None:
+        """Receive one pending message from the consumer group, blocking up to *block_ms* milliseconds."""
         response = self.client.xreadgroup(
             self.group, self.consumer, {self.stream: ">"}, count=1, block=block_ms
         )
@@ -342,6 +354,7 @@ class RedisMessageBus:
         return str(message_id), MessageEnvelope.from_fields(fields)
 
     def ack(self, message_id: str) -> None:
+        """Acknowledge a received message so it is removed from pending delivery."""
         self.client.xack(self.stream, self.group, message_id)
 
 
@@ -354,6 +367,7 @@ class InMemoryMessageBus:
         self._sequence = 0
 
     def publish(self, message: MessageEnvelope) -> str:
+        """Publish one validated message — stored in-memory for test/offline use."""
         message.validate()
         self._sequence += 1
         message_id = str(self._sequence)
@@ -361,6 +375,7 @@ class InMemoryMessageBus:
         return message_id
 
     def receive(self, *, block_ms: int = 1000) -> tuple[str, MessageEnvelope] | None:
+        """Pop the oldest pending message into the *pending* dict for tracking."""
         del block_ms
         if not self.ready:
             return None
@@ -369,6 +384,7 @@ class InMemoryMessageBus:
         return message_id, message
 
     def ack(self, message_id: str) -> None:
+        """Remove an acknowledged message from the pending set."""
         self.pending.pop(message_id, None)
 
 
