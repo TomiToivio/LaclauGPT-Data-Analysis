@@ -96,9 +96,11 @@ class TextWindow:
 
     @property
     def truncated(self) -> bool:
+        """Whether this window exceeded its configured limits and was clipped."""
         return self.coverage == "partial"
 
     def as_record(self) -> dict[str, Any]:
+        """Return this window's fields as a flat dict for coverage dashboards."""
         return asdict(self)
 
 
@@ -150,6 +152,7 @@ class PageWindow:
     selected_tokens: int
 
     def as_record(self) -> dict[str, Any]:
+        """Return page coverage metadata as a flat dict for dashboards."""
         return {
             "coverage": self.coverage,
             "reason": self.reason,
@@ -215,6 +218,7 @@ class MediaWindow:
     reason: str
 
     def as_record(self) -> dict[str, Any]:
+        """Return media coverage metadata as a flat dict for dashboards."""
         return asdict(self)
 
 
@@ -268,6 +272,7 @@ class ImageSelection:
     considered: int
 
     def as_record(self) -> dict[str, Any]:
+        """Return image selection outcome as a flat dict for dashboards."""
         return {
             "selected_index": None if self.selected is None else self.selected.index,
             "selected_timestamp_seconds": None
@@ -351,6 +356,7 @@ class ItemWindows:
         return self.text is not None or self.pages is not None
 
     def as_record(self) -> dict[str, Any]:
+        """Build the composite multi-layer record for dashboard and audit queries."""
         record: dict[str, Any] = {"analysable": self.analysable, "notes": list(self.notes)}
         if self.text is not None:
             record["text"] = self.text.as_record()
